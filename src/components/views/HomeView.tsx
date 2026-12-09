@@ -390,7 +390,7 @@ export const HomeView: React.FC = () => {
           <div className="space-y-3">
             <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
               <Layers className="w-4 h-4 text-cyan-400" />
-              Novità Obsidian v2.7.7
+              Novità Obsidian v2.7.8
             </h3>
             <ul className="space-y-2.5 text-xs text-slate-300">
               <li className="flex items-start gap-2">

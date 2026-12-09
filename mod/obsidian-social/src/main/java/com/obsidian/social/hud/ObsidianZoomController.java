@@ -1,5 +1,6 @@
 package com.obsidian.social.hud;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 
 public final class ObsidianZoomController {
@@ -7,33 +8,40 @@ public final class ObsidianZoomController {
     private static final float MIN_ZOOM_DIVISOR = 1.5f;
     private static final float MAX_ZOOM_DIVISOR = 12.0f;
 
-    private static volatile boolean zoomHeld = false;
+    private static volatile boolean wasZoomActive = false;
     private static volatile float targetZoomDivisor = DEFAULT_ZOOM_DIVISOR;
     private static float currentZoomFactor = 1.0f;
     private static long lastFrameNs = 0L;
 
     private ObsidianZoomController() {}
 
-    public static void setZoomHeld(boolean held) {
-        if (!held) {
-            zoomHeld = false;
-            targetZoomDivisor = DEFAULT_ZOOM_DIVISOR;
-        } else {
-            zoomHeld = true;
-        }
-    }
-
+    /**
+     * Polls SDL3 keyboard state directly via InputConstants.isKeyDown(InputConstants.KEY_C)
+     * so Zoom works reliably on both MC 26.3 and 26.4 and can never get stuck.
+     */
     public static boolean isZoomActive() {
-        if (!zoomHeld || !ObsidianHudConfig.isSmoothZoomEnabled()) {
+        if (!ObsidianHudConfig.isSmoothZoomEnabled()) {
+            if (wasZoomActive) {
+                wasZoomActive = false;
+                targetZoomDivisor = DEFAULT_ZOOM_DIVISOR;
+            }
             return false;
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.level == null || mc.gui.screen() != null) {
-            zoomHeld = false;
-            targetZoomDivisor = DEFAULT_ZOOM_DIVISOR;
+            if (wasZoomActive) {
+                wasZoomActive = false;
+                targetZoomDivisor = DEFAULT_ZOOM_DIVISOR;
+            }
             return false;
         }
-        return true;
+
+        boolean pressed = InputConstants.isKeyDown(InputConstants.KEY_C);
+        if (!pressed && wasZoomActive) {
+            targetZoomDivisor = DEFAULT_ZOOM_DIVISOR;
+        }
+        wasZoomActive = pressed;
+        return pressed;
     }
 
     /**
@@ -65,7 +73,7 @@ public final class ObsidianZoomController {
         float targetFactor = active ? (1.0f / targetZoomDivisor) : 1.0f;
 
         // Smooth cinematic exponential interpolation (frame-rate independent)
-        float alpha = 1.0f - (float) Math.exp(-16.0 * dt);
+        float alpha = 1.0f - (float) Math.exp(-18.0 * dt);
         currentZoomFactor += (targetFactor - currentZoomFactor) * alpha;
 
         if (!active && Math.abs(1.0f - currentZoomFactor) < 0.0015f) {

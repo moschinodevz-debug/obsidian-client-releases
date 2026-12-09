@@ -1,5 +1,6 @@
 package com.obsidian.social.hud;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -205,7 +206,7 @@ public class ObsidianHudEditorScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.key() == 344) { // Right Shift closes editor too
+        if (event.key() == InputConstants.KEY_RSHIFT) { // Right Shift closes editor too
             this.onClose();
             return true;
         }
