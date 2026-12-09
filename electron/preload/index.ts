@@ -1,0 +1,124 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import type {
+  Account,
+  AutoModRecipe,
+  ClientAPI,
+  ConsoleLogEntry,
+  CrashAnalysis,
+  LaunchProgressPayload,
+  LaunchRequestPayload,
+  LoaderType,
+  ModConfig,
+  UpdateStatusPayload
+} from '../../src/types/client'
+
+const clientAPI: ClientAPI = {
+  // Auto-Updater
+  getAppVersion: () => ipcRenderer.invoke('app:version'),
+  updaterGetStatus: () => ipcRenderer.invoke('updater:getStatus'),
+  updaterCheck: () => ipcRenderer.invoke('updater:check'),
+  updaterInstall: () => ipcRenderer.invoke('updater:install'),
+  onUpdateStatus: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, status: UpdateStatusPayload) =>
+      callback(status)
+    ipcRenderer.on('updater:status', listener)
+    return () => ipcRenderer.removeListener('updater:status', listener)
+  },
+
+  // Window Controls
+  windowMinimize: () => ipcRenderer.invoke('window:minimize'),
+  windowMaximize: () => ipcRenderer.invoke('window:maximize'),
+  windowClose: () => ipcRenderer.invoke('window:close'),
+  windowIsMaximized: () => ipcRenderer.invoke('window:isMaximized'),
+
+  // Config & Filesystem
+  configGetAll: () => ipcRenderer.invoke('config:getAll'),
+  configSet: (key, value) => ipcRenderer.invoke('config:set', key, value),
+  openDirectory: (dirPath) => ipcRenderer.invoke('fs:openDirectory', dirPath),
+  selectDirectory: () => ipcRenderer.invoke('fs:selectDirectory'),
+  selectSkinFile: () => ipcRenderer.invoke('fs:selectSkinFile'),
+  clearCache: (mcVersion) => ipcRenderer.invoke('fs:clearCache', mcVersion),
+
+  // System & Diagnostics
+  getSystemMetrics: () => ipcRenderer.invoke('system:metrics'),
+  fetchMinecraftVersions: () => ipcRenderer.invoke('mc:fetchVersions'),
+  checkJavaStatus: (majorVersion) => ipcRenderer.invoke('java:check', majorVersion),
+  installJava: (majorVersion) => ipcRenderer.invoke('java:install', majorVersion),
+  autoFixDependencies: (mcVersion: string, loader: LoaderType) =>
+    ipcRenderer.invoke('system:autoFix', mcVersion, loader),
+
+  // Auth & Skins/Cosmetics
+  createCrackedAccount: (username, skinSource) =>
+    ipcRenderer.invoke('auth:createCracked', username, skinSource),
+  fetchSkinByUsername: (username) => ipcRenderer.invoke('auth:fetchSkin', username),
+  startMicrosoftLogin: () => ipcRenderer.invoke('auth:microsoftLogin'),
+  syncSkinAndCosmetics: (account: Account, mcVersion: string, gameDirectory: string) =>
+    ipcRenderer.invoke('auth:syncSkinCosmetics', account, mcVersion, gameDirectory),
+
+  // Launcher Execution
+  launchGame: (payload: LaunchRequestPayload) => ipcRenderer.invoke('launcher:launch', payload),
+  killGame: () => ipcRenderer.invoke('launcher:kill'),
+
+  // Auto-Mod Factory & Live Bridge
+  buildProceduralMod: (recipe: AutoModRecipe, gameDirectory: string) =>
+    ipcRenderer.invoke('automod:buildProcedural', recipe, gameDirectory),
+  buildAutoPack: (presetId, mcVersion, gameDirectory) =>
+    ipcRenderer.invoke('automod:buildPack', presetId, mcVersion, gameDirectory),
+  deleteAutoMod: (jarPath) => ipcRenderer.invoke('automod:delete', jarPath),
+  exportAutoModJar: (jarPath, suggestedName) =>
+    ipcRenderer.invoke('automod:exportJar', jarPath, suggestedName),
+  syncLiveBridge: (type, payload) => ipcRenderer.invoke('bridge:sync', type, payload),
+  writeLunarModsConfig: (mods: ModConfig[], mcVersion: string, gameDirectory: string) =>
+    ipcRenderer.invoke('lunar:writeConfig', mods, mcVersion, gameDirectory),
+
+  // Modrinth Browser
+  modrinthSearch: (params) => ipcRenderer.invoke('modrinth:search', params),
+  modrinthInstall: (params) => ipcRenderer.invoke('modrinth:install', params),
+  listInstalledAddons: (mcVersion, gameDirectory) =>
+    ipcRenderer.invoke('addons:list', mcVersion, gameDirectory),
+  toggleAddon: (filePath, enable) => ipcRenderer.invoke('addons:toggle', filePath, enable),
+  deleteAddon: (filePath) => ipcRenderer.invoke('addons:delete', filePath),
+
+  // Server Pinger
+  pingServer: (address, port) => ipcRenderer.invoke('server:ping', address, port),
+
+  // Discord RPC
+  updateDiscordPresence: (state, details, version) =>
+    ipcRenderer.invoke('discord:update', state, details, version),
+
+  // Real-time Event Listeners
+  onLaunchProgress: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: LaunchProgressPayload) =>
+      callback(payload)
+    ipcRenderer.on('launch:progress', listener)
+    return () => ipcRenderer.removeListener('launch:progress', listener)
+  },
+  onConsoleLog: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, entry: ConsoleLogEntry) => callback(entry)
+    ipcRenderer.on('console:log', listener)
+    return () => ipcRenderer.removeListener('console:log', listener)
+  },
+  onCrashReport: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, report: CrashAnalysis) => callback(report)
+    ipcRenderer.on('launcher:crash', listener)
+    return () => ipcRenderer.removeListener('launcher:crash', listener)
+  },
+  onGameExit: (callback) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      data: { code: number | null; signal: string | null }
+    ) => callback(data)
+    ipcRenderer.on('launcher:exit', listener)
+    return () => ipcRenderer.removeListener('launcher:exit', listener)
+  },
+  onLiveTelemetry: (callback) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      data: { fps?: number; server?: string; bridgeConnected?: boolean }
+    ) => callback(data)
+    ipcRenderer.on('telemetry:update', listener)
+    return () => ipcRenderer.removeListener('telemetry:update', listener)
+  }
+}
+
+contextBridge.exposeInMainWorld('clientAPI', clientAPI)

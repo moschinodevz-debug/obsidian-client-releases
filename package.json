@@ -1,0 +1,106 @@
+{
+  "name": "obsidian-lunar-client",
+  "version": "2.7.2",
+  "description": "Obsidian Client - Next-Gen Minecraft Client & Launcher (Lunar Parity, Cracked/Premium, Minecraft 26.3 & Autonomous Mod Engine)",
+  "main": "./out/main/index.js",
+  "author": "Cioccolatin0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Cioccolatin0/obsidian-client-releases.git"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "npm run typecheck && electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
+    "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
+    "typecheck": "npm run typecheck:node && npm run typecheck:web",
+    "icon": "node scripts/generate-icon.cjs",
+    "build:social-mod": "node scripts/build-social-mod.cjs",
+    "dist:win": "npm run icon && npm run build && electron-builder --win --publish never",
+    "release": "npm run icon && npm run build && electron-builder --win --publish always"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16",
+    "axios": "^1.7.9",
+    "electron-store": "^8.2.0",
+    "electron-updater": "^6.8.11",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/adm-zip": "^0.5.7",
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.17",
+    "@types/react-dom": "^18.3.5",
+    "@types/three": "^0.169.0",
+    "@types/ws": "^8.5.13",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "clsx": "^2.1.1",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "electron-vite": "^2.3.0",
+    "framer-motion": "^11.15.0",
+    "lucide-react": "^0.468.0",
+    "postcss": "^8.4.49",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "skinview3d": "^3.4.1",
+    "tailwind-merge": "^2.6.0",
+    "tailwindcss": "^3.4.17",
+    "three": "^0.169.0",
+    "typescript": "^5.7.2",
+    "uuid": "^11.0.3",
+    "vite": "^5.4.11",
+    "zustand": "^5.0.2"
+  },
+  "build": {
+    "appId": "com.obsidian.lunarclient",
+    "productName": "Obsidian Client",
+    "artifactName": "ObsidianClient-Setup-${version}.${ext}",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/mods",
+        "to": "resources/mods",
+        "filter": ["*.jar"]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Obsidian Client",
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Cioccolatin0",
+        "repo": "obsidian-client-releases",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

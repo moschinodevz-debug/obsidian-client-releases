@@ -1,0 +1,402 @@
+import WebSocket from 'ws'
+import crypto from 'crypto'
+import type { Account, SkinModel } from '../../../src/types/client'
+
+export interface ObsidianPeer {
+  username: string
+  uuid: string
+  badge: string
+  badgeColor: string
+  mcVersion: string
+  skinModel: SkinModel
+  capeId: string | null
+  hasCustomSkin: boolean
+  skinB64?: string
+  updatedAt: number
+}
+
+const BROKERS = [
+  'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker.hivemq.com:8884/mqtt'
+]
+const TOPIC_PREFIX = 'obsidian-mc-net/v1/peers/'
+const PRUNE_MS = 90 * 60 * 1000
+
+function encodeMqttString(str: string): Buffer {
+  const utf = Buffer.from(str, 'utf8')
+  const len = Buffer.alloc(2)
+  len.writeUInt16BE(utf.length, 0)
+  return Buffer.concat([len, utf])
+}
+
+function encodeRemainingLength(len: number): Buffer {
+  const bytes: number[] = []
+  let x = len
+  do {
+    let encodedByte = x % 128
+    x = Math.floor(x / 128)
+    if (x > 0) encodedByte |= 128
+    bytes.push(encodedByte)
+  } while (x > 0)
+  return Buffer.from(bytes)
+}
+
+function decodeRemainingLength(buf: Buffer, offset: number): { value: number; nextOffset: number } | null {
+  let multiplier = 1
+  let value = 0
+  let pos = offset
+  let encodedByte = 0
+  do {
+    if (pos >= buf.length) return null
+    encodedByte = buf[pos++]
+    value += (encodedByte & 127) * multiplier
+    if (multiplier > 128 * 128 * 128) {
+      throw new Error('Malformed MQTT remaining length')
+    }
+    multiplier *= 128
+  } while ((encodedByte & 128) !== 0)
+  return { value, nextOffset: pos }
+}
+
+function buildConnectPacket(clientId: string, willTopic?: string): Buffer {
+  const protoName = encodeMqttString('MQTT')
+  const level = Buffer.from([4]) // MQTT 3.1.1
+  const hasWill = Boolean(willTopic)
+  const flags = Buffer.from([hasWill ? 0x26 : 0x02]) // CleanSession=1, WillFlag=1, WillRetain=1
+  const keepAlive = Buffer.alloc(2)
+  keepAlive.writeUInt16BE(60, 0)
+
+  const parts: Buffer[] = [encodeMqttString(clientId)]
+  if (hasWill && willTopic) {
+    parts.push(encodeMqttString(willTopic))
+    parts.push(encodeMqttString('')) // empty retained payload clears peer on disconnect
+  }
+
+  const varHeader = Buffer.concat([protoName, level, flags, keepAlive])
+  const payload = Buffer.concat(parts)
+  const body = Buffer.concat([varHeader, payload])
+  return Buffer.concat([Buffer.from([0x10]), encodeRemainingLength(body.length), body])
+}
+
+function buildSubscribePacket(packetId: number, topicFilter: string): Buffer {
+  const pid = Buffer.alloc(2)
+  pid.writeUInt16BE(packetId & 0xffff, 0)
+  const body = Buffer.concat([pid, encodeMqttString(topicFilter), Buffer.from([0x00])])
+  return Buffer.concat([Buffer.from([0x82]), encodeRemainingLength(body.length), body])
+}
+
+function buildPublishPacket(topic: string, payloadStr: string, retain: boolean): Buffer {
+  const headerByte = retain ? 0x31 : 0x30
+  const topicBuf = encodeMqttString(topic)
+  const msgBuf = Buffer.from(payloadStr, 'utf8')
+  const body = Buffer.concat([topicBuf, msgBuf])
+  return Buffer.concat([Buffer.from([headerByte]), encodeRemainingLength(body.length), body])
+}
+
+class ObsidianPresenceService {
+  private ws: WebSocket | null = null
+  private connected = false
+  private stopped = true
+  private brokerIndex = 0
+  private retryDelayMs = 2000
+  private pingTimer: NodeJS.Timeout | null = null
+  private reconnectTimer: NodeJS.Timeout | null = null
+  private refreshTimer: NodeJS.Timeout | null = null
+  private rxBuf: Buffer = Buffer.alloc(0)
+  private clientId = `obsidian_${crypto.randomBytes(6).toString('hex')}`
+  private peers = new Map<string, ObsidianPeer>()
+  private localPeer: ObsidianPeer | null = null
+
+  public start(): void {
+    if (!this.stopped) return
+    this.stopped = false
+    this.connect()
+    if (!this.refreshTimer) {
+      this.refreshTimer = setInterval(() => {
+        this.pruneStale()
+        if (this.connected && this.localPeer) {
+          this.publishLocalPeer(this.localPeer)
+        }
+      }, 15 * 60 * 1000)
+    }
+  }
+
+  public stop(): void {
+    this.stopped = true
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
+    }
+    if (this.refreshTimer) {
+      clearInterval(this.refreshTimer)
+      this.refreshTimer = null
+    }
+    if (this.pingTimer) {
+      clearInterval(this.pingTimer)
+      this.pingTimer = null
+    }
+    if (this.ws && this.connected && this.localPeer) {
+      try {
+        const topic = `${TOPIC_PREFIX}${this.localPeer.username.toLowerCase()}`
+        this.ws.send(buildPublishPacket(topic, '', true))
+        this.ws.send(Buffer.from([0xe0, 0x00])) // DISCONNECT
+      } catch {
+        // ignore
+      }
+    }
+    this.connected = false
+    if (this.ws) {
+      try {
+        this.ws.close()
+      } catch {
+        // ignore
+      }
+      this.ws = null
+    }
+  }
+
+  public isConnected(): boolean {
+    return this.connected
+  }
+
+  public announceLocalAccount(account: Account, mcVersion: string): void {
+    const cleanName = account.username.trim()
+    if (!cleanName) return
+
+    let skinB64: string | undefined
+    let hasCustomSkin = false
+    if (account.skinDataUrl && account.skinDataUrl.startsWith('data:image/png;base64,')) {
+      const b64 = account.skinDataUrl.slice('data:image/png;base64,'.length)
+      // Keep MQTT payload lightweight (typical 64x64 MC skin is 1–5 KB)
+      if (Buffer.byteLength(b64, 'base64') <= 24 * 1024) {
+        skinB64 = b64
+        hasCustomSkin = true
+      }
+    }
+
+    const peer: ObsidianPeer = {
+      username: cleanName,
+      uuid: account.uuid,
+      badge: 'OBSIDIAN',
+      badgeColor: '#A855F7',
+      mcVersion,
+      skinModel: account.skinModel,
+      capeId: account.cosmetics?.capeId ?? null,
+      hasCustomSkin,
+      skinB64,
+      updatedAt: Date.now()
+    }
+
+    const prevName = this.localPeer?.username.toLowerCase()
+    const nextName = cleanName.toLowerCase()
+    if (prevName && prevName !== nextName && this.connected && this.ws) {
+      try {
+        this.ws.send(buildPublishPacket(`${TOPIC_PREFIX}${prevName}`, '', true))
+      } catch {
+        // ignore
+      }
+      this.peers.delete(prevName)
+    }
+
+    this.localPeer = peer
+    this.peers.set(nextName, peer)
+
+    if (this.connected) {
+      this.publishLocalPeer(peer)
+    }
+  }
+
+  public getLocalPeer(): ObsidianPeer | null {
+    return this.localPeer
+  }
+
+  public getPeer(username: string): ObsidianPeer | null {
+    this.pruneStale()
+    return this.peers.get(username.toLowerCase()) ?? null
+  }
+
+  public getOnlinePeers(): ObsidianPeer[] {
+    this.pruneStale()
+    return Array.from(this.peers.values())
+  }
+
+  public getOnlineCount(): number {
+    this.pruneStale()
+    return this.peers.size
+  }
+
+  private pruneStale(): void {
+    const cutoff = Date.now() - PRUNE_MS
+    for (const [k, peer] of this.peers.entries()) {
+      if (this.localPeer && k === this.localPeer.username.toLowerCase()) continue
+      if (peer.updatedAt < cutoff) {
+        this.peers.delete(k)
+      }
+    }
+  }
+
+  private publishLocalPeer(peer: ObsidianPeer): void {
+    if (!this.ws || !this.connected) return
+    try {
+      const topic = `${TOPIC_PREFIX}${peer.username.toLowerCase()}`
+      const updated: ObsidianPeer = { ...peer, updatedAt: Date.now() }
+      this.ws.send(buildPublishPacket(topic, JSON.stringify(updated), true))
+    } catch {
+      // ignore transient socket error
+    }
+  }
+
+  private connect(): void {
+    if (this.stopped) return
+    const url = BROKERS[this.brokerIndex % BROKERS.length]
+    this.rxBuf = Buffer.alloc(0)
+
+    try {
+      const ws = new WebSocket(url, ['mqtt'], { handshakeTimeout: 8000 })
+      this.ws = ws
+
+      ws.on('open', () => {
+        const willTopic = this.localPeer
+          ? `${TOPIC_PREFIX}${this.localPeer.username.toLowerCase()}`
+          : undefined
+        try {
+          ws.send(buildConnectPacket(this.clientId, willTopic))
+        } catch {
+          ws.close()
+        }
+      })
+
+      ws.on('message', (data: WebSocket.RawData) => {
+        const chunk = Buffer.isBuffer(data)
+          ? data
+          : Array.isArray(data)
+            ? Buffer.concat(data)
+            : Buffer.from(data)
+        this.rxBuf = Buffer.concat([this.rxBuf, chunk])
+        this.processRxBuffer()
+      })
+
+      ws.on('close', () => {
+        this.handleDisconnect()
+      })
+
+      ws.on('error', () => {
+        this.handleDisconnect()
+      })
+    } catch {
+      this.handleDisconnect()
+    }
+  }
+
+  private handleDisconnect(): void {
+    this.connected = false
+    if (this.pingTimer) {
+      clearInterval(this.pingTimer)
+      this.pingTimer = null
+    }
+    if (this.ws) {
+      try {
+        this.ws.removeAllListeners()
+        this.ws.terminate()
+      } catch {
+        // ignore
+      }
+      this.ws = null
+    }
+    if (this.stopped || this.reconnectTimer) return
+
+    this.brokerIndex = (this.brokerIndex + 1) % BROKERS.length
+    const delay = this.retryDelayMs
+    this.retryDelayMs = Math.min(30_000, this.retryDelayMs * 2)
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null
+      this.connect()
+    }, delay)
+  }
+
+  private processRxBuffer(): void {
+    while (this.rxBuf.length >= 2) {
+      const headerByte = this.rxBuf[0]
+      const packetType = (headerByte >> 4) & 0x0f
+      let rem: { value: number; nextOffset: number } | null = null
+      try {
+        rem = decodeRemainingLength(this.rxBuf, 1)
+      } catch {
+        this.rxBuf = Buffer.alloc(0)
+        return
+      }
+      if (!rem) return
+
+      const totalLen = rem.nextOffset + rem.value
+      if (this.rxBuf.length < totalLen) return
+
+      const body = this.rxBuf.subarray(rem.nextOffset, totalLen)
+      this.rxBuf = this.rxBuf.subarray(totalLen)
+
+      if (packetType === 2 && body.length >= 2 && body[1] === 0) {
+        // CONNACK accepted
+        this.connected = true
+        this.retryDelayMs = 2000
+        try {
+          this.ws?.send(buildSubscribePacket(1, `${TOPIC_PREFIX}+`))
+        } catch {
+          // ignore
+        }
+        if (this.localPeer) {
+          this.publishLocalPeer(this.localPeer)
+        }
+        if (this.pingTimer) clearInterval(this.pingTimer)
+        this.pingTimer = setInterval(() => {
+          if (this.ws && this.connected) {
+            try {
+              this.ws.send(Buffer.from([0xc0, 0x00])) // PINGREQ
+            } catch {
+              // ignore
+            }
+          }
+        }, 25_000)
+      } else if (packetType === 3) {
+        // PUBLISH
+        this.handlePublish(headerByte, body)
+      }
+    }
+  }
+
+  private handlePublish(headerByte: number, body: Buffer): void {
+    if (body.length < 2) return
+    const topicLen = body.readUInt16BE(0)
+    let pos = 2 + topicLen
+    if (pos > body.length) return
+    const topic = body.subarray(2, pos).toString('utf8')
+
+    const qos = (headerByte >> 1) & 0x03
+    if (qos > 0) {
+      pos += 2 // skip packet identifier
+    }
+    if (pos > body.length) return
+
+    const key = topic.startsWith(TOPIC_PREFIX) ? topic.slice(TOPIC_PREFIX.length).toLowerCase() : ''
+    if (!key) return
+
+    const payloadText = body.subarray(pos).toString('utf8').trim()
+    if (!payloadText) {
+      if (!this.localPeer || this.localPeer.username.toLowerCase() !== key) {
+        this.peers.delete(key)
+      }
+      return
+    }
+
+    try {
+      const parsed = JSON.parse(payloadText) as ObsidianPeer
+      if (!parsed || typeof parsed.username !== 'string') return
+      this.peers.set(key, {
+        ...parsed,
+        updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now()
+      })
+    } catch {
+      // ignore malformed peer JSON
+    }
+  }
+}
+
+export const obsidianPresenceService = new ObsidianPresenceService()

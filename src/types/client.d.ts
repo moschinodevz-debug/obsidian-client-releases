@@ -1,0 +1,453 @@
+export type ViewId =
+  | 'home'
+  | 'mods'
+  | 'hud'
+  | 'automod'
+  | 'cosmetics'
+  | 'modrinth'
+  | 'servers'
+  | 'console'
+  | 'settings'
+
+export type ModCategory = 'hud' | 'pvp' | 'world' | 'performance'
+
+export type ModSettingType =
+  | 'boolean'
+  | 'slider'
+  | 'color'
+  | 'select'
+  | 'keybind'
+  | 'text'
+  | 'crosshair'
+  | 'macros'
+
+export interface ModSettingSchema {
+  key: string
+  label: string
+  description?: string
+  type: ModSettingType
+  min?: number
+  max?: number
+  step?: number
+  unit?: string
+  options?: { label: string; value: string }[]
+}
+
+export interface HudPosition {
+  x: number // 0..100 percentage of screen width
+  y: number // 0..100 percentage of screen height
+  scale: number // 0.5..2.5
+  anchor: 'top-left' | 'top-center' | 'top-right' | 'bottom-left' | 'bottom-center' | 'bottom-right'
+}
+
+export interface ModConfig {
+  id: string
+  name: string
+  description: string
+  category: ModCategory
+  icon: string
+  enabled: boolean
+  isHud: boolean
+  hud?: HudPosition
+  color: string
+  backgroundColor: string
+  backgroundOpacity: number
+  borderEnabled: boolean
+  textShadow: boolean
+  chroma: boolean
+  keybind: string
+  tags: string[]
+  badge?: string
+  settings: Record<string, string | number | boolean | number[] | string[]>
+  schema: ModSettingSchema[]
+}
+
+export interface HudElement {
+  modId: string
+  name: string
+  x: number
+  y: number
+  scale: number
+  width: number
+  height: number
+  color: string
+  chroma: boolean
+  backgroundColor: string
+  backgroundOpacity: number
+  borderEnabled: boolean
+  textShadow: boolean
+  previewText: string
+}
+
+export type AccountType = 'cracked' | 'microsoft'
+export type SkinModel = 'classic' | 'slim'
+
+export interface CosmeticEquip {
+  capeId: string | null
+  wingsId: string | null
+  haloId: string | null
+  bandanaId: string | null
+  auraColor: string
+}
+
+export interface Account {
+  id: string
+  username: string
+  uuid: string
+  type: AccountType
+  accessToken: string
+  xuid?: string
+  skinUrl: string | null
+  skinDataUrl: string | null
+  skinModel: SkinModel
+  skinSourceName?: string
+  cosmetics: CosmeticEquip
+  createdAt: number
+  lastUsedAt: number
+}
+
+export interface MinecraftVersionInfo {
+  id: string
+  label: string
+  type: 'release' | 'snapshot'
+  releaseTime: string
+  javaMajor: number
+  fabricSupported: boolean
+  recommended?: boolean
+  badge?: string
+  description?: string
+}
+
+export type JvmGcPreset = 'zgc-ultra' | 'g1gc-lunar' | 'shenandoah' | 'balanced'
+export type FpsPreset = 'ultra-smooth' | 'competitive-pvp' | 'balanced-shaders' | 'low-end-max'
+export type LoaderType = 'fabric' | 'vanilla'
+
+export interface ClientProfile {
+  id: string
+  name: string
+  version: string
+  loader: LoaderType
+  ramMB: number
+  gcPreset: JvmGcPreset
+  fpsPreset: FpsPreset
+  resolutionWidth: number
+  resolutionHeight: number
+  fullscreen: boolean
+  borderless: boolean
+  closeOnLaunch: boolean
+  gameDirectory: string
+  customJvmArgs: string
+  discordRpcEnabled: boolean
+  autoInjectFpsStack: boolean
+  autoInjectLunarCore: boolean
+  ultraFluidUi: boolean
+  christmasEffects?: boolean
+}
+
+export type LaunchStage =
+  | 'idle'
+  | 'checking-java'
+  | 'downloading-java'
+  | 'verifying-assets'
+  | 'installing-fabric'
+  | 'injecting-fps'
+  | 'building-automods'
+  | 'launching'
+  | 'running'
+  | 'error'
+
+export interface LaunchProgressPayload {
+  stage: LaunchStage
+  message: string
+  detail?: string
+  percent: number
+  speedMBps?: number
+  currentFile?: string
+  completedFiles?: number
+  totalFiles?: number
+  pid?: number
+}
+
+export interface ConsoleLogEntry {
+  id: string
+  timestamp: string
+  level: 'INFO' | 'WARN' | 'ERROR' | 'FATAL' | 'SYSTEM' | 'BRIDGE' | 'SUCCESS'
+  source: string
+  message: string
+}
+
+export interface CrashAnalysis {
+  exitCode: number
+  summary: string
+  probableCause: string
+  suggestedFix: string
+  canAutoFix: boolean
+  fixAction?: 'reinstall-java' | 'reset-fps-mods' | 'lower-ram' | 'clean-natives' | 'switch-vanilla'
+  rawSnippet: string
+}
+
+export interface ServerEntry {
+  id: string
+  name: string
+  address: string
+  port: number
+  category: 'PvP' | 'Minigames' | 'SMP' | 'Practice' | 'Custom'
+  crackedFriendly: boolean
+  featured?: boolean
+  description?: string
+}
+
+export interface ServerStatus {
+  address: string
+  port: number
+  online: boolean
+  latencyMs: number
+  playersOnline: number
+  playersMax: number
+  versionName: string
+  protocol: number
+  motdClean: string
+  motdHtml: string
+  favicon: string | null
+  checkedAt: number
+  error?: string
+}
+
+export type AutoModKind = 'hud' | 'macro' | 'visual' | 'mechanics' | 'tweaks' | 'pack'
+
+export interface AutoHudCondition {
+  variable: string
+  operator: '<' | '>' | '<=' | '>=' | '=='
+  threshold: number
+  alertColor: string
+}
+
+export interface AutoMacroStep {
+  command: string
+  delayMs: number
+}
+
+export interface AutoModRecipe {
+  id: string
+  modId: string
+  name: string
+  version: string
+  mcVersion: string
+  kind: AutoModKind
+  description: string
+  enabled: boolean
+  jarPath?: string
+  jarSizeBytes?: number
+  builtAt?: number
+  accentColor: string
+  // Kind-specific payload
+  hudConfig?: {
+    template: string
+    variables: string[]
+    posX: number
+    posY: number
+    scale: number
+    color: string
+    chroma: boolean
+    conditions: AutoHudCondition[]
+  }
+  macroConfig?: {
+    triggerType: 'keybind' | 'low-health' | 'inventory-full' | 'on-join' | 'on-kill'
+    triggerKey: string
+    healthThreshold: number
+    playSoundAlert: boolean
+    highlightBorder: boolean
+    steps: AutoMacroStep[]
+  }
+  visualConfig?: {
+    skyColor: string
+    fogDensity: number
+    waterColor: string
+    particleScale: number
+    animationSpeed: number
+    removeNausea: boolean
+    removeDarkness: boolean
+    removeBlindness: boolean
+    removePumpkinBlur: boolean
+    customHitSound: 'none' | 'orb' | 'anvil' | 'bell' | 'arrow'
+    hitSoundPitch: number
+  }
+  packConfig?: {
+    presetId: 'bedwars-pvp' | 'smp-redstone' | 'ultra-low-end'
+    includedSlugs: string[]
+    optionsOverrides: Record<string, string>
+  }
+}
+
+export interface ModrinthSearchResult {
+  project_id: string
+  slug: string
+  title: string
+  description: string
+  author: string
+  downloads: number
+  follows: number
+  icon_url: string | null
+  categories: string[]
+  versions: string[]
+  project_type: 'mod' | 'shader' | 'resourcepack'
+  date_modified: string
+}
+
+export interface InstalledAddon {
+  id: string
+  slug: string
+  title: string
+  versionNumber: string
+  fileName: string
+  filePath: string
+  mcVersion: string
+  type: 'mod' | 'shader' | 'resourcepack' | 'fps-core' | 'automod'
+  enabled: boolean
+  sha512?: string
+  sizeBytes: number
+  installedAt: number
+}
+
+export interface SystemMetrics {
+  totalRamMB: number
+  freeRamMB: number
+  usedRamPercent: number
+  cpuModel: string
+  cpuCores: number
+  cpuUsagePercent: number
+  platform: string
+  arch: string
+  gamePid: number | null
+  liveFps: number | null
+  bridgeConnected: boolean
+  bridgePort: number
+  skinServerPort: number
+  installedJavaVersions: number[]
+  onlinePeersCount?: number
+}
+
+export interface ToastMessage {
+  id: string
+  type: 'info' | 'success' | 'warning' | 'error'
+  title: string
+  description?: string
+}
+
+export interface LaunchRequestPayload {
+  profile: ClientProfile
+  account: Account
+  mods: ModConfig[]
+  autoMods: AutoModRecipe[]
+  quickJoinServer?: { address: string; port: number }
+}
+
+export type UpdateState =
+  | 'idle'
+  | 'dev-mode'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'up-to-date'
+  | 'error'
+
+export interface UpdateStatusPayload {
+  state: UpdateState
+  currentVersion: string
+  newVersion?: string
+  percent?: number
+  speedMBps?: number
+  releaseUrl?: string
+  releaseNotes?: string
+  message: string
+}
+
+export interface ClientAPI {
+  // Auto-Updater
+  getAppVersion: () => Promise<string>
+  updaterGetStatus: () => Promise<UpdateStatusPayload>
+  updaterCheck: () => Promise<UpdateStatusPayload>
+  updaterInstall: () => Promise<boolean>
+  onUpdateStatus: (callback: (status: UpdateStatusPayload) => void) => () => void
+
+  // Window Controls
+  windowMinimize: () => Promise<void>
+  windowMaximize: () => Promise<boolean>
+  windowClose: () => Promise<void>
+  windowIsMaximized: () => Promise<boolean>
+
+  // Config & Persistence
+  configGetAll: () => Promise<Record<string, unknown>>
+  configSet: (key: string, value: unknown) => Promise<boolean>
+  openDirectory: (dirPath?: string) => Promise<void>
+  selectDirectory: () => Promise<string | null>
+  selectSkinFile: () => Promise<{ dataUrl: string; fileName: string } | null>
+  clearCache: (mcVersion?: string) => Promise<{ freedMB: number }>
+
+  // System & Diagnostics
+  getSystemMetrics: () => Promise<SystemMetrics>
+  fetchMinecraftVersions: () => Promise<MinecraftVersionInfo[]>
+  checkJavaStatus: (majorVersion: number) => Promise<{ installed: boolean; path: string | null; version: string | null }>
+  installJava: (majorVersion: number) => Promise<{ success: boolean; path?: string; error?: string }>
+  autoFixDependencies: (mcVersion: string, loader: LoaderType) => Promise<{ success: boolean; actions: string[] }>
+
+  // Auth & Skins/Cosmetics
+  createCrackedAccount: (username: string, skinSource?: string) => Promise<Account>
+  fetchSkinByUsername: (username: string) => Promise<{ dataUrl: string; model: SkinModel; resolvedName: string } | null>
+  startMicrosoftLogin: () => Promise<{ success: boolean; account?: Account; error?: string }>
+  syncSkinAndCosmetics: (account: Account, mcVersion: string, gameDirectory: string) => Promise<{ skinUrl: string; capeUrl: string | null }>
+
+  // Launcher Execution
+  launchGame: (payload: LaunchRequestPayload) => Promise<{ success: boolean; pid?: number; error?: string }>
+  killGame: () => Promise<boolean>
+
+  // Auto-Mod Factory & Live Bridge
+  buildProceduralMod: (recipe: AutoModRecipe, gameDirectory: string) => Promise<{ success: boolean; recipe?: AutoModRecipe; error?: string }>
+  buildAutoPack: (
+    presetId: 'bedwars-pvp' | 'smp-redstone' | 'ultra-low-end',
+    mcVersion: string,
+    gameDirectory: string
+  ) => Promise<{ success: boolean; installedCount: number; recipe?: AutoModRecipe; error?: string }>
+  deleteAutoMod: (jarPath: string) => Promise<boolean>
+  exportAutoModJar: (jarPath: string, suggestedName: string) => Promise<{ exported: boolean; destination?: string }>
+  syncLiveBridge: (type: string, payload: unknown) => Promise<{ connectedClients: number }>
+  writeLunarModsConfig: (mods: ModConfig[], mcVersion: string, gameDirectory: string) => Promise<boolean>
+
+  // Modrinth Browser
+  modrinthSearch: (params: {
+    query: string
+    projectType: 'mod' | 'shader' | 'resourcepack'
+    mcVersion: string
+    limit?: number
+  }) => Promise<ModrinthSearchResult[]>
+  modrinthInstall: (params: {
+    slug: string
+    title: string
+    projectType: 'mod' | 'shader' | 'resourcepack'
+    mcVersion: string
+    gameDirectory: string
+  }) => Promise<{ success: boolean; addon?: InstalledAddon; error?: string }>
+  listInstalledAddons: (mcVersion: string, gameDirectory: string) => Promise<InstalledAddon[]>
+  toggleAddon: (filePath: string, enable: boolean) => Promise<{ success: boolean; newPath: string }>
+  deleteAddon: (filePath: string) => Promise<boolean>
+
+  // Server Pinger
+  pingServer: (address: string, port: number) => Promise<ServerStatus>
+
+  // Discord RPC
+  updateDiscordPresence: (state: string, details: string, version?: string) => Promise<boolean>
+
+  // Real-time Event Listeners (Main -> Renderer)
+  onLaunchProgress: (callback: (payload: LaunchProgressPayload) => void) => () => void
+  onConsoleLog: (callback: (entry: ConsoleLogEntry) => void) => () => void
+  onCrashReport: (callback: (report: CrashAnalysis) => void) => () => void
+  onGameExit: (callback: (data: { code: number | null; signal: string | null }) => void) => () => void
+  onLiveTelemetry: (callback: (data: { fps?: number; server?: string; bridgeConnected?: boolean }) => void) => () => void
+}
+
+declare global {
+  interface Window {
+    clientAPI?: ClientAPI
+  }
+}

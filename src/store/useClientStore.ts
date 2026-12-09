@@ -1,0 +1,491 @@
+import { create } from 'zustand'
+import { persist, createJSONStorage } from 'zustand/middleware'
+import type {
+  ClientProfile,
+  ConsoleLogEntry,
+  CrashAnalysis,
+  FpsPreset,
+  JvmGcPreset,
+  LaunchProgressPayload,
+  LoaderType,
+  MinecraftVersionInfo,
+  ServerEntry,
+  ServerStatus,
+  SystemMetrics,
+  ToastMessage,
+  ViewId
+} from '@/types/client'
+
+export const DEFAULT_VERSIONS: MinecraftVersionInfo[] = [
+  {
+    id: '26.4',
+    label: '26.4 — Ultima Release',
+    type: 'release',
+    releaseTime: '2026-12-08T09:55:40Z',
+    javaMajor: 25,
+    fabricSupported: true,
+    recommended: true,
+    badge: 'ULTIMA • JAVA 25',
+    description: 'Ultima release 2026 con Java 25, Generational ZGC ultra-fluido, Fabric 0.20+ e Sodium 0.9.4.'
+  },
+  {
+    id: '26.3',
+    label: '26.3 — Wilderness Bound',
+    type: 'release',
+    releaseTime: '2026-09-15T12:00:00Z',
+    javaMajor: 25,
+    fabricSupported: true,
+    badge: 'JAVA 25',
+    description: 'Release 26.3 con Java 25, Generational ZGC ultra-fluido e Fabric 0.19+.'
+  },
+  {
+    id: '26.2',
+    label: '26.2 — Game Drop',
+    type: 'release',
+    releaseTime: '2026-06-18T12:00:00Z',
+    javaMajor: 25,
+    fabricSupported: true,
+    badge: 'JAVA 25',
+    description: 'Release 26.2 con supporto completo Sodium e mod FPS Boost.'
+  },
+  {
+    id: '26.1',
+    label: '26.1 — Tiny Takeover',
+    type: 'release',
+    releaseTime: '2026-03-24T12:00:00Z',
+    javaMajor: 25,
+    fabricSupported: true,
+    badge: 'JAVA 25',
+    description: 'Prima major drop 2026 basata su Java 25.'
+  },
+  {
+    id: '1.21.4',
+    label: '1.21.4 — The Garden Awakens',
+    type: 'release',
+    releaseTime: '2024-12-03T12:00:00Z',
+    javaMajor: 21,
+    fabricSupported: true,
+    badge: 'STABILE • JAVA 21',
+    description: 'Versione molto diffusa sui server SMP e Survival.'
+  },
+  {
+    id: '1.21.1',
+    label: '1.21.1 — Tricky Trials',
+    type: 'release',
+    releaseTime: '2024-08-08T12:00:00Z',
+    javaMajor: 21,
+    fabricSupported: true,
+    badge: 'MODDING',
+    description: 'Massima compatibilità per modpack e shader Iris.'
+  },
+  {
+    id: '1.20.4',
+    label: '1.20.4 — Trails & Tales',
+    type: 'release',
+    releaseTime: '2023-12-07T12:00:00Z',
+    javaMajor: 17,
+    fabricSupported: true,
+    badge: 'PVP MODERN',
+    description: 'Standard per Crystal PvP, SMP e server competitivi.'
+  },
+  {
+    id: '1.20.1',
+    label: '1.20.1 — Classic Modern',
+    type: 'release',
+    releaseTime: '2023-06-12T12:00:00Z',
+    javaMajor: 17,
+    fabricSupported: true,
+    description: 'Vasto ecosistema di mod Fabric e resource pack.'
+  },
+  {
+    id: '1.19.4',
+    label: '1.19.4 — The Wild Update',
+    type: 'release',
+    releaseTime: '2023-03-14T12:00:00Z',
+    javaMajor: 17,
+    fabricSupported: true,
+    description: 'Ottime prestazioni su hardware leggeri.'
+  },
+  {
+    id: '1.16.5',
+    label: '1.16.5 — Nether Update',
+    type: 'release',
+    releaseTime: '2021-01-15T12:00:00Z',
+    javaMajor: 8,
+    fabricSupported: true,
+    badge: 'SPEEDRUN',
+    description: 'Versione leggendaria per speedrun e Bedwars moderni.'
+  },
+  {
+    id: '1.8.9',
+    label: '1.8.9 — Legacy PvP',
+    type: 'release',
+    releaseTime: '2015-12-09T12:00:00Z',
+    javaMajor: 8,
+    fabricSupported: false,
+    badge: '1.8 PVP',
+    description: 'Combattimento classico ad alto CPS (Hypixel / Practice).'
+  }
+]
+
+export const DEFAULT_SERVERS: ServerEntry[] = [
+  {
+    id: 'srv-coral',
+    name: 'CoralMC Italia',
+    address: 'play.coralmc.it',
+    port: 25565,
+    category: 'Minigames',
+    crackedFriendly: true,
+    featured: true,
+    description: 'BedWars, SkyWars, Practice e Roleplay — Accesso SP & Premium'
+  },
+  {
+    id: 'srv-feargames',
+    name: 'FearGames Network',
+    address: 'mc.feargames.it',
+    port: 25565,
+    category: 'PvP',
+    crackedFriendly: true,
+    featured: true,
+    description: 'BedWars competitive, KitPvP e Survival italiani — SP & Premium'
+  },
+  {
+    id: 'srv-pika',
+    name: 'PikaNetwork',
+    address: 'play.pika-network.net',
+    port: 25565,
+    category: 'Minigames',
+    crackedFriendly: true,
+    featured: true,
+    description: 'Mega network internazionale Cracked con BedWars, Practice e OpPrison'
+  },
+  {
+    id: 'srv-jartex',
+    name: 'JartexNetwork',
+    address: 'play.jartexnetwork.com',
+    port: 25565,
+    category: 'Practice',
+    crackedFriendly: true,
+    description: 'Duels, Lifesteal SMP, Skyblock e BedWars — Supporto SP'
+  },
+  {
+    id: 'srv-hypixel',
+    name: 'Hypixel Network',
+    address: 'mc.hypixel.net',
+    port: 25565,
+    category: 'Minigames',
+    crackedFriendly: false,
+    featured: true,
+    description: 'Il più grande server Minecraft al mondo (richiede account Microsoft)'
+  },
+  {
+    id: 'srv-minemen',
+    name: 'Minemen Club',
+    address: 'eu.minemen.club',
+    port: 25565,
+    category: 'Practice',
+    crackedFriendly: false,
+    description: 'Arena PvP competitiva EU a bassissima latenza (Premium)'
+  }
+]
+
+const DEFAULT_PROFILE: ClientProfile = {
+  id: 'obsidian-default',
+  name: 'Obsidian Ultra Fluid',
+  version: '26.4',
+  loader: 'fabric',
+  ramMB: 4096,
+  gcPreset: 'zgc-ultra',
+  fpsPreset: 'ultra-smooth',
+  resolutionWidth: 1920,
+  resolutionHeight: 1080,
+  fullscreen: false,
+  borderless: true,
+  closeOnLaunch: false,
+  gameDirectory: '',
+  customJvmArgs: '',
+  discordRpcEnabled: true,
+  autoInjectFpsStack: true,
+  autoInjectLunarCore: true,
+  ultraFluidUi: true,
+  christmasEffects: true
+}
+
+const DEFAULT_LAUNCH_PROGRESS: LaunchProgressPayload = {
+  stage: 'idle',
+  message: 'Pronto al lancio — Minecraft 26.4',
+  detail: 'Engine FPS Boost e Auto-Mod pronti',
+  percent: 0
+}
+
+const DEFAULT_METRICS: SystemMetrics = {
+  totalRamMB: 16384,
+  freeRamMB: 8192,
+  usedRamPercent: 50,
+  cpuModel: 'Desktop CPU',
+  cpuCores: 8,
+  cpuUsagePercent: 12,
+  platform: 'win32',
+  arch: 'x64',
+  gamePid: null,
+  liveFps: null,
+  bridgeConnected: false,
+  bridgePort: 25585,
+  skinServerPort: 25586,
+  installedJavaVersions: []
+}
+
+interface ClientStoreState {
+  activeView: ViewId
+  profile: ClientProfile
+  availableVersions: MinecraftVersionInfo[]
+  launchProgress: LaunchProgressPayload
+  isLaunching: boolean
+  isGameRunning: boolean
+  gamePid: number | null
+  logs: ConsoleLogEntry[]
+  crashReport: CrashAnalysis | null
+  metrics: SystemMetrics
+  servers: ServerEntry[]
+  serverStatuses: Record<string, ServerStatus>
+  toasts: ToastMessage[]
+  accountModalOpen: boolean
+  selectedModIdForModal: string | null
+
+  setActiveView: (view: ViewId) => void
+  updateProfile: (partial: Partial<ClientProfile>) => void
+  setVersion: (version: string) => void
+  setLoader: (loader: LoaderType) => void
+  setRamMB: (ramMB: number) => void
+  setGcPreset: (preset: JvmGcPreset) => void
+  setFpsPreset: (preset: FpsPreset) => void
+  setAvailableVersions: (versions: MinecraftVersionInfo[]) => void
+  setLaunchProgress: (progress: LaunchProgressPayload) => void
+  setGameRunning: (running: boolean, pid?: number | null) => void
+  appendLog: (entry: ConsoleLogEntry) => void
+  clearLogs: () => void
+  setCrashReport: (report: CrashAnalysis | null) => void
+  setMetrics: (metrics: SystemMetrics) => void
+  patchTelemetry: (data: { fps?: number; bridgeConnected?: boolean }) => void
+  addServer: (server: Omit<ServerEntry, 'id'>) => void
+  removeServer: (id: string) => void
+  setServerStatus: (key: string, status: ServerStatus) => void
+  pushToast: (toast: Omit<ToastMessage, 'id'>) => void
+  dismissToast: (id: string) => void
+  setAccountModalOpen: (open: boolean) => void
+  setSelectedModIdForModal: (modId: string | null) => void
+}
+
+const MAX_LOGS = 1200
+
+export const useClientStore = create<ClientStoreState>()(
+  persist(
+    (set, get) => ({
+      activeView: 'home',
+      profile: DEFAULT_PROFILE,
+      availableVersions: DEFAULT_VERSIONS,
+      launchProgress: DEFAULT_LAUNCH_PROGRESS,
+      isLaunching: false,
+      isGameRunning: false,
+      gamePid: null,
+      logs: [
+        {
+          id: 'boot-1',
+          timestamp: new Date().toLocaleTimeString('it-IT'),
+          level: 'SYSTEM',
+          source: 'ObsidianCore',
+          message: 'Obsidian Client v2.7.2 inizializzato — Potato PC Turbo Engine & Minecraft 26.4 (Java 25) pronti.'
+        }
+      ],
+      crashReport: null,
+      metrics: DEFAULT_METRICS,
+      servers: DEFAULT_SERVERS,
+      serverStatuses: {},
+      toasts: [],
+      accountModalOpen: false,
+      selectedModIdForModal: null,
+
+      setActiveView: (activeView) => set({ activeView }),
+
+      updateProfile: (partial) =>
+        set((state) => {
+          const next = { ...state.profile, ...partial }
+          if (window.clientAPI) {
+            window.clientAPI.configSet('profile', next).catch(() => {})
+          }
+          return { profile: next }
+        }),
+
+      setVersion: (version) =>
+        set((state) => {
+          const vInfo = state.availableVersions.find((v) => v.id === version)
+          const nextLoader: LoaderType =
+            vInfo && !vInfo.fabricSupported ? 'vanilla' : state.profile.loader
+          const next = { ...state.profile, version, loader: nextLoader }
+          if (window.clientAPI) {
+            window.clientAPI.configSet('profile', next).catch(() => {})
+          }
+          return {
+            profile: next,
+            launchProgress:
+              state.isLaunching || state.isGameRunning
+                ? state.launchProgress
+                : {
+                    stage: 'idle',
+                    message: `Pronto al lancio — Minecraft ${version}`,
+                    detail: `Java ${vInfo?.javaMajor ?? (version.startsWith('26.') ? 25 : 21)} • ${nextLoader === 'fabric' ? 'Fabric + FPS Boost' : 'Vanilla Ottimizzato'}`,
+                    percent: 0
+                  }
+          }
+        }),
+
+      setLoader: (loader) => get().updateProfile({ loader }),
+      setRamMB: (ramMB) => get().updateProfile({ ramMB }),
+      setGcPreset: (gcPreset) => get().updateProfile({ gcPreset }),
+      setFpsPreset: (fpsPreset) => {
+        const gcPreset: JvmGcPreset =
+          fpsPreset === 'ultra-smooth'
+            ? 'zgc-ultra'
+            : fpsPreset === 'competitive-pvp' || fpsPreset === 'low-end-max'
+              ? 'g1gc-lunar'
+              : 'balanced'
+        get().updateProfile({ fpsPreset, gcPreset })
+      },
+
+      setAvailableVersions: (versions) => {
+        // Merge live Mojang versions while preserving curated metadata & 26.3 badge
+        const curatedMap = new Map(DEFAULT_VERSIONS.map((v) => [v.id, v]))
+        const merged: MinecraftVersionInfo[] = []
+        const seen = new Set<string>()
+
+        for (const v of versions) {
+          if (seen.has(v.id)) continue
+          seen.add(v.id)
+          const curated = curatedMap.get(v.id)
+          merged.push(curated ? { ...v, ...curated } : v)
+        }
+        for (const c of DEFAULT_VERSIONS) {
+          if (!seen.has(c.id)) {
+            merged.unshift(c)
+          }
+        }
+        set({ availableVersions: merged })
+      },
+
+      setLaunchProgress: (launchProgress) =>
+        set({
+          launchProgress,
+          isLaunching:
+            launchProgress.stage !== 'idle' &&
+            launchProgress.stage !== 'running' &&
+            launchProgress.stage !== 'error',
+          isGameRunning: launchProgress.stage === 'running',
+          gamePid: launchProgress.pid ?? (launchProgress.stage === 'idle' ? null : get().gamePid)
+        }),
+
+      setGameRunning: (running, pid = null) =>
+        set((state) => ({
+          isGameRunning: running,
+          isLaunching: running ? false : state.isLaunching,
+          gamePid: running ? pid : null,
+          launchProgress: running
+            ? {
+                stage: 'running',
+                message: `IN GIOCO — Minecraft ${state.profile.version}`,
+                detail: pid ? `PID ${pid} attivo • Live Bridge connesso` : 'Processo attivo',
+                percent: 100,
+                pid: pid ?? undefined
+              }
+            : {
+                stage: 'idle',
+                message: `Pronto al lancio — Minecraft ${state.profile.version}`,
+                detail: 'Sessione terminata correttamente',
+                percent: 0
+              }
+        })),
+
+      appendLog: (entry) =>
+        set((state) => {
+          const next = [...state.logs, entry]
+          if (next.length > MAX_LOGS) {
+            next.splice(0, next.length - MAX_LOGS)
+          }
+          return { logs: next }
+        }),
+
+      clearLogs: () =>
+        set({
+          logs: [
+            {
+              id: `clear-${Date.now()}`,
+              timestamp: new Date().toLocaleTimeString('it-IT'),
+              level: 'SYSTEM',
+              source: 'Console',
+              message: 'Console pulita.'
+            }
+          ]
+        }),
+
+      setCrashReport: (crashReport) => set({ crashReport }),
+
+      setMetrics: (metrics) => set({ metrics }),
+
+      patchTelemetry: (data) =>
+        set((state) => ({
+          metrics: {
+            ...state.metrics,
+            liveFps: data.fps !== undefined ? data.fps : state.metrics.liveFps,
+            bridgeConnected:
+              data.bridgeConnected !== undefined ? data.bridgeConnected : state.metrics.bridgeConnected
+          }
+        })),
+
+      addServer: (server) =>
+        set((state) => ({
+          servers: [
+            {
+              ...server,
+              id: `srv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+            },
+            ...state.servers
+          ]
+        })),
+
+      removeServer: (id) =>
+        set((state) => ({
+          servers: state.servers.filter((s) => s.id !== id)
+        })),
+
+      setServerStatus: (key, status) =>
+        set((state) => ({
+          serverStatuses: { ...state.serverStatuses, [key]: status }
+        })),
+
+      pushToast: (toast) => {
+        const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+        set((state) => ({
+          toasts: [...state.toasts.slice(-3), { ...toast, id }]
+        }))
+        setTimeout(() => {
+          get().dismissToast(id)
+        }, 4200)
+      },
+
+      dismissToast: (id) =>
+        set((state) => ({
+          toasts: state.toasts.filter((t) => t.id !== id)
+        })),
+
+      setAccountModalOpen: (accountModalOpen) => set({ accountModalOpen }),
+      setSelectedModIdForModal: (selectedModIdForModal) => set({ selectedModIdForModal })
+    }),
+    {
+      name: 'obsidian-client-store-v2',
+      storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({
+        profile: state.profile,
+        servers: state.servers
+      })
+    }
+  )
+)
