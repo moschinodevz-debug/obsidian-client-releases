@@ -294,7 +294,7 @@ export const useClientStore = create<ClientStoreState>()(
           timestamp: new Date().toLocaleTimeString('it-IT'),
           level: 'SYSTEM',
           source: 'ObsidianCore',
-          message: 'Obsidian Client v2.7.6 inizializzato — Smooth Zoom (C), Fix SkinsRestorer, UI Custom & Potato PC Turbo pronti.'
+          message: 'Obsidian Client v2.7.7 inizializzato — Tag Obsidian Riempita, Smooth Zoom (C), Fix SkinsRestorer & Potato PC Turbo.'
         }
       ],
       crashReport: null,
