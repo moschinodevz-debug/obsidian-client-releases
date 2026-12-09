@@ -24,10 +24,10 @@ public abstract class EntityRendererMixin {
         if (peer == null) return;
 
         Component original = cir.getReturnValue();
-        // Crisp bold white + bright cyan text designed to sit on top of the solid filled violet Obsidian pill
-        MutableComponent prefixed = Component.literal(" \u25C6 ").withStyle(Style.EMPTY.withColor(0xA5F3FC).withBold(true))
+        // Compact crisp white/cyan bold badge prefix; player's own name stays clean & unboxed
+        MutableComponent prefixed = Component.literal("\u25C6 ").withStyle(Style.EMPTY.withColor(0xE0F2FE).withBold(true))
                 .append(Component.literal(peer.badge).withStyle(Style.EMPTY.withColor(0xFFFFFF).withBold(true)))
-                .append(Component.literal("  ").withColor(0xFFFFFF));
+                .append(Component.literal("  ").withStyle(Style.EMPTY.withBold(false)));
 
         if (original != null) {
             prefixed.append(original);

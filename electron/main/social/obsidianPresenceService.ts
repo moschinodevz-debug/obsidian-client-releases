@@ -10,6 +10,11 @@ export interface ObsidianPeer {
   mcVersion: string
   skinModel: SkinModel
   capeId: string | null
+  wingsId: string | null
+  haloId: string | null
+  bandanaId: string | null
+  petId: string | null
+  auraId: string | null
   hasCustomSkin: boolean
   skinB64?: string
   updatedAt: number
@@ -182,6 +187,11 @@ class ObsidianPresenceService {
       mcVersion,
       skinModel: account.skinModel,
       capeId: account.cosmetics?.capeId ?? null,
+      wingsId: account.cosmetics?.wingsId ?? null,
+      haloId: account.cosmetics?.haloId ?? null,
+      bandanaId: account.cosmetics?.bandanaId ?? null,
+      petId: account.cosmetics?.petId ?? null,
+      auraId: account.cosmetics?.auraId ?? null,
       hasCustomSkin,
       skinB64,
       updatedAt: Date.now()

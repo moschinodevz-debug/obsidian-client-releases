@@ -294,7 +294,7 @@ export const useClientStore = create<ClientStoreState>()(
           timestamp: new Date().toLocaleTimeString('it-IT'),
           level: 'SYSTEM',
           source: 'ObsidianCore',
-          message: 'Obsidian Client v2.7.8 inizializzato — Fix Smooth Zoom (C) + Right Shift SDL3, Tag Riempita & Potato PC Turbo.'
+          message: 'Obsidian Client v2.8.0 inizializzato — Cosmetici 3D In-Game (Ali, Halo, Pet, Aura), Tag Animata & Smooth Zoom (C).'
         }
       ],
       crashReport: null,

@@ -18,14 +18,14 @@ export interface WingCatalogItem {
   name: string
   color: string
   glowColor: string
-  style: 'dragon' | 'cyber' | 'angel' | 'crystal'
+  style: 'dragon' | 'cyber' | 'angel' | 'crystal' | 'phoenix'
 }
 
 export interface HaloCatalogItem {
   id: string
   name: string
   color: string
-  style: 'ring' | 'crown' | 'orbit'
+  style: 'ring' | 'crown' | 'orbit' | 'horns' | 'ears'
 }
 
 export interface BandanaCatalogItem {
@@ -33,6 +33,24 @@ export interface BandanaCatalogItem {
   name: string
   color: string
   accentColor: string
+}
+
+export interface PetCatalogItem {
+  id: string
+  name: string
+  subtitle: string
+  color: string
+  accentColor: string
+  style: 'dragon' | 'drone' | 'ghost' | 'slime' | 'bee'
+}
+
+export interface AuraCatalogItem {
+  id: string
+  name: string
+  subtitle: string
+  color: string
+  accentColor: string
+  style: 'crystals' | 'flame' | 'galaxy' | 'shield'
 }
 
 export const CAPE_CATALOG: CapeCatalogItem[] = [
@@ -132,13 +150,31 @@ export const WINGS_CATALOG: WingCatalogItem[] = [
   { id: 'wings-obsidian-dragon', name: 'Ali Drago Obsidian', color: '#7C3AED', glowColor: '#06B6D4', style: 'dragon' },
   { id: 'wings-cyber-holo', name: 'Ali Cyber Olografiche', color: '#06B6D4', glowColor: '#38BDF8', style: 'cyber' },
   { id: 'wings-seraphim', name: 'Ali Celesti Luminose', color: '#E2E8F0', glowColor: '#FDE047', style: 'angel' },
-  { id: 'wings-crystal-prism', name: 'Ali Prisma Cristallo', color: '#EC4899', glowColor: '#A855F7', style: 'crystal' }
+  { id: 'wings-crystal-prism', name: 'Ali Prisma Cristallo', color: '#EC4899', glowColor: '#A855F7', style: 'crystal' },
+  { id: 'wings-inferno-phoenix', name: 'Ali Fenice Inferno', color: '#E11D48', glowColor: '#F59E0B', style: 'phoenix' }
 ]
 
 export const HALO_CATALOG: HaloCatalogItem[] = [
   { id: 'halo-lunar-ring', name: 'Halo Viola Neon', color: '#8B5CF6', style: 'ring' },
-  { id: 'halo-solar-crown', name: 'Corona Solare 3D', color: '#F59E0B', style: 'crown' },
-  { id: 'halo-cyber-orbit', name: 'Orbita Ciano Quantica', color: '#06B6D4', style: 'orbit' }
+  { id: 'halo-solar-crown', name: 'Corona Reale 3D', color: '#F59E0B', style: 'crown' },
+  { id: 'halo-cyber-orbit', name: 'Orbita Ciano Quantica', color: '#06B6D4', style: 'orbit' },
+  { id: 'halo-demon-horns', name: 'Corna Demone Obsidian', color: '#F43F5E', style: 'horns' },
+  { id: 'halo-cat-ears', name: 'Orecchie Cyber Neon', color: '#EC4899', style: 'ears' }
+]
+
+export const PET_CATALOG: PetCatalogItem[] = [
+  { id: 'pet-obsidian-dragon', name: 'Mini Drago Obsidian', subtitle: 'Vola con ali battenti & occhi ciano', color: '#4C1D95', accentColor: '#22D3EE', style: 'dragon' },
+  { id: 'pet-cyber-drone', name: 'Drone Cyber AI', subtitle: 'Scanner olografico + anello rotante', color: '#0F172A', accentColor: '#38BDF8', style: 'drone' },
+  { id: 'pet-void-ghost', name: 'Fantasmino Void', subtitle: 'Spirito ametista luminescente', color: '#A855F7', accentColor: '#F0ABFC', style: 'ghost' },
+  { id: 'pet-emerald-slime', name: 'Mini Slime Smeraldo', subtitle: 'Cubo traslucido che rimbalza', color: '#10B981', accentColor: '#6EE7B7', style: 'slime' },
+  { id: 'pet-golden-bee', name: 'Ape Dorata Reale', subtitle: 'Ali velocissime + strisce oro', color: '#FACC15', accentColor: '#22D3EE', style: 'bee' }
+]
+
+export const AURA_CATALOG: AuraCatalogItem[] = [
+  { id: 'aura-obsidian-crystals', name: 'Cristalli Obsidian 3D', subtitle: '4 cristalli viola e ciano orbitanti', color: '#7C3AED', accentColor: '#22D3EE', style: 'crystals' },
+  { id: 'aura-flame-ring', name: 'Anello Fiamma Solare', subtitle: 'Sfere di fuoco ondeggianti', color: '#F43F5E', accentColor: '#F59E0B', style: 'flame' },
+  { id: 'aura-galaxy-stars', name: 'Stelle Galassia Void', subtitle: 'Anello galattico inclinato', color: '#EC4899', accentColor: '#22D3EE', style: 'galaxy' },
+  { id: 'aura-emerald-shield', name: 'Scudo Runico Smeraldo', subtitle: '3 piastre runiche rotanti', color: '#10B981', accentColor: '#A7F3D0', style: 'shield' }
 ]
 
 export const BANDANA_CATALOG: BandanaCatalogItem[] = [
@@ -174,8 +210,10 @@ const DEFAULT_ACCOUNT: Account = {
   cosmetics: {
     capeId: 'cape-obsidian-eclipse',
     wingsId: 'wings-obsidian-dragon',
-    haloId: null,
+    haloId: 'halo-lunar-ring',
     bandanaId: null,
+    petId: 'pet-obsidian-dragon',
+    auraId: 'aura-obsidian-crystals',
     auraColor: '#7C3AED'
   },
   createdAt: Date.now(),

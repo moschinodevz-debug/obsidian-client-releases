@@ -390,25 +390,25 @@ export const HomeView: React.FC = () => {
           <div className="space-y-3">
             <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
               <Layers className="w-4 h-4 text-cyan-400" />
-              Novità Obsidian v2.7.8
+              Novità Obsidian v2.8.0
             </h3>
             <ul className="space-y-2.5 text-xs text-slate-300">
               <li className="flex items-start gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-violet-400 mt-1.5 shrink-0" />
                 <span>
-                  <strong>Interfaccia Minecraft Completamente Ridisegnata</strong>: Menu Principale animato Obsidian, schermata di caricamento dark neon, bottoni glassmorphism ovunque e Menu Pausa con pulsante HUD rapido.
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 shrink-0" />
-                <span>
-                  <strong>Potato PC Turbo Engine (+300% FPS)</strong>: BadOptimizations, Sodium Extra, MoreCulling, config FPS automatiche e zero consumo GPU del launcher in gioco.
+                  <strong>Cosmetici 3D Reali In-Game (visibili tra utenti Obsidian)</strong>: Ali 3D animate, Halo/Corone/Corna/Orecchie, <strong>5 Pet 3D fluttuanti</strong> (Drago, Drone, Fantasma, Slime, Ape) e <strong>Aura Cristalli 3D</strong> sincronizzati live!
                 </span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 mt-1.5 shrink-0" />
                 <span>
-                  <strong>HUD stile Lunar + Minimappa Xaero HD + Tag Social &amp; Skin Server</strong>: premi <code>Right Shift</code> in gioco o dal Menu Principale.
+                  <strong>Tag Obsidian Compatta Animata + Smooth Zoom (C)</strong>: pillola viola animata solo sulla tag (nome pulito) e zoom fluido <code>C</code> + rotellina.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 shrink-0" />
+                <span>
+                  <strong>Menu Minecraft Custom + Fix SkinsRestorer + Potato PC Turbo</strong>: UI stile Lunar, skin server visibili e FPS boost ovunque.
                 </span>
               </li>
             </ul>

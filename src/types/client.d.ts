@@ -87,6 +87,8 @@ export interface CosmeticEquip {
   wingsId: string | null
   haloId: string | null
   bandanaId: string | null
+  petId?: string | null
+  auraId?: string | null
   auraColor: string
 }
 

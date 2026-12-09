@@ -44,15 +44,45 @@ public class ObsidianSocialClient implements ClientModInitializer {
         public final int badgeColorInt;
         public final boolean hasCustomSkin;
         public final String capeId;
+        public final String wingsId;
+        public final String haloId;
+        public final String bandanaId;
+        public final String petId;
+        public final String auraId;
         public final String skinModel;
 
-        public PeerInfo(String username, String badge, int badgeColorInt, boolean hasCustomSkin, String capeId, String skinModel) {
+        public PeerInfo(
+                String username,
+                String badge,
+                int badgeColorInt,
+                boolean hasCustomSkin,
+                String capeId,
+                String wingsId,
+                String haloId,
+                String bandanaId,
+                String petId,
+                String auraId,
+                String skinModel
+        ) {
             this.username = username;
             this.badge = badge;
             this.badgeColorInt = badgeColorInt;
             this.hasCustomSkin = hasCustomSkin;
             this.capeId = capeId;
+            this.wingsId = wingsId;
+            this.haloId = haloId;
+            this.bandanaId = bandanaId;
+            this.petId = petId;
+            this.auraId = auraId;
             this.skinModel = skinModel;
+        }
+
+        public boolean hasAny3DCosmetic() {
+            return notBlank(wingsId) || notBlank(haloId) || notBlank(bandanaId) || notBlank(petId) || notBlank(auraId);
+        }
+
+        private static boolean notBlank(String s) {
+            return s != null && !s.isBlank();
         }
     }
 
@@ -103,7 +133,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
                 } catch (Exception ignored) {
                 }
                 try {
-                    Thread.sleep(5000L);
+                    Thread.sleep(3000L);
                 } catch (InterruptedException e) {
                     return;
                 }
@@ -134,6 +164,10 @@ public class ObsidianSocialClient implements ClientModInitializer {
         }
     }
 
+    private static String optStr(JsonObject obj, String key) {
+        return obj.has(key) && !obj.get(key).isJsonNull() ? obj.get(key).getAsString() : null;
+    }
+
     private static void refreshPeers() throws Exception {
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(serverBaseUrl + "/obsidian/peers.json"))
@@ -151,17 +185,36 @@ public class ObsidianSocialClient implements ClientModInitializer {
         for (JsonElement el : arr) {
             if (!el.isJsonObject()) continue;
             JsonObject obj = el.getAsJsonObject();
-            String username = obj.has("username") && !obj.get("username").isJsonNull() ? obj.get("username").getAsString() : "";
-            if (username.isBlank()) continue;
-            String badge = obj.has("badge") && !obj.get("badge").isJsonNull() ? obj.get("badge").getAsString() : "OBSIDIAN";
-            String colorStr = obj.has("badgeColor") && !obj.get("badgeColor").isJsonNull() ? obj.get("badgeColor").getAsString() : "#A855F7";
-            boolean hasCustomSkin = obj.has("hasCustomSkin") && obj.get("hasCustomSkin").getAsBoolean();
-            String capeId = obj.has("capeId") && !obj.get("capeId").isJsonNull() ? obj.get("capeId").getAsString() : null;
-            String skinModel = obj.has("skinModel") && !obj.get("skinModel").isJsonNull() ? obj.get("skinModel").getAsString() : "classic";
+            String username = optStr(obj, "username");
+            if (username == null || username.isBlank()) continue;
+            String badge = optStr(obj, "badge");
+            if (badge == null || badge.isBlank()) badge = "OBSIDIAN";
+            String colorStr = optStr(obj, "badgeColor");
+            boolean hasCustomSkin = obj.has("hasCustomSkin") && !obj.get("hasCustomSkin").isJsonNull() && obj.get("hasCustomSkin").getAsBoolean();
+            String capeId = optStr(obj, "capeId");
+            String wingsId = optStr(obj, "wingsId");
+            String haloId = optStr(obj, "haloId");
+            String bandanaId = optStr(obj, "bandanaId");
+            String petId = optStr(obj, "petId");
+            String auraId = optStr(obj, "auraId");
+            String skinModel = optStr(obj, "skinModel");
+            if (skinModel == null || skinModel.isBlank()) skinModel = "classic";
 
             next.put(
                     username.toLowerCase(Locale.ROOT),
-                    new PeerInfo(username, badge, parseHexColor(colorStr, 0xA855F7), hasCustomSkin, capeId, skinModel)
+                    new PeerInfo(
+                            username,
+                            badge,
+                            parseHexColor(colorStr, 0xA855F7),
+                            hasCustomSkin,
+                            capeId,
+                            wingsId,
+                            haloId,
+                            bandanaId,
+                            petId,
+                            auraId,
+                            skinModel
+                    )
             );
         }
 
@@ -199,10 +252,12 @@ public class ObsidianSocialClient implements ClientModInitializer {
             if (obj == null) return null;
 
             boolean found = obj.has("found") && obj.get("found").getAsBoolean();
-            String skinUrl = obj.has("skinUrl") && !obj.get("skinUrl").isJsonNull() ? obj.get("skinUrl").getAsString() : null;
-            String capeUrl = obj.has("capeUrl") && !obj.get("capeUrl").isJsonNull() ? obj.get("capeUrl").getAsString() : null;
-            String model = obj.has("model") && !obj.get("model").isJsonNull() ? obj.get("model").getAsString() : "WIDE";
-            String hash = obj.has("hash") && !obj.get("hash").isJsonNull() ? obj.get("hash").getAsString() : "default";
+            String skinUrl = optStr(obj, "skinUrl");
+            String capeUrl = optStr(obj, "capeUrl");
+            String model = optStr(obj, "model");
+            if (model == null || model.isBlank()) model = "WIDE";
+            String hash = optStr(obj, "hash");
+            if (hash == null || hash.isBlank()) hash = "default";
             return new ResolvedSkin(found, skinUrl, capeUrl, model, hash);
         } catch (Exception e) {
             return null;

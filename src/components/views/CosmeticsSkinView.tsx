@@ -18,6 +18,8 @@ import {
   WINGS_CATALOG,
   HALO_CATALOG,
   BANDANA_CATALOG,
+  PET_CATALOG,
+  AURA_CATALOG,
   type CapeCatalogItem
 } from '@/store/useAuthStore'
 import { useClientStore } from '@/store/useClientStore'
@@ -100,7 +102,7 @@ export const CosmeticsSkinView: React.FC = () => {
   const [stealName, setStealName] = useState('')
   const [stealing, setStealing] = useState(false)
   const [animMode, setAnimMode] = useState<'walk' | 'run' | 'idle'>('walk')
-  const [cosmeticTab, setCosmeticTab] = useState<'capes' | 'wings' | 'halo' | 'bandana'>('capes')
+  const [cosmeticTab, setCosmeticTab] = useState<'capes' | 'wings' | 'halo' | 'pets' | 'aura' | 'bandana'>('wings')
   const [webglError, setWebglError] = useState(false)
 
   // Initialize smooth 60fps Three.js / skinview3d Canvas
@@ -199,24 +201,98 @@ export const CosmeticsSkinView: React.FC = () => {
       group.add(rightWing)
     }
 
-    // 3D Floating Halo / Crown above head
+    // 3D Floating Halo / Crown / Horns / Cat Ears above head
     const halo = HALO_CATALOG.find((h) => h.id === activeAccount.cosmetics.haloId)
     if (halo) {
-      const haloGeo =
-        halo.style === 'crown'
-          ? new THREE.CylinderGeometry(4.4, 4.1, 1.4, 8, 1, true)
-          : new THREE.TorusGeometry(4.6, 0.45, 12, 36)
-      const haloMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(halo.color),
-        emissive: new THREE.Color(halo.color),
-        emissiveIntensity: 0.75,
-        metalness: 0.6,
-        roughness: 0.2
+      if (halo.style === 'horns') {
+        const hornMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color('#450a0a'),
+          emissive: new THREE.Color(halo.color),
+          emissiveIntensity: 0.5
+        })
+        const coneGeo = new THREE.ConeGeometry(1.1, 4.2, 6)
+        const leftHorn = new THREE.Mesh(coneGeo, hornMat)
+        leftHorn.position.set(2.8, 15.2, 1.2)
+        leftHorn.rotation.z = -0.35
+        const rightHorn = new THREE.Mesh(coneGeo, hornMat)
+        rightHorn.position.set(-2.8, 15.2, 1.2)
+        rightHorn.rotation.z = 0.35
+        group.add(leftHorn, rightHorn)
+      } else if (halo.style === 'ears') {
+        const earMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color('#1e1b4b'),
+          emissive: new THREE.Color(halo.color),
+          emissiveIntensity: 0.65
+        })
+        const earGeo = new THREE.ConeGeometry(1.6, 3.0, 4)
+        const lEar = new THREE.Mesh(earGeo, earMat)
+        lEar.position.set(2.7, 15.1, 0.5)
+        const rEar = new THREE.Mesh(earGeo, earMat)
+        rEar.position.set(-2.7, 15.1, 0.5)
+        group.add(lEar, rEar)
+      } else {
+        const haloGeo =
+          halo.style === 'crown'
+            ? new THREE.CylinderGeometry(4.4, 4.1, 1.5, 8, 1, true)
+            : new THREE.TorusGeometry(4.6, 0.45, 12, 36)
+        const haloMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(halo.color),
+          emissive: new THREE.Color(halo.color),
+          emissiveIntensity: 0.75,
+          metalness: 0.6,
+          roughness: 0.2
+        })
+        const mesh = new THREE.Mesh(haloGeo, haloMat)
+        mesh.position.set(0, 15.8, 0)
+        if (halo.style !== 'crown') mesh.rotation.x = Math.PI / 2
+        if (halo.style === 'orbit') mesh.rotation.z = 0.28
+        group.add(mesh)
+      }
+    }
+
+    // 3D Floating Companion Pet beside shoulder
+    const pet = PET_CATALOG.find((p) => p.id === activeAccount.cosmetics.petId)
+    if (pet) {
+      const petGroup = new THREE.Group()
+      petGroup.position.set(-10.5, 9.5, 1.0)
+      const bodyGeo = new THREE.BoxGeometry(3.8, 3.4, 4.2)
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(pet.color),
+        emissive: new THREE.Color(pet.accentColor),
+        emissiveIntensity: 0.35,
+        transparent: pet.style === 'ghost' || pet.style === 'slime',
+        opacity: pet.style === 'ghost' || pet.style === 'slime' ? 0.78 : 1
       })
-      const mesh = new THREE.Mesh(haloGeo, haloMat)
-      mesh.position.set(0, 15.8, 0)
-      if (halo.style !== 'crown') mesh.rotation.x = Math.PI / 2
-      group.add(mesh)
+      petGroup.add(new THREE.Mesh(bodyGeo, bodyMat))
+      const eyeMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(pet.accentColor),
+        emissive: new THREE.Color(pet.accentColor),
+        emissiveIntensity: 1.0
+      })
+      const eyeGeo = new THREE.BoxGeometry(0.9, 0.9, 0.4)
+      const lEye = new THREE.Mesh(eyeGeo, eyeMat)
+      lEye.position.set(0.9, 0.3, 2.2)
+      const rEye = new THREE.Mesh(eyeGeo, eyeMat)
+      rEye.position.set(-0.9, 0.3, 2.2)
+      petGroup.add(lEye, rEye)
+      group.add(petGroup)
+    }
+
+    // 3D Orbiting Aura Crystals around torso
+    const aura = AURA_CATALOG.find((a) => a.id === activeAccount.cosmetics.auraId)
+    if (aura) {
+      const crystalGeo = new THREE.OctahedronGeometry(1.15, 0)
+      for (let i = 0; i < 4; i++) {
+        const ang = (i * Math.PI) / 2
+        const cMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(i % 2 === 0 ? aura.color : aura.accentColor),
+          emissive: new THREE.Color(i % 2 === 0 ? aura.color : aura.accentColor),
+          emissiveIntensity: 0.85
+        })
+        const cMesh = new THREE.Mesh(crystalGeo, cMat)
+        cMesh.position.set(Math.cos(ang) * 9.5, 2.5 + (i % 2) * 1.4, Math.sin(ang) * 9.5)
+        group.add(cMesh)
+      }
     }
 
     // 3D Bandana around forehead
@@ -232,7 +308,13 @@ export const CosmeticsSkinView: React.FC = () => {
       bandMesh.position.set(0, 12.2, 0)
       group.add(bandMesh)
     }
-  }, [activeAccount.cosmetics])
+    // Auto-broadcast cosmetics live over MQTT to all Obsidian players in-game
+    if (window.clientAPI) {
+      window.clientAPI
+        .syncSkinAndCosmetics(activeAccount, profile.version, profile.gameDirectory)
+        .catch(() => {})
+    }
+  }, [activeAccount, profile.version, profile.gameDirectory])
 
   // Switch animation smoothly
   useEffect(() => {
@@ -450,11 +532,13 @@ export const CosmeticsSkinView: React.FC = () => {
         <div className="lunar-card rounded-2xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-extrabold text-white">Armadietto Cosmetici 3D</h2>
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-[#090A0F] border border-white/10">
+            <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#090A0F] border border-white/10">
               {[
-                { id: 'capes' as const, label: 'Mantelli HD' },
                 { id: 'wings' as const, label: 'Ali 3D' },
-                { id: 'halo' as const, label: 'Halo & Corone' },
+                { id: 'halo' as const, label: 'Halo & Corna' },
+                { id: 'pets' as const, label: 'Pet 3D' },
+                { id: 'aura' as const, label: 'Aura 3D' },
+                { id: 'capes' as const, label: 'Mantelli HD' },
                 { id: 'bandana' as const, label: 'Bandane' }
               ].map((tab) => (
                 <button
@@ -585,6 +669,86 @@ export const CosmeticsSkinView: React.FC = () => {
                   >
                     <div className="w-8 h-8 rounded-full border-4" style={{ borderColor: h.color }} />
                     <div className="text-xs font-bold text-white">{h.name}</div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {cosmeticTab === 'pets' && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <button
+                onClick={() => updateActiveCosmetics({ petId: null })}
+                className={`p-4 rounded-xl border text-xs font-bold ${
+                  !activeAccount.cosmetics.petId
+                    ? 'border-cyan-400 bg-cyan-500/10 text-white'
+                    : 'border-white/[0.07] bg-white/[0.02] text-slate-400'
+                }`}
+              >
+                Nessun Pet 3D
+              </button>
+              {PET_CATALOG.map((p) => {
+                const eq = activeAccount.cosmetics.petId === p.id
+                return (
+                  <button
+                    key={p.id}
+                    onClick={() => updateActiveCosmetics({ petId: p.id })}
+                    className={`p-4 rounded-xl border text-left space-y-1.5 transition-all relative ${
+                      eq ? 'border-violet-400 bg-violet-500/15 shadow-lunar-sm' : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                    }`}
+                  >
+                    {eq && (
+                      <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                        <Check className="w-3 h-3" />
+                      </span>
+                    )}
+                    <div
+                      className="w-9 h-9 rounded-xl border border-white/20"
+                      style={{ background: `linear-gradient(135deg, ${p.color}, ${p.accentColor})` }}
+                    />
+                    <div className="text-xs font-bold text-white">{p.name}</div>
+                    <div className="text-[10px] text-slate-400">{p.subtitle}</div>
+                    <div className="text-[9px] text-cyan-300 font-mono uppercase">3D IN-GAME • LIVE SYNC</div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {cosmeticTab === 'aura' && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <button
+                onClick={() => updateActiveCosmetics({ auraId: null })}
+                className={`p-4 rounded-xl border text-xs font-bold ${
+                  !activeAccount.cosmetics.auraId
+                    ? 'border-cyan-400 bg-cyan-500/10 text-white'
+                    : 'border-white/[0.07] bg-white/[0.02] text-slate-400'
+                }`}
+              >
+                Nessuna Aura 3D
+              </button>
+              {AURA_CATALOG.map((a) => {
+                const eq = activeAccount.cosmetics.auraId === a.id
+                return (
+                  <button
+                    key={a.id}
+                    onClick={() => updateActiveCosmetics({ auraId: a.id })}
+                    className={`p-4 rounded-xl border text-left space-y-1.5 transition-all relative ${
+                      eq ? 'border-violet-400 bg-violet-500/15 shadow-lunar-sm' : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                    }`}
+                  >
+                    {eq && (
+                      <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                        <Check className="w-3 h-3" />
+                      </span>
+                    )}
+                    <div
+                      className="w-9 h-9 rounded-full border-2 border-white/20"
+                      style={{ background: `radial-gradient(circle, ${a.accentColor}, ${a.color})` }}
+                    />
+                    <div className="text-xs font-bold text-white">{a.name}</div>
+                    <div className="text-[10px] text-slate-400">{a.subtitle}</div>
+                    <div className="text-[9px] text-violet-300 font-mono uppercase">3D ORBITANTE • LIVE SYNC</div>
                   </button>
                 )
               })}

@@ -372,14 +372,19 @@ class SkinCapeServer {
             return
           }
 
-          // Online Obsidian peers list for in-game nametag badge rendering
+          // Online Obsidian peers list for in-game nametag badge & 3D cosmetics rendering
           if (urlPath === '/obsidian/peers.json') {
             const list = obsidianPresenceService.getOnlinePeers().map((p) => ({
               username: p.username,
               badge: p.badge,
               badgeColor: p.badgeColor,
               hasCustomSkin: p.hasCustomSkin,
-              capeId: p.capeId,
+              capeId: p.capeId ?? null,
+              wingsId: p.wingsId ?? null,
+              haloId: p.haloId ?? null,
+              bandanaId: p.bandanaId ?? null,
+              petId: p.petId ?? null,
+              auraId: p.auraId ?? null,
               skinModel: p.skinModel
             }))
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
