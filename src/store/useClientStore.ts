@@ -294,7 +294,7 @@ export const useClientStore = create<ClientStoreState>()(
           timestamp: new Date().toLocaleTimeString('it-IT'),
           level: 'SYSTEM',
           source: 'ObsidianCore',
-          message: 'Obsidian Client v2.7.3 inizializzato — UI Minecraft Custom, Potato PC Turbo Engine & Minecraft 26.4 pronti.'
+          message: 'Obsidian Client v2.7.5 inizializzato — Fix Skin SkinsRestorer, UI Custom & Potato PC Turbo pronti.'
         }
       ],
       crashReport: null,

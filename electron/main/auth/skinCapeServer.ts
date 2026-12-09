@@ -181,6 +181,7 @@ class SkinCapeServer {
     }
 
     const { skinsDir, capesDir } = this.ensureDirs()
+    let preferredCapeUrl: string | null = null
 
     // 1. Local active Obsidian account custom skin/cape
     if (this.activeLocalAccount && this.activeLocalAccount.username.toLowerCase() === key) {
@@ -188,15 +189,16 @@ class SkinCapeServer {
       const localCapeFile = path.join(capesDir, `${key}.png`)
       const hasCustomSkin = Boolean(this.activeLocalAccount.skinDataUrl && fs.existsSync(localSkinFile))
       const hasCape = Boolean(this.activeLocalAccount.cosmetics?.capeId && fs.existsSync(localCapeFile))
-      if (hasCustomSkin || hasCape) {
+      if (hasCape) {
+        preferredCapeUrl = `http://127.0.0.1:${this.port}/capes/${encodeURIComponent(key)}.png`
+      }
+      if (hasCustomSkin) {
         const model: 'SLIM' | 'WIDE' = this.activeLocalAccount.skinModel === 'slim' ? 'SLIM' : 'WIDE'
-        const skinHash = hasCustomSkin
-          ? crypto.createHash('sha256').update(fs.readFileSync(localSkinFile)).digest('hex').slice(0, 16)
-          : 'capeonly'
+        const skinHash = crypto.createHash('sha256').update(fs.readFileSync(localSkinFile)).digest('hex').slice(0, 16)
         return {
           found: true,
-          skinUrl: hasCustomSkin ? `http://127.0.0.1:${this.port}/skins/${encodeURIComponent(key)}.png?h=${skinHash}` : null,
-          capeUrl: hasCape ? `http://127.0.0.1:${this.port}/capes/${encodeURIComponent(key)}.png` : null,
+          skinUrl: `http://127.0.0.1:${this.port}/skins/${encodeURIComponent(key)}.png?h=${skinHash}`,
+          capeUrl: preferredCapeUrl,
           model,
           hash: skinHash
         }
@@ -207,26 +209,23 @@ class SkinCapeServer {
     const peer = obsidianPresenceService.getPeer(cleanName)
     if (peer && (peer.hasCustomSkin || peer.capeId)) {
       let peerSkinUrl: string | null = null
-      let peerCapeUrl: string | null = null
       let hash = 'peer'
 
+      if (peer.capeId) {
+        const capeBuf = generateCapePng(peer.capeId)
+        const capeSha = this.storeTextureBuffer(capeBuf)
+        preferredCapeUrl = `http://127.0.0.1:${this.port}/csl/textures/${capeSha}`
+      }
       if (peer.hasCustomSkin && peer.skinB64) {
         const buf = Buffer.from(peer.skinB64, 'base64')
         const sha = this.storeTextureBuffer(buf)
         fs.writeFileSync(path.join(skinsDir, `${key}.png`), buf)
         peerSkinUrl = `http://127.0.0.1:${this.port}/csl/textures/${sha}`
         hash = sha.slice(0, 16)
-      }
-      if (peer.capeId) {
-        const capeBuf = generateCapePng(peer.capeId)
-        const capeSha = this.storeTextureBuffer(capeBuf)
-        peerCapeUrl = `http://127.0.0.1:${this.port}/csl/textures/${capeSha}`
-      }
-      if (peerSkinUrl || peerCapeUrl) {
         return {
           found: true,
           skinUrl: peerSkinUrl,
-          capeUrl: peerCapeUrl,
+          capeUrl: preferredCapeUrl,
           model: peer.skinModel === 'slim' ? 'SLIM' : 'WIDE',
           hash
         }
@@ -236,7 +235,9 @@ class SkinCapeServer {
     // 3. Cached external resolution (TTL 5 minutes)
     const cached = this.resolveCache.get(key)
     if (cached && cached.expiresAt > Date.now()) {
-      return cached.payload
+      return preferredCapeUrl && !cached.payload.capeUrl
+        ? { ...cached.payload, found: true, capeUrl: preferredCapeUrl }
+        : cached.payload
     }
 
     // 4. Official Mojang API + sessionserver
@@ -284,7 +285,7 @@ class SkinCapeServer {
             const payload: ResolvedSkinPayload = {
               found: true,
               skinUrl: `http://127.0.0.1:${this.port}/csl/textures/${sha}`,
-              capeUrl,
+              capeUrl: capeUrl ?? preferredCapeUrl,
               model: skinInfo.metadata?.model === 'slim' ? 'SLIM' : 'WIDE',
               hash: sha.slice(0, 16)
             }
@@ -309,7 +310,7 @@ class SkinCapeServer {
         const payload: ResolvedSkinPayload = {
           found: true,
           skinUrl: `http://127.0.0.1:${this.port}/csl/textures/${sha}`,
-          capeUrl: null,
+          capeUrl: preferredCapeUrl,
           model: 'WIDE',
           hash: sha.slice(0, 16)
         }
@@ -332,7 +333,7 @@ class SkinCapeServer {
         const payload: ResolvedSkinPayload = {
           found: true,
           skinUrl: `http://127.0.0.1:${this.port}/csl/textures/${sha}`,
-          capeUrl: null,
+          capeUrl: preferredCapeUrl,
           model: 'WIDE',
           hash: sha.slice(0, 16)
         }
@@ -341,6 +342,10 @@ class SkinCapeServer {
       }
     } catch {
       // Not found
+    }
+
+    if (preferredCapeUrl) {
+      return { found: true, skinUrl: null, capeUrl: preferredCapeUrl, model: 'WIDE', hash: 'cape' }
     }
 
     const negative: ResolvedSkinPayload = { found: false, skinUrl: null, capeUrl: null, model: 'WIDE', hash: null }

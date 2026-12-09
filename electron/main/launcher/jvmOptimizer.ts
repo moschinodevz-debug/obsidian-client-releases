@@ -330,7 +330,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         villager: !aggressive,
         composter: false,
         campfire: !aggressive,
-        other: true
+        other: {}
       },
       detail_settings: {
         sky_colors: !aggressive,
