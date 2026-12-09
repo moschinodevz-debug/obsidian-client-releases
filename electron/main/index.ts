@@ -1,0 +1,145 @@
+import { app, BrowserWindow, Tray, Menu, nativeImage } from 'electron'
+import path from 'path'
+import { configManager } from './store/configManager'
+import { skinCapeServer, createProceduralPng } from './auth/skinCapeServer'
+import { liveBridgeServer } from './automod/liveBridgeServer'
+import { rpcManager } from './discord/rpcManager'
+import { obsidianPresenceService } from './social/obsidianPresenceService'
+import { registerIpcHandlers } from './ipcHandlers'
+import { initAutoUpdater } from './updater'
+
+// Hardware acceleration & smooth high-refresh-rate compositor flags
+app.commandLine.appendSwitch('enable-gpu-rasterization')
+app.commandLine.appendSwitch('enable-zero-copy')
+app.commandLine.appendSwitch('ignore-gpu-blocklist')
+
+let mainWindow: BrowserWindow | null = null
+let tray: Tray | null = null
+
+function createObsidianIcon() {
+  const png = createProceduralPng(32, 32, (x, y) => {
+    const dx = x - 15.5
+    const dy = y - 15.5
+    const dist = Math.hypot(dx, dy)
+    if (dist > 15) return [0, 0, 0, 0]
+    if (dist >= 11.5 && dist <= 14.5) return [124, 58, 237, 255]
+    if (Math.abs(dx) + Math.abs(dy) < 6.5) return [6, 182, 212, 255]
+    return [14, 16, 26, 255]
+  })
+  return nativeImage.createFromBuffer(png)
+}
+
+function createWindow(): void {
+  const appIcon = createObsidianIcon()
+
+  mainWindow = new BrowserWindow({
+    width: 1320,
+    height: 820,
+    minWidth: 1080,
+    minHeight: 680,
+    frame: false,
+    titleBarStyle: 'hidden',
+    backgroundColor: '#090A0F',
+    show: false,
+    icon: appIcon,
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+      backgroundThrottling: true
+    }
+  })
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow?.show()
+    mainWindow?.focus()
+  })
+
+  mainWindow.on('closed', () => {
+    mainWindow = null
+  })
+
+  if (process.env.ELECTRON_RENDERER_URL) {
+    mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL).catch(() => {})
+  } else {
+    mainWindow.loadFile(path.join(__dirname, '../renderer/index.html')).catch(() => {})
+  }
+
+  // System tray for quick restore / exit
+  if (!tray) {
+    try {
+      tray = new Tray(appIcon)
+      tray.setToolTip('Obsidian Client — Next-Gen Minecraft Launcher')
+      const contextMenu = Menu.buildFromTemplate([
+        {
+          label: 'Apri Obsidian Client',
+          click: () => {
+            if (mainWindow) {
+              if (mainWindow.isMinimized()) mainWindow.restore()
+              mainWindow.show()
+              mainWindow.focus()
+            } else {
+              createWindow()
+            }
+          }
+        },
+        { type: 'separator' },
+        {
+          label: 'Esci dal Client',
+          click: () => app.quit()
+        }
+      ])
+      tray.setContextMenu(contextMenu)
+      tray.on('double-click', () => {
+        mainWindow?.show()
+        mainWindow?.focus()
+      })
+    } catch {
+      tray = null
+    }
+  }
+}
+
+const gotSingleLock = app.requestSingleInstanceLock()
+if (!gotSingleLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore()
+      mainWindow.show()
+      mainWindow.focus()
+    }
+  })
+
+  app.whenReady().then(async () => {
+    configManager.init()
+    await skinCapeServer.start(25586)
+    liveBridgeServer.start(25585)
+    obsidianPresenceService.start()
+    rpcManager.connect().catch(() => {})
+    registerIpcHandlers(() => mainWindow)
+    createWindow()
+    initAutoUpdater(() => mainWindow)
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createWindow()
+      }
+    })
+  })
+}
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit()
+  }
+})
+
+app.on('before-quit', () => {
+  obsidianPresenceService.stop()
+  liveBridgeServer.stop()
+  skinCapeServer.stop()
+  rpcManager.disconnect()
+})

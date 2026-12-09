@@ -1,0 +1,641 @@
+import http from 'http'
+import fs from 'fs'
+import path from 'path'
+import zlib from 'zlib'
+import crypto from 'crypto'
+import axios from 'axios'
+import { app } from 'electron'
+import type { Account, SkinModel } from '../../../src/types/client'
+import { obsidianPresenceService } from '../social/obsidianPresenceService'
+
+// Minimal CRC32 + PNG generator so capes always have real valid PNG textures on disk
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256)
+  for (let n = 0; n < 256; n++) {
+    let c = n
+    for (let k = 0; k < 8; k++) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+    }
+    table[n] = c >>> 0
+  }
+  return table
+})()
+
+function crc32(buf: Buffer): number {
+  let c = 0xffffffff
+  for (let i = 0; i < buf.length; i++) {
+    c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8)
+  }
+  return (c ^ 0xffffffff) >>> 0
+}
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const len = Buffer.alloc(4)
+  len.writeUInt32BE(data.length, 0)
+  const typeBuf = Buffer.from(type, 'ascii')
+  const crcBuf = Buffer.alloc(4)
+  crcBuf.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0)
+  return Buffer.concat([len, typeBuf, data, crcBuf])
+}
+
+export function createProceduralPng(
+  width: number,
+  height: number,
+  pixelFn: (x: number, y: number) => [number, number, number, number]
+): Buffer {
+  const raw = Buffer.alloc(height * (1 + width * 4))
+  for (let y = 0; y < height; y++) {
+    const rowStart = y * (1 + width * 4)
+    raw[rowStart] = 0 // Filter type: None
+    for (let x = 0; x < width; x++) {
+      const [r, g, b, a] = pixelFn(x, y)
+      const px = rowStart + 1 + x * 4
+      raw[px] = r
+      raw[px + 1] = g
+      raw[px + 2] = b
+      raw[px + 3] = a
+    }
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr[8] = 8 // bit depth
+  ihdr[9] = 6 // RGBA
+  ihdr[10] = 0
+  ihdr[11] = 0
+  ihdr[12] = 0
+
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+  return Buffer.concat([
+    signature,
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', zlib.deflateSync(raw)),
+    pngChunk('IEND', Buffer.alloc(0))
+  ])
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '')
+  const num = parseInt(clean.length === 6 ? clean : '7C3AED', 16)
+  return [(num >> 16) & 255, (num >> 8) & 255, num & 255]
+}
+
+const CAPE_PALETTES: Record<string, [string, string, string]> = {
+  'cape-obsidian-eclipse': ['#1E1038', '#7C3AED', '#06B6D4'],
+  'cape-cyber-pulse': ['#081826', '#06B6D4', '#22D3EE'],
+  'cape-void-galaxy': ['#0B0820', '#9333EA', '#F472B6'],
+  'cape-obsidian-flame': ['#26080D', '#F43F5E', '#F59E0B'],
+  'cape-emerald-aurora': ['#06201A', '#10B981', '#34D399'],
+  'cape-dragon-emblem': ['#12081F', '#A855F7', '#E879F9'],
+  'cape-optifine-classic': ['#1F2433', '#6366F1', '#FFFFFF'],
+  'cape-migrator-gold': ['#5B1118', '#D97706', '#FDE68A'],
+  'cape-christmas-festive': ['#B91C1C', '#15803D', '#FFFFFF']
+}
+
+function generateCapePng(capeId: string): Buffer {
+  if (capeId === 'cape-christmas-festive') {
+    return createProceduralPng(64, 32, (x, y) => {
+      if (x >= 1 && x <= 10 && y >= 1 && y <= 16) {
+        if (y >= 14) return [21, 128, 61, 255]
+        return (x + y) % 4 < 2 ? [220, 38, 38, 255] : [255, 255, 255, 255]
+      }
+      if ((x * 37 + y * 17) % 29 === 0) return [255, 255, 255, 255]
+      return [185, 28, 28, 255]
+    })
+  }
+
+  const [c1, c2, c3] = CAPE_PALETTES[capeId] ?? CAPE_PALETTES['cape-obsidian-eclipse']
+  const rgb1 = hexToRgb(c1)
+  const rgb2 = hexToRgb(c2)
+  const rgb3 = hexToRgb(c3)
+
+  return createProceduralPng(64, 32, (x, y) => {
+    const t = Math.min(1, Math.max(0, y / 18))
+    const dx = x - 6
+    const dy = y - 8
+    const dist = Math.hypot(dx, dy)
+    if (x >= 1 && x <= 11 && y >= 1 && y <= 17 && dist >= 2.2 && dist <= 3.6) {
+      return [rgb3[0], rgb3[1], rgb3[2], 255]
+    }
+    const r = Math.round(rgb1[0] * (1 - t) + rgb2[0] * t)
+    const g = Math.round(rgb1[1] * (1 - t) + rgb2[1] * t)
+    const b = Math.round(rgb1[2] * (1 - t) + rgb2[2] * t)
+    return [r, g, b, 255]
+  })
+}
+
+interface ResolvedSkinPayload {
+  found: boolean
+  skinUrl: string | null
+  capeUrl: string | null
+  model: 'SLIM' | 'WIDE'
+  hash: string | null
+}
+
+interface CachedResolveEntry {
+  expiresAt: number
+  payload: ResolvedSkinPayload
+}
+
+class SkinCapeServer {
+  private server: http.Server | null = null
+  private port = 25586
+  private storageDir = ''
+  private activeLocalAccount: Account | null = null
+  private resolveCache = new Map<string, CachedResolveEntry>()
+
+  public getPort(): number {
+    return this.port
+  }
+
+  private ensureDirs(): { skinsDir: string; capesDir: string; texturesDir: string; profilesDir: string } {
+    if (!this.storageDir) {
+      this.storageDir = path.join(app.getPath('userData'), 'skin-cape-cache')
+    }
+    const skinsDir = path.join(this.storageDir, 'skins')
+    const capesDir = path.join(this.storageDir, 'capes')
+    const texturesDir = path.join(this.storageDir, 'textures')
+    const profilesDir = path.join(this.storageDir, 'profiles')
+    fs.mkdirSync(skinsDir, { recursive: true })
+    fs.mkdirSync(capesDir, { recursive: true })
+    fs.mkdirSync(texturesDir, { recursive: true })
+    fs.mkdirSync(profilesDir, { recursive: true })
+    return { skinsDir, capesDir, texturesDir, profilesDir }
+  }
+
+  private storeTextureBuffer(buf: Buffer): string {
+    const { texturesDir } = this.ensureDirs()
+    const sha = crypto.createHash('sha256').update(buf).digest('hex')
+    const target = path.join(texturesDir, sha)
+    if (!fs.existsSync(target)) {
+      fs.writeFileSync(target, buf)
+    }
+    return sha
+  }
+
+  private async resolveRemoteOrCachedSkin(rawUsername: string): Promise<ResolvedSkinPayload> {
+    const cleanName = rawUsername.trim()
+    const key = cleanName.toLowerCase()
+    if (!/^[a-z0-9_]{3,16}$/i.test(cleanName)) {
+      return { found: false, skinUrl: null, capeUrl: null, model: 'WIDE', hash: null }
+    }
+
+    const { skinsDir, capesDir } = this.ensureDirs()
+
+    // 1. Local active Obsidian account custom skin/cape
+    if (this.activeLocalAccount && this.activeLocalAccount.username.toLowerCase() === key) {
+      const localSkinFile = path.join(skinsDir, `${key}.png`)
+      const localCapeFile = path.join(capesDir, `${key}.png`)
+      const hasCustomSkin = Boolean(this.activeLocalAccount.skinDataUrl && fs.existsSync(localSkinFile))
+      const hasCape = Boolean(this.activeLocalAccount.cosmetics?.capeId && fs.existsSync(localCapeFile))
+      if (hasCustomSkin || hasCape) {
+        const model: 'SLIM' | 'WIDE' = this.activeLocalAccount.skinModel === 'slim' ? 'SLIM' : 'WIDE'
+        const skinHash = hasCustomSkin
+          ? crypto.createHash('sha256').update(fs.readFileSync(localSkinFile)).digest('hex').slice(0, 16)
+          : 'capeonly'
+        return {
+          found: true,
+          skinUrl: hasCustomSkin ? `http://127.0.0.1:${this.port}/skins/${encodeURIComponent(key)}.png?h=${skinHash}` : null,
+          capeUrl: hasCape ? `http://127.0.0.1:${this.port}/capes/${encodeURIComponent(key)}.png` : null,
+          model,
+          hash: skinHash
+        }
+      }
+    }
+
+    // 2. Online Obsidian peer's shared custom skin/cape via MQTT network
+    const peer = obsidianPresenceService.getPeer(cleanName)
+    if (peer && (peer.hasCustomSkin || peer.capeId)) {
+      let peerSkinUrl: string | null = null
+      let peerCapeUrl: string | null = null
+      let hash = 'peer'
+
+      if (peer.hasCustomSkin && peer.skinB64) {
+        const buf = Buffer.from(peer.skinB64, 'base64')
+        const sha = this.storeTextureBuffer(buf)
+        fs.writeFileSync(path.join(skinsDir, `${key}.png`), buf)
+        peerSkinUrl = `http://127.0.0.1:${this.port}/csl/textures/${sha}`
+        hash = sha.slice(0, 16)
+      }
+      if (peer.capeId) {
+        const capeBuf = generateCapePng(peer.capeId)
+        const capeSha = this.storeTextureBuffer(capeBuf)
+        peerCapeUrl = `http://127.0.0.1:${this.port}/csl/textures/${capeSha}`
+      }
+      if (peerSkinUrl || peerCapeUrl) {
+        return {
+          found: true,
+          skinUrl: peerSkinUrl,
+          capeUrl: peerCapeUrl,
+          model: peer.skinModel === 'slim' ? 'SLIM' : 'WIDE',
+          hash
+        }
+      }
+    }
+
+    // 3. Cached external resolution (TTL 5 minutes)
+    const cached = this.resolveCache.get(key)
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.payload
+    }
+
+    // 4. Official Mojang API + sessionserver
+    try {
+      const profileRes = await axios.get<{ id: string; name: string }>(
+        `https://api.mojang.com/users/profiles/minecraft/${encodeURIComponent(cleanName)}`,
+        { timeout: 5000 }
+      )
+      if (profileRes.data?.id) {
+        const sessionRes = await axios.get<{
+          properties: { name: string; value: string }[]
+        }>(`https://sessionserver.mojang.com/session/minecraft/profile/${profileRes.data.id}`, {
+          timeout: 5000
+        })
+        const texProp = sessionRes.data.properties?.find((p) => p.name === 'textures')
+        if (texProp?.value) {
+          const decoded = JSON.parse(Buffer.from(texProp.value, 'base64').toString('utf8')) as {
+            textures?: {
+              SKIN?: { url: string; metadata?: { model?: string } }
+              CAPE?: { url: string }
+            }
+          }
+          const skinInfo = decoded.textures?.SKIN
+          const capeInfo = decoded.textures?.CAPE
+          if (skinInfo?.url) {
+            const imgRes = await axios.get<ArrayBuffer>(skinInfo.url, {
+              responseType: 'arraybuffer',
+              timeout: 7000
+            })
+            const buf = Buffer.from(imgRes.data)
+            const sha = this.storeTextureBuffer(buf)
+            let capeUrl: string | null = null
+            if (capeInfo?.url) {
+              try {
+                const cRes = await axios.get<ArrayBuffer>(capeInfo.url, {
+                  responseType: 'arraybuffer',
+                  timeout: 6000
+                })
+                const cSha = this.storeTextureBuffer(Buffer.from(cRes.data))
+                capeUrl = `http://127.0.0.1:${this.port}/csl/textures/${cSha}`
+              } catch {
+                capeUrl = null
+              }
+            }
+            const payload: ResolvedSkinPayload = {
+              found: true,
+              skinUrl: `http://127.0.0.1:${this.port}/csl/textures/${sha}`,
+              capeUrl,
+              model: skinInfo.metadata?.model === 'slim' ? 'SLIM' : 'WIDE',
+              hash: sha.slice(0, 16)
+            }
+            this.resolveCache.set(key, { expiresAt: Date.now() + 5 * 60 * 1000, payload })
+            return payload
+          }
+        }
+      }
+    } catch {
+      // Fall through to Ely.by / Minotar
+    }
+
+    // 5. Ely.by skin system fallback
+    try {
+      const elyRes = await axios.get<ArrayBuffer>(
+        `https://skinsystem.ely.by/skins/${encodeURIComponent(cleanName)}.png`,
+        { responseType: 'arraybuffer', timeout: 5000 }
+      )
+      const buf = Buffer.from(elyRes.data)
+      if (buf.length > 64) {
+        const sha = this.storeTextureBuffer(buf)
+        const payload: ResolvedSkinPayload = {
+          found: true,
+          skinUrl: `http://127.0.0.1:${this.port}/csl/textures/${sha}`,
+          capeUrl: null,
+          model: 'WIDE',
+          hash: sha.slice(0, 16)
+        }
+        this.resolveCache.set(key, { expiresAt: Date.now() + 5 * 60 * 1000, payload })
+        return payload
+      }
+    } catch {
+      // Fall through to Minotar
+    }
+
+    // 6. Minotar fallback
+    try {
+      const minotarRes = await axios.get<ArrayBuffer>(
+        `https://minotar.net/skin/${encodeURIComponent(cleanName)}`,
+        { responseType: 'arraybuffer', timeout: 5000 }
+      )
+      const buf = Buffer.from(minotarRes.data)
+      if (buf.length > 64) {
+        const sha = this.storeTextureBuffer(buf)
+        const payload: ResolvedSkinPayload = {
+          found: true,
+          skinUrl: `http://127.0.0.1:${this.port}/csl/textures/${sha}`,
+          capeUrl: null,
+          model: 'WIDE',
+          hash: sha.slice(0, 16)
+        }
+        this.resolveCache.set(key, { expiresAt: Date.now() + 5 * 60 * 1000, payload })
+        return payload
+      }
+    } catch {
+      // Not found
+    }
+
+    const negative: ResolvedSkinPayload = { found: false, skinUrl: null, capeUrl: null, model: 'WIDE', hash: null }
+    this.resolveCache.set(key, { expiresAt: Date.now() + 60 * 1000, payload: negative })
+    return negative
+  }
+
+  public async start(preferredPort = 25586): Promise<number> {
+    if (this.server) return this.port
+
+    const { skinsDir, capesDir, texturesDir, profilesDir } = this.ensureDirs()
+    this.port = preferredPort
+
+    return new Promise((resolve) => {
+      const server = http.createServer(async (req, res) => {
+        res.setHeader('Access-Control-Allow-Origin', '*')
+        const parsedUrl = new URL(req.url || '/', `http://127.0.0.1:${this.port}`)
+        const urlPath = parsedUrl.pathname
+
+        try {
+          if (urlPath === '/health') {
+            res.writeHead(200, { 'Content-Type': 'application/json' })
+            res.end(JSON.stringify({ ok: true, service: 'ObsidianSkinCapeServer', port: this.port }))
+            return
+          }
+
+          // Online Obsidian peers list for in-game nametag badge rendering
+          if (urlPath === '/obsidian/peers.json') {
+            const list = obsidianPresenceService.getOnlinePeers().map((p) => ({
+              username: p.username,
+              badge: p.badge,
+              badgeColor: p.badgeColor,
+              hasCustomSkin: p.hasCustomSkin,
+              capeId: p.capeId,
+              skinModel: p.skinModel
+            }))
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+            res.end(JSON.stringify({ peers: list, updatedAt: Date.now() }))
+            return
+          }
+
+          // Dynamic skin/cape resolver for in-game Fabric mod
+          if (urlPath === '/obsidian/resolve-skin') {
+            const name = parsedUrl.searchParams.get('name') ?? ''
+            const resolved = await this.resolveRemoteOrCachedSkin(name)
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+            res.end(JSON.stringify(resolved))
+            return
+          }
+
+          // CustomSkinLoader CustomSkinAPI texture endpoint: /csl/textures/<sha256>
+          if (urlPath.startsWith('/csl/textures/')) {
+            const hash = decodeURIComponent(urlPath.slice('/csl/textures/'.length)).replace(/[^a-f0-9]/gi, '')
+            const texFile = path.join(texturesDir, hash)
+            if (hash && fs.existsSync(texFile)) {
+              res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600' })
+              fs.createReadStream(texFile).pipe(res)
+              return
+            }
+          }
+
+          // CustomSkinLoader JsonAPI endpoint: /csl/<username>.json
+          if (urlPath.startsWith('/csl/') && urlPath.endsWith('.json')) {
+            const name = decodeURIComponent(urlPath.slice(5, -5)).toLowerCase()
+            const profileFile = path.join(profilesDir, `${name}.json`)
+            if (fs.existsSync(profileFile)) {
+              res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+              fs.createReadStream(profileFile).pipe(res)
+              return
+            }
+            // Dynamically check online Obsidian peer so friends' custom skins appear via CSL too
+            const peer = obsidianPresenceService.getPeer(name)
+            if (peer && (peer.hasCustomSkin || peer.capeId)) {
+              const dyn: { username: string; skins: Record<string, string>; cape?: string } = {
+                username: peer.username,
+                skins: {}
+              }
+              if (peer.hasCustomSkin && peer.skinB64) {
+                const sha = this.storeTextureBuffer(Buffer.from(peer.skinB64, 'base64'))
+                dyn.skins[peer.skinModel === 'slim' ? 'slim' : 'default'] = sha
+              }
+              if (peer.capeId) {
+                const cSha = this.storeTextureBuffer(generateCapePng(peer.capeId))
+                dyn.cape = cSha
+              }
+              res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+              res.end(JSON.stringify(dyn))
+              return
+            }
+          }
+
+          // Skin texture endpoint: /skins/<username>.png
+          if (urlPath.startsWith('/skins/') && urlPath.endsWith('.png')) {
+            const name = decodeURIComponent(urlPath.slice(7, -4)).toLowerCase()
+            const skinFile = path.join(skinsDir, `${name}.png`)
+            if (fs.existsSync(skinFile)) {
+              res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-cache' })
+              fs.createReadStream(skinFile).pipe(res)
+              return
+            }
+          }
+
+          // Cape texture endpoint: /capes/<capeOrUser>.png
+          if (urlPath.startsWith('/capes/') && urlPath.endsWith('.png')) {
+            const name = decodeURIComponent(urlPath.slice(7, -4)).toLowerCase()
+            const capeFile = path.join(capesDir, `${name}.png`)
+            if (fs.existsSync(capeFile)) {
+              res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-cache' })
+              fs.createReadStream(capeFile).pipe(res)
+              return
+            }
+          }
+
+          res.writeHead(404, { 'Content-Type': 'application/json' })
+          res.end(JSON.stringify({ error: 'Texture not found' }))
+        } catch {
+          res.writeHead(500)
+          res.end('Internal Error')
+        }
+      })
+
+      server.on('error', () => {
+        server.listen(0, '127.0.0.1', () => {
+          const addr = server.address()
+          if (addr && typeof addr === 'object') {
+            this.port = addr.port
+          }
+          this.server = server
+          resolve(this.port)
+        })
+      })
+
+      server.listen(this.port, '127.0.0.1', () => {
+        this.server = server
+        resolve(this.port)
+      })
+    })
+  }
+
+  public stop(): void {
+    if (this.server) {
+      this.server.close()
+      this.server = null
+    }
+  }
+
+  /**
+   * Saves the active account skin & cape into local static server storage AND
+   * injects CustomSkinLoader/CustomSkinLoader.json directly into the Minecraft profile.
+   * Only writes a skin override when the user explicitly has a custom skinDataUrl —
+   * otherwise real Mojang / server SkinsRestorer skins render naturally!
+   */
+  public syncAccountTextures(
+    account: Account,
+    profileDir: string
+  ): { skinUrl: string; capeUrl: string | null } {
+    this.activeLocalAccount = account
+    const { skinsDir, capesDir, profilesDir } = this.ensureDirs()
+
+    const safeUser = account.username.toLowerCase().replace(/[^a-z0-9_]/g, '')
+    const skinPath = path.join(skinsDir, `${safeUser}.png`)
+    const capePath = path.join(capesDir, `${safeUser}.png`)
+    const cslProfilePath = path.join(profilesDir, `${safeUser}.json`)
+
+    const cslDir = path.join(profileDir, 'CustomSkinLoader')
+    const localSkinsDir = path.join(cslDir, 'LocalSkin', 'skins')
+    const localCapesDir = path.join(cslDir, 'LocalSkin', 'capes')
+    fs.mkdirSync(localSkinsDir, { recursive: true })
+    fs.mkdirSync(localCapesDir, { recursive: true })
+
+    const localSkinTarget = path.join(localSkinsDir, `${account.username}.png`)
+    let skinSha: string | null = null
+
+    if (account.skinDataUrl && account.skinDataUrl.startsWith('data:image/png;base64,')) {
+      const buf = Buffer.from(account.skinDataUrl.replace(/^data:image\/png;base64,/, ''), 'base64')
+      fs.writeFileSync(skinPath, buf)
+      fs.copyFileSync(skinPath, localSkinTarget)
+      skinSha = this.storeTextureBuffer(buf)
+    } else {
+      // Remove any stale fallback skin so real Mojang/server skins show up instead of a fake block
+      for (const p of [skinPath, localSkinTarget]) {
+        if (fs.existsSync(p)) {
+          try {
+            fs.unlinkSync(p)
+          } catch {
+            // ignore
+          }
+        }
+      }
+    }
+
+    let capeUrl: string | null = null
+    let capeSha: string | null = null
+    const localCapeTarget = path.join(localCapesDir, `${account.username}.png`)
+
+    if (account.cosmetics.capeId) {
+      const capeBuf = generateCapePng(account.cosmetics.capeId)
+      fs.writeFileSync(capePath, capeBuf)
+      fs.copyFileSync(capePath, localCapeTarget)
+      capeSha = this.storeTextureBuffer(capeBuf)
+      capeUrl = `http://127.0.0.1:${this.port}/capes/${safeUser}.png`
+    } else if (fs.existsSync(localCapeTarget)) {
+      try {
+        fs.unlinkSync(localCapeTarget)
+      } catch {
+        // ignore
+      }
+    }
+
+    const skinUrl = `http://127.0.0.1:${this.port}/skins/${safeUser}.png`
+
+    if (skinSha || capeSha) {
+      const cslProfilePayload: { username: string; skins: Record<string, string>; cape?: string } = {
+        username: account.username,
+        skins: {}
+      }
+      if (skinSha) {
+        cslProfilePayload.skins[account.skinModel === 'slim' ? 'slim' : 'default'] = skinSha
+      }
+      if (capeSha) {
+        cslProfilePayload.cape = capeSha
+      }
+      fs.writeFileSync(cslProfilePath, JSON.stringify(cslProfilePayload, null, 2), 'utf-8')
+    } else if (fs.existsSync(cslProfilePath)) {
+      try {
+        fs.unlinkSync(cslProfilePath)
+      } catch {
+        // ignore
+      }
+    }
+
+    // IMPORTANT: forceLoadAllTextures MUST be false so multiplayer servers (SkinsRestorer, Premium players, NPCs)
+    // keep their server-sent skin textures and aren't wiped out!
+    const cslConfig = {
+      enable: true,
+      enableDynamicSkull: true,
+      enableTransparentSkin: true,
+      forceIgnoreHttpsCertificate: true,
+      forceLoadAllTextures: false,
+      enableCape: true,
+      threadPoolSize: 4,
+      cacheExpiry: 10,
+      loadlist: [
+        {
+          name: 'ObsidianLocal',
+          type: 'CustomSkinAPI',
+          root: `http://127.0.0.1:${this.port}/csl/`
+        },
+        {
+          name: 'Mojang',
+          type: 'MojangAPI'
+        },
+        {
+          name: 'LittleSkin',
+          type: 'CustomSkinAPI',
+          root: 'https://littleskin.cn/csl/'
+        },
+        {
+          name: 'ElyBy',
+          type: 'ElyByAPI'
+        },
+        {
+          name: 'LocalSkin',
+          type: 'Legacy',
+          local: true,
+          checkPNG: false,
+          skin: 'LocalSkin/skins/{USERNAME}.png',
+          model: account.skinModel === 'slim' ? 'slim' : 'default',
+          cape: 'LocalSkin/capes/{USERNAME}.png',
+          elytra: 'LocalSkin/elytras/{USERNAME}.png'
+        }
+      ]
+    }
+    fs.writeFileSync(path.join(cslDir, 'CustomSkinLoader.json'), JSON.stringify(cslConfig, null, 2), 'utf-8')
+
+    // Also save Obsidian 3D Cosmetics manifest read by the in-game bridge
+    const cosmeticsConfig = {
+      username: account.username,
+      uuid: account.uuid,
+      skinModel: account.skinModel,
+      skinUrl,
+      capeUrl,
+      cosmetics: account.cosmetics,
+      updatedAt: Date.now()
+    }
+    fs.mkdirSync(path.join(profileDir, 'config', 'obsidian'), { recursive: true })
+    fs.writeFileSync(
+      path.join(profileDir, 'config', 'obsidian', 'cosmetics.json'),
+      JSON.stringify(cosmeticsConfig, null, 2),
+      'utf-8'
+    )
+
+    this.resolveCache.delete(safeUser)
+    return { skinUrl, capeUrl }
+  }
+}
+
+export const skinCapeServer = new SkinCapeServer()

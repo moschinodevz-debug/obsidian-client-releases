@@ -1,0 +1,36 @@
+package com.obsidian.social.mixin;
+
+import com.obsidian.social.hud.ObsidianHudConfig;
+import com.obsidian.social.hud.ObsidianHudEditorScreen;
+import com.obsidian.social.hud.ObsidianInputTracker;
+import net.minecraft.client.KeyboardHandler;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.KeyEvent;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(value = KeyboardHandler.class, remap = false)
+public abstract class KeyboardHandlerMixin {
+
+    @Inject(method = "keyPress", at = @At("HEAD"), remap = false)
+    private void obsidian$handleLunarHotkeys(long window, int action, KeyEvent keyEvent, CallbackInfo ci) {
+        if (action != 1 || keyEvent == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.level == null) return;
+
+        // Right Shift (GLFW_KEY_RIGHT_SHIFT = 344) opens in-game Lunar HUD Editor
+        if (keyEvent.key() == 344 && mc.gui.screen() == null) {
+            mc.execute(() -> mc.gui.setScreen(new ObsidianHudEditorScreen()));
+            return;
+        }
+
+        // ToggleSprint hotkey tracking
+        if (mc.gui.screen() == null && ObsidianHudConfig.isEnabled("togglesprint-sneak")) {
+            if (mc.options != null && mc.options.keySprint != null && mc.options.keySprint.matches(keyEvent)) {
+                ObsidianInputTracker.toggleSprint();
+            }
+        }
+    }
+}

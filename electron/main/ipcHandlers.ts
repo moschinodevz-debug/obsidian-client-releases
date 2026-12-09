@@ -1,0 +1,768 @@
+import { app, ipcMain, dialog, shell, BrowserWindow } from 'electron'
+import { checkForUpdates, getUpdateStatus, installUpdateNow } from './updater'
+import os from 'os'
+import fs from 'fs'
+import path from 'path'
+import net from 'net'
+import type {
+  Account,
+  AutoModRecipe,
+  LaunchRequestPayload,
+  LoaderType,
+  ModConfig,
+  ServerStatus,
+  SystemMetrics
+} from '../../src/types/client'
+import { configManager } from './store/configManager'
+import { authService } from './auth/authService'
+import { skinCapeServer } from './auth/skinCapeServer'
+import { javaManager, inferRequiredJavaMajor } from './launcher/javaManager'
+import { assetDownloader } from './launcher/assetDownloader'
+import { fabricInstaller } from './launcher/fabricInstaller'
+import { fpsBoostDownloader, computeManagedRootSlugs } from './launcher/fpsBoostDownloader'
+import { validateModsFolder } from './launcher/modValidator'
+import { processRunner } from './launcher/processRunner'
+import { lunarCoreBuilder } from './automod/lunarCoreBuilder'
+import { proceduralModBuilder } from './automod/proceduralModBuilder'
+import { autoModFactory, type AutoPackPresetId } from './automod/autoModFactory'
+import { liveBridgeServer } from './automod/liveBridgeServer'
+import { rpcManager } from './discord/rpcManager'
+import { obsidianPresenceService } from './social/obsidianPresenceService'
+
+// ============================================================================
+// REAL MINECRAFT SERVER LIST PING (TCP / SLP PROTOCOL — MODERN 1.7+ .. 26.3)
+// ============================================================================
+function writeVarInt(value: number): Buffer {
+  const bytes: number[] = []
+  let v = value >>> 0
+  while (true) {
+    if ((v & ~0x7f) === 0) {
+      bytes.push(v)
+      break
+    }
+    bytes.push((v & 0x7f) | 0x80)
+    v >>>= 7
+  }
+  return Buffer.from(bytes)
+}
+
+function readVarInt(buf: Buffer, offset: number): { value: number; nextOffset: number } | null {
+  let numRead = 0
+  let result = 0
+  while (true) {
+    if (offset + numRead >= buf.length) return null
+    const read = buf[offset + numRead]
+    result |= (read & 0x7f) << (7 * numRead)
+    numRead++
+    if (numRead > 5) throw new Error('VarInt troppo grande')
+    if ((read & 0x80) === 0) break
+  }
+  return { value: result, nextOffset: offset + numRead }
+}
+
+const MC_COLOR_MAP: Record<string, string> = {
+  '0': '#000000',
+  '1': '#0000AA',
+  '2': '#00AA00',
+  '3': '#00AAAA',
+  '4': '#AA0000',
+  '5': '#AA00AA',
+  '6': '#FFAA00',
+  '7': '#AAAAAA',
+  '8': '#555555',
+  '9': '#5555FF',
+  a: '#55FF55',
+  b: '#55FFFF',
+  c: '#FF5555',
+  d: '#FF55FF',
+  e: '#FFFF55',
+  f: '#FFFFFF'
+}
+
+const NAMED_COLORS: Record<string, string> = {
+  black: '#000000',
+  dark_blue: '#0000AA',
+  dark_green: '#00AA00',
+  dark_aqua: '#00AAAA',
+  dark_red: '#AA0000',
+  dark_purple: '#AA00AA',
+  gold: '#FFAA00',
+  gray: '#AAAAAA',
+  dark_gray: '#555555',
+  blue: '#5555FF',
+  green: '#55FF55',
+  aqua: '#55FFFF',
+  red: '#FF5555',
+  light_purple: '#FF55FF',
+  yellow: '#FFFF55',
+  white: '#FFFFFF'
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+function formatLegacySectionCodes(raw: string): { clean: string; html: string } {
+  const clean = raw.replace(/§[0-9a-fk-or]/gi, '')
+  let html = ''
+  let currentColor = '#E2E8F0'
+  let bold = false
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] === '§' && i + 1 < raw.length) {
+      const code = raw[i + 1].toLowerCase()
+      i++
+      if (MC_COLOR_MAP[code]) {
+        currentColor = MC_COLOR_MAP[code]
+        bold = false
+      } else if (code === 'l') {
+        bold = true
+      } else if (code === 'r') {
+        currentColor = '#E2E8F0'
+        bold = false
+      }
+      continue
+    }
+    const ch = escapeHtml(raw[i])
+    html += `<span style="color:${currentColor};${bold ? 'font-weight:700;' : ''}">${ch}</span>`
+  }
+  return { clean, html }
+}
+
+function parseMotdComponent(desc: unknown): { clean: string; html: string } {
+  if (typeof desc === 'string') {
+    return formatLegacySectionCodes(desc)
+  }
+  if (!desc || typeof desc !== 'object') {
+    return { clean: 'Server Minecraft Online', html: '<span>Server Minecraft Online</span>' }
+  }
+  const obj = desc as { text?: string; color?: string; bold?: boolean; extra?: unknown[] }
+  let clean = ''
+  let html = ''
+
+  if (obj.text) {
+    if (obj.text.includes('§')) {
+      const parsed = formatLegacySectionCodes(obj.text)
+      clean += parsed.clean
+      html += parsed.html
+    } else {
+      const col = obj.color
+        ? obj.color.startsWith('#')
+          ? obj.color
+          : NAMED_COLORS[obj.color] ?? '#E2E8F0'
+        : '#E2E8F0'
+      clean += obj.text
+      html += `<span style="color:${col};${obj.bold ? 'font-weight:700;' : ''}">${escapeHtml(obj.text)}</span>`
+    }
+  }
+  if (Array.isArray(obj.extra)) {
+    for (const child of obj.extra) {
+      const parsed = parseMotdComponent(child)
+      clean += parsed.clean
+      html += parsed.html
+    }
+  }
+  return { clean: clean.trim() || 'Minecraft Server', html: html || escapeHtml(clean) }
+}
+
+async function pingMinecraftServer(address: string, port = 25565, timeoutMs = 4500): Promise<ServerStatus> {
+  const start = Date.now()
+  return new Promise((resolve) => {
+    const socket = new net.Socket()
+    let settled = false
+    let buffer = Buffer.alloc(0)
+
+    const finish = (status: ServerStatus): void => {
+      if (settled) return
+      settled = true
+      try {
+        socket.destroy()
+      } catch {
+        // ignore
+      }
+      resolve(status)
+    }
+
+    const offlineStatus = (errorMsg: string): ServerStatus => ({
+      address,
+      port,
+      online: false,
+      latencyMs: -1,
+      playersOnline: 0,
+      playersMax: 0,
+      versionName: 'Offline',
+      protocol: 0,
+      motdClean: errorMsg,
+      motdHtml: `<span style="color:#94A3B8">${escapeHtml(errorMsg)}</span>`,
+      favicon: null,
+      checkedAt: Date.now(),
+      error: errorMsg
+    })
+
+    socket.setTimeout(timeoutMs)
+
+    socket.on('timeout', () => finish(offlineStatus('Timeout connessione server')))
+    socket.on('error', (err) => finish(offlineStatus(err.message || 'Server non raggiungibile')))
+
+    socket.connect(port, address, () => {
+      const connectLatency = Date.now() - start
+
+      // Build Handshake packet (Packet ID 0x00, protocol 767, host, port, next state = 1 Status)
+      const hostBuf = Buffer.from(address, 'utf8')
+      const portBuf = Buffer.alloc(2)
+      portBuf.writeUInt16BE(port, 0)
+
+      const handshakeData = Buffer.concat([
+        writeVarInt(0x00),
+        writeVarInt(767),
+        writeVarInt(hostBuf.length),
+        hostBuf,
+        portBuf,
+        writeVarInt(1)
+      ])
+      const handshakePacket = Buffer.concat([writeVarInt(handshakeData.length), handshakeData])
+
+      // Status Request packet (Length=1, Packet ID=0x00)
+      const statusReqPacket = Buffer.from([0x01, 0x00])
+      socket.write(Buffer.concat([handshakePacket, statusReqPacket]))
+
+      socket.on('data', (chunk) => {
+        buffer = Buffer.concat([buffer, chunk])
+        try {
+          const pktLen = readVarInt(buffer, 0)
+          if (!pktLen) return
+          if (buffer.length < pktLen.nextOffset + pktLen.value) return
+
+          const pktId = readVarInt(buffer, pktLen.nextOffset)
+          if (!pktId || pktId.value !== 0x00) return
+
+          const strLen = readVarInt(buffer, pktId.nextOffset)
+          if (!strLen) return
+          const jsonEnd = strLen.nextOffset + strLen.value
+          if (buffer.length < jsonEnd) return
+
+          const jsonStr = buffer.subarray(strLen.nextOffset, jsonEnd).toString('utf8')
+          const parsed = JSON.parse(jsonStr) as {
+            version?: { name?: string; protocol?: number }
+            players?: { online?: number; max?: number }
+            description?: unknown
+            favicon?: string
+          }
+
+          const motd = parseMotdComponent(parsed.description)
+          const rtt = Math.max(1, connectLatency)
+          finish({
+            address,
+            port,
+            online: true,
+            latencyMs: rtt,
+            playersOnline: parsed.players?.online ?? 0,
+            playersMax: parsed.players?.max ?? 0,
+            versionName: (parsed.version?.name ?? 'Minecraft').replace(/§[0-9a-fk-or]/gi, ''),
+            protocol: parsed.version?.protocol ?? 0,
+            motdClean: motd.clean,
+            motdHtml: motd.html,
+            favicon: parsed.favicon ?? null,
+            checkedAt: Date.now()
+          })
+        } catch {
+          // Wait for remaining TCP chunks or fail cleanly on close
+        }
+      })
+    })
+  })
+}
+
+// ============================================================================
+// CPU SAMPLER FOR REAL-TIME SYSTEM METRICS
+// ============================================================================
+let prevCpuInfo = os.cpus()
+function sampleCpuPercent(): number {
+  const curr = os.cpus()
+  let idleDiff = 0
+  let totalDiff = 0
+  for (let i = 0; i < curr.length; i++) {
+    const p = prevCpuInfo[i]?.times
+    const c = curr[i].times
+    if (!p) continue
+    const pTotal = p.user + p.nice + p.sys + p.idle + p.irq
+    const cTotal = c.user + c.nice + c.sys + c.idle + c.irq
+    idleDiff += c.idle - p.idle
+    totalDiff += cTotal - pTotal
+  }
+  prevCpuInfo = curr
+  if (totalDiff <= 0) return 8
+  return Math.max(1, Math.min(100, Math.round(((totalDiff - idleDiff) / totalDiff) * 100)))
+}
+
+let cachedJavaVersions: { checkedAt: number; versions: number[] } = { checkedAt: 0, versions: [] }
+let lastBridgeFps: number | null = null
+
+export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): void {
+  const sendToRenderer = (channel: string, data: unknown): void => {
+    const win = getMainWindow()
+    if (win && !win.isDestroyed()) {
+      win.webContents.send(channel, data)
+    }
+  }
+
+  liveBridgeServer.onTelemetry((ev) => {
+    if (ev.fps !== undefined) lastBridgeFps = ev.fps
+    sendToRenderer('telemetry:update', {
+      fps: ev.fps,
+      server: ev.server,
+      bridgeConnected: ev.bridgeConnected
+    })
+    if (ev.server) {
+      rpcManager.updatePresence(`Giocando su ${ev.server}`, 'Obsidian Client In-Game').catch(() => {})
+    }
+  })
+
+  // Auto-Updater
+  ipcMain.handle('app:version', () => app.getVersion())
+  ipcMain.handle('updater:getStatus', () => getUpdateStatus())
+  ipcMain.handle('updater:check', () => checkForUpdates())
+  ipcMain.handle('updater:install', () => installUpdateNow())
+
+  // Window Controls
+  ipcMain.handle('window:minimize', () => {
+    getMainWindow()?.minimize()
+  })
+  ipcMain.handle('window:maximize', () => {
+    const win = getMainWindow()
+    if (!win) return false
+    if (win.isMaximized()) {
+      win.unmaximize()
+      return false
+    }
+    win.maximize()
+    return true
+  })
+  ipcMain.handle('window:close', () => {
+    getMainWindow()?.close()
+  })
+  ipcMain.handle('window:isMaximized', () => {
+    return getMainWindow()?.isMaximized() ?? false
+  })
+
+  // Config & Filesystem
+  ipcMain.handle('config:getAll', () => configManager.getAll())
+  ipcMain.handle('config:set', (_e, key: string, value: unknown) => configManager.set(key, value))
+
+  ipcMain.handle('fs:openDirectory', async (_e, dirPath?: string) => {
+    const target = configManager.resolveGameDirectory(dirPath)
+    await shell.openPath(target)
+  })
+
+  ipcMain.handle('fs:selectDirectory', async () => {
+    const win = getMainWindow()
+    const res = await dialog.showOpenDialog(win ?? undefined!, {
+      properties: ['openDirectory', 'createDirectory'],
+      title: 'Seleziona Cartella di Gioco Obsidian Client'
+    })
+    return res.canceled ? null : res.filePaths[0] ?? null
+  })
+
+  ipcMain.handle('fs:selectSkinFile', async () => {
+    const win = getMainWindow()
+    const res = await dialog.showOpenDialog(win ?? undefined!, {
+      properties: ['openFile'],
+      title: 'Seleziona Skin Minecraft (.png 64x64 o 64x32)',
+      filters: [{ name: 'Immagine Skin PNG', extensions: ['png'] }]
+    })
+    if (res.canceled || !res.filePaths[0]) return null
+    const filePath = res.filePaths[0]
+    const data = fs.readFileSync(filePath)
+    return {
+      dataUrl: `data:image/png;base64,${data.toString('base64')}`,
+      fileName: path.basename(filePath)
+    }
+  })
+
+  ipcMain.handle('fs:clearCache', async (_e, mcVersion?: string) => {
+    const gameDir = configManager.resolveGameDirectory()
+    let freedBytes = 0
+    const removeDirSize = (dir: string): void => {
+      if (!fs.existsSync(dir)) return
+      const walk = (d: string): void => {
+        for (const item of fs.readdirSync(d, { withFileTypes: true })) {
+          const full = path.join(d, item.name)
+          if (item.isDirectory()) walk(full)
+          else freedBytes += fs.statSync(full).size
+        }
+      }
+      try {
+        walk(dir)
+        fs.rmSync(dir, { recursive: true, force: true })
+      } catch {
+        // ignore locked files
+      }
+    }
+
+    if (mcVersion) {
+      removeDirSize(path.join(gameDir, 'versions', mcVersion, 'natives'))
+      removeDirSize(path.join(gameDir, 'profiles', mcVersion, 'logs'))
+      removeDirSize(path.join(gameDir, 'profiles', mcVersion, 'crash-reports'))
+    } else {
+      removeDirSize(path.join(gameDir, 'assets', 'log_configs'))
+      const profilesRoot = path.join(gameDir, 'profiles')
+      if (fs.existsSync(profilesRoot)) {
+        for (const p of fs.readdirSync(profilesRoot)) {
+          removeDirSize(path.join(profilesRoot, p, 'logs'))
+          removeDirSize(path.join(profilesRoot, p, 'crash-reports'))
+        }
+      }
+    }
+    return { freedMB: Number((freedBytes / 1024 / 1024).toFixed(2)) }
+  })
+
+  // System Metrics & Versions
+  ipcMain.handle('system:metrics', async (): Promise<SystemMetrics> => {
+    const totalRamMB = Math.round(os.totalmem() / 1024 / 1024)
+    const freeRamMB = Math.round(os.freemem() / 1024 / 1024)
+    const usedRamPercent = Math.round(((totalRamMB - freeRamMB) / Math.max(1, totalRamMB)) * 100)
+    const cpus = os.cpus()
+
+    if (Date.now() - cachedJavaVersions.checkedAt > 60_000) {
+      const gameDir = configManager.resolveGameDirectory()
+      cachedJavaVersions = {
+        checkedAt: Date.now(),
+        versions: await javaManager.getInstalledMajorVersions(gameDir)
+      }
+    }
+
+    return {
+      totalRamMB,
+      freeRamMB,
+      usedRamPercent,
+      cpuModel: cpus[0]?.model?.trim() || 'CPU',
+      cpuCores: cpus.length,
+      cpuUsagePercent: sampleCpuPercent(),
+      platform: process.platform,
+      arch: process.arch,
+      gamePid: processRunner.getActivePid(),
+      liveFps: processRunner.isRunning() ? lastBridgeFps : null,
+      bridgeConnected: liveBridgeServer.getConnectedCount() > 0,
+      bridgePort: liveBridgeServer.getPort(),
+      skinServerPort: skinCapeServer.getPort(),
+      installedJavaVersions: cachedJavaVersions.versions,
+      onlinePeersCount: obsidianPresenceService.getOnlineCount()
+    }
+  })
+
+  ipcMain.handle('mc:fetchVersions', async () => {
+    try {
+      return await assetDownloader.getSelectableVersions()
+    } catch {
+      return []
+    }
+  })
+
+  ipcMain.handle('java:check', async (_e, majorVersion: number) => {
+    const gameDir = configManager.resolveGameDirectory()
+    const res = await javaManager.findJava(gameDir, majorVersion)
+    return { installed: res.installed, path: res.path, version: res.version }
+  })
+
+  ipcMain.handle('java:install', async (_e, majorVersion: number) => {
+    try {
+      const gameDir = configManager.resolveGameDirectory()
+      const exe = await javaManager.ensureJava(gameDir, majorVersion, (jp) => {
+        sendToRenderer('launch:progress', {
+          stage: 'downloading-java',
+          message: jp.message,
+          percent: jp.percent,
+          speedMBps: jp.speedMBps
+        })
+      })
+      cachedJavaVersions.checkedAt = 0
+      sendToRenderer('launch:progress', {
+        stage: 'idle',
+        message: `Java ${majorVersion} installato con successo`,
+        percent: 0
+      })
+      return { success: true, path: exe }
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  })
+
+  ipcMain.handle('system:autoFix', async (_e, mcVersion: string, loader: LoaderType) => {
+    const actions: string[] = []
+    try {
+      const gameDir = configManager.resolveGameDirectory()
+      const profileDir = configManager.getProfileDirectory(gameDir, mcVersion)
+
+      // 1. Clean natives to resolve LWJGL issues
+      const nativesDir = path.join(gameDir, 'versions', mcVersion, 'natives')
+      if (fs.existsSync(nativesDir)) {
+        fs.rmSync(nativesDir, { recursive: true, force: true })
+        actions.push(`Pulite librerie native di ${mcVersion}`)
+      }
+
+      // 2. Verify required Java runtime (e.g., Java 25 for 26.3)
+      const neededJava = inferRequiredJavaMajor(mcVersion)
+      const javaPath = await javaManager.ensureJava(gameDir, neededJava)
+      actions.push(`Verificato/Installato Java ${neededJava} (${path.basename(javaPath)})`)
+
+      // 3. Verify Fabric Loader + Refresh Managed Mod Stack + Validate Mods Folder
+      if (loader === 'fabric') {
+        const fab = await fabricInstaller.ensureFabricInstalled(gameDir, mcVersion)
+        if (fab.installed) {
+          actions.push(`Ripristinato Fabric Loader ${fab.loaderVersion} per ${mcVersion}`)
+          const rawMods = configManager.get<unknown>('lunarMods', [])
+          const mods = Array.isArray(rawMods) ? (rawMods as ModConfig[]) : []
+          const rootSlugs = computeManagedRootSlugs(mods, { fpsStack: true, featureMods: true })
+          const syncRes = await fpsBoostDownloader.syncManagedMods({
+            profileDir,
+            mcVersion,
+            rootSlugs
+          })
+          actions.push(`Sincronizzate ${syncRes.installed.length} mod compatibili per ${mcVersion}`)
+          const validation = validateModsFolder(path.join(profileDir, 'mods'))
+          if (validation.disabled.length > 0) {
+            actions.push(...validation.messages)
+          }
+        }
+      }
+
+      cachedJavaVersions.checkedAt = 0
+      return { success: true, actions }
+    } catch (err) {
+      actions.push(`Errore: ${err instanceof Error ? err.message : String(err)}`)
+      return { success: false, actions }
+    }
+  })
+
+  // Auth & Skins
+  ipcMain.handle('auth:createCracked', async (_e, username: string, skinSource?: string) => {
+    const acc = await authService.createCracked(username, skinSource)
+    obsidianPresenceService.announceLocalAccount(acc, '26.4')
+    return acc
+  })
+
+  ipcMain.handle('auth:fetchSkin', async (_e, username: string) => {
+    return authService.stealSkin(username)
+  })
+
+  ipcMain.handle('auth:microsoftLogin', async () => {
+    return authService.loginMicrosoft(getMainWindow())
+  })
+
+  ipcMain.handle(
+    'auth:syncSkinCosmetics',
+    async (_e, account: Account, mcVersion: string, gameDirectory: string) => {
+      const profileDir = configManager.getProfileDirectory(gameDirectory, mcVersion)
+      const result = skinCapeServer.syncAccountTextures(account, profileDir)
+      obsidianPresenceService.announceLocalAccount(account, mcVersion)
+      liveBridgeServer.broadcast('UPDATE_COSMETICS', {
+        username: account.username,
+        skinUrl: result.skinUrl,
+        capeUrl: result.capeUrl,
+        cosmetics: account.cosmetics
+      })
+      return result
+    }
+  )
+
+  // Launcher Execution
+  ipcMain.handle('launcher:launch', async (_e, payload: LaunchRequestPayload) => {
+    let autoMinimizedForGame = false
+    const shouldMinimizeOnRun =
+      payload.profile.closeOnLaunch || payload.profile.fpsPreset === 'low-end-max'
+
+    return processRunner.launch({
+      ...payload,
+      hooks: {
+        onProgress: (prog) => {
+          sendToRenderer('launch:progress', prog)
+          if (prog.stage === 'running' && shouldMinimizeOnRun) {
+            const win = getMainWindow()
+            if (win && !win.isMinimized()) {
+              win.minimize()
+              autoMinimizedForGame = true
+            }
+          }
+        },
+        onLog: (log) => sendToRenderer('console:log', log),
+        onCrash: (report) => {
+          if (autoMinimizedForGame) {
+            const win = getMainWindow()
+            if (win && win.isMinimized()) win.restore()
+            autoMinimizedForGame = false
+          }
+          sendToRenderer('launcher:crash', report)
+        },
+        onExit: (code, signal) => {
+          if (autoMinimizedForGame) {
+            const win = getMainWindow()
+            if (win && win.isMinimized()) win.restore()
+            autoMinimizedForGame = false
+          }
+          sendToRenderer('launcher:exit', { code, signal })
+        }
+      }
+    })
+  })
+
+  ipcMain.handle('launcher:kill', () => processRunner.kill())
+
+  // Auto-Mod Factory & Live Bridge
+  ipcMain.handle('automod:buildProcedural', async (_e, recipe: AutoModRecipe, gameDirectory: string) => {
+    try {
+      const profileDir = configManager.getProfileDirectory(gameDirectory, recipe.mcVersion)
+      const built = proceduralModBuilder.buildRecipeJar(recipe, profileDir)
+      liveBridgeServer.broadcast('RELOAD_AUTOMODS', { built })
+      return { success: true, recipe: built }
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  })
+
+  ipcMain.handle(
+    'automod:buildPack',
+    async (_e, presetId: AutoPackPresetId, mcVersion: string, gameDirectory: string) => {
+      try {
+        const profileDir = configManager.getProfileDirectory(gameDirectory, mcVersion)
+        const result = await autoModFactory.buildAutoPack(presetId, mcVersion, profileDir)
+        liveBridgeServer.broadcast('RELOAD_AUTOMODS', { pack: result.recipe })
+        return { success: true, installedCount: result.installedCount, recipe: result.recipe }
+      } catch (err) {
+        return { success: false, installedCount: 0, error: err instanceof Error ? err.message : String(err) }
+      }
+    }
+  )
+
+  ipcMain.handle('automod:delete', async (_e, jarPath: string) => {
+    try {
+      if (jarPath && fs.existsSync(jarPath)) {
+        fs.unlinkSync(jarPath)
+      }
+      return true
+    } catch {
+      return false
+    }
+  })
+
+  ipcMain.handle('automod:exportJar', async (_e, jarPath: string, suggestedName: string) => {
+    if (!jarPath || !fs.existsSync(jarPath)) {
+      return { exported: false }
+    }
+    const win = getMainWindow()
+    const res = await dialog.showSaveDialog(win ?? undefined!, {
+      title: 'Esporta Mod Fabric (.jar) da Condividere',
+      defaultPath: suggestedName.endsWith('.jar') ? suggestedName : `${suggestedName}.jar`,
+      filters: [{ name: 'Minecraft Fabric Mod (.jar)', extensions: ['jar'] }]
+    })
+    if (res.canceled || !res.filePath) {
+      return { exported: false }
+    }
+    fs.copyFileSync(jarPath, res.filePath)
+    return { exported: true, destination: res.filePath }
+  })
+
+  ipcMain.handle('bridge:sync', (_e, type: string, payload: unknown) => {
+    const connectedClients = liveBridgeServer.broadcast(type, payload)
+    return { connectedClients }
+  })
+
+  ipcMain.handle(
+    'lunar:writeConfig',
+    (_e, mods: ModConfig[], mcVersion: string, gameDirectory: string) => {
+      try {
+        const profileDir = configManager.getProfileDirectory(gameDirectory, mcVersion)
+        lunarCoreBuilder.writeConfigOnly(profileDir, mcVersion, mods)
+        liveBridgeServer.broadcast('SYNC_FULL_STATE', { mcVersion, mods })
+        return true
+      } catch {
+        return false
+      }
+    }
+  )
+
+  // Modrinth Browser
+  ipcMain.handle(
+    'modrinth:search',
+    async (
+      _e,
+      params: { query: string; projectType: 'mod' | 'shader' | 'resourcepack'; mcVersion: string; limit?: number }
+    ) => {
+      try {
+        return await fpsBoostDownloader.searchModrinth(params)
+      } catch {
+        return []
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'modrinth:install',
+    async (
+      _e,
+      params: {
+        slug: string
+        title: string
+        projectType: 'mod' | 'shader' | 'resourcepack'
+        mcVersion: string
+        gameDirectory: string
+      }
+    ) => {
+      try {
+        const profileDir = configManager.getProfileDirectory(params.gameDirectory, params.mcVersion)
+        const res = await fpsBoostDownloader.installSlugToProfile({
+          slug: params.slug,
+          title: params.title,
+          mcVersion: params.mcVersion,
+          profileDir,
+          projectType: params.projectType
+        })
+        if (!res.installed) {
+          return { success: false, error: res.skippedReason ?? 'Versione non trovata' }
+        }
+        return { success: true, addon: res.addon }
+      } catch (err) {
+        return { success: false, error: err instanceof Error ? err.message : String(err) }
+      }
+    }
+  )
+
+  ipcMain.handle('addons:list', (_e, mcVersion: string, gameDirectory: string) => {
+    const profileDir = configManager.getProfileDirectory(gameDirectory, mcVersion)
+    return fpsBoostDownloader.listProfileAddons(profileDir, mcVersion)
+  })
+
+  ipcMain.handle('addons:toggle', (_e, filePath: string, enable: boolean) => {
+    try {
+      if (!fs.existsSync(filePath)) return { success: false, newPath: filePath }
+      const newPath = enable
+        ? filePath.replace(/\.disabled$/, '')
+        : filePath.endsWith('.disabled')
+          ? filePath
+          : `${filePath}.disabled`
+      if (newPath !== filePath) {
+        fs.renameSync(filePath, newPath)
+      }
+      return { success: true, newPath }
+    } catch {
+      return { success: false, newPath: filePath }
+    }
+  })
+
+  ipcMain.handle('addons:delete', (_e, filePath: string) => {
+    try {
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath)
+      return true
+    } catch {
+      return false
+    }
+  })
+
+  // Real TCP/SLP Minecraft Server Pinger
+  ipcMain.handle('server:ping', async (_e, address: string, port: number) => {
+    return pingMinecraftServer(address, port || 25565)
+  })
+
+  // Discord Rich Presence
+  ipcMain.handle('discord:update', async (_e, state: string, details: string, version?: string) => {
+    return rpcManager.updatePresence(state, details, version)
+  })
+}

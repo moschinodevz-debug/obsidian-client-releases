@@ -1,0 +1,299 @@
+package com.obsidian.social.hud;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public final class ObsidianHudConfig {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Map<String, WidgetConfig> WIDGETS = new LinkedHashMap<>();
+    private static volatile long lastReloadCheckMs = 0L;
+    private static volatile long lastFileModifiedMs = -1L;
+    private static volatile boolean xaeroLoaded = false;
+
+    public static final class WidgetConfig {
+        public final String id;
+        public final String label;
+        public boolean enabled;
+        public double xPercent;
+        public double yPercent;
+        public double scale;
+        public int colorRgb;
+        public boolean chroma;
+        public double bgOpacity;
+        public boolean borderEnabled;
+        public boolean textShadow;
+        public String minimapEngine;
+        public double minimapZoom;
+        public boolean minimapCaveMode;
+        public boolean minimapRadar;
+        public boolean minimapCoords;
+
+        public WidgetConfig(
+                String id,
+                String label,
+                boolean enabled,
+                double xPercent,
+                double yPercent,
+                double scale,
+                int colorRgb,
+                boolean chroma,
+                double bgOpacity,
+                boolean borderEnabled,
+                boolean textShadow
+        ) {
+            this.id = id;
+            this.label = label;
+            this.enabled = enabled;
+            this.xPercent = xPercent;
+            this.yPercent = yPercent;
+            this.scale = scale;
+            this.colorRgb = colorRgb;
+            this.chroma = chroma;
+            this.bgOpacity = bgOpacity;
+            this.borderEnabled = borderEnabled;
+            this.textShadow = textShadow;
+            this.minimapEngine = "xaero";
+            this.minimapZoom = 2.0;
+            this.minimapCaveMode = true;
+            this.minimapRadar = true;
+            this.minimapCoords = true;
+        }
+
+        public void resetFrom(WidgetConfig def) {
+            this.enabled = def.enabled;
+            this.xPercent = def.xPercent;
+            this.yPercent = def.yPercent;
+            this.scale = def.scale;
+            this.colorRgb = def.colorRgb;
+            this.chroma = def.chroma;
+            this.bgOpacity = def.bgOpacity;
+            this.borderEnabled = def.borderEnabled;
+            this.textShadow = def.textShadow;
+            this.minimapEngine = def.minimapEngine;
+            this.minimapZoom = def.minimapZoom;
+            this.minimapCaveMode = def.minimapCaveMode;
+            this.minimapRadar = def.minimapRadar;
+            this.minimapCoords = def.minimapCoords;
+        }
+    }
+
+    private ObsidianHudConfig() {}
+
+    public static void init() {
+        xaeroLoaded = FabricLoader.getInstance().isModLoaded("xaerominimap");
+        initDefaults();
+        reloadIfChanged(true);
+    }
+
+    public static boolean isXaeroLoaded() {
+        return xaeroLoaded;
+    }
+
+    private static List<WidgetConfig> createDefaultList() {
+        List<WidgetConfig> list = new ArrayList<>();
+        list.add(new WidgetConfig("fps-counter", "FPS", true, 2.0, 3.0, 1.0, 0x10B981, false, 0.55, true, true));
+        list.add(new WidgetConfig("cps-counter", "CPS", true, 2.0, 10.0, 1.0, 0x06B6D4, false, 0.55, true, true));
+        list.add(new WidgetConfig("ping-display", "Ping", true, 16.0, 3.0, 1.0, 0x10B981, false, 0.55, true, true));
+        list.add(new WidgetConfig("coordinates-hud", "Coordinate", true, 2.0, 17.0, 0.95, 0xE2E8F0, false, 0.55, true, true));
+        list.add(new WidgetConfig("speedometer-bps", "Velocita", false, 2.0, 29.0, 0.95, 0x34D399, false, 0.55, true, true));
+        list.add(new WidgetConfig("potion-effects", "Pozioni", true, 2.0, 38.0, 0.95, 0xA855F7, false, 0.55, true, true));
+        list.add(new WidgetConfig("armor-status", "Armatura", true, 2.0, 66.0, 1.0, 0xF59E0B, false, 0.55, true, true));
+        list.add(new WidgetConfig("togglesprint-sneak", "ToggleSprint", true, 2.0, 88.0, 0.95, 0x06B6D4, false, 0.55, true, true));
+        list.add(new WidgetConfig("minimap-xaero", "Minimappa", true, 80.0, 2.0, 1.0, 0x10B981, false, 0.55, true, true));
+        list.add(new WidgetConfig("keystrokes", "Keystrokes", true, 84.0, 26.0, 1.0, 0x7C3AED, true, 0.55, true, true));
+        list.add(new WidgetConfig("memory-usage-bar", "RAM JVM", false, 29.0, 3.0, 0.9, 0x818CF8, false, 0.55, true, true));
+        list.add(new WidgetConfig("clock-session-timer", "Orologio", false, 82.0, 78.0, 0.9, 0xE2E8F0, false, 0.55, true, true));
+        list.add(new WidgetConfig("server-ip-display", "Server IP", false, 76.0, 86.0, 0.9, 0xCBD5E1, false, 0.55, true, true));
+        return list;
+    }
+
+    private static synchronized void initDefaults() {
+        WIDGETS.clear();
+        for (WidgetConfig w : createDefaultList()) {
+            WIDGETS.put(w.id, w);
+        }
+    }
+
+    public static synchronized void resetToDefaults() {
+        for (WidgetConfig def : createDefaultList()) {
+            WidgetConfig cur = WIDGETS.get(def.id);
+            if (cur != null) cur.resetFrom(def);
+        }
+        save();
+    }
+
+    private static Path getConfigPath() {
+        Path gameDir;
+        try {
+            gameDir = Minecraft.getInstance().gameDirectory.toPath();
+        } catch (Throwable t) {
+            gameDir = FabricLoader.getInstance().getGameDir();
+        }
+        return gameDir.resolve("config").resolve("obsidian").resolve("lunar-client-config.json");
+    }
+
+    public static void tickHotReload() {
+        long now = System.currentTimeMillis();
+        if (now - lastReloadCheckMs < 1000L) return;
+        lastReloadCheckMs = now;
+        reloadIfChanged(false);
+    }
+
+    private static synchronized void reloadIfChanged(boolean force) {
+        try {
+            Path path = getConfigPath();
+            if (!Files.exists(path)) return;
+            long modTime = Files.getLastModifiedTime(path).toMillis();
+            if (!force && modTime == lastFileModifiedMs) return;
+            lastFileModifiedMs = modTime;
+
+            String json = Files.readString(path, StandardCharsets.UTF_8);
+            JsonObject root = GSON.fromJson(json, JsonObject.class);
+            if (root == null || !root.has("mods") || !root.get("mods").isJsonObject()) return;
+
+            JsonObject modsObj = root.getAsJsonObject("mods");
+            for (WidgetConfig w : WIDGETS.values()) {
+                if (!modsObj.has(w.id) || !modsObj.get(w.id).isJsonObject()) continue;
+                JsonObject m = modsObj.getAsJsonObject(w.id);
+
+                if (m.has("enabled") && !m.get("enabled").isJsonNull()) {
+                    w.enabled = m.get("enabled").getAsBoolean();
+                }
+                if (m.has("chroma") && !m.get("chroma").isJsonNull()) {
+                    w.chroma = m.get("chroma").getAsBoolean();
+                }
+                if (m.has("backgroundOpacity") && !m.get("backgroundOpacity").isJsonNull()) {
+                    w.bgOpacity = Math.max(0.0, Math.min(1.0, m.get("backgroundOpacity").getAsDouble()));
+                }
+                if (m.has("borderEnabled") && !m.get("borderEnabled").isJsonNull()) {
+                    w.borderEnabled = m.get("borderEnabled").getAsBoolean();
+                }
+                if (m.has("textShadow") && !m.get("textShadow").isJsonNull()) {
+                    w.textShadow = m.get("textShadow").getAsBoolean();
+                }
+                if (m.has("color") && !m.get("color").isJsonNull()) {
+                    w.colorRgb = parseHexRgb(m.get("color").getAsString(), w.colorRgb);
+                }
+                if (m.has("hud") && m.get("hud").isJsonObject()) {
+                    JsonObject hud = m.getAsJsonObject("hud");
+                    if (hud.has("x") && !hud.get("x").isJsonNull()) {
+                        w.xPercent = clamp(hud.get("x").getAsDouble(), 0.0, 96.0);
+                    }
+                    if (hud.has("y") && !hud.get("y").isJsonNull()) {
+                        w.yPercent = clamp(hud.get("y").getAsDouble(), 0.0, 96.0);
+                    }
+                    if (hud.has("scale") && !hud.get("scale").isJsonNull()) {
+                        w.scale = clamp(hud.get("scale").getAsDouble(), 0.5, 2.5);
+                    }
+                }
+                if ("minimap-xaero".equals(w.id) && m.has("settings") && m.get("settings").isJsonObject()) {
+                    JsonObject s = m.getAsJsonObject("settings");
+                    if (s.has("engine") && !s.get("engine").isJsonNull()) {
+                        w.minimapEngine = s.get("engine").getAsString();
+                    }
+                    if (s.has("zoom") && !s.get("zoom").isJsonNull()) {
+                        w.minimapZoom = clamp(s.get("zoom").getAsDouble(), 1.0, 4.0);
+                    }
+                    if (s.has("caveMode") && !s.get("caveMode").isJsonNull()) {
+                        w.minimapCaveMode = s.get("caveMode").getAsBoolean();
+                    }
+                    if (s.has("entityRadar") && !s.get("entityRadar").isJsonNull()) {
+                        w.minimapRadar = s.get("entityRadar").getAsBoolean();
+                    }
+                    if (s.has("showCoords") && !s.get("showCoords").isJsonNull()) {
+                        w.minimapCoords = s.get("showCoords").getAsBoolean();
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static synchronized void save() {
+        try {
+            Path path = getConfigPath();
+            Files.createDirectories(path.getParent());
+
+            JsonObject root;
+            if (Files.exists(path)) {
+                String existing = Files.readString(path, StandardCharsets.UTF_8);
+                root = GSON.fromJson(existing, JsonObject.class);
+                if (root == null) root = new JsonObject();
+            } else {
+                root = new JsonObject();
+                root.addProperty("schemaVersion", 2);
+                root.addProperty("client", "Obsidian Client");
+            }
+            root.addProperty("updatedAt", System.currentTimeMillis());
+
+            JsonObject modsObj = root.has("mods") && root.get("mods").isJsonObject()
+                    ? root.getAsJsonObject("mods")
+                    : new JsonObject();
+
+            for (WidgetConfig w : WIDGETS.values()) {
+                JsonElement el = modsObj.get(w.id);
+                JsonObject m = el != null && el.isJsonObject() ? el.getAsJsonObject() : new JsonObject();
+                m.addProperty("enabled", w.enabled);
+                m.addProperty("chroma", w.chroma);
+                m.addProperty("backgroundOpacity", w.bgOpacity);
+                m.addProperty("borderEnabled", w.borderEnabled);
+                m.addProperty("textShadow", w.textShadow);
+                m.addProperty("isHud", true);
+
+                JsonObject hud = m.has("hud") && m.get("hud").isJsonObject()
+                        ? m.getAsJsonObject("hud")
+                        : new JsonObject();
+                hud.addProperty("x", Math.round(w.xPercent * 10.0) / 10.0);
+                hud.addProperty("y", Math.round(w.yPercent * 10.0) / 10.0);
+                hud.addProperty("scale", Math.round(w.scale * 100.0) / 100.0);
+                m.add("hud", hud);
+
+                modsObj.add(w.id, m);
+            }
+            root.add("mods", modsObj);
+
+            Files.writeString(path, GSON.toJson(root), StandardCharsets.UTF_8);
+            lastFileModifiedMs = Files.getLastModifiedTime(path).toMillis();
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static WidgetConfig get(String id) {
+        return WIDGETS.get(id);
+    }
+
+    public static List<WidgetConfig> getAllWidgets() {
+        return new ArrayList<>(WIDGETS.values());
+    }
+
+    public static boolean isEnabled(String id) {
+        WidgetConfig w = WIDGETS.get(id);
+        return w != null && w.enabled;
+    }
+
+    private static int parseHexRgb(String hex, int fallback) {
+        if (hex == null || hex.isBlank()) return fallback;
+        try {
+            String clean = hex.startsWith("#") ? hex.substring(1) : hex;
+            return Integer.parseInt(clean, 16) & 0xFFFFFF;
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    private static double clamp(double v, double min, double max) {
+        return Math.max(min, Math.min(max, v));
+    }
+}

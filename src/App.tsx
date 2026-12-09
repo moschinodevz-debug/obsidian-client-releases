@@ -1,0 +1,222 @@
+import React, { useEffect } from 'react'
+import { MotionConfig, AnimatePresence, motion } from 'framer-motion'
+import { CheckCircle2, AlertTriangle, Info, XCircle, X } from 'lucide-react'
+import { useClientStore } from '@/store/useClientStore'
+import { Titlebar } from '@/components/layout/Titlebar'
+import { UpdateBanner } from '@/components/layout/UpdateBanner'
+import { Sidebar } from '@/components/layout/Sidebar'
+import { StatusFooter } from '@/components/layout/StatusFooter'
+import { HomeView } from '@/components/views/HomeView'
+import { LunarModsView } from '@/components/views/LunarModsView'
+import { HudEditorView } from '@/components/views/HudEditorView'
+import { AutoModFactoryView } from '@/components/views/AutoModFactoryView'
+import { CosmeticsSkinView } from '@/components/views/CosmeticsSkinView'
+import { ModrinthBrowserView } from '@/components/views/ModrinthBrowserView'
+import { ServersView } from '@/components/views/ServersView'
+import { ConsoleLogsView } from '@/components/views/ConsoleLogsView'
+import { SettingsView } from '@/components/views/SettingsView'
+import { ModSettingsModal } from '@/components/modals/ModSettingsModal'
+import { AccountManagerModal } from '@/components/modals/AccountManagerModal'
+import { ChristmasEffects } from '@/components/effects/ChristmasEffects'
+
+export const App: React.FC = () => {
+  const activeView = useClientStore((s) => s.activeView)
+  const isGameRunning = useClientStore((s) => s.isGameRunning)
+  const christmasEnabled = useClientStore((s) => s.profile.christmasEffects !== false)
+  const toasts = useClientStore((s) => s.toasts)
+  const dismissToast = useClientStore((s) => s.dismissToast)
+  const setLaunchProgress = useClientStore((s) => s.setLaunchProgress)
+  const appendLog = useClientStore((s) => s.appendLog)
+  const setCrashReport = useClientStore((s) => s.setCrashReport)
+  const setGameRunning = useClientStore((s) => s.setGameRunning)
+  const setMetrics = useClientStore((s) => s.setMetrics)
+  const patchTelemetry = useClientStore((s) => s.patchTelemetry)
+  const setAvailableVersions = useClientStore((s) => s.setAvailableVersions)
+  const pushToast = useClientStore((s) => s.pushToast)
+
+  // Wire all Electron Main -> Renderer real-time streams once on boot
+  useEffect(() => {
+    const api = window.clientAPI
+    if (!api) return
+
+    const unsubProgress = api.onLaunchProgress((payload) => setLaunchProgress(payload))
+    const unsubLogs = api.onConsoleLog((entry) => appendLog(entry))
+    const unsubCrash = api.onCrashReport((report) => {
+      setCrashReport(report)
+      pushToast({
+        type: 'error',
+        title: 'Crash Rilevato — Analisi Pronta',
+        description: report.summary
+      })
+    })
+    const unsubExit = api.onGameExit(() => setGameRunning(false))
+    const unsubTelemetry = api.onLiveTelemetry((data) => patchTelemetry(data))
+
+    let lastNotifiedUpdate = ''
+    const handleUpdateToast = (st: { state: string; newVersion?: string; releaseNotes?: string; message: string }) => {
+      if (st.state !== 'available' && st.state !== 'downloaded') return
+      const key = `${st.state}:${st.newVersion ?? ''}`
+      if (lastNotifiedUpdate === key) return
+      lastNotifiedUpdate = key
+      pushToast({
+        type: st.state === 'downloaded' ? 'success' : 'info',
+        title:
+          st.state === 'downloaded'
+            ? `Aggiornamento v${st.newVersion ?? ''} pronto!`
+            : `Nuovo aggiornamento v${st.newVersion ?? ''} disponibile`,
+        description: st.releaseNotes || st.message
+      })
+    }
+    api.updaterGetStatus().then(handleUpdateToast).catch(() => {})
+    const unsubUpdate = api.onUpdateStatus(handleUpdateToast)
+
+    // Fetch live Mojang release versions (keeping 26.4 highlighted)
+    api
+      .fetchMinecraftVersions()
+      .then((versions) => {
+        if (versions && versions.length > 0) {
+          setAvailableVersions(versions)
+        }
+      })
+      .catch(() => {})
+
+    // Poll lightweight system telemetry every 3s (throttled to 15s while Minecraft runs)
+    const refreshMetrics = () => {
+      api.getSystemMetrics().then(setMetrics).catch(() => {})
+    }
+    refreshMetrics()
+    let tickCount = 0
+    const timer = setInterval(() => {
+      tickCount++
+      if (useClientStore.getState().isGameRunning && tickCount % 5 !== 0) {
+        return
+      }
+      refreshMetrics()
+    }, 3000)
+
+    return () => {
+      clearInterval(timer)
+      unsubProgress()
+      unsubLogs()
+      unsubCrash()
+      unsubExit()
+      unsubTelemetry()
+      unsubUpdate()
+    }
+  }, [
+    setLaunchProgress,
+    appendLog,
+    setCrashReport,
+    setGameRunning,
+    setMetrics,
+    patchTelemetry,
+    setAvailableVersions,
+    pushToast
+  ])
+
+  const renderView = () => {
+    switch (activeView) {
+      case 'home':
+        return <HomeView />
+      case 'mods':
+        return <LunarModsView />
+      case 'hud':
+        return <HudEditorView />
+      case 'automod':
+        return <AutoModFactoryView />
+      case 'cosmetics':
+        return <CosmeticsSkinView />
+      case 'modrinth':
+        return <ModrinthBrowserView />
+      case 'servers':
+        return <ServersView />
+      case 'console':
+        return <ConsoleLogsView />
+      case 'settings':
+        return <SettingsView />
+      default:
+        return <HomeView />
+    }
+  }
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="h-screen w-screen flex flex-col bg-[#090A0F] bg-obsidian-radial text-white overflow-hidden">
+        <Titlebar />
+        <UpdateBanner />
+
+        <div className="flex-1 flex min-h-0 overflow-hidden">
+          <Sidebar />
+
+          <main className="flex-1 min-w-0 h-full smooth-scroll relative">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={activeView}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.13, ease: [0.22, 1, 0.36, 1] }}
+                className="min-h-full"
+              >
+                {renderView()}
+              </motion.div>
+            </AnimatePresence>
+          </main>
+        </div>
+
+        <StatusFooter />
+
+        {christmasEnabled && !isGameRunning && <ChristmasEffects />}
+
+        {/* Global Modals */}
+        <ModSettingsModal />
+        <AccountManagerModal />
+
+        {/* Global Floating Toast Stack */}
+        <div className="fixed bottom-16 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none">
+          <AnimatePresence>
+            {toasts.map((toast) => (
+              <motion.div
+                key={toast.id}
+                initial={{ opacity: 0, x: 24, scale: 0.96 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                exit={{ opacity: 0, x: 24, scale: 0.96 }}
+                transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                className="pointer-events-auto p-3.5 rounded-2xl bg-[#141724]/95 backdrop-blur-xl border border-white/10 shadow-2xl flex items-start gap-3"
+              >
+                {toast.type === 'success' && (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                )}
+                {toast.type === 'error' && (
+                  <XCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                )}
+                {toast.type === 'warning' && (
+                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                )}
+                {toast.type === 'info' && (
+                  <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                )}
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs font-bold text-white">{toast.title}</div>
+                  {toast.description && (
+                    <div className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                      {toast.description}
+                    </div>
+                  )}
+                </div>
+                <button
+                  onClick={() => dismissToast(toast.id)}
+                  className="text-slate-500 hover:text-white shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      </div>
+    </MotionConfig>
+  )
+}
+
+export default App
