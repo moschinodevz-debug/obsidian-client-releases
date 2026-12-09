@@ -3,6 +3,7 @@ package com.obsidian.social.mixin;
 import com.obsidian.social.hud.ObsidianHudConfig;
 import com.obsidian.social.hud.ObsidianHudEditorScreen;
 import com.obsidian.social.hud.ObsidianInputTracker;
+import com.obsidian.social.hud.ObsidianZoomController;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.KeyEvent;
@@ -16,7 +17,24 @@ public abstract class KeyboardHandlerMixin {
 
     @Inject(method = "keyPress", at = @At("HEAD"), remap = false)
     private void obsidian$handleLunarHotkeys(long window, int action, KeyEvent keyEvent, CallbackInfo ci) {
-        if (action != 1 || keyEvent == null) return;
+        if (keyEvent == null) return;
+
+        // Smooth Zoom on C (GLFW_KEY_C = 67): hold to zoom, release to smoothly ease back
+        if (keyEvent.key() == 67) {
+            if (action == 0) {
+                ObsidianZoomController.setZoomHeld(false);
+                return;
+            }
+            if (action == 1) {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc != null && mc.level != null && mc.gui.screen() == null) {
+                    ObsidianZoomController.setZoomHeld(true);
+                }
+                return;
+            }
+        }
+
+        if (action != 1) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.level == null) return;
 

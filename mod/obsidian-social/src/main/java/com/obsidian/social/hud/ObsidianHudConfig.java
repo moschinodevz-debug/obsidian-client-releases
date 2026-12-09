@@ -21,6 +21,7 @@ public final class ObsidianHudConfig {
     private static volatile long lastReloadCheckMs = 0L;
     private static volatile long lastFileModifiedMs = -1L;
     private static volatile boolean xaeroLoaded = false;
+    private static volatile boolean smoothZoomEnabled = true;
 
     public static final class WidgetConfig {
         public final String id;
@@ -164,6 +165,12 @@ public final class ObsidianHudConfig {
             if (root == null || !root.has("mods") || !root.get("mods").isJsonObject()) return;
 
             JsonObject modsObj = root.getAsJsonObject("mods");
+            if (modsObj.has("smooth-zoom") && modsObj.get("smooth-zoom").isJsonObject()) {
+                JsonObject sz = modsObj.getAsJsonObject("smooth-zoom");
+                if (sz.has("enabled") && !sz.get("enabled").isJsonNull()) {
+                    smoothZoomEnabled = sz.get("enabled").getAsBoolean();
+                }
+            }
             for (WidgetConfig w : WIDGETS.values()) {
                 if (!modsObj.has(w.id) || !modsObj.get(w.id).isJsonObject()) continue;
                 JsonObject m = modsObj.getAsJsonObject(w.id);
@@ -281,6 +288,10 @@ public final class ObsidianHudConfig {
     public static boolean isEnabled(String id) {
         WidgetConfig w = WIDGETS.get(id);
         return w != null && w.enabled;
+    }
+
+    public static boolean isSmoothZoomEnabled() {
+        return smoothZoomEnabled;
     }
 
     private static int parseHexRgb(String hex, int fallback) {
