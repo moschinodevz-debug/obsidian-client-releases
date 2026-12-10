@@ -11,7 +11,8 @@ import {
   Download,
   Users,
   Search,
-  ChevronRight
+  ChevronRight,
+  Tag
 } from 'lucide-react'
 import { useClientStore } from '@/store/useClientStore'
 import { useAuthStore } from '@/store/useAuthStore'
@@ -38,6 +39,7 @@ export const Titlebar: React.FC = () => {
   const activeView = useClientStore((s) => s.activeView)
   const isGameRunning = useClientStore((s) => s.isGameRunning)
   const setAccountModalOpen = useClientStore((s) => s.setAccountModalOpen)
+  const setNametagModalOpen = useClientStore((s) => s.setNametagModalOpen)
   const setCommandPaletteOpen = useClientStore((s) => s.setCommandPaletteOpen)
   const setActiveView = useClientStore((s) => s.setActiveView)
   const activeAccount = useAuthStore((s) => s.getActiveAccount())
@@ -149,6 +151,15 @@ export const Titlebar: React.FC = () => {
               </span>
             </button>
           )}
+
+        <button
+          onClick={() => setNametagModalOpen(true)}
+          className="px-2.5 py-1.5 rounded-xl bg-purple-950/50 hover:bg-purple-800/50 border border-purple-300/20 hover:border-purple-300/45 text-[11px] font-bold text-purple-100 flex items-center gap-1.5 transition-all"
+          title="Modifica Colore Logo & Badge Nametag"
+        >
+          <Tag className="w-3.5 h-3.5 text-purple-300" />
+          <span className="hidden lg:inline">Nametag</span>
+        </button>
 
         <button
           onClick={() => setAccountModalOpen(true)}

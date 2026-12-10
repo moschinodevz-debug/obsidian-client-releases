@@ -7,6 +7,9 @@ export interface ObsidianPeer {
   uuid: string
   badge: string
   badgeColor: string
+  logoColor?: string
+  badgeId?: string | null
+  nametagStyle?: 'minimal' | 'pill' | 'clean'
   mcVersion: string
   skinModel: SkinModel
   capeId: string | null
@@ -179,11 +182,28 @@ class ObsidianPresenceService {
       }
     }
 
+    const logoColorHexMap: Record<string, string> = {
+      purple: '#A855F7',
+      admin: '#EF4444',
+      agent: '#D946EF',
+      tester: '#FACC15',
+      support: '#06B6D4',
+      emerald: '#10B981',
+      chroma: '#C084FC',
+      none: '#FFFFFF'
+    }
+    const logoColor = account.cosmetics?.logoColor ?? 'purple'
+    const badgeId = account.cosmetics?.badgeId ?? null
+    const nametagStyle = account.cosmetics?.nametagStyle ?? 'minimal'
+
     const peer: ObsidianPeer = {
       username: cleanName,
       uuid: account.uuid,
       badge: 'OBSIDIAN',
-      badgeColor: '#A855F7',
+      badgeColor: logoColorHexMap[logoColor] ?? '#A855F7',
+      logoColor,
+      badgeId,
+      nametagStyle,
       mcVersion,
       skinModel: account.skinModel,
       capeId: account.cosmetics?.capeId ?? null,

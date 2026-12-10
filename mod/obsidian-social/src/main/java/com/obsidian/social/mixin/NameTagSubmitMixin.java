@@ -1,7 +1,8 @@
 package com.obsidian.social.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.obsidian.social.cosmetics.ObsidianMeshBuilder;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.obsidian.social.ObsidianSocialClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.SubmitNodeCollection;
@@ -62,6 +63,53 @@ public abstract class NameTagSubmitMixin {
             SubmitNodeCollector.CustomGeometryRenderer renderer
     );
 
+    @Unique
+    private void obsidian$submitTextQuad(
+            PoseStack poseStack,
+            Identifier tex,
+            float x0,
+            float y0,
+            float x1,
+            float y1,
+            int rgb,
+            int alpha,
+            int light
+    ) {
+        int r = (rgb >> 16) & 0xFF;
+        int g = (rgb >> 8) & 0xFF;
+        int b = rgb & 0xFF;
+        this.submitCustomGeometry(poseStack, RenderTypes.text(tex), (pose, vc) ->
+                obsidian$emitTextQuad(pose, vc, x0, y0, x1, y1, r, g, b, alpha, light)
+        );
+    }
+
+    @Unique
+    private static void obsidian$emitTextQuad(
+            PoseStack.Pose pose,
+            VertexConsumer vc,
+            float x0,
+            float y0,
+            float x1,
+            float y1,
+            int r,
+            int g,
+            int b,
+            int a,
+            int light
+    ) {
+        // POSITION_COLOR_TEX_LIGHTMAP format (matches BakedSheetGlyph / RenderTypes.text)
+        vc.addVertex(pose, x0, y0, 0.0f).setColor(r, g, b, a).setUv(0.0f, 0.0f).setLight(light);
+        vc.addVertex(pose, x0, y1, 0.0f).setColor(r, g, b, a).setUv(0.0f, 1.0f).setLight(light);
+        vc.addVertex(pose, x1, y1, 0.0f).setColor(r, g, b, a).setUv(1.0f, 1.0f).setLight(light);
+        vc.addVertex(pose, x1, y0, 0.0f).setColor(r, g, b, a).setUv(1.0f, 0.0f).setLight(light);
+
+        // Back-face in case nametag is inspected from behind or angled view
+        vc.addVertex(pose, x1, y0, 0.0f).setColor(r, g, b, a).setUv(1.0f, 0.0f).setLight(light);
+        vc.addVertex(pose, x1, y1, 0.0f).setColor(r, g, b, a).setUv(1.0f, 1.0f).setLight(light);
+        vc.addVertex(pose, x0, y1, 0.0f).setColor(r, g, b, a).setUv(0.0f, 1.0f).setLight(light);
+        vc.addVertex(pose, x0, y0, 0.0f).setColor(r, g, b, a).setUv(0.0f, 0.0f).setLight(light);
+    }
+
     @Inject(method = "submitNameTag", at = @At("HEAD"), cancellable = true, remap = false)
     private void obsidian$renderCompactLiquidBadge(
             PoseStack poseStack,
@@ -80,29 +128,15 @@ public abstract class NameTagSubmitMixin {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.font == null) return;
 
+        ObsidianSocialClient.PeerInfo peer = ObsidianSocialClient.findTagPeer(raw);
+        String style = peer != null && peer.nametagStyle != null ? peer.nametagStyle : "minimal";
+        String badgeId = (!"clean".equalsIgnoreCase(style) && peer != null) ? peer.badgeId : null;
+        int logoRgb = ObsidianSocialClient.resolveLogoTintRgb(peer != null ? peer.logoColor : "purple");
+
         Font font = mc.font;
         int totalW = font.width(text);
         float startX = -totalW / 2.0f;
         float startY = (float) yOffset;
-
-        // Measure ONLY the [<logo_block> OBSIDIAN] badge part (the player name stays clean & unboxed!)
-        int splitIdx = raw.indexOf("  ", 4);
-        float badgeW;
-        if (splitIdx > 0) {
-            String badgePart = raw.substring(0, splitIdx);
-            badgeW = Math.max(22.0f, font.width(Component.literal(badgePart).withStyle(Style.EMPTY.withBold(true))));
-        } else {
-            badgeW = Math.min(totalW, font.width(Component.literal("   OBSIDIAN").withStyle(Style.EMPTY.withBold(true))));
-        }
-
-        // Smooth animated semi-liquid royal purple glass pill + subtle lavender rim shimmer
-        long now = System.currentTimeMillis();
-        double wave = 0.5 + 0.5 * Math.sin(now / 460.0);
-        int fillR = (int) (96 + wave * 56);   // #60 -> #98
-        int fillG = (int) (30 + wave * 28);   // #1E -> #3A
-        int fillB = (int) (196 + wave * 48);  // #C4 -> #F4
-        int animatedPurpleFill = (0xE2 << 24) | (fillR << 16) | (fillG << 8) | fillB;
-        int animatedBorder = (0xF0 << 24) | (Math.min(255, fillR + 75) << 16) | (Math.min(255, fillG + 100) << 8) | 0xFF;
 
         int fullBright = LightCoordsUtil.lightCoordsWithEmission(lightCoords, 2);
         FormattedCharSequence visual = text.getVisualOrderText();
@@ -110,85 +144,102 @@ public abstract class NameTagSubmitMixin {
         poseStack.pushPose();
         poseStack.translate(attachment.x, attachment.y + 0.44, attachment.z);
         poseStack.rotate(camera.orientation);
-        // Compact, sleek scale (~22% smaller than default 0.025f)
-        poseStack.scale(0.0195f, -0.0195f, 0.0195f);
+        // Clean Lunar-proportioned nametag scale
+        poseStack.scale(0.0205f, -0.0205f, 0.0205f);
 
-        float bx0 = startX - 2.2f;
+        float bx0 = startX - 2.4f;
         float by0 = startY - 1.6f;
-        float bx1 = startX + badgeW + 2.4f;
+        float fullX1 = startX + totalW + 2.4f;
         float by1 = startY + 9.4f;
 
+        // Logo sits cleanly in the leading "   " slot (0..9.2)
+        float ix0 = startX - 0.3f;
+        float iy0 = startY - 0.7f;
+        float ix1 = startX + 8.9f;
+        float iy1 = startY + 8.5f;
+
+        // Optional badge sits in the trailing "   " slot right beside the player name
+        float rx0 = startX + totalW - 9.1f;
+        float ry0 = startY - 0.7f;
+        float rx1 = startX + totalW + 0.1f;
+        float ry1 = startY + 8.5f;
+        Identifier badgeTex = badgeId != null
+                ? Identifier.fromNamespaceAndPath("obsidian_social", "textures/badges/" + badgeId + ".png")
+                : null;
+
+        int iconAlpha = notDiscrete ? 255 : 170;
+
+        // NOTE: After camera.orientation rotation, +Z points TOWARDS the camera!
+        // Draw back-to-front using strictly INCREASING positive +Z offsets so Iris Shaders never hide text/icons.
         if (notDiscrete) {
+            // See-through pass when behind walls
             this.submitText(poseStack, startX, startY, visual, false, Font.DisplayMode.SEE_THROUGH, lightCoords, 0x55FFFFFF, 0x26000000, 0);
-
-            // Subtle vanilla-like tint behind player's own name (unboxed)
-            float nameX0 = bx1 + 2.2f;
-            float nameX1 = startX + totalW + 2.0f;
-            if (nameX1 > nameX0) {
-                this.submitTextBackground(poseStack, nameX0, by0, nameX1, by1, 0x36000000, Font.DisplayMode.NORMAL, lightCoords);
-            }
-
-            // Luminous purple glass border around badge ONLY
-            this.submitTextBackground(poseStack, bx0 - 0.7f, by0 - 0.7f, bx1 + 0.7f, by1 + 0.7f, animatedBorder, Font.DisplayMode.NORMAL, fullBright);
-
-            // Semi-liquid purple fill
-            poseStack.translate(0.0f, 0.0f, -0.015f);
-            this.submitTextBackground(poseStack, bx0, by0, bx1, by1, animatedPurpleFill, Font.DisplayMode.NORMAL, fullBright);
-
-            // Top specular liquid-glass sheen
-            poseStack.translate(0.0f, 0.0f, -0.006f);
-            this.submitTextBackground(poseStack, bx0 + 0.4f, by0 + 0.3f, bx1 - 0.4f, by0 + 1.8f, 0x42F3E8FF, Font.DisplayMode.NORMAL, fullBright);
-
-            // Soft sweeping lavender shimmer across the purple pill
-            float pillSpan = Math.max(4.0f, bx1 - bx0);
-            float shimmerPos = (float) ((now % 2200L) / 2200.0) * (pillSpan + 12.0f) - 6.0f;
-            float sx0 = Math.max(bx0, bx0 + shimmerPos - 4.0f);
-            float sx1 = Math.min(bx1, bx0 + shimmerPos + 4.0f);
-            if (sx1 > sx0) {
-                this.submitTextBackground(poseStack, sx0, by0, sx1, by1, 0x38E9D5FF, Font.DisplayMode.NORMAL, fullBright);
-            }
-
-            // Obsidian block emblem (`logo_block.png`) inside the left slot of the badge
-            poseStack.translate(0.0f, 0.0f, -0.014f);
-            float ix0 = startX - 0.2f;
-            float iy0 = startY - 0.8f;
-            float ix1 = startX + 9.4f;
-            float iy1 = startY + 8.8f;
-            this.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(OBSIDIAN_TAG_ICON), (pose, vc) ->
-                    ObsidianMeshBuilder.quadDoubleSided(
-                            pose, vc,
-                            ix0, iy0, 0f, 0f, 0f,
-                            ix1, iy0, 0f, 1f, 0f,
-                            ix1, iy1, 0f, 1f, 1f,
-                            ix0, iy1, 0f, 0f, 1f,
-                            255, 255, 255, 255, fullBright
-                    )
-            );
-
-            // Crisp text over badge + player name
-            poseStack.translate(0.0f, 0.0f, -0.018f);
-            this.submitText(poseStack, startX, startY, visual, true, Font.DisplayMode.NORMAL, fullBright, 0xFFFFFFFF, 0, 0);
-        } else {
-            int sneakPurple = (0x88 << 24) | (fillR << 16) | (fillG << 8) | fillB;
-            this.submitTextBackground(poseStack, bx0, by0, bx1, by1, sneakPurple, Font.DisplayMode.NORMAL, fullBright);
-            poseStack.translate(0.0f, 0.0f, -0.015f);
-            float ix0 = startX - 0.2f;
-            float iy0 = startY - 0.8f;
-            float ix1 = startX + 9.4f;
-            float iy1 = startY + 8.8f;
-            this.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(OBSIDIAN_TAG_ICON), (pose, vc) ->
-                    ObsidianMeshBuilder.quadDoubleSided(
-                            pose, vc,
-                            ix0, iy0, 0f, 0f, 0f,
-                            ix1, iy0, 0f, 1f, 0f,
-                            ix1, iy1, 0f, 1f, 1f,
-                            ix0, iy1, 0f, 0f, 1f,
-                            255, 255, 255, 170, fullBright
-                    )
-            );
-            poseStack.translate(0.0f, 0.0f, -0.018f);
-            this.submitText(poseStack, startX, startY, visual, true, Font.DisplayMode.NORMAL, fullBright, 0xAAFFFFFF, 0, 0);
         }
+
+        if ("pill".equalsIgnoreCase(style)) {
+            int splitIdx = raw.indexOf("  ", 4);
+            float pillW = splitIdx > 0
+                    ? Math.max(22.0f, font.width(Component.literal(raw.substring(0, splitIdx)).withStyle(Style.EMPTY.withBold(true))))
+                    : Math.min(totalW, font.width(Component.literal("   OBSIDIAN").withStyle(Style.EMPTY.withBold(true))));
+            float px1 = startX + pillW + 2.2f;
+
+            long now = System.currentTimeMillis();
+            double wave = 0.5 + 0.5 * Math.sin(now / 460.0);
+            int fillR = (int) (88 + wave * 52);
+            int fillG = (int) (28 + wave * 24);
+            int fillB = (int) (186 + wave * 48);
+            int animatedPurpleFill = ((notDiscrete ? 0xD8 : 0x80) << 24) | (fillR << 16) | (fillG << 8) | fillB;
+            int animatedBorder = ((notDiscrete ? 0xE8 : 0x88) << 24)
+                    | (Math.min(255, fillR + 70) << 16)
+                    | (Math.min(255, fillG + 95) << 8)
+                    | 0xFF;
+
+            // Layer 0 (z=0.0): subtle backdrop behind name + badge AND purple border behind pill
+            float nameX0 = px1 + 2.2f;
+            if (fullX1 > nameX0) {
+                this.submitTextBackground(poseStack, nameX0, by0, fullX1, by1, notDiscrete ? 0x58090714 : 0x30090714, Font.DisplayMode.NORMAL, lightCoords);
+            }
+            this.submitTextBackground(poseStack, bx0 - 0.6f, by0 - 0.6f, px1 + 0.6f, by1 + 0.6f, animatedBorder, Font.DisplayMode.NORMAL, fullBright);
+
+            // Layer 1 (+Z): purple pill fill (in front of border)
+            poseStack.translate(0.0f, 0.0f, 0.025f);
+            this.submitTextBackground(poseStack, bx0, by0, px1, by1, animatedPurpleFill, Font.DisplayMode.NORMAL, fullBright);
+
+            // Layer 2 (+Z): specular rim sheen inside pill
+            poseStack.translate(0.0f, 0.0f, 0.02f);
+            this.submitTextBackground(poseStack, bx0 + 0.4f, by0 + 0.3f, px1 - 0.4f, by0 + 1.6f, 0x3CF3E8FF, Font.DisplayMode.NORMAL, fullBright);
+        } else {
+            // Minimal Lunar / Clean style: sleek dark purple-tinted vanilla translucent backdrop
+            int bgColor = notDiscrete ? 0x620A0716 : 0x360A0716;
+            this.submitTextBackground(poseStack, bx0, by0, fullX1, by1, bgColor, Font.DisplayMode.NORMAL, lightCoords);
+            if (notDiscrete) {
+                poseStack.translate(0.0f, 0.0f, 0.02f);
+                int accentLine = (0xA8 << 24) | logoRgb;
+                this.submitTextBackground(poseStack, bx0, by0, fullX1, by0 + 0.65f, accentLine, Font.DisplayMode.NORMAL, fullBright);
+            }
+        }
+
+        // Layer 3 (+Z): Colored Obsidian Logo icon + optional right-side Pixel Badge (RenderTypes.text for full Iris compatibility)
+        poseStack.translate(0.0f, 0.0f, 0.03f);
+        obsidian$submitTextQuad(poseStack, OBSIDIAN_TAG_ICON, ix0, iy0, ix1, iy1, logoRgb, iconAlpha, fullBright);
+        if (badgeTex != null) {
+            obsidian$submitTextQuad(poseStack, badgeTex, rx0, ry0, rx1, ry1, 0xFFFFFF, iconAlpha, fullBright);
+        }
+
+        // Layer 4 (+Z): Crisp foreground text strictly in front of backgrounds & icons
+        poseStack.translate(0.0f, 0.0f, 0.03f);
+        this.submitText(
+                poseStack,
+                startX,
+                startY,
+                visual,
+                true,
+                Font.DisplayMode.NORMAL,
+                fullBright,
+                notDiscrete ? 0xFFFFFFFF : 0xB8FFFFFF,
+                0,
+                0
+        );
 
         poseStack.popPose();
         ci.cancel();

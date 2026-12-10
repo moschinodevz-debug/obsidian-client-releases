@@ -355,6 +355,7 @@ class ProcessRunner {
         percent: 86
       })
 
+      skinCapeServer.setSkinPriority(profile.skinPriority === 'obsidian' ? 'obsidian' : 'server')
       const skinSync = skinCapeServer.syncAccountTextures(account, profileDir)
       obsidianPresenceService.announceLocalAccount(account, mcVersion)
       hooks.onLog(

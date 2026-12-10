@@ -17,6 +17,7 @@ import { ConsoleLogsView } from '@/components/views/ConsoleLogsView'
 import { SettingsView } from '@/components/views/SettingsView'
 import { ModSettingsModal } from '@/components/modals/ModSettingsModal'
 import { AccountManagerModal } from '@/components/modals/AccountManagerModal'
+import { EditNametagModal } from '@/components/modals/EditNametagModal'
 import { CommandPaletteModal } from '@/components/modals/CommandPaletteModal'
 import { ChristmasEffects } from '@/components/effects/ChristmasEffects'
 import bgObsImg from '@/assets/brand/background-obs.png'
@@ -191,6 +192,7 @@ export const App: React.FC = () => {
         {/* Global Modals */}
         <ModSettingsModal />
         <AccountManagerModal />
+        <EditNametagModal />
         <CommandPaletteModal />
 
         {/* Global Floating Toast Stack */}

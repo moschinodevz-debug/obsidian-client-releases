@@ -9,6 +9,8 @@
     "PlayerTabOverlayMixin",
     "AvatarRendererMixin",
     "SkinManagerMixin",
+    "PlayerInfoMixin",
+    "ClientPacketListenerMixin",
     "HudMixin",
     "MouseHandlerMixin",
     "KeyboardHandlerMixin",

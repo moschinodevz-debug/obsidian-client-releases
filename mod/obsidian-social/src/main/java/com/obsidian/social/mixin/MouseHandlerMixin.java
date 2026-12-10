@@ -1,13 +1,16 @@
 package com.obsidian.social.mixin;
 
+import com.obsidian.social.hud.ObsidianFreelookController;
 import com.obsidian.social.hud.ObsidianInputTracker;
 import com.obsidian.social.hud.ObsidianZoomController;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = MouseHandler.class, remap = false)
@@ -40,5 +43,17 @@ public abstract class MouseHandlerMixin {
             this.accumulatedDX *= scale;
             this.accumulatedDY *= scale;
         }
+    }
+
+    @Redirect(
+            method = "turnPlayer",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"),
+            remap = false
+    )
+    private void obsidian$routeTurnForFreelook(LocalPlayer player, double yawDelta, double pitchDelta) {
+        if (ObsidianFreelookController.handleMouseTurn(yawDelta, pitchDelta)) {
+            return;
+        }
+        player.turn(yawDelta, pitchDelta);
     }
 }

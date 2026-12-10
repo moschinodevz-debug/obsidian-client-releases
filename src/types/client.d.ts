@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+
 export type ViewId =
   | 'home'
   | 'mods'
@@ -58,6 +60,7 @@ export interface ModConfig {
   keybind: string
   tags: string[]
   badge?: string
+  favorite?: boolean
   settings: Record<string, string | number | boolean | number[] | string[]>
   schema: ModSettingSchema[]
 }
@@ -90,6 +93,19 @@ export interface CosmeticEquip {
   petId?: string | null
   auraId?: string | null
   auraColor: string
+  logoColor?: string
+  badgeId?: string | null
+  nametagStyle?: 'minimal' | 'pill' | 'clean'
+}
+
+export interface SavedOutfit {
+  id: string
+  name: string
+  createdAt: number
+  skinDataUrl: string | null
+  skinModel: SkinModel
+  skinSourceName?: string
+  cosmetics: CosmeticEquip
 }
 
 export interface Account {
@@ -144,6 +160,7 @@ export interface ClientProfile {
   autoInjectLunarCore: boolean
   ultraFluidUi: boolean
   christmasEffects?: boolean
+  skinPriority?: 'server' | 'obsidian'
 }
 
 export type LaunchStage =

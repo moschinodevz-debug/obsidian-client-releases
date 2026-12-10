@@ -1,6 +1,86 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
-import type { Account, CosmeticEquip, SkinModel } from '@/types/client'
+import type { Account, CosmeticEquip, SavedOutfit, SkinModel } from '@/types/client'
+
+export interface NametagLogoColorItem {
+  id: 'purple' | 'admin' | 'agent' | 'tester' | 'support' | 'emerald' | 'chroma' | 'none'
+  label: string
+  hex: string
+}
+
+export interface NametagBadgeItem {
+  id: string
+  name: string
+  category: 'pvp' | 'obsidian' | 'fun' | 'gem'
+  url: string
+}
+
+const BADGE_MODULES = import.meta.glob<string>('@/assets/badges/*.png', {
+  eager: true,
+  import: 'default'
+})
+
+function resolveBadgeUrl(id: string): string {
+  for (const [k, url] of Object.entries(BADGE_MODULES)) {
+    if (k.endsWith(`/${id}.png`)) return url
+  }
+  return ''
+}
+
+export const NAMETAG_LOGO_COLORS: NametagLogoColorItem[] = [
+  { id: 'purple', label: 'Obsidian', hex: '#A855F7' },
+  { id: 'admin', label: 'Admin', hex: '#EF4444' },
+  { id: 'agent', label: 'Agent', hex: '#D946EF' },
+  { id: 'tester', label: 'Tester', hex: '#FACC15' },
+  { id: 'support', label: 'Support', hex: '#06B6D4' },
+  { id: 'emerald', label: 'Emerald', hex: '#10B981' },
+  { id: 'chroma', label: 'Chroma', hex: 'chroma' },
+  { id: 'none', label: 'None', hex: '#FFFFFF' }
+]
+
+const RAW_BADGES: { id: string; name: string; category: NametagBadgeItem['category'] }[] = [
+  { id: 'sword', name: 'Spada PvP', category: 'pvp' },
+  { id: 'obsidian_plus', name: 'Obsidian Plus', category: 'obsidian' },
+  { id: 'crown', name: 'Corona Reale', category: 'pvp' },
+  { id: 'diamond', name: 'Diamante', category: 'gem' },
+  { id: 'shield', name: 'Scudo', category: 'pvp' },
+  { id: 'trophy', name: 'Trofeo', category: 'pvp' },
+  { id: 'flame', name: 'Fiamma', category: 'pvp' },
+  { id: 'star', name: 'Stella', category: 'fun' },
+  { id: 'heart', name: 'Cuore', category: 'fun' },
+  { id: 'snowflake', name: 'Fiocco di Neve', category: 'fun' },
+  { id: 'wrench', name: 'Builder', category: 'obsidian' },
+  { id: 'bolt', name: 'Fulmine', category: 'pvp' },
+  { id: 'dragon', name: 'Drago Ender', category: 'obsidian' },
+  { id: 'ghost', name: 'Fantasma', category: 'fun' },
+  { id: 'crystal', name: 'Cristallo', category: 'gem' },
+  { id: 'potion', name: 'Pozione', category: 'pvp' },
+  { id: 'gapple', name: 'Mela d Oro', category: 'pvp' },
+  { id: 'emerald', name: 'Smeraldo', category: 'gem' },
+  { id: 'compass', name: 'Bussola', category: 'obsidian' },
+  { id: 'skull', name: 'Teschio', category: 'pvp' },
+  { id: 'cat', name: 'Gatto', category: 'fun' },
+  { id: 'music', name: 'Musica', category: 'fun' },
+  { id: 'tux', name: 'Pinguino', category: 'fun' },
+  { id: 'rocket', name: 'Razzo', category: 'obsidian' },
+  { id: 'check', name: 'Verificato', category: 'obsidian' },
+  { id: 'infinity', name: 'Infinito', category: 'obsidian' },
+  { id: 'moon', name: 'Luna', category: 'fun' },
+  { id: 'sun', name: 'Sole', category: 'fun' },
+  { id: 'globe', name: 'Mondo', category: 'fun' },
+  { id: 'gamepad', name: 'Controller', category: 'fun' },
+  { id: 'wings', name: 'Ali 3D', category: 'obsidian' },
+  { id: 'halo', name: 'Halo', category: 'obsidian' },
+  { id: 'amethyst', name: 'Ametista', category: 'gem' },
+  { id: 'pickaxe', name: 'Piccone', category: 'pvp' },
+  { id: 'bow', name: 'Arco', category: 'pvp' },
+  { id: 'ender_eye', name: 'Occhio Ender', category: 'gem' }
+]
+
+export const NAMETAG_BADGE_CATALOG: NametagBadgeItem[] = RAW_BADGES.map((b) => ({
+  ...b,
+  url: resolveBadgeUrl(b.id)
+}))
 
 export interface CapeCatalogItem {
   id: string
@@ -292,7 +372,10 @@ const DEFAULT_ACCOUNT: Account = {
     bandanaId: null,
     petId: 'pet-obsidian-dragon',
     auraId: 'aura-obsidian-crystals',
-    auraColor: '#7C3AED'
+    auraColor: '#7C3AED',
+    logoColor: 'purple',
+    badgeId: 'obsidian_plus',
+    nametagStyle: 'minimal'
   },
   createdAt: Date.now(),
   lastUsedAt: Date.now()
@@ -301,6 +384,7 @@ const DEFAULT_ACCOUNT: Account = {
 interface AuthStoreState {
   accounts: Account[]
   activeAccountId: string
+  savedOutfits: SavedOutfit[]
 
   getActiveAccount: () => Account
   addAccount: (account: Account) => void
@@ -313,6 +397,33 @@ interface AuthStoreState {
   }) => void
   updateActiveCosmetics: (partial: Partial<CosmeticEquip>) => void
   setSkinModel: (model: SkinModel) => void
+  saveCurrentOutfit: (name: string) => void
+  applySavedOutfit: (id: string) => void
+  deleteSavedOutfit: (id: string) => void
+}
+
+function readStoredLaunchMeta(): { version: string; gameDirectory: string } {
+  try {
+    const raw = localStorage.getItem('obsidian-client-store-v2')
+    if (raw) {
+      const parsed = JSON.parse(raw) as { state?: { profile?: { version?: string; gameDirectory?: string } } }
+      return {
+        version: parsed?.state?.profile?.version || '26.4',
+        gameDirectory: parsed?.state?.profile?.gameDirectory || ''
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return { version: '26.4', gameDirectory: '' }
+}
+
+function syncActiveAccountEverywhere(active: Account | undefined, nextAccounts: Account[]): void {
+  if (!window.clientAPI) return
+  window.clientAPI.configSet('accounts', nextAccounts).catch(() => {})
+  if (!active) return
+  const meta = readStoredLaunchMeta()
+  window.clientAPI.syncSkinAndCosmetics(active, meta.version, meta.gameDirectory).catch(() => {})
 }
 
 export const useAuthStore = create<AuthStoreState>()(
@@ -320,6 +431,7 @@ export const useAuthStore = create<AuthStoreState>()(
     (set, get) => ({
       accounts: [DEFAULT_ACCOUNT],
       activeAccountId: DEFAULT_ACCOUNT.id,
+      savedOutfits: [],
 
       getActiveAccount: () => {
         const state = get()
@@ -338,6 +450,8 @@ export const useAuthStore = create<AuthStoreState>()(
           if (window.clientAPI) {
             window.clientAPI.configSet('accounts', nextAccounts).catch(() => {})
             window.clientAPI.configSet('activeAccountId', activeId).catch(() => {})
+            const active = nextAccounts.find((a) => a.id === activeId)
+            syncActiveAccountEverywhere(active, nextAccounts)
           }
           return { accounts: nextAccounts, activeAccountId: activeId }
         }),
@@ -361,6 +475,8 @@ export const useAuthStore = create<AuthStoreState>()(
           )
           if (window.clientAPI) {
             window.clientAPI.configSet('activeAccountId', id).catch(() => {})
+            const active = nextAccounts.find((a) => a.id === id)
+            syncActiveAccountEverywhere(active, nextAccounts)
           }
           return { accounts: nextAccounts, activeAccountId: id }
         }),
@@ -377,17 +493,8 @@ export const useAuthStore = create<AuthStoreState>()(
                 }
               : a
           )
-          if (window.clientAPI) {
-            window.clientAPI.configSet('accounts', nextAccounts).catch(() => {})
-            const active = nextAccounts.find((a) => a.id === state.activeAccountId)
-            if (active) {
-              window.clientAPI.syncLiveBridge('UPDATE_COSMETICS', {
-                username: active.username,
-                skinModel: active.skinModel,
-                cosmetics: active.cosmetics
-              }).catch(() => {})
-            }
-          }
+          const active = nextAccounts.find((a) => a.id === state.activeAccountId)
+          syncActiveAccountEverywhere(active, nextAccounts)
           return { accounts: nextAccounts }
         }),
 
@@ -399,15 +506,7 @@ export const useAuthStore = create<AuthStoreState>()(
               : a
           )
           const active = nextAccounts.find((a) => a.id === state.activeAccountId)
-          if (window.clientAPI && active) {
-            window.clientAPI.configSet('accounts', nextAccounts).catch(() => {})
-            window.clientAPI
-              .syncLiveBridge('UPDATE_COSMETICS', {
-                username: active.username,
-                cosmetics: active.cosmetics
-              })
-              .catch(() => {})
-          }
+          syncActiveAccountEverywhere(active, nextAccounts)
           return { accounts: nextAccounts }
         }),
 
@@ -416,8 +515,52 @@ export const useAuthStore = create<AuthStoreState>()(
           const nextAccounts = state.accounts.map((a) =>
             a.id === state.activeAccountId ? { ...a, skinModel: model } : a
           )
+          const active = nextAccounts.find((a) => a.id === state.activeAccountId)
+          syncActiveAccountEverywhere(active, nextAccounts)
           return { accounts: nextAccounts }
-        })
+        }),
+
+      saveCurrentOutfit: (name) =>
+        set((state) => {
+          const active = state.accounts.find((a) => a.id === state.activeAccountId) ?? state.accounts[0]
+          if (!active) return state
+          const cleanName = name.trim() || `Outfit ${state.savedOutfits.length + 1}`
+          const outfit: SavedOutfit = {
+            id: `outfit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: cleanName,
+            createdAt: Date.now(),
+            skinDataUrl: active.skinDataUrl,
+            skinModel: active.skinModel,
+            skinSourceName: active.skinSourceName,
+            cosmetics: { ...active.cosmetics }
+          }
+          return { savedOutfits: [outfit, ...state.savedOutfits].slice(0, 24) }
+        }),
+
+      applySavedOutfit: (id) =>
+        set((state) => {
+          const outfit = state.savedOutfits.find((o) => o.id === id)
+          if (!outfit) return state
+          const nextAccounts = state.accounts.map((a) =>
+            a.id === state.activeAccountId
+              ? {
+                  ...a,
+                  skinDataUrl: outfit.skinDataUrl,
+                  skinModel: outfit.skinModel,
+                  skinSourceName: outfit.skinSourceName,
+                  cosmetics: { ...a.cosmetics, ...outfit.cosmetics }
+                }
+              : a
+          )
+          const active = nextAccounts.find((a) => a.id === state.activeAccountId)
+          syncActiveAccountEverywhere(active, nextAccounts)
+          return { accounts: nextAccounts }
+        }),
+
+      deleteSavedOutfit: (id) =>
+        set((state) => ({
+          savedOutfits: state.savedOutfits.filter((o) => o.id !== id)
+        }))
     }),
     {
       name: 'obsidian-auth-store-v2',

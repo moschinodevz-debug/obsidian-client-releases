@@ -1,20 +1,21 @@
 import React, { useState, useMemo, useDeferredValue } from 'react'
 import * as LucideIcons from 'lucide-react'
-import { Search, Settings2, Sparkles, LayoutGrid, CheckCircle2, Zap } from 'lucide-react'
+import { Search, Settings2, Sparkles, LayoutGrid, CheckCircle2, Zap, Star } from 'lucide-react'
 import { useLunarModsStore } from '@/store/useLunarModsStore'
 import { useClientStore } from '@/store/useClientStore'
 import type { ModCategory, ModConfig } from '@/types/client'
 
-type FilterTab = 'all' | ModCategory
+type FilterTab = 'all' | 'favorites' | ModCategory
 
 interface ModCardProps {
   mod: ModConfig
   onToggle: (id: string) => void
+  onToggleFavorite: (id: string) => void
   onOpenSettings: (id: string) => void
 }
 
 // Memoized ModCard guarantees 60–144fps scrolling across all Obsidian modules
-const ModCard = React.memo<ModCardProps>(({ mod, onToggle, onOpenSettings }) => {
+const ModCard = React.memo<ModCardProps>(({ mod, onToggle, onToggleFavorite, onOpenSettings }) => {
   const IconComp =
     (LucideIcons as unknown as Record<string, React.FC<{ className?: string }>>)[mod.icon] ??
     Sparkles
@@ -72,14 +73,27 @@ const ModCard = React.memo<ModCardProps>(({ mod, onToggle, onOpenSettings }) => 
             </div>
           </div>
 
-          {/* Gear Settings Button with smooth rotate on hover */}
-          <button
-            onClick={() => onOpenSettings(mod.id)}
-            className="w-8 h-8 rounded-lg bg-white/[0.04] hover:bg-violet-500/25 border border-white/[0.06] hover:border-violet-400/40 flex items-center justify-center text-slate-400 hover:text-white transition-all group shrink-0"
-            title="Configura opzioni avanzate"
-          >
-            <Settings2 className="w-4 h-4 transition-transform duration-300 group-hover:rotate-90" />
-          </button>
+          {/* Pin Favorite Star + Gear Settings Button */}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              onClick={() => onToggleFavorite(mod.id)}
+              className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all ${
+                mod.favorite
+                  ? 'bg-amber-400/20 border-amber-400/45 text-amber-300'
+                  : 'bg-white/[0.04] hover:bg-amber-400/15 border-white/[0.06] text-slate-400 hover:text-amber-300'
+              }`}
+              title={mod.favorite ? 'Rimuovi dai Preferiti' : 'Fissa in alto tra i Preferiti'}
+            >
+              <Star className={`w-3.5 h-3.5 ${mod.favorite ? 'fill-current' : ''}`} />
+            </button>
+            <button
+              onClick={() => onOpenSettings(mod.id)}
+              className="w-8 h-8 rounded-lg bg-white/[0.04] hover:bg-violet-500/25 border border-white/[0.06] hover:border-violet-400/40 flex items-center justify-center text-slate-400 hover:text-white transition-all group"
+              title="Configura opzioni avanzate"
+            >
+              <Settings2 className="w-4 h-4 transition-transform duration-300 group-hover:rotate-90" />
+            </button>
+          </div>
         </div>
 
         <p className="text-xs text-slate-400 leading-relaxed line-clamp-2">{mod.description}</p>
@@ -116,6 +130,7 @@ ModCard.displayName = 'ModCard'
 export const LunarModsView: React.FC = () => {
   const mods = useLunarModsStore((s) => s.mods)
   const toggleMod = useLunarModsStore((s) => s.toggleMod)
+  const toggleFavorite = useLunarModsStore((s) => s.toggleFavorite)
   const applyPresetProfile = useLunarModsStore((s) => s.applyPresetProfile)
   const setSelectedModId = useClientStore((s) => s.setSelectedModIdForModal)
   const setActiveView = useClientStore((s) => s.setActiveView)
@@ -128,8 +143,9 @@ export const LunarModsView: React.FC = () => {
 
   const filteredMods = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase()
-    return mods.filter((m) => {
-      if (category !== 'all' && m.category !== category) return false
+    const list = mods.filter((m) => {
+      if (category === 'favorites' && !m.favorite) return false
+      if (category !== 'all' && category !== 'favorites' && m.category !== category) return false
       if (onlyEnabled && !m.enabled) return false
       if (!q) return true
       return (
@@ -138,18 +154,21 @@ export const LunarModsView: React.FC = () => {
         m.tags.some((t) => t.toLowerCase().includes(q))
       )
     })
+    return list.sort((a, b) => (a.favorite === b.favorite ? 0 : a.favorite ? -1 : 1))
   }, [mods, category, onlyEnabled, deferredSearch])
 
   const enabledCount = useMemo(() => mods.filter((m) => m.enabled).length, [mods])
+  const favoritesCount = useMemo(() => mods.filter((m) => m.favorite).length, [mods])
   const categoryTabs = useMemo(
     () => [
       { id: 'all' as FilterTab, label: `Tutte (${mods.length})` },
+      { id: 'favorites' as FilterTab, label: `Preferiti (${favoritesCount})` },
       { id: 'hud' as FilterTab, label: `HUD & Display (${mods.filter((m) => m.category === 'hud').length})` },
       { id: 'pvp' as FilterTab, label: `PvP & Movimento (${mods.filter((m) => m.category === 'pvp').length})` },
       { id: 'world' as FilterTab, label: `Mondo, Grafica & QoL (${mods.filter((m) => m.category === 'world').length})` },
       { id: 'performance' as FilterTab, label: `FPS Boost Stack (${mods.filter((m) => m.category === 'performance').length})` }
     ],
-    [mods]
+    [mods, favoritesCount]
   )
 
   const handleApplyPreset = (preset: 'pvp' | 'smp' | 'ultra-fps', label: string) => {
@@ -269,6 +288,7 @@ export const LunarModsView: React.FC = () => {
               key={mod.id}
               mod={mod}
               onToggle={toggleMod}
+              onToggleFavorite={toggleFavorite}
               onOpenSettings={setSelectedModId}
             />
           ))}

@@ -346,7 +346,21 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
 
   // Config & Filesystem
   ipcMain.handle('config:getAll', () => configManager.getAll())
-  ipcMain.handle('config:set', (_e, key: string, value: unknown) => configManager.set(key, value))
+  ipcMain.handle('config:set', (_e, key: string, value: unknown) => {
+    configManager.set(key, value)
+    if (key === 'profile' && value && typeof value === 'object') {
+      const prof = value as { skinPriority?: unknown; version?: string }
+      skinCapeServer.setSkinPriority(prof.skinPriority === 'obsidian' ? 'obsidian' : 'server')
+    } else if (key === 'accounts' && Array.isArray(value)) {
+      const activeId = configManager.get<string>('activeAccountId', '')
+      const active =
+        (value as Account[]).find((a) => a.id === activeId) ?? (value as Account[])[0]
+      if (active) {
+        const prof = configManager.get<{ version?: string }>('profile', { version: '26.4' })
+        obsidianPresenceService.announceLocalAccount(active, prof.version || '26.4')
+      }
+    }
+  })
 
   ipcMain.handle('fs:openDirectory', async (_e, dirPath?: string) => {
     const target = configManager.resolveGameDirectory(dirPath)

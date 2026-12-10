@@ -9,6 +9,7 @@ import net.fabricmc.api.ClientModInitializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.awt.Color;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -16,8 +17,11 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -36,12 +40,24 @@ public class ObsidianSocialClient implements ClientModInitializer {
 
     private static volatile String serverBaseUrl = resolveBaseUrl();
     private static final Map<String, PeerInfo> PEERS = new ConcurrentHashMap<>();
+    private static final Map<String, PeerInfo> TAG_PEER_CACHE =
+            Collections.synchronizedMap(new LinkedHashMap<String, PeerInfo>(256, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, PeerInfo> eldest) {
+                    return size() > 256;
+                }
+            });
     private static volatile Path cacheDir;
+    private static volatile String skinPriority = "server";
+    private static volatile long skinRevision = 1L;
 
     public static final class PeerInfo {
         public final String username;
         public final String badge;
         public final int badgeColorInt;
+        public final String logoColor;
+        public final String badgeId;
+        public final String nametagStyle;
         public final boolean hasCustomSkin;
         public final String capeId;
         public final String wingsId;
@@ -55,6 +71,9 @@ public class ObsidianSocialClient implements ClientModInitializer {
                 String username,
                 String badge,
                 int badgeColorInt,
+                String logoColor,
+                String badgeId,
+                String nametagStyle,
                 boolean hasCustomSkin,
                 String capeId,
                 String wingsId,
@@ -67,6 +86,9 @@ public class ObsidianSocialClient implements ClientModInitializer {
             this.username = username;
             this.badge = badge;
             this.badgeColorInt = badgeColorInt;
+            this.logoColor = logoColor != null && !logoColor.isBlank() ? logoColor : "purple";
+            this.badgeId = sanitizeBadgeId(badgeId);
+            this.nametagStyle = nametagStyle != null && !nametagStyle.isBlank() ? nametagStyle : "minimal";
             this.hasCustomSkin = hasCustomSkin;
             this.capeId = capeId;
             this.wingsId = wingsId;
@@ -100,6 +122,29 @@ public class ObsidianSocialClient implements ClientModInitializer {
             this.model = model;
             this.hash = hash;
         }
+    }
+
+    private static String sanitizeBadgeId(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String clean = raw.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "");
+        return clean.isEmpty() ? null : clean;
+    }
+
+    public static int resolveLogoTintRgb(String logoColor) {
+        if (logoColor == null || logoColor.isBlank()) return 0xA855F7;
+        return switch (logoColor.toLowerCase(Locale.ROOT)) {
+            case "admin" -> 0xEF4444;
+            case "agent" -> 0xD946EF;
+            case "tester" -> 0xFACC15;
+            case "support" -> 0x06B6D4;
+            case "emerald" -> 0x10B981;
+            case "none" -> 0xFFFFFF;
+            case "chroma" -> {
+                float hue = (System.currentTimeMillis() % 3000L) / 3000.0f;
+                yield Color.HSBtoRGB(hue, 0.78f, 1.0f) & 0xFFFFFF;
+            }
+            default -> 0xA855F7;
+        };
     }
 
     private static String resolveBaseUrl() {
@@ -154,6 +199,29 @@ public class ObsidianSocialClient implements ClientModInitializer {
         return cacheDir;
     }
 
+    public static String getSkinPriority() {
+        return skinPriority;
+    }
+
+    public static long getSkinRevision() {
+        return skinRevision;
+    }
+
+    public static void bumpSkinRevision() {
+        skinRevision++;
+    }
+
+    public static void rememberTagPeer(String rawTagText, PeerInfo peer) {
+        if (rawTagText != null && peer != null) {
+            TAG_PEER_CACHE.put(rawTagText, peer);
+        }
+    }
+
+    public static PeerInfo findTagPeer(String rawTagText) {
+        if (rawTagText == null) return null;
+        return TAG_PEER_CACHE.get(rawTagText);
+    }
+
     private static int parseHexColor(String hex, int fallback) {
         if (hex == null || hex.isBlank()) return fallback;
         try {
@@ -180,6 +248,13 @@ public class ObsidianSocialClient implements ClientModInitializer {
         JsonObject root = GSON.fromJson(resp.body(), JsonObject.class);
         if (root == null || !root.has("peers") || !root.get("peers").isJsonArray()) return;
 
+        boolean skinStateChanged = false;
+        String nextPriority = optStr(root, "skinPriority");
+        if (nextPriority != null && !nextPriority.isBlank() && !nextPriority.equalsIgnoreCase(skinPriority)) {
+            skinPriority = nextPriority.toLowerCase(Locale.ROOT);
+            skinStateChanged = true;
+        }
+
         JsonArray arr = root.getAsJsonArray("peers");
         Map<String, PeerInfo> next = new ConcurrentHashMap<>();
         for (JsonElement el : arr) {
@@ -190,6 +265,9 @@ public class ObsidianSocialClient implements ClientModInitializer {
             String badge = optStr(obj, "badge");
             if (badge == null || badge.isBlank()) badge = "OBSIDIAN";
             String colorStr = optStr(obj, "badgeColor");
+            String logoColor = optStr(obj, "logoColor");
+            String badgeId = optStr(obj, "badgeId");
+            String nametagStyle = optStr(obj, "nametagStyle");
             boolean hasCustomSkin = obj.has("hasCustomSkin") && !obj.get("hasCustomSkin").isJsonNull() && obj.get("hasCustomSkin").getAsBoolean();
             String capeId = optStr(obj, "capeId");
             String wingsId = optStr(obj, "wingsId");
@@ -200,12 +278,25 @@ public class ObsidianSocialClient implements ClientModInitializer {
             String skinModel = optStr(obj, "skinModel");
             if (skinModel == null || skinModel.isBlank()) skinModel = "classic";
 
+            String k = username.toLowerCase(Locale.ROOT);
+            PeerInfo prev = PEERS.get(k);
+            if (prev == null
+                    || prev.hasCustomSkin != hasCustomSkin
+                    || !Objects.equals(prev.capeId, capeId)
+                    || !Objects.equals(prev.skinModel, skinModel)) {
+                skinStateChanged = true;
+                ObsidianSkinBridge.clearUser(username);
+            }
+
             next.put(
-                    username.toLowerCase(Locale.ROOT),
+                    k,
                     new PeerInfo(
                             username,
                             badge,
                             parseHexColor(colorStr, 0xA855F7),
+                            logoColor,
+                            badgeId,
+                            nametagStyle,
                             hasCustomSkin,
                             capeId,
                             wingsId,
@@ -220,6 +311,11 @@ public class ObsidianSocialClient implements ClientModInitializer {
 
         PEERS.clear();
         PEERS.putAll(next);
+
+        if (skinStateChanged) {
+            ObsidianSkinBridge.clearAll();
+            bumpSkinRevision();
+        }
     }
 
     public static PeerInfo getPeer(String username) {

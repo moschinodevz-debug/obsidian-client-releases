@@ -196,7 +196,16 @@ class SkinCapeServer {
   private port = 25586
   private storageDir = ''
   private activeLocalAccount: Account | null = null
+  private skinPriority: 'server' | 'obsidian' = 'server'
   private resolveCache = new Map<string, CachedResolveEntry>()
+
+  public setSkinPriority(priority: 'server' | 'obsidian'): void {
+    this.skinPriority = priority === 'obsidian' ? 'obsidian' : 'server'
+  }
+
+  public getSkinPriority(): 'server' | 'obsidian' {
+    return this.skinPriority
+  }
 
   public getPort(): number {
     return this.port
@@ -432,6 +441,9 @@ class SkinCapeServer {
               username: p.username,
               badge: p.badge,
               badgeColor: p.badgeColor,
+              logoColor: p.logoColor ?? 'purple',
+              badgeId: p.badgeId ?? null,
+              nametagStyle: p.nametagStyle ?? 'minimal',
               hasCustomSkin: p.hasCustomSkin,
               capeId: p.capeId ?? null,
               wingsId: p.wingsId ?? null,
@@ -442,7 +454,7 @@ class SkinCapeServer {
               skinModel: p.skinModel
             }))
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
-            res.end(JSON.stringify({ peers: list, updatedAt: Date.now() }))
+            res.end(JSON.stringify({ peers: list, skinPriority: this.skinPriority, updatedAt: Date.now() }))
             return
           }
 
@@ -565,6 +577,7 @@ class SkinCapeServer {
     const { skinsDir, capesDir, profilesDir } = this.ensureDirs()
 
     const safeUser = account.username.toLowerCase().replace(/[^a-z0-9_]/g, '')
+    this.resolveCache.delete(safeUser)
     const skinPath = path.join(skinsDir, `${safeUser}.png`)
     const capePath = path.join(capesDir, `${safeUser}.png`)
     const cslProfilePath = path.join(profilesDir, `${safeUser}.json`)

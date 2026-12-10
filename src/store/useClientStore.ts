@@ -208,7 +208,8 @@ const DEFAULT_PROFILE: ClientProfile = {
   autoInjectFpsStack: true,
   autoInjectLunarCore: true,
   ultraFluidUi: true,
-  christmasEffects: false
+  christmasEffects: false,
+  skinPriority: 'server'
 }
 
 const DEFAULT_LAUNCH_PROGRESS: LaunchProgressPayload = {
@@ -250,6 +251,7 @@ interface ClientStoreState {
   serverStatuses: Record<string, ServerStatus>
   toasts: ToastMessage[]
   accountModalOpen: boolean
+  nametagModalOpen: boolean
   commandPaletteOpen: boolean
   selectedModIdForModal: string | null
 
@@ -274,6 +276,7 @@ interface ClientStoreState {
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void
   dismissToast: (id: string) => void
   setAccountModalOpen: (open: boolean) => void
+  setNametagModalOpen: (open: boolean) => void
   setCommandPaletteOpen: (open: boolean) => void
   setSelectedModIdForModal: (modId: string | null) => void
 }
@@ -297,7 +300,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v3.0.0 inizializzato — UI Purple Semi-Liquid Glass, Icona TAB/NameTag, tha Supreme Viola, 6 Nuovi Mantelli e 64 Mod Obsidian.'
+            'Obsidian Client v3.1.0 inizializzato — Freelook 360 (ALT), Edit Nametag & 36 Badge, Fix SkinsRestorer Aternos, Outfit Presets e 64 Mod Obsidian.'
         }
       ],
       crashReport: null,
@@ -306,6 +309,7 @@ export const useClientStore = create<ClientStoreState>()(
       serverStatuses: {},
       toasts: [],
       accountModalOpen: false,
+      nametagModalOpen: false,
       commandPaletteOpen: false,
       selectedModIdForModal: null,
 
@@ -481,6 +485,7 @@ export const useClientStore = create<ClientStoreState>()(
         })),
 
       setAccountModalOpen: (accountModalOpen) => set({ accountModalOpen }),
+      setNametagModalOpen: (nametagModalOpen) => set({ nametagModalOpen }),
       setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
       setSelectedModIdForModal: (selectedModIdForModal) => set({ selectedModIdForModal })
     }),

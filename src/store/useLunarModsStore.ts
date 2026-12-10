@@ -1457,6 +1457,7 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
 interface LunarModsStoreState {
   mods: ModConfig[]
   toggleMod: (id: string) => void
+  toggleFavorite: (id: string) => void
   updateMod: (id: string, partial: Partial<ModConfig>) => void
   updateModSetting: (id: string, key: string, value: string | number | boolean | number[] | string[]) => void
   updateHudPosition: (id: string, hud: Partial<HudPosition>) => void
@@ -1482,6 +1483,13 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
           const mods = state.mods.map((m) => (m.id === id ? { ...m, enabled: !m.enabled } : m))
           const target = mods.find((m) => m.id === id)
           broadcastModsSync(mods, 'UPDATE_MOD_CONFIG', target)
+          return { mods }
+        }),
+
+      toggleFavorite: (id) =>
+        set((state) => {
+          const mods = state.mods.map((m) => (m.id === id ? { ...m, favorite: !m.favorite } : m))
+          broadcastModsSync(mods, 'SYNC_FULL_STATE', { mods })
           return { mods }
         }),
 
@@ -1582,6 +1590,7 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
           return {
             ...def,
             enabled: saved.enabled,
+            favorite: saved.favorite ?? false,
             color: saved.color ?? def.color,
             backgroundColor: saved.backgroundColor ?? def.backgroundColor,
             backgroundOpacity: saved.backgroundOpacity ?? def.backgroundOpacity,

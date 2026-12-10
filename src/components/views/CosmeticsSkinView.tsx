@@ -10,7 +10,11 @@ import {
   Footprints,
   Pause,
   Zap,
-  ShieldCheck
+  ShieldCheck,
+  Tag,
+  Bookmark,
+  Trash2,
+  Server
 } from 'lucide-react'
 import {
   useAuthStore,
@@ -20,6 +24,8 @@ import {
   BANDANA_CATALOG,
   PET_CATALOG,
   AURA_CATALOG,
+  NAMETAG_BADGE_CATALOG,
+  NAMETAG_LOGO_COLORS,
   type CapeCatalogItem
 } from '@/store/useAuthStore'
 import { useClientStore } from '@/store/useClientStore'
@@ -120,8 +126,14 @@ export const CosmeticsSkinView: React.FC = () => {
   const updateActiveAccountSkin = useAuthStore((s) => s.updateActiveAccountSkin)
   const updateActiveCosmetics = useAuthStore((s) => s.updateActiveCosmetics)
   const setSkinModel = useAuthStore((s) => s.setSkinModel)
+  const savedOutfits = useAuthStore((s) => s.savedOutfits)
+  const saveCurrentOutfit = useAuthStore((s) => s.saveCurrentOutfit)
+  const applySavedOutfit = useAuthStore((s) => s.applySavedOutfit)
+  const deleteSavedOutfit = useAuthStore((s) => s.deleteSavedOutfit)
 
   const profile = useClientStore((s) => s.profile)
+  const updateProfile = useClientStore((s) => s.updateProfile)
+  const setNametagModalOpen = useClientStore((s) => s.setNametagModalOpen)
   const pushToast = useClientStore((s) => s.pushToast)
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -131,8 +143,9 @@ export const CosmeticsSkinView: React.FC = () => {
 
   const [stealName, setStealName] = useState('')
   const [stealing, setStealing] = useState(false)
+  const [outfitName, setOutfitName] = useState('')
   const [animMode, setAnimMode] = useState<'walk' | 'run' | 'idle'>('walk')
-  const [cosmeticTab, setCosmeticTab] = useState<'capes' | 'wings' | 'halo' | 'pets' | 'aura' | 'bandana'>('wings')
+  const [cosmeticTab, setCosmeticTab] = useState<'capes' | 'wings' | 'halo' | 'pets' | 'aura' | 'bandana' | 'outfits'>('wings')
   const [webglError, setWebglError] = useState(false)
 
   // Initialize smooth 60fps Three.js / skinview3d Canvas
@@ -393,6 +406,27 @@ export const CosmeticsSkinView: React.FC = () => {
           </div>
 
           <button
+            onClick={() => setNametagModalOpen(true)}
+            className="w-full py-2.5 px-3.5 rounded-xl bg-purple-950/65 hover:bg-purple-900/70 border border-purple-400/35 hover:border-purple-300/60 text-white font-bold text-xs flex items-center justify-between gap-2 transition-all"
+          >
+            <span className="flex items-center gap-2">
+              <Tag className="w-4 h-4 text-purple-300" />
+              <span>Modifica Nametag &amp; Badge</span>
+            </span>
+            <span className="flex items-center gap-1.5 text-[10px] font-mono text-purple-200/80">
+              <span>
+                {NAMETAG_LOGO_COLORS.find((c) => c.id === (activeAccount.cosmetics.logoColor ?? 'purple'))?.label ?? 'Obsidian'}
+              </span>
+              {(() => {
+                const badgeObj = NAMETAG_BADGE_CATALOG.find((b) => b.id === activeAccount.cosmetics.badgeId)
+                return badgeObj?.url ? (
+                  <img src={badgeObj.url} alt={badgeObj.name} className="w-4 h-4 pixelated" />
+                ) : null
+              })()}
+            </span>
+          </button>
+
+          <button
             onClick={handleSyncToProfile}
             className="w-full py-2.5 rounded-xl bg-lunar-gradient hover:bg-lunar-gradient-hover text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lunar-sm"
           >
@@ -440,6 +474,43 @@ export const CosmeticsSkinView: React.FC = () => {
               Importa Skin
             </button>
           </form>
+
+          {/* SkinsRestorer / Aternos Skin Priority Toggle */}
+          <div className="pt-3 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-start gap-2 min-w-0">
+              <Server className="w-4 h-4 text-purple-300 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-white">Priorità Skin su Server Cracked &amp; Aternos (SkinsRestorer)</div>
+                <div className="text-[11px] text-slate-400">
+                  Usa &quot;Obsidian PNG&quot; per forzare la tua skin anche se Aternos invia una skin default o vecchia. Aggiornamento live.
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center p-1 rounded-xl bg-[#090A0F]/80 border border-white/10 text-[11px] font-bold shrink-0">
+              <button
+                type="button"
+                onClick={() => updateProfile({ skinPriority: 'server' })}
+                className={`px-2.5 py-1 rounded-lg transition-colors ${
+                  (profile.skinPriority ?? 'server') === 'server'
+                    ? 'bg-purple-600 text-white'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Server (/skin)
+              </button>
+              <button
+                type="button"
+                onClick={() => updateProfile({ skinPriority: 'obsidian' })}
+                className={`px-2.5 py-1 rounded-lg transition-colors ${
+                  profile.skinPriority === 'obsidian'
+                    ? 'bg-purple-600 text-white'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Obsidian PNG
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Cosmetics Wardrobe */}
@@ -453,7 +524,8 @@ export const CosmeticsSkinView: React.FC = () => {
                 { id: 'pets' as const, label: 'Pet 3D' },
                 { id: 'aura' as const, label: 'Aura 3D' },
                 { id: 'capes' as const, label: 'Mantelli HD' },
-                { id: 'bandana' as const, label: 'Bandane' }
+                { id: 'bandana' as const, label: 'Bandane' },
+                { id: 'outfits' as const, label: `Outfit (${savedOutfits.length})` }
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -710,6 +782,96 @@ export const CosmeticsSkinView: React.FC = () => {
                   </button>
                 )
               })}
+            </div>
+          )}
+
+          {cosmeticTab === 'outfits' && (
+            <div className="space-y-4">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const title = outfitName.trim() || `Look ${savedOutfits.length + 1}`
+                  saveCurrentOutfit(title)
+                  setOutfitName('')
+                  pushToast({
+                    type: 'success',
+                    title: `Outfit "${title}" salvato`,
+                    description: 'Include Skin, Mantello, Cosmetici 3D, Colore Logo e Badge.'
+                  })
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="text"
+                  value={outfitName}
+                  onChange={(e) => setOutfitName(e.target.value)}
+                  placeholder="Nome nuovo preset outfit (es. Bedwars Viola, SMP Chill)..."
+                  className="flex-1 bg-[#090A0F] border border-white/10 focus:border-purple-500 rounded-xl px-3.5 py-2 text-xs text-white outline-none"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-lunar-gradient hover:bg-lunar-gradient-hover text-xs font-bold text-white flex items-center gap-1.5 shrink-0"
+                >
+                  <Bookmark className="w-3.5 h-3.5" /> Salva Outfit Attuale
+                </button>
+              </form>
+
+              {savedOutfits.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-white/15 p-8 text-center text-xs text-slate-400">
+                  Nessun outfit salvato ancora. Combina Skin, Ali, Mantello e Nametag poi premi &quot;Salva Outfit Attuale&quot;.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {savedOutfits.map((outfit) => {
+                    const badgeItem = NAMETAG_BADGE_CATALOG.find((b) => b.id === outfit.cosmetics.badgeId)
+                    return (
+                      <div
+                        key={outfit.id}
+                        className="p-3.5 rounded-xl border border-white/[0.08] bg-white/[0.03] flex items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-9 h-9 rounded-lg bg-purple-950/60 border border-purple-400/30 flex items-center justify-center shrink-0 overflow-hidden">
+                            {badgeItem?.url ? (
+                              <img src={badgeItem.url} alt={badgeItem.name} className="w-5 h-5 pixelated" />
+                            ) : (
+                              <Bookmark className="w-4 h-4 text-purple-300" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-white truncate">{outfit.name}</div>
+                            <div className="text-[10px] text-slate-400 truncate">
+                              {outfit.skinSourceName || 'Skin Personalizzata'} • {outfit.cosmetics.capeId ? 'Mantello' : 'No Mantello'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            onClick={() => {
+                              applySavedOutfit(outfit.id)
+                              pushToast({
+                                type: 'success',
+                                title: `Outfit "${outfit.name}" applicato!`,
+                                description: 'Sincronizzato con il viewer 3D e Minecraft.'
+                              })
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-purple-600/35 hover:bg-purple-500/45 border border-purple-400/40 text-[11px] font-bold text-white transition-colors"
+                          >
+                            Applica
+                          </button>
+                          <button
+                            onClick={() => deleteSavedOutfit(outfit.id)}
+                            className="w-7 h-7 rounded-lg bg-white/[0.05] hover:bg-rose-500/25 text-slate-400 hover:text-rose-300 flex items-center justify-center transition-colors"
+                            title="Elimina outfit"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>

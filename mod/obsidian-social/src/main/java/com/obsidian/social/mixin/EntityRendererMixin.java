@@ -24,17 +24,25 @@ public abstract class EntityRendererMixin {
         if (peer == null) return;
 
         Component original = cir.getReturnValue();
-        // Leading zero-width marker + 3 spaces reserve room for logo_block.png inside NameTagSubmitMixin
-        MutableComponent prefixed = Component.literal("\u200B   ").withStyle(Style.EMPTY.withBold(false))
-                .append(Component.literal(peer.badge).withStyle(Style.EMPTY.withColor(0xFFF3E8FF).withBold(true)))
-                .append(Component.literal("  ").withStyle(Style.EMPTY.withBold(false)));
+        Component namePart = original != null ? original : player.getDisplayName();
+        String style = peer.nametagStyle != null ? peer.nametagStyle : "minimal";
+        boolean hasBadge = !"clean".equalsIgnoreCase(style) && peer.badgeId != null && !peer.badgeId.isBlank();
 
-        if (original != null) {
-            prefixed.append(original);
-        } else {
-            prefixed.append(player.getDisplayName());
+        // Leading zero-width marker + 3 spaces reserve room for logo_block.png inside NameTagSubmitMixin
+        MutableComponent formatted = Component.literal("\u200B   ").withStyle(Style.EMPTY.withBold(false));
+
+        if ("pill".equalsIgnoreCase(style)) {
+            formatted.append(Component.literal(peer.badge).withStyle(Style.EMPTY.withColor(0xFFF3E8FF).withBold(true)))
+                    .append(Component.literal("  ").withStyle(Style.EMPTY.withBold(false)));
         }
 
-        cir.setReturnValue(prefixed);
+        formatted.append(namePart);
+
+        if (hasBadge) {
+            formatted.append(Component.literal("   ").withStyle(Style.EMPTY.withBold(false)));
+        }
+
+        ObsidianSocialClient.rememberTagPeer(formatted.getString(), peer);
+        cir.setReturnValue(formatted);
     }
 }

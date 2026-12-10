@@ -15,7 +15,8 @@ import {
   X,
   ArrowRight,
   ToggleLeft,
-  ToggleRight
+  ToggleRight,
+  Tag
 } from 'lucide-react'
 import { useClientStore } from '@/store/useClientStore'
 import { useLunarModsStore } from '@/store/useLunarModsStore'
@@ -38,6 +39,7 @@ export const CommandPaletteModal: React.FC = () => {
   const open = useClientStore((s) => s.commandPaletteOpen)
   const setOpen = useClientStore((s) => s.setCommandPaletteOpen)
   const setActiveView = useClientStore((s) => s.setActiveView)
+  const setNametagModalOpen = useClientStore((s) => s.setNametagModalOpen)
   const setSelectedModId = useClientStore((s) => s.setSelectedModIdForModal)
   const servers = useClientStore((s) => s.servers)
   const profile = useClientStore((s) => s.profile)
@@ -131,7 +133,7 @@ export const CommandPaletteModal: React.FC = () => {
             </div>
 
             <div className="max-h-[60vh] smooth-scroll p-3 space-y-4">
-              {/* Quick Launch Action */}
+              {/* Quick Launch + Nametag Action */}
               {(!q || 'avvia gioca play launch'.includes(q)) && (
                 <button
                   onClick={() => {
@@ -145,6 +147,22 @@ export const CommandPaletteModal: React.FC = () => {
                     Avvia Subito Obsidian Client — MC {profile.version}
                   </span>
                   <span className="text-[10px] font-mono bg-white/20 px-2 py-0.5 rounded-md">LAUNCH</span>
+                </button>
+              )}
+
+              {(!q || 'nametag badge logo tag personalizza'.includes(q)) && (
+                <button
+                  onClick={() => {
+                    setOpen(false)
+                    setNametagModalOpen(true)
+                  }}
+                  className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl bg-purple-950/50 hover:bg-purple-900/55 border border-purple-300/20 text-white font-bold text-xs transition-all"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Tag className="w-4 h-4 text-purple-300" />
+                    Modifica Nametag, Colore Logo &amp; Badge
+                  </span>
+                  <span className="text-[10px] font-mono text-purple-200/70">CUSTOM</span>
                 </button>
               )}
 

@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
+import com.obsidian.social.ObsidianSkinBridge;
 import com.obsidian.social.ObsidianSocialClient;
 import net.minecraft.client.renderer.texture.SkinTextureDownloader;
 import net.minecraft.client.resources.DefaultPlayerSkin;
@@ -46,6 +47,16 @@ public abstract class SkinManagerMixin {
     @Unique
     private static final Map<String, CachedEntry> OBSIDIAN_SKIN_CACHE = new ConcurrentHashMap<>();
 
+    static {
+        ObsidianSkinBridge.registerCacheHandlers(
+                OBSIDIAN_SKIN_CACHE::clear,
+                user -> {
+                    String prefix = user.toLowerCase(Locale.ROOT);
+                    OBSIDIAN_SKIN_CACHE.keySet().removeIf(k -> k.equals(prefix) || k.startsWith(prefix + "|"));
+                }
+        );
+    }
+
     @Unique
     private record CachedEntry(long expiresAt, CompletableFuture<Optional<PlayerSkin>> future) {}
 
@@ -61,10 +72,14 @@ public abstract class SkinManagerMixin {
     }
 
     /**
-     * Decodes Base64 server profile textures directly, bypassing MC 26.4's authlib
-     * MinecraftServicesDiscoveryService domain check which returns EMPTY on offline/cracked sessions.
+     * Injects at HEAD so offline/cracked sessions never stall or fail in authlib's
+     * MinecraftServicesDiscoveryService, while giving full support for:
+     * 1) "obsidian" Skin Priority: forces custom Obsidian PNG skins even on SkinsRestorer servers.
+     * 2) "server" Skin Priority (default): decodes server/SkinsRestorer Base64 textures directly,
+     *    downloads from textures.minecraft.net, and layers Obsidian capes when missing.
+     * 3) Offline/Singleplayer fallback: resolves via local Obsidian server, MQTT peers, Mojang, Ely.by, Minotar.
      */
-    @Inject(method = "get", at = @At("RETURN"), cancellable = true, remap = false)
+    @Inject(method = "get", at = @At("HEAD"), cancellable = true, remap = false)
     private void obsidian$resolveOrEnhanceSkin(
             GameProfile profile,
             CallbackInfoReturnable<CompletableFuture<Optional<PlayerSkin>>> cir
@@ -73,12 +88,23 @@ public abstract class SkinManagerMixin {
 
         String name = profile.name();
         String safeKey = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
-        ServerTextures srv = obsidian$decodeServerTextures(profile);
 
+        // 1. Optional "Obsidian Priority" mode: let user's custom Obsidian skin override SkinsRestorer/default skins
+        if ("obsidian".equalsIgnoreCase(ObsidianSocialClient.getSkinPriority())
+                && ObsidianSocialClient.hasCustomOverride(name)) {
+            ObsidianSocialClient.PeerInfo peer = ObsidianSocialClient.getPeer(name);
+            if (peer != null && peer.hasCustomSkin) {
+                cir.setReturnValue(obsidian$resolveFallbackSkin(profile, name));
+                return;
+            }
+        }
+
+        // 2. Decode server-sent textures property (SkinsRestorer on Aternos/Paper/Velocity, online servers)
+        ServerTextures srv = obsidian$decodeServerTextures(profile);
         if (srv != null && srv.skinUrl() != null && !srv.skinUrl().isBlank()) {
             ObsidianSocialClient.PeerInfo peer = ObsidianSocialClient.getPeer(name);
             String peerCapeId = (peer != null && peer.capeId != null) ? peer.capeId : "";
-            String cacheKey = name.toLowerCase(Locale.ROOT) + "|srv|" + srv.hash() + "|cape|" + peerCapeId;
+            String cacheKey = safeKey + "|srv|" + srv.hash() + "|cape|" + peerCapeId;
 
             CachedEntry existing = OBSIDIAN_SKIN_CACHE.get(cacheKey);
             if (existing != null && existing.expiresAt() > System.currentTimeMillis()) {
@@ -146,30 +172,8 @@ public abstract class SkinManagerMixin {
             return;
         }
 
-        // Check if vanilla returned a real downloaded skin (unlikely on cracked, possible on authenticated Microsoft accounts)
-        CompletableFuture<Optional<PlayerSkin>> vanillaFuture = cir.getReturnValue();
-        if (vanillaFuture != null && !profile.properties().get("textures").isEmpty()) {
-            CompletableFuture<Optional<PlayerSkin>> checked = vanillaFuture.thenCompose(opt -> {
-                if (opt != null && opt.isPresent() && !obsidian$isDefaultSkin(opt.get())) {
-                    PlayerSkin s = opt.get();
-                    if (s.secure()) return CompletableFuture.completedFuture(opt);
-                    return CompletableFuture.completedFuture(Optional.of(
-                            new PlayerSkin(s.body(), s.cape(), s.elytra(), s.model(), true)
-                    ));
-                }
-                return obsidian$resolveFallbackSkin(profile, name);
-            });
-            cir.setReturnValue(checked);
-            return;
-        }
-
-        // No server textures (offline server without SkinsRestorer or singleplayer): resolve via local/Obsidian/Mojang
+        // 3. No server textures (offline server without SkinsRestorer / singleplayer): resolve via local Obsidian / Mojang / Ely.by / Minotar
         cir.setReturnValue(obsidian$resolveFallbackSkin(profile, name));
-    }
-
-    @Unique
-    private static boolean obsidian$isDefaultSkin(PlayerSkin skin) {
-        return skin == null || !(skin.body() instanceof ClientAsset.DownloadedTexture);
     }
 
     @Unique
@@ -210,7 +214,7 @@ public abstract class SkinManagerMixin {
                 }
 
                 if (skinUrl != null || capeUrl != null) {
-                    String hash = obsidian$shortHash((skinUrl != null ? skinUrl : "") + "|" + (capeUrl != null ? capeUrl : ""));
+                    String hash = obsidian$shortHash((skinUrl != null ? skinUrl : "") + "|" + (capeUrl != null ? capeUrl : "") + "|" + model.name());
                     return new ServerTextures(skinUrl, capeUrl, model, hash);
                 }
             }
@@ -247,7 +251,11 @@ public abstract class SkinManagerMixin {
     @Unique
     private CompletableFuture<Optional<PlayerSkin>> obsidian$resolveFallbackSkin(GameProfile profile, String name) {
         String key = name.toLowerCase(Locale.ROOT);
-        CachedEntry existing = OBSIDIAN_SKIN_CACHE.get(key);
+        ObsidianSocialClient.PeerInfo peer = ObsidianSocialClient.getPeer(name);
+        String peerCape = (peer != null && peer.capeId != null) ? peer.capeId : "";
+        String cacheKey = key + "|fb|" + ObsidianSocialClient.getSkinPriority() + "|" + peerCape;
+
+        CachedEntry existing = OBSIDIAN_SKIN_CACHE.get(cacheKey);
         if (existing != null && existing.expiresAt() > System.currentTimeMillis()) {
             return existing.future();
         }
@@ -256,7 +264,7 @@ public abstract class SkinManagerMixin {
                 .supplyAsync(() -> ObsidianSocialClient.resolveSkin(name), ObsidianSocialClient.IO_POOL)
                 .thenCompose(resolved -> {
                     if (resolved == null || !resolved.found || (resolved.skinUrl == null && resolved.capeUrl == null)) {
-                        OBSIDIAN_SKIN_CACHE.remove(key);
+                        OBSIDIAN_SKIN_CACHE.remove(cacheKey);
                         return CompletableFuture.completedFuture(Optional.<PlayerSkin>empty());
                     }
 
@@ -291,24 +299,24 @@ public abstract class SkinManagerMixin {
 
                     return skinFut.thenCombine(capeFut, (bodyTex, capeTex) -> {
                         if (bodyTex == null) {
-                            OBSIDIAN_SKIN_CACHE.remove(key);
+                            OBSIDIAN_SKIN_CACHE.remove(cacheKey);
                             return Optional.<PlayerSkin>empty();
                         }
                         ObsidianSocialClient.LOGGER.info("[ObsidianSocial] Resolved fallback skin for {}", name);
                         return Optional.of(new PlayerSkin(bodyTex, capeTex, capeTex, modelType, true));
                     }).exceptionally(err -> {
                         ObsidianSocialClient.LOGGER.warn("[ObsidianSocial] Fallback skin download failed for {}: {}", name, String.valueOf(err));
-                        OBSIDIAN_SKIN_CACHE.remove(key);
+                        OBSIDIAN_SKIN_CACHE.remove(cacheKey);
                         return Optional.empty();
                     });
                 })
                 .exceptionally(err -> {
                     ObsidianSocialClient.LOGGER.warn("[ObsidianSocial] Fallback skin resolution failed for {}: {}", name, String.valueOf(err));
-                    OBSIDIAN_SKIN_CACHE.remove(key);
+                    OBSIDIAN_SKIN_CACHE.remove(cacheKey);
                     return Optional.empty();
                 });
 
-        OBSIDIAN_SKIN_CACHE.put(key, new CachedEntry(System.currentTimeMillis() + OBSIDIAN_CACHE_TTL_MS, future));
+        OBSIDIAN_SKIN_CACHE.put(cacheKey, new CachedEntry(System.currentTimeMillis() + OBSIDIAN_CACHE_TTL_MS, future));
         return future;
     }
 }

@@ -22,6 +22,9 @@ public final class ObsidianHudConfig {
     private static volatile long lastFileModifiedMs = -1L;
     private static volatile boolean xaeroLoaded = false;
     private static volatile boolean smoothZoomEnabled = true;
+    private static volatile boolean freelookEnabled = true;
+    private static volatile boolean freelookInvertPitch = false;
+    private static volatile boolean freelookThirdPersonBack = true;
 
     public static final class WidgetConfig {
         public final String id;
@@ -171,6 +174,21 @@ public final class ObsidianHudConfig {
                     smoothZoomEnabled = sz.get("enabled").getAsBoolean();
                 }
             }
+            if (modsObj.has("freelook-360") && modsObj.get("freelook-360").isJsonObject()) {
+                JsonObject fl = modsObj.getAsJsonObject("freelook-360");
+                if (fl.has("enabled") && !fl.get("enabled").isJsonNull()) {
+                    freelookEnabled = fl.get("enabled").getAsBoolean();
+                }
+                if (fl.has("settings") && fl.get("settings").isJsonObject()) {
+                    JsonObject fs = fl.getAsJsonObject("settings");
+                    if (fs.has("invertPitch") && !fs.get("invertPitch").isJsonNull()) {
+                        freelookInvertPitch = fs.get("invertPitch").getAsBoolean();
+                    }
+                    if (fs.has("thirdPersonBack") && !fs.get("thirdPersonBack").isJsonNull()) {
+                        freelookThirdPersonBack = fs.get("thirdPersonBack").getAsBoolean();
+                    }
+                }
+            }
             for (WidgetConfig w : WIDGETS.values()) {
                 if (!modsObj.has(w.id) || !modsObj.get(w.id).isJsonObject()) continue;
                 JsonObject m = modsObj.getAsJsonObject(w.id);
@@ -292,6 +310,18 @@ public final class ObsidianHudConfig {
 
     public static boolean isSmoothZoomEnabled() {
         return smoothZoomEnabled;
+    }
+
+    public static boolean isFreelookEnabled() {
+        return freelookEnabled;
+    }
+
+    public static boolean isFreelookInvertPitch() {
+        return freelookInvertPitch;
+    }
+
+    public static boolean isFreelookThirdPersonBack() {
+        return freelookThirdPersonBack;
     }
 
     private static int parseHexRgb(String hex, int fallback) {
