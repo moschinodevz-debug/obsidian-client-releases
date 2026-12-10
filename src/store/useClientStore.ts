@@ -294,7 +294,7 @@ export const useClientStore = create<ClientStoreState>()(
           timestamp: new Date().toLocaleTimeString('it-IT'),
           level: 'SYSTEM',
           source: 'ObsidianCore',
-          message: 'Obsidian Client v2.8.2 inizializzato — Fix Zoom F11 Borderless, Ripristino Texture HD con Shader & Cosmetici 3D Scolpiti.'
+          message: 'Obsidian Client v2.8.3 inizializzato — Fix Skin Server/SkinsRestorer, Cosmetico 3D tha Supreme, Fix Zoom F11 & Shader HD.'
         }
       ],
       crashReport: null,

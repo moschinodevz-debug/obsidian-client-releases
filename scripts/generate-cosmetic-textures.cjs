@@ -252,7 +252,31 @@ function main() {
     return [20 + n, 195 + (edge ? 30 : 0) + n, 135 + n, edge ? 210 : 165]
   })
 
-  console.log(`[generate-cosmetic-textures] Generated 12 HD cosmetic textures in ${OUT_DIR}`)
+  // 13. thasup_horn.png (64x64) — Iconic tha Supreme royal purple glossy curved horns with dark-ink contour base
+  writePng('thasup_horn.png', 64, 64, (u, v, x, y) => {
+    const radialSheen = Math.pow(0.5 + 0.5 * Math.cos((u - 0.35) * Math.PI * 2.0), 1.8)
+    const tipBright = Math.pow(v, 1.35) * 36
+    const rimDark = v < 0.09 ? 0.42 : 1.0
+    const inkEdge = Math.abs(u - 0.88) < 0.08 ? 0.58 : 1.0
+    const grain = (hash2(x, y) - 0.5) * 6
+    const r = (92 + radialSheen * 58 + tipBright + grain) * rimDark * inkEdge
+    const g = (24 + radialSheen * 30 + tipBright * 0.4 + grain * 0.4) * rimDark * inkEdge
+    const b = (178 + radialSheen * 68 + tipBright * 0.8 + grain) * rimDark * inkEdge
+    return [r, g, b, 255]
+  })
+
+  // 14. thasup_halo.png (64x64) — Vibrant tha Supreme canary-yellow halo with subtle crisp amber lower edge
+  writePng('thasup_halo.png', 64, 64, (u, v) => {
+    const core = Math.exp(-Math.pow((v - 0.5) * 3.1, 2))
+    const upperSpec = Math.sin(u * Math.PI * 2.0) * 14
+    const edgeShade = Math.abs(v - 0.5) > 0.38 ? 0.65 : 1.0
+    const r = (246 + core * 9) * edgeShade
+    const g = (212 + core * 36 + upperSpec) * edgeShade
+    const b = (48 + core * 115) * edgeShade
+    return [r, g, b, 255]
+  })
+
+  console.log(`[generate-cosmetic-textures] Generated 14 HD cosmetic textures in ${OUT_DIR}`)
 }
 
 main()

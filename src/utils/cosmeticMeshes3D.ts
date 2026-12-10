@@ -231,6 +231,31 @@ function getTechHullTexture(): THREE.CanvasTexture {
   })
 }
 
+function getThasupHornTexture(): THREE.CanvasTexture {
+  return cachedTexture('thasup-horn-64', 64, 64, (ctx, w, h) => {
+    const grad = ctx.createLinearGradient(0, h, w, 0)
+    grad.addColorStop(0, '#3b0764')
+    grad.addColorStop(0.45, '#6d1db8')
+    grad.addColorStop(0.82, '#9333ea')
+    grad.addColorStop(1, '#c084fc')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = 'rgba(15, 3, 28, 0.42)'
+    ctx.fillRect(0, h - 7, w, 7)
+  })
+}
+
+function getThasupHaloTexture(): THREE.CanvasTexture {
+  return cachedTexture('thasup-halo-64', 64, 64, (ctx, w, h) => {
+    const grad = ctx.createLinearGradient(0, 0, 0, h)
+    grad.addColorStop(0, '#fef9c3')
+    grad.addColorStop(0.5, '#fde047')
+    grad.addColorStop(1, '#ca8a04')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, w, h)
+  })
+}
+
 function createSplineBoneGeometry(points: [number, number, number][], radiusStart: number, radiusEnd: number, tubularSegments = 14, radialSegments = 8): THREE.BufferGeometry {
   const vecs = points.map((p) => new THREE.Vector3(p[0], p[1], p[2]))
   const curve = new THREE.CatmullRomCurve3(vecs)
@@ -634,7 +659,68 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
   // ===========================================================================
   const haloSpec = HALO_CATALOG.find((h) => h.id === cosmetics.haloId)
   if (haloSpec) {
-    if (haloSpec.style === 'crown') {
+    if (haloSpec.style === 'thasup') {
+      // Sculpted 3D tha Supreme Royal Purple Crescent Horns + Tilted Yellow Oval Halo
+      const thasupHornMat = new THREE.MeshStandardMaterial({
+        map: getThasupHornTexture(),
+        color: '#a855f7',
+        emissive: '#6b21a8',
+        emissiveIntensity: 0.38,
+        roughness: 0.25,
+        metalness: 0.15
+      })
+      const collarMat = new THREE.MeshStandardMaterial({
+        color: '#2e0854',
+        roughness: 0.55
+      })
+
+      for (const s of [-1, 1]) {
+        const collar = new THREE.Mesh(new THREE.SphereGeometry(1.14, 12, 8), collarMat)
+        collar.scale.set(1.0, 0.45, 1.0)
+        collar.position.set(s * 2.6, 15.2, 0.6)
+        group.add(collar)
+
+        const hornPts: [number, number, number][] = [
+          [s * 2.6, 15.2, 0.6],
+          [s * 3.7, 15.8, 0.8],
+          [s * 4.7, 16.7, 0.8],
+          [s * 5.3, 17.8, 0.6],
+          [s * 5.4, 19.1, 0.3],
+          [s * 4.8, 20.3, 0.1],
+          [s * 4.0, 21.1, 0.0]
+        ]
+        group.add(new THREE.Mesh(createSplineBoneGeometry(hornPts, 1.08, 0.07, 18, 12), thasupHornMat))
+      }
+
+      const thasupHaloGroup = new THREE.Group()
+      thasupHaloGroup.position.set(0, 20.6, 0.3)
+      thasupHaloGroup.scale.set(1.08, 1.0, 0.88)
+
+      const haloOuterMat = new THREE.MeshStandardMaterial({
+        map: getThasupHaloTexture(),
+        color: '#fef08a',
+        emissive: '#facc15',
+        emissiveIntensity: 0.88,
+        roughness: 0.18
+      })
+      const haloCoreMat = new THREE.MeshStandardMaterial({
+        color: '#fefce8',
+        emissive: '#fef08a',
+        emissiveIntensity: 1.0
+      })
+
+      const haloRing = new THREE.Mesh(new THREE.TorusGeometry(4.5, 0.46, 18, 48), haloOuterMat)
+      haloRing.rotation.x = Math.PI / 2
+      const haloCore = new THREE.Mesh(new THREE.TorusGeometry(4.5, 0.22, 12, 42), haloCoreMat)
+      haloCore.rotation.x = Math.PI / 2
+      thasupHaloGroup.add(haloRing, haloCore)
+      group.add(thasupHaloGroup)
+
+      updaters.push((t) => {
+        thasupHaloGroup.position.y = 20.6 + Math.sin(t * 2.6) * 0.4
+        thasupHaloGroup.rotation.z = 0.165 + Math.sin(t * 1.8) * 0.045
+      })
+    } else if (haloSpec.style === 'crown') {
       const crownGroup = new THREE.Group()
       crownGroup.position.set(0, 16.4, 0)
 

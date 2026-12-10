@@ -13,6 +13,6 @@ public class MinecraftTitleMixin {
     private void obsidian$customWindowTitle(CallbackInfoReturnable<String> cir) {
         Minecraft mc = (Minecraft) (Object) this;
         String ver = mc.getLaunchedVersion();
-        cir.setReturnValue("Obsidian Client v2.8.2  |  Minecraft " + (ver != null ? ver : "26.4"));
+        cir.setReturnValue("Obsidian Client v2.8.3  |  Minecraft " + (ver != null ? ver : "26.4"));
     }
 }

@@ -549,11 +549,22 @@ export const CosmeticsSkinView: React.FC = () => {
                   <button
                     key={h.id}
                     onClick={() => updateActiveCosmetics({ haloId: h.id })}
-                    className={`p-4 rounded-xl border text-left space-y-2 ${
-                      eq ? 'border-violet-400 bg-violet-500/15' : 'border-white/[0.07] bg-white/[0.02]'
+                    className={`p-4 rounded-xl border text-left space-y-2 transition-all ${
+                      eq ? 'border-violet-400 bg-violet-500/15 shadow-lunar-sm' : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
                     }`}
                   >
-                    <div className="w-8 h-8 rounded-full border-4" style={{ borderColor: h.color }} />
+                    {h.style === 'thasup' ? (
+                      <div className="flex items-center justify-between">
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-700 to-violet-900 border border-yellow-300/60 flex items-center justify-center shadow-inner">
+                          <div className="w-6 h-2.5 rounded-full border-2 border-yellow-300 -rotate-12" />
+                        </div>
+                        <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-yellow-400/15 text-yellow-300 border border-yellow-400/30">
+                          3D ICONICO
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="w-8 h-8 rounded-full border-4" style={{ borderColor: h.color }} />
+                    )}
                     <div className="text-xs font-bold text-white">{h.name}</div>
                   </button>
                 )

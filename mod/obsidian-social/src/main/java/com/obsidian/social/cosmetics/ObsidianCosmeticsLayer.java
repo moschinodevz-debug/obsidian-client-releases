@@ -36,6 +36,8 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
     private static final Identifier TEX_PET_TECH = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/pet_tech.png");
     private static final Identifier TEX_PET_BEE = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/pet_bee_fur.png");
     private static final Identifier TEX_PET_SLIME = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/pet_slime_gel.png");
+    private static final Identifier TEX_THASUP_HORN = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/thasup_horn.png");
+    private static final Identifier TEX_THASUP_HALO = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/thasup_halo.png");
 
     public ObsidianCosmeticsLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
         super(parent);
@@ -518,6 +520,42 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
                     );
                     ps.popPose();
                 }
+            }
+            case "halo-thasup" -> {
+                // Iconic tha Supreme Sculpted 3D Royal Purple Curved Horns + Floating Tilted Yellow Oval Halo
+                RenderType hornType = RenderTypes.entityTranslucent(TEX_THASUP_HORN);
+                RenderType haloType = RenderTypes.entityTranslucentEmissive(TEX_THASUP_HALO);
+
+                // 1. Pair of chunky crescent purple horns curving outward & cleanly upward into crescent tips
+                for (int side = -1; side <= 1; side += 2) {
+                    final int s = side;
+                    float[][] thasupHornCurve = {
+                            {s * 0.165f, -0.445f, -0.040f, 0.068f},
+                            {s * 0.230f, -0.482f, -0.052f, 0.065f},
+                            {s * 0.292f, -0.538f, -0.055f, 0.058f},
+                            {s * 0.335f, -0.608f, -0.045f, 0.046f},
+                            {s * 0.338f, -0.688f, -0.025f, 0.032f},
+                            {s * 0.305f, -0.758f, -0.010f, 0.017f},
+                            {s * 0.258f, -0.808f, -0.005f, 0.004f}
+                    };
+                    col.submitCustomGeometry(ps, hornType, (pose, vc) -> {
+                        drawEllipsoid(pose, vc, s * 0.162f, -0.445f, -0.040f, 0.072f, 0.034f, 0.072f, 6, 10, 42, 12, 74, 255, light);
+                        drawSplineTube(pose, vc, thasupHornCurve, 12, 240, 200, 255, 255, light);
+                    });
+                }
+
+                // 2. Floating slightly tilted vibrant canary-yellow oval halo above the horns
+                float bob = (float) Math.sin(t * 2.6) * 0.024f;
+                float tiltSway = (float) Math.sin(t * 1.8) * 2.6f;
+                ps.pushPose();
+                ps.translate(0.0f, -0.78f + bob, -0.02f);
+                ps.rotate(Axis.ZP.rotationDegrees(-9.5f + tiltSway));
+                ps.scale(1.08f, 1.0f, 0.88f);
+                col.submitCustomGeometry(ps, haloType, (pose, vc) -> {
+                    drawSmoothTorus(pose, vc, 0.280f, 0.029f, 32, 14, 255, 245, 118, 255, FULL_BRIGHT);
+                    drawSmoothTorus(pose, vc, 0.280f, 0.014f, 28, 10, 255, 252, 205, 255, FULL_BRIGHT);
+                });
+                ps.popPose();
             }
             default -> {
                 // halo-lunar-ring: True 28x12 Smooth 3D Glowing Torus + Inner Core + 4 Floating Runes

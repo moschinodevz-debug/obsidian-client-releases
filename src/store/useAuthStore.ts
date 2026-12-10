@@ -25,7 +25,7 @@ export interface HaloCatalogItem {
   id: string
   name: string
   color: string
-  style: 'ring' | 'crown' | 'orbit' | 'horns' | 'ears'
+  style: 'ring' | 'crown' | 'orbit' | 'horns' | 'ears' | 'thasup'
 }
 
 export interface BandanaCatalogItem {
@@ -155,6 +155,7 @@ export const WINGS_CATALOG: WingCatalogItem[] = [
 ]
 
 export const HALO_CATALOG: HaloCatalogItem[] = [
+  { id: 'halo-thasup', name: 'tha Supreme 3D (Corna + Halo)', color: '#FDE047', style: 'thasup' },
   { id: 'halo-lunar-ring', name: 'Halo Viola Neon', color: '#8B5CF6', style: 'ring' },
   { id: 'halo-solar-crown', name: 'Corona Reale 3D', color: '#F59E0B', style: 'crown' },
   { id: 'halo-cyber-orbit', name: 'Orbita Ciano Quantica', color: '#06B6D4', style: 'orbit' },

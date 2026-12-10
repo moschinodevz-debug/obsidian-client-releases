@@ -494,7 +494,7 @@ class ProcessRunner {
         version_type: 'Obsidian Client',
         natives_directory: vanillaAssets.nativesDir,
         launcher_name: 'ObsidianClient',
-        launcher_version: '2.8.2',
+        launcher_version: '2.8.3',
         classpath: classpathStr,
         classpath_separator: sep,
         library_directory: path.join(gameDir, 'libraries'),

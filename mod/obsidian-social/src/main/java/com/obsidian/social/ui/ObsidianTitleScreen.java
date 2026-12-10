@@ -140,7 +140,7 @@ public class ObsidianTitleScreen extends Screen {
         ObsidianThemeRenderer.renderObsidianLogo(g, this.font, this.width / 2, logoTopY);
 
         String mcVer = (mc != null) ? mc.getLaunchedVersion() : "26.4";
-        String badgeLine = "v2.8.2  •  MC " + mcVer + "  •  3D COSMETICS & TURBO FPS";
+        String badgeLine = "v2.8.3  •  MC " + mcVer + "  •  3D COSMETICS & TURBO FPS";
         int badgeW = this.font.width(badgeLine) + 18;
         int badgeX = (this.width - badgeW) / 2;
         int badgeY = this.cardY - 22;
@@ -163,7 +163,7 @@ public class ObsidianTitleScreen extends Screen {
         int footerY = this.height - 20;
         g.fill(0, footerY, this.width, this.height, 0xAA06070E);
         g.fill(0, footerY, this.width, footerY + 1, 0x28FFFFFF);
-        g.text(this.font, "Obsidian Client v2.8.2  •  3D Cosmetics, Pets, Smooth Zoom & Ultra-FPS", 10, footerY + 6, 0xFF94A3B8, false);
+        g.text(this.font, "Obsidian Client v2.8.3  •  3D Cosmetics, Pets, Smooth Zoom & Ultra-FPS", 10, footerY + 6, 0xFF94A3B8, false);
         String rightHint = "Premi RIGHT SHIFT in gioco per l'Editor HUD";
         g.text(this.font, rightHint, this.width - this.font.width(rightHint) - 10, footerY + 6, 0xFF22D3EE, false);
     }

@@ -404,13 +404,13 @@ export const HomeView: React.FC = () => {
           <div className="space-y-3">
             <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
               <Layers className="w-4 h-4 text-cyan-400" />
-              Novità Obsidian v2.8.2
+              Novità Obsidian v2.8.3
             </h3>
             <ul className="space-y-2.5 text-xs text-slate-300">
               <li className="flex items-start gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-violet-400 mt-1.5 shrink-0" />
                 <span>
-                  <strong>Fix Zoom F11 &amp; Ripristino Texture HD Shader</strong>: corretto il ridimensionamento fullscreen Borderless su F11 (niente più schermo zoomato) e ripristino automatico di mipmap 4x, animazioni e luci Fancy quando usi gli Shader dopo Potato PC.
+                  <strong>Fix Definitivo Skin Server (SkinsRestorer + Cracked) + tha Supreme 3D</strong>: decodifica diretta delle texture Base64 inviate dai server su Minecraft 26.4 e nuovo set 3D scolpito <strong>tha Supreme</strong> (corna viola + halo giallo inclinato)!
                 </span>
               </li>
               <li className="flex items-start gap-2">
