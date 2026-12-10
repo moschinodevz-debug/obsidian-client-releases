@@ -166,12 +166,12 @@ export const PET_CATALOG: PetCatalogItem[] = [
   { id: 'pet-obsidian-dragon', name: 'Mini Drago Obsidian', subtitle: 'Vola con ali battenti & occhi ciano', color: '#4C1D95', accentColor: '#22D3EE', style: 'dragon' },
   { id: 'pet-cyber-drone', name: 'Drone Cyber AI', subtitle: 'Scanner olografico + anello rotante', color: '#0F172A', accentColor: '#38BDF8', style: 'drone' },
   { id: 'pet-void-ghost', name: 'Fantasmino Void', subtitle: 'Spirito ametista luminescente', color: '#A855F7', accentColor: '#F0ABFC', style: 'ghost' },
-  { id: 'pet-emerald-slime', name: 'Mini Slime Smeraldo', subtitle: 'Cubo traslucido che rimbalza', color: '#10B981', accentColor: '#6EE7B7', style: 'slime' },
+  { id: 'pet-emerald-slime', name: 'Mini Slime Smeraldo', subtitle: 'Slime coronato traslucido con nucleo cristallo', color: '#10B981', accentColor: '#6EE7B7', style: 'slime' },
   { id: 'pet-golden-bee', name: 'Ape Dorata Reale', subtitle: 'Ali velocissime + strisce oro', color: '#FACC15', accentColor: '#22D3EE', style: 'bee' }
 ]
 
 export const AURA_CATALOG: AuraCatalogItem[] = [
-  { id: 'aura-obsidian-crystals', name: 'Cristalli Obsidian 3D', subtitle: '4 cristalli viola e ciano orbitanti', color: '#7C3AED', accentColor: '#22D3EE', style: 'crystals' },
+  { id: 'aura-obsidian-crystals', name: 'Cristalli Obsidian 3D', subtitle: '6 cristalli sfaccettati viola e ciano orbitanti', color: '#7C3AED', accentColor: '#22D3EE', style: 'crystals' },
   { id: 'aura-flame-ring', name: 'Anello Fiamma Solare', subtitle: 'Sfere di fuoco ondeggianti', color: '#F43F5E', accentColor: '#F59E0B', style: 'flame' },
   { id: 'aura-galaxy-stars', name: 'Stelle Galassia Void', subtitle: 'Anello galattico inclinato', color: '#EC4899', accentColor: '#22D3EE', style: 'galaxy' },
   { id: 'aura-emerald-shield', name: 'Scudo Runico Smeraldo', subtitle: '3 piastre runiche rotanti', color: '#10B981', accentColor: '#A7F3D0', style: 'shield' }

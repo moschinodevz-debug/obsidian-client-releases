@@ -78,6 +78,7 @@ function findLatestJar(dir) {
 }
 
 async function main() {
+  require('./generate-cosmetic-textures.cjs')
   const rootDir = path.resolve(__dirname, '..')
   const modRoot = path.join(rootDir, 'mod', 'obsidian-social')
   const srcRoot = path.join(modRoot, 'src', 'main', 'java')

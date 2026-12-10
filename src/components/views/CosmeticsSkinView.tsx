@@ -23,6 +23,7 @@ import {
   type CapeCatalogItem
 } from '@/store/useAuthStore'
 import { useClientStore } from '@/store/useClientStore'
+import { buildCosmetics3DScene, type Cosmetics3DHandle } from '@/utils/cosmeticMeshes3D'
 
 function buildProceduralSkinDataUrl(username: string): string {
   const canvas = document.createElement('canvas')
@@ -98,6 +99,7 @@ export const CosmeticsSkinView: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const viewerRef = useRef<skinview3d.SkinViewer | null>(null)
   const cosmeticsGroupRef = useRef<THREE.Group | null>(null)
+  const cosmeticsHandleRef = useRef<Cosmetics3DHandle | null>(null)
 
   const [stealName, setStealName] = useState('')
   const [stealing, setStealing] = useState(false)
@@ -116,7 +118,7 @@ export const CosmeticsSkinView: React.FC = () => {
         skin: activeAccount.skinDataUrl || buildProceduralSkinDataUrl(activeAccount.username)
       })
       viewer.fov = 52
-      viewer.zoom = 0.85
+      viewer.zoom = 0.78
       viewer.autoRotate = true
       viewer.autoRotateSpeed = 0.55
       viewer.animation = new skinview3d.WalkingAnimation()
@@ -128,7 +130,21 @@ export const CosmeticsSkinView: React.FC = () => {
       cosmeticsGroupRef.current = group
       viewerRef.current = viewer
 
+      let rafId = 0
+      const animateCosmetics = () => {
+        if (cosmeticsHandleRef.current) {
+          cosmeticsHandleRef.current.update(performance.now() / 1000)
+        }
+        rafId = requestAnimationFrame(animateCosmetics)
+      }
+      rafId = requestAnimationFrame(animateCosmetics)
+
       return () => {
+        cancelAnimationFrame(rafId)
+        if (cosmeticsHandleRef.current) {
+          cosmeticsHandleRef.current.dispose()
+          cosmeticsHandleRef.current = null
+        }
         viewer.dispose()
         viewerRef.current = null
         cosmeticsGroupRef.current = null
@@ -163,151 +179,21 @@ export const CosmeticsSkinView: React.FC = () => {
       viewer.resetCape()
     }
 
-    // Clear previous 3D cosmetic meshes
+    // Clear previous 3D cosmetic meshes cleanly
+    if (cosmeticsHandleRef.current) {
+      group.remove(cosmeticsHandleRef.current.group)
+      cosmeticsHandleRef.current.dispose()
+      cosmeticsHandleRef.current = null
+    }
     while (group.children.length > 0) {
-      const child = group.children[0]
-      group.remove(child)
+      group.remove(group.children[0])
     }
 
-    // 3D Wings attached to player back
-    const wing = WINGS_CATALOG.find((w) => w.id === activeAccount.cosmetics.wingsId)
-    if (wing) {
-      const wingMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(wing.color),
-        emissive: new THREE.Color(wing.glowColor),
-        emissiveIntensity: 0.45,
-        roughness: 0.25,
-        metalness: 0.5,
-        side: THREE.DoubleSide
-      })
-      const shape = new THREE.Shape()
-      shape.moveTo(0, 0)
-      shape.lineTo(11, 7)
-      shape.lineTo(13, 2)
-      shape.lineTo(8, -6)
-      shape.lineTo(3, -3)
-      shape.closePath()
-      const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.45, bevelEnabled: false })
-
-      const leftWing = new THREE.Mesh(geo, wingMat)
-      leftWing.position.set(1.5, 4, -2.8)
-      leftWing.rotation.y = -0.45
-      group.add(leftWing)
-
-      const rightWing = new THREE.Mesh(geo, wingMat)
-      rightWing.scale.x = -1
-      rightWing.position.set(-1.5, 4, -2.8)
-      rightWing.rotation.y = 0.45
-      group.add(rightWing)
-    }
-
-    // 3D Floating Halo / Crown / Horns / Cat Ears above head
-    const halo = HALO_CATALOG.find((h) => h.id === activeAccount.cosmetics.haloId)
-    if (halo) {
-      if (halo.style === 'horns') {
-        const hornMat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color('#450a0a'),
-          emissive: new THREE.Color(halo.color),
-          emissiveIntensity: 0.5
-        })
-        const coneGeo = new THREE.ConeGeometry(1.1, 4.2, 6)
-        const leftHorn = new THREE.Mesh(coneGeo, hornMat)
-        leftHorn.position.set(2.8, 15.2, 1.2)
-        leftHorn.rotation.z = -0.35
-        const rightHorn = new THREE.Mesh(coneGeo, hornMat)
-        rightHorn.position.set(-2.8, 15.2, 1.2)
-        rightHorn.rotation.z = 0.35
-        group.add(leftHorn, rightHorn)
-      } else if (halo.style === 'ears') {
-        const earMat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color('#1e1b4b'),
-          emissive: new THREE.Color(halo.color),
-          emissiveIntensity: 0.65
-        })
-        const earGeo = new THREE.ConeGeometry(1.6, 3.0, 4)
-        const lEar = new THREE.Mesh(earGeo, earMat)
-        lEar.position.set(2.7, 15.1, 0.5)
-        const rEar = new THREE.Mesh(earGeo, earMat)
-        rEar.position.set(-2.7, 15.1, 0.5)
-        group.add(lEar, rEar)
-      } else {
-        const haloGeo =
-          halo.style === 'crown'
-            ? new THREE.CylinderGeometry(4.4, 4.1, 1.5, 8, 1, true)
-            : new THREE.TorusGeometry(4.6, 0.45, 12, 36)
-        const haloMat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color(halo.color),
-          emissive: new THREE.Color(halo.color),
-          emissiveIntensity: 0.75,
-          metalness: 0.6,
-          roughness: 0.2
-        })
-        const mesh = new THREE.Mesh(haloGeo, haloMat)
-        mesh.position.set(0, 15.8, 0)
-        if (halo.style !== 'crown') mesh.rotation.x = Math.PI / 2
-        if (halo.style === 'orbit') mesh.rotation.z = 0.28
-        group.add(mesh)
-      }
-    }
-
-    // 3D Floating Companion Pet beside shoulder
-    const pet = PET_CATALOG.find((p) => p.id === activeAccount.cosmetics.petId)
-    if (pet) {
-      const petGroup = new THREE.Group()
-      petGroup.position.set(-10.5, 9.5, 1.0)
-      const bodyGeo = new THREE.BoxGeometry(3.8, 3.4, 4.2)
-      const bodyMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(pet.color),
-        emissive: new THREE.Color(pet.accentColor),
-        emissiveIntensity: 0.35,
-        transparent: pet.style === 'ghost' || pet.style === 'slime',
-        opacity: pet.style === 'ghost' || pet.style === 'slime' ? 0.78 : 1
-      })
-      petGroup.add(new THREE.Mesh(bodyGeo, bodyMat))
-      const eyeMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(pet.accentColor),
-        emissive: new THREE.Color(pet.accentColor),
-        emissiveIntensity: 1.0
-      })
-      const eyeGeo = new THREE.BoxGeometry(0.9, 0.9, 0.4)
-      const lEye = new THREE.Mesh(eyeGeo, eyeMat)
-      lEye.position.set(0.9, 0.3, 2.2)
-      const rEye = new THREE.Mesh(eyeGeo, eyeMat)
-      rEye.position.set(-0.9, 0.3, 2.2)
-      petGroup.add(lEye, rEye)
-      group.add(petGroup)
-    }
-
-    // 3D Orbiting Aura Crystals around torso
-    const aura = AURA_CATALOG.find((a) => a.id === activeAccount.cosmetics.auraId)
-    if (aura) {
-      const crystalGeo = new THREE.OctahedronGeometry(1.15, 0)
-      for (let i = 0; i < 4; i++) {
-        const ang = (i * Math.PI) / 2
-        const cMat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color(i % 2 === 0 ? aura.color : aura.accentColor),
-          emissive: new THREE.Color(i % 2 === 0 ? aura.color : aura.accentColor),
-          emissiveIntensity: 0.85
-        })
-        const cMesh = new THREE.Mesh(crystalGeo, cMat)
-        cMesh.position.set(Math.cos(ang) * 9.5, 2.5 + (i % 2) * 1.4, Math.sin(ang) * 9.5)
-        group.add(cMesh)
-      }
-    }
-
-    // 3D Bandana around forehead
-    const bandana = BANDANA_CATALOG.find((b) => b.id === activeAccount.cosmetics.bandanaId)
-    if (bandana) {
-      const bandGeo = new THREE.BoxGeometry(8.5, 1.6, 8.5)
-      const bandMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(bandana.color),
-        emissive: new THREE.Color(bandana.accentColor),
-        emissiveIntensity: 0.2
-      })
-      const bandMesh = new THREE.Mesh(bandGeo, bandMat)
-      bandMesh.position.set(0, 12.2, 0)
-      group.add(bandMesh)
-    }
+    // Build sculpted, textured, animated Three.js 3D models
+    const handle = buildCosmetics3DScene(activeAccount.cosmetics)
+    handle.update(performance.now() / 1000)
+    cosmeticsHandleRef.current = handle
+    group.add(handle.group)
     // Auto-broadcast cosmetics live over MQTT to all Obsidian players in-game
     if (window.clientAPI) {
       window.clientAPI

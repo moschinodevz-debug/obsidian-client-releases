@@ -294,7 +294,7 @@ export const useClientStore = create<ClientStoreState>()(
           timestamp: new Date().toLocaleTimeString('it-IT'),
           level: 'SYSTEM',
           source: 'ObsidianCore',
-          message: 'Obsidian Client v2.8.0 inizializzato — Cosmetici 3D In-Game (Ali, Halo, Pet, Aura), Tag Animata & Smooth Zoom (C).'
+          message: 'Obsidian Client v2.8.1 inizializzato — Modelli 3D Scolpiti & Texturizzati (Ali, Corone, Corna, Pet, Aura), Tag Animata & Smooth Zoom (C).'
         }
       ],
       crashReport: null,

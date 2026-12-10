@@ -1,0 +1,1486 @@
+import * as THREE from 'three'
+import type { CosmeticEquip } from '@/types/client'
+import {
+  AURA_CATALOG,
+  BANDANA_CATALOG,
+  HALO_CATALOG,
+  PET_CATALOG,
+  WINGS_CATALOG
+} from '@/store/useAuthStore'
+
+export interface Cosmetics3DHandle {
+  group: THREE.Group
+  update: (timeSec: number) => void
+  dispose: () => void
+}
+
+const textureCache = new Map<string, THREE.CanvasTexture>()
+
+function cachedTexture(key: string, width: number, height: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
+  const existing = textureCache.get(key)
+  if (existing) return existing
+
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (ctx) draw(ctx, width, height)
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
+  tex.needsUpdate = true
+  textureCache.set(key, tex)
+  return tex
+}
+
+function getFeatherTexture(): THREE.CanvasTexture {
+  return cachedTexture('feather-128', 128, 128, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h)
+    // Tapered organic feather alpha silhouette along +Y (root y=h -> tip y=0)
+    for (let y = 0; y < h; y++) {
+      const v = y / (h - 1) // 0 tip -> 1 root
+      const sinEnv = Math.sin(Math.pow(1 - v, 0.72) * Math.PI)
+      const halfSpan = Math.max(2, (w * 0.44) * sinEnv * (0.45 + 0.55 * (1 - v)))
+      const cx = w * 0.5
+      for (let x = 0; x < w; x++) {
+        const dx = Math.abs(x - cx)
+        if (dx > halfSpan) continue
+        const frac = dx / halfSpan
+        const barb = 0.86 + 0.14 * Math.sin(y * 0.95 - dx * 0.7)
+        const edgeFade = frac > 0.82 ? (1 - frac) / 0.18 : 1
+        const brightness = Math.round(Math.min(255, (215 + 40 * (1 - v)) * barb))
+        const alpha = dx < 2.2 ? 1 : Math.max(0, Math.min(1, edgeFade))
+        ctx.fillStyle = `rgba(${brightness}, ${brightness}, 255, ${alpha.toFixed(3)})`
+        ctx.fillRect(x, y, 1, 1)
+      }
+    }
+    // Central quill shaft highlight
+    const qGrad = ctx.createLinearGradient(0, h, 0, 0)
+    qGrad.addColorStop(0, 'rgba(255,255,255,1)')
+    qGrad.addColorStop(1, 'rgba(220,235,255,0.85)')
+    ctx.fillStyle = qGrad
+    ctx.fillRect(w * 0.5 - 2, 6, 4, h - 8)
+  })
+}
+
+function getDragonMembraneTexture(): THREE.CanvasTexture {
+  return cachedTexture('dragon-membrane-128', 128, 128, (ctx, w, h) => {
+    const grad = ctx.createLinearGradient(0, 0, w, h)
+    grad.addColorStop(0, '#1f0d3a')
+    grad.addColorStop(0.5, '#3b1578')
+    grad.addColorStop(1, '#180930')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, w, h)
+
+    // Subtle organic hex dragon scales
+    ctx.strokeStyle = 'rgba(139, 92, 246, 0.25)'
+    ctx.lineWidth = 1
+    for (let row = 0; row < 12; row++) {
+      for (let col = 0; col < 10; col++) {
+        const cx = col * 14 + (row % 2) * 7
+        const cy = row * 12
+        ctx.beginPath()
+        ctx.arc(cx, cy, 6, 0, Math.PI)
+        ctx.stroke()
+      }
+    }
+
+    // Glowing cyan plasma veins branching across the wing membrane
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.68)'
+    ctx.lineWidth = 1.6
+    for (let i = 0; i < 4; i++) {
+      const startX = 12 + i * 30
+      ctx.beginPath()
+      ctx.moveTo(startX, 0)
+      ctx.bezierCurveTo(startX - 8, 42, startX + 12, 82, startX + 2, h)
+      ctx.stroke()
+    }
+  })
+}
+
+function getCyberBladeTexture(): THREE.CanvasTexture {
+  return cachedTexture('cyber-blade-64', 64, 64, (ctx, w, h) => {
+    const grad = ctx.createLinearGradient(0, 0, w, 0)
+    grad.addColorStop(0, 'rgba(34, 211, 238, 0.95)')
+    grad.addColorStop(0.55, 'rgba(56, 189, 248, 0.58)')
+    grad.addColorStop(1, 'rgba(129, 140, 248, 0.92)')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, w, h)
+
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)'
+    ctx.lineWidth = 1.5
+    ctx.strokeRect(2, 2, w - 4, h - 4)
+    ctx.beginPath()
+    ctx.moveTo(6, h * 0.5)
+    ctx.lineTo(w * 0.45, h * 0.5)
+    ctx.lineTo(w * 0.62, h * 0.25)
+    ctx.lineTo(w - 6, h * 0.25)
+    ctx.stroke()
+  })
+}
+
+function getGoldFiligreeTexture(): THREE.CanvasTexture {
+  return cachedTexture('gold-filigree-64', 64, 64, (ctx, w, h) => {
+    const grad = ctx.createLinearGradient(0, 0, w, h)
+    grad.addColorStop(0, '#f59e0b')
+    grad.addColorStop(0.5, '#fde047')
+    grad.addColorStop(1, '#d97706')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, w, h)
+
+    ctx.strokeStyle = 'rgba(120, 53, 15, 0.35)'
+    ctx.lineWidth = 1.2
+    for (let x = 8; x < w; x += 16) {
+      ctx.beginPath()
+      ctx.arc(x, h * 0.5, 5.5, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+  })
+}
+
+function getObsidianHornTexture(): THREE.CanvasTexture {
+  return cachedTexture('horn-obsidian-64', 64, 64, (ctx, w, h) => {
+    const grad = ctx.createLinearGradient(0, 0, 0, h)
+    grad.addColorStop(0, '#2a0918')
+    grad.addColorStop(0.65, '#190a28')
+    grad.addColorStop(1, '#0c0616')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, w, h)
+
+    // Ribbed rings
+    for (let y = 4; y < h; y += 8) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)'
+      ctx.fillRect(0, y, w, 2)
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.22)'
+      ctx.fillRect(0, y + 3, w, 1)
+    }
+  })
+}
+
+function getBeeFurTexture(): THREE.CanvasTexture {
+  return cachedTexture('bee-fur-64', 64, 64, (ctx, w, h) => {
+    for (let y = 0; y < h; y++) {
+      const band = Math.floor(y / 10) % 2 === 0
+      ctx.fillStyle = band ? '#facc15' : '#271726'
+      ctx.fillRect(0, y, w, 1)
+    }
+    // Fuzzy fur grain
+    for (let i = 0; i < 240; i++) {
+      const fx = (i * 37) % w
+      const fy = (i * 53) % h
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.16)'
+      ctx.fillRect(fx, fy, 2, 1)
+    }
+  })
+}
+
+function getSlimeGelTexture(): THREE.CanvasTexture {
+  return cachedTexture('slime-gel-64', 64, 64, (ctx, w, h) => {
+    const grad = ctx.createRadialGradient(w * 0.35, h * 0.35, 4, w * 0.5, h * 0.5, w * 0.6)
+    grad.addColorStop(0, '#a7f3d0')
+    grad.addColorStop(0.6, '#10b981')
+    grad.addColorStop(1, '#047857')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, w, h)
+
+    // Glossy jelly bubbles
+    ctx.fillStyle = 'rgba(236, 253, 245, 0.45)'
+    for (const [bx, by, br] of [
+      [16, 18, 5],
+      [44, 24, 3.5],
+      [28, 46, 4],
+      [50, 48, 2.5]
+    ]) {
+      ctx.beginPath()
+      ctx.arc(bx, by, br, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  })
+}
+
+function getFabricWeaveTexture(): THREE.CanvasTexture {
+  return cachedTexture('fabric-weave-64', 64, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#e2e8f0'
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.14)'
+    for (let y = 0; y < h; y += 4) {
+      ctx.fillRect(0, y, w, 1)
+    }
+    for (let x = 0; x < w; x += 4) {
+      ctx.fillRect(x, 0, 1, h)
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'
+    ctx.strokeRect(2, 2, w - 4, h - 4)
+  })
+}
+
+function getTechHullTexture(): THREE.CanvasTexture {
+  return cachedTexture('tech-hull-64', 64, 64, (ctx, w, h) => {
+    const grad = ctx.createLinearGradient(0, 0, w, h)
+    grad.addColorStop(0, '#334155')
+    grad.addColorStop(0.5, '#1e293b')
+    grad.addColorStop(1, '#0f172a')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, w, h)
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.32)'
+    ctx.lineWidth = 1.2
+    ctx.strokeRect(4, 4, w - 8, h - 8)
+    ctx.strokeRect(14, 14, w - 28, h - 28)
+  })
+}
+
+function createSplineBoneGeometry(points: [number, number, number][], radiusStart: number, radiusEnd: number, tubularSegments = 14, radialSegments = 8): THREE.BufferGeometry {
+  const vecs = points.map((p) => new THREE.Vector3(p[0], p[1], p[2]))
+  const curve = new THREE.CatmullRomCurve3(vecs)
+  const geo = new THREE.TubeGeometry(curve, tubularSegments, 1, radialSegments, false)
+
+  // Taper radius smoothly along the spline u parameter (stored vertex by vertex around frames)
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  const frames = curve.computeFrenetFrames(tubularSegments, false)
+  const vertsPerRing = radialSegments + 1
+  for (let i = 0; i <= tubularSegments; i++) {
+    const t = i / tubularSegments
+    const center = curve.getPointAt(t)
+    const r = radiusStart + (radiusEnd - radiusStart) * t
+    const N = frames.normals[i]
+    const B = frames.binormals[i]
+    for (let j = 0; j < vertsPerRing; j++) {
+      const idx = i * vertsPerRing + j
+      if (idx >= pos.count) break
+      const ang = (j / radialSegments) * Math.PI * 2
+      const sin = Math.sin(ang)
+      const cos = -Math.cos(ang)
+      pos.setXYZ(
+        idx,
+        center.x + r * (cos * N.x + sin * B.x),
+        center.y + r * (cos * N.y + sin * B.y),
+        center.z + r * (cos * N.z + sin * B.z)
+      )
+    }
+  }
+  geo.computeVertexNormals()
+  return geo
+}
+
+function createWingMembranePanelGeometry(
+  r0: THREE.Vector3,
+  t0: THREE.Vector3,
+  r1: THREE.Vector3,
+  t1: THREE.Vector3,
+  billowZ: number,
+  uSegs = 5,
+  vSegs = 5
+): THREE.BufferGeometry {
+  const positions: number[] = []
+  const uvs: number[] = []
+  const indices: number[] = []
+
+  for (let iu = 0; iu <= uSegs; iu++) {
+    const u = iu / uSegs
+    for (let iv = 0; iv <= vSegs; iv++) {
+      const v = iv / vSegs
+      const a = new THREE.Vector3().lerpVectors(r0, t0, v)
+      const b = new THREE.Vector3().lerpVectors(r1, t1, v)
+      const p = new THREE.Vector3().lerpVectors(a, b, u)
+      p.z -= Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * billowZ
+      positions.push(p.x, p.y, p.z)
+      uvs.push(u, v)
+    }
+  }
+
+  for (let iu = 0; iu < uSegs; iu++) {
+    for (let iv = 0; iv < vSegs; iv++) {
+      const a = iu * (vSegs + 1) + iv
+      const b = (iu + 1) * (vSegs + 1) + iv
+      const c = (iu + 1) * (vSegs + 1) + (iv + 1)
+      const d = iu * (vSegs + 1) + (iv + 1)
+      indices.push(a, b, c, a, c, d)
+    }
+  }
+
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  return geo
+}
+
+function createSculptedFeatherGeometry(length: number, width: number, archY: number, camberZ: number): THREE.BufferGeometry {
+  const geo = new THREE.PlaneGeometry(width, length, 2, 6)
+  // Shift root to y=0 extending toward +Y = length (then rotated cleanly as a fan blade)
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i)
+    const yOrig = pos.getY(i) // -length/2 .. +length/2
+    const t = (yOrig + length * 0.5) / length // 0 root -> 1 tip
+    const newY = t * length
+    const zCurve = Math.sin(t * Math.PI) * camberZ - (Math.abs(x) / (width * 0.5)) * (camberZ * 0.45)
+    const sweep = t * t * archY
+    pos.setXYZ(i, x + sweep, newY, zCurve)
+  }
+  geo.computeVertexNormals()
+  return geo
+}
+
+function createStarShape(outerR: number, innerR: number, points = 5): THREE.Shape {
+  const shape = new THREE.Shape()
+  const step = Math.PI / points
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 === 0 ? outerR : innerR
+    const a = i * step - Math.PI / 2
+    const x = Math.cos(a) * r
+    const y = Math.sin(a) * r
+    if (i === 0) shape.moveTo(x, y)
+    else shape.lineTo(x, y)
+  }
+  shape.closePath()
+  return shape
+}
+
+export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHandle {
+  const group = new THREE.Group()
+  const updaters: Array<(t: number) => void> = []
+
+  // ===========================================================================
+  // 1. MULTI-JOINTED SCULPTED & TEXTURED 3D WINGS (sweeping toward -Z back!)
+  // ===========================================================================
+  const wingSpec = WINGS_CATALOG.find((w) => w.id === cosmetics.wingsId)
+  if (wingSpec) {
+    const wingPivots: Array<{ s: number; inner: THREE.Group; outer: THREE.Group }> = []
+    const cyberBlades: Array<{ mesh: THREE.Mesh; baseY: number; idx: number }> = []
+
+    for (const s of [-1, 1]) {
+      const innerPivot = new THREE.Group()
+      innerPivot.position.set(s * 1.4, 5.6, -2.5)
+      innerPivot.rotation.z = s * 0.12
+
+      const outerPivot = new THREE.Group()
+
+      if (wingSpec.style === 'dragon') {
+        const boneMat = new THREE.MeshStandardMaterial({
+          map: getObsidianHornTexture(),
+          color: new THREE.Color('#4c1d95'),
+          roughness: 0.4,
+          metalness: 0.45
+        })
+        const membraneMat = new THREE.MeshStandardMaterial({
+          map: getDragonMembraneTexture(),
+          color: new THREE.Color('#a855f7'),
+          emissive: new THREE.Color(wingSpec.glowColor),
+          emissiveIntensity: 0.25,
+          transparent: true,
+          opacity: 0.94,
+          side: THREE.DoubleSide
+        })
+        const glowGemMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(wingSpec.glowColor),
+          emissive: new THREE.Color(wingSpec.glowColor),
+          emissiveIntensity: 0.9,
+          roughness: 0.15
+        })
+
+        const elbow = new THREE.Vector3(s * 7.2, 3.8, -0.5)
+        innerPivot.add(
+          new THREE.Mesh(
+            createSplineBoneGeometry(
+              [
+                [0, 0, 0],
+                [s * 3.5, 2.0, -0.2],
+                [elbow.x, elbow.y, elbow.z]
+              ],
+              0.55,
+              0.42
+            ),
+            boneMat
+          )
+        )
+        innerPivot.add(
+          new THREE.Mesh(
+            createWingMembranePanelGeometry(
+              new THREE.Vector3(0, 0, 0),
+              new THREE.Vector3(0, -5.6, -0.3),
+              elbow,
+              new THREE.Vector3(s * 6.0, -4.6, -0.4),
+              0.7
+            ),
+            membraneMat
+          )
+        )
+
+        outerPivot.position.copy(elbow)
+        const wrist = new THREE.Vector3(s * 3.8, 1.6, -0.2)
+        outerPivot.add(
+          new THREE.Mesh(
+            createSplineBoneGeometry(
+              [
+                [0, 0, 0],
+                [wrist.x, wrist.y, wrist.z]
+              ],
+              0.42,
+              0.35
+            ),
+            boneMat
+          )
+        )
+        // Curved thumb claw at wrist
+        outerPivot.add(
+          new THREE.Mesh(
+            createSplineBoneGeometry(
+              [
+                [wrist.x, wrist.y, wrist.z],
+                [wrist.x + s * 1.1, wrist.y + 1.4, 0.5],
+                [wrist.x + s * 1.7, wrist.y + 2.4, 0.9]
+              ],
+              0.28,
+              0.04
+            ),
+            new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.25, metalness: 0.6 })
+          )
+        )
+        // Glowing joint crystal
+        const wristGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), glowGemMat)
+        wristGem.position.copy(wrist)
+        wristGem.scale.set(0.8, 1.4, 0.8)
+        outerPivot.add(wristGem)
+
+        const fingers: THREE.Vector3[] = [
+          new THREE.Vector3(s * 12.6, 3.6, -0.4),
+          new THREE.Vector3(s * 11.4, -0.6, -0.5),
+          new THREE.Vector3(s * 8.6, -4.8, -0.4),
+          new THREE.Vector3(s * 4.0, -7.6, -0.3)
+        ]
+
+        fingers.forEach((tip, idx) => {
+          const midX = (wrist.x + tip.x) * 0.52
+          const midY = (wrist.y + tip.y) * 0.48 + 0.5
+          outerPivot.add(
+            new THREE.Mesh(
+              createSplineBoneGeometry(
+                [
+                  [wrist.x, wrist.y, wrist.z],
+                  [midX, midY, -0.4],
+                  [tip.x, tip.y, tip.z]
+                ],
+                0.28,
+                0.06
+              ),
+              boneMat
+            )
+          )
+          const prevEdge = idx === 3 ? new THREE.Vector3(-s * 1.0, -8.4, -0.1) : fingers[idx + 1]
+          const prevRoot = idx === 3 ? new THREE.Vector3(0, 0, 0) : wrist
+          outerPivot.add(
+            new THREE.Mesh(createWingMembranePanelGeometry(prevRoot, prevEdge, wrist, tip, 0.85), membraneMat)
+          )
+        })
+      } else if (wingSpec.style === 'cyber') {
+        const pylonMat = new THREE.MeshStandardMaterial({
+          map: getTechHullTexture(),
+          color: '#475569',
+          metalness: 0.75,
+          roughness: 0.25
+        })
+        const coreMat = new THREE.MeshStandardMaterial({
+          color: wingSpec.glowColor,
+          emissive: wingSpec.glowColor,
+          emissiveIntensity: 0.95
+        })
+        const bladeMat = new THREE.MeshStandardMaterial({
+          map: getCyberBladeTexture(),
+          color: wingSpec.color,
+          emissive: wingSpec.glowColor,
+          emissiveIntensity: 0.72,
+          transparent: true,
+          opacity: 0.9,
+          side: THREE.DoubleSide
+        })
+
+        const pylon = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 10), pylonMat)
+        pylon.scale.set(0.85, 1.4, 0.65)
+        pylon.position.set(s * 1.1, 0.2, -0.1)
+        innerPivot.add(pylon)
+
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), coreMat)
+        core.scale.set(0.7, 1.35, 0.7)
+        core.position.set(s * 1.4, 0.2, -0.45)
+        innerPivot.add(core)
+
+        outerPivot.position.set(s * 2.1, 0.6, -0.2)
+        for (let i = 0; i < 6; i++) {
+          const frac = i / 5
+          const len = 11.2 - frac * 3.8
+          const h = 1.45 - frac * 0.25
+          const bladeGeo = new THREE.PlaneGeometry(len, h, 3, 1)
+          const bMesh = new THREE.Mesh(bladeGeo, bladeMat)
+          const baseY = 2.4 - frac * 5.8
+          bMesh.position.set(s * (len * 0.5 + frac * 1.6), baseY, 0)
+          bMesh.rotation.z = s * (0.28 - frac * 0.68)
+          outerPivot.add(bMesh)
+          cyberBlades.push({ mesh: bMesh, baseY, idx: i })
+        }
+      } else {
+        // Sculpted Feathered Wings: Seraphim, Crystal Prism, Inferno Phoenix
+        const featherMat = new THREE.MeshStandardMaterial({
+          map: getFeatherTexture(),
+          color: new THREE.Color(wingSpec.color),
+          emissive: new THREE.Color(wingSpec.glowColor),
+          emissiveIntensity: 0.22,
+          transparent: true,
+          alphaTest: 0.12,
+          side: THREE.DoubleSide,
+          roughness: 0.35
+        })
+        const tipGlowMat = new THREE.MeshStandardMaterial({
+          map: getFeatherTexture(),
+          color: new THREE.Color(wingSpec.glowColor),
+          emissive: new THREE.Color(wingSpec.glowColor),
+          emissiveIntensity: 0.78,
+          transparent: true,
+          alphaTest: 0.12,
+          side: THREE.DoubleSide
+        })
+        const archMat = new THREE.MeshStandardMaterial({
+          map: getGoldFiligreeTexture(),
+          color: new THREE.Color(wingSpec.glowColor),
+          metalness: 0.65,
+          roughness: 0.25
+        })
+
+        innerPivot.add(
+          new THREE.Mesh(
+            createSplineBoneGeometry(
+              [
+                [0, 0, 0],
+                [s * 3.6, 2.4, -0.2],
+                [s * 7.2, 3.4, -0.3]
+              ],
+              0.52,
+              0.36
+            ),
+            archMat
+          )
+        )
+
+        // 7 Inner Secondary Feathers + 4 Covert Feathers
+        for (let i = 0; i < 7; i++) {
+          const frac = i / 6
+          const fMesh = new THREE.Mesh(createSculptedFeatherGeometry(7.0, 1.85, s * 0.6, 0.3), featherMat)
+          fMesh.position.set(s * (1.0 + frac * 5.6), 0.3 + frac * 2.6, -0.2)
+          fMesh.rotation.z = s * (Math.PI - (0.55 + frac * 0.42))
+          innerPivot.add(fMesh)
+        }
+        for (let i = 0; i < 4; i++) {
+          const frac = i / 3
+          const cMesh = new THREE.Mesh(createSculptedFeatherGeometry(4.2, 1.55, s * 0.4, 0.2), tipGlowMat)
+          cMesh.position.set(s * (0.9 + frac * 4.8), 0.6 + frac * 2.4, -0.45)
+          cMesh.rotation.z = s * (Math.PI - (0.62 + frac * 0.38))
+          innerPivot.add(cMesh)
+        }
+
+        // Articulated Outer Joint with 8 long fanning primary feathers
+        outerPivot.position.set(s * 7.2, 3.4, -0.3)
+        outerPivot.add(
+          new THREE.Mesh(
+            createSplineBoneGeometry(
+              [
+                [0, 0, 0],
+                [s * 4.0, 0.9, -0.15],
+                [s * 6.8, 0.5, 0]
+              ],
+              0.34,
+              0.08
+            ),
+            archMat
+          )
+        )
+
+        for (let i = 0; i < 8; i++) {
+          const frac = i / 7
+          const len = 7.4 + Math.sin(frac * Math.PI * 0.85) * 3.6
+          const isTip = i >= 5
+          const pMesh = new THREE.Mesh(
+            createSculptedFeatherGeometry(len, 1.72, s * 0.85, 0.32),
+            isTip ? tipGlowMat : featherMat
+          )
+          pMesh.position.set(s * (frac * 5.8), frac * 0.6, (i % 2) * -0.12)
+          pMesh.rotation.z = s * (Math.PI - (0.92 + frac * 0.72))
+          outerPivot.add(pMesh)
+        }
+      }
+
+      innerPivot.add(outerPivot)
+      group.add(innerPivot)
+      wingPivots.push({ s, inner: innerPivot, outer: outerPivot })
+    }
+
+    updaters.push((t) => {
+      const inner = Math.sin(t * 2.7) * 0.24
+      const outer = Math.sin(t * 2.7 - 0.72) * 0.22
+      for (const wp of wingPivots) {
+        wp.inner.rotation.y = wp.s * (0.42 + inner)
+        wp.outer.rotation.y = wp.s * outer
+      }
+      for (const cb of cyberBlades) {
+        cb.mesh.position.y = cb.baseY + Math.sin(t * 4.2 + cb.idx * 0.7) * 0.26
+      }
+    })
+  }
+
+  // ===========================================================================
+  // 2. SCULPTED 3D HALO / CROWN / CURVED SPLINE HORNS / CAT EARS (y=16 top of head)
+  // ===========================================================================
+  const haloSpec = HALO_CATALOG.find((h) => h.id === cosmetics.haloId)
+  if (haloSpec) {
+    if (haloSpec.style === 'crown') {
+      const crownGroup = new THREE.Group()
+      crownGroup.position.set(0, 16.4, 0)
+
+      const goldMat = new THREE.MeshStandardMaterial({
+        map: getGoldFiligreeTexture(),
+        color: '#facc15',
+        metalness: 0.7,
+        roughness: 0.22
+      })
+      const velvetMat = new THREE.MeshStandardMaterial({
+        map: getFabricWeaveTexture(),
+        color: '#9f1239',
+        roughness: 0.75
+      })
+
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(3.8, 16, 10), velvetMat)
+      cap.scale.set(1, 0.35, 1)
+      cap.position.y = 0.65
+      crownGroup.add(cap)
+
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(4.35, 0.34, 12, 32), goldMat)
+      rim.rotation.x = Math.PI / 2
+      crownGroup.add(rim)
+
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(4.65, 4.35, 1.45, 16, 1, true), goldMat)
+      band.position.y = 0.72
+      crownGroup.add(band)
+
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI * 2) / 8
+        const cx = Math.cos(a)
+        const cz = Math.sin(a)
+        const spireH = i % 2 === 0 ? 2.25 : 1.55
+
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(0.62, spireH, 6), goldMat)
+        spire.position.set(cx * 4.55, 1.42 + spireH * 0.5, cz * 4.55)
+        crownGroup.add(spire)
+
+        const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), goldMat)
+        pearl.position.set(cx * 4.55, 1.48 + spireH, cz * 4.55)
+        crownGroup.add(pearl)
+
+        const isRuby = i % 2 === 0
+        const gemMat = new THREE.MeshStandardMaterial({
+          color: isRuby ? '#f43f5e' : '#38bdf8',
+          emissive: isRuby ? '#f43f5e' : '#38bdf8',
+          emissiveIntensity: 0.85,
+          roughness: 0.1
+        })
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), gemMat)
+        gem.scale.set(0.85, 1.35, 0.85)
+        gem.position.set(cx * 4.72, 0.75, cz * 4.72)
+        crownGroup.add(gem)
+      }
+
+      group.add(crownGroup)
+    } else if (haloSpec.style === 'horns') {
+      const hornMat = new THREE.MeshStandardMaterial({
+        map: getObsidianHornTexture(),
+        color: '#881337',
+        emissive: '#f43f5e',
+        emissiveIntensity: 0.28,
+        roughness: 0.35
+      })
+      const tipMat = new THREE.MeshStandardMaterial({
+        color: '#fda4af',
+        emissive: '#f43f5e',
+        emissiveIntensity: 0.85
+      })
+
+      for (const s of [-1, 1]) {
+        const hornPts: [number, number, number][] = [
+          [s * 2.5, 14.9, 1.9],
+          [s * 3.8, 15.9, 1.7],
+          [s * 5.0, 17.2, 0.9],
+          [s * 5.6, 18.8, -0.3],
+          [s * 5.3, 20.4, -1.6],
+          [s * 4.2, 21.8, -2.4]
+        ]
+        group.add(new THREE.Mesh(createSplineBoneGeometry(hornPts, 0.98, 0.14, 18, 10), hornMat))
+        group.add(new THREE.Mesh(createSplineBoneGeometry(hornPts.slice(3), 0.56, 0.08, 10, 8), tipMat))
+      }
+    } else if (haloSpec.style === 'ears') {
+      const outerMat = new THREE.MeshStandardMaterial({
+        map: getFabricWeaveTexture(),
+        color: '#1e1b4b',
+        roughness: 0.6
+      })
+      const innerMat = new THREE.MeshStandardMaterial({
+        color: '#f472b6',
+        emissive: '#ec4899',
+        emissiveIntensity: 0.85,
+        side: THREE.DoubleSide
+      })
+
+      const rightEarGroup = new THREE.Group()
+      for (const s of [-1, 1]) {
+        const ear = new THREE.Group()
+        ear.position.set(s * 2.65, 16.0, 0.8)
+        ear.rotation.z = -s * 0.24
+        const shell = new THREE.Mesh(new THREE.ConeGeometry(1.45, 3.6, 5), outerMat)
+        shell.position.y = 1.65
+        ear.add(shell)
+
+        const innerTri = new THREE.Mesh(new THREE.ConeGeometry(0.88, 2.5, 3), innerMat)
+        innerTri.position.set(0, 1.45, 0.52)
+        ear.add(innerTri)
+
+        group.add(ear)
+        if (s > 0) {
+          rightEarGroup.add(ear)
+          group.add(rightEarGroup)
+        }
+      }
+      updaters.push((t) => {
+        rightEarGroup.rotation.z = Math.sin(t * 2.4) * 0.06
+      })
+    } else if (haloSpec.style === 'orbit') {
+      const orbitGroup = new THREE.Group()
+      orbitGroup.position.set(0, 19.2, 0)
+      const ringA = new THREE.Group()
+      ringA.rotation.z = 0.28
+      const ringMatA = new THREE.MeshStandardMaterial({
+        color: '#22d3ee',
+        emissive: '#06b6d4',
+        emissiveIntensity: 0.95
+      })
+      ringA.add(new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.3, 14, 42), ringMatA))
+      ringA.children[0].rotation.x = Math.PI / 2
+
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2
+        const qGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), ringMatA)
+        qGem.scale.set(0.75, 1.4, 0.75)
+        qGem.position.set(Math.cos(a) * 5.2, 0, Math.sin(a) * 5.2)
+        ringA.add(qGem)
+      }
+
+      const ringB = new THREE.Group()
+      ringB.rotation.x = -0.36
+      const ringMatB = new THREE.MeshStandardMaterial({
+        color: '#c084fc',
+        emissive: '#a855f7',
+        emissiveIntensity: 0.9
+      })
+      const rBMesh = new THREE.Mesh(new THREE.TorusGeometry(3.8, 0.22, 12, 36), ringMatB)
+      rBMesh.rotation.x = Math.PI / 2
+      ringB.add(rBMesh)
+
+      orbitGroup.add(ringA, ringB)
+      group.add(orbitGroup)
+      updaters.push((t) => {
+        orbitGroup.position.y = 19.2 + Math.sin(t * 3.0) * 0.45
+        ringA.rotation.y = t * 1.25
+        ringB.rotation.y = -t * 0.95
+      })
+    } else {
+      // Smooth Luminous Torus Ring + Inner Core + 4 Floating Runes
+      const haloGroup = new THREE.Group()
+      haloGroup.position.set(0, 19.2, 0)
+      const outerMat = new THREE.MeshStandardMaterial({
+        color: '#a855f7',
+        emissive: haloSpec.color,
+        emissiveIntensity: 0.85,
+        roughness: 0.2
+      })
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: '#f5f3ff',
+        emissive: '#e9d5ff',
+        emissiveIntensity: 1.0
+      })
+      const outerTorus = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.38, 16, 48), outerMat)
+      outerTorus.rotation.x = Math.PI / 2
+      const innerTorus = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.16, 12, 42), coreMat)
+      innerTorus.rotation.x = Math.PI / 2
+      haloGroup.add(outerTorus, innerTorus)
+
+      const runeMat = new THREE.MeshStandardMaterial({
+        color: '#38bdf8',
+        emissive: '#38bdf8',
+        emissiveIntensity: 0.95
+      })
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2
+        const rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), runeMat)
+        rune.scale.set(0.75, 1.4, 0.75)
+        rune.position.set(Math.cos(a) * 5.4, 0, Math.sin(a) * 5.4)
+        haloGroup.add(rune)
+      }
+
+      group.add(haloGroup)
+      updaters.push((t) => {
+        haloGroup.position.y = 19.2 + Math.sin(t * 2.8) * 0.5
+        haloGroup.rotation.y = t * 0.72
+      })
+    }
+  }
+
+  // ===========================================================================
+  // 3. WOVEN 3D BANDANA WITH KNOT, METAL PLATE & FLUTTERING TAILS
+  // ===========================================================================
+  const bandanaSpec = BANDANA_CATALOG.find((b) => b.id === cosmetics.bandanaId)
+  if (bandanaSpec) {
+    const bandGroup = new THREE.Group()
+    bandGroup.position.set(0, 13.7, 0)
+
+    const clothMat = new THREE.MeshStandardMaterial({
+      map: getFabricWeaveTexture(),
+      color: new THREE.Color(bandanaSpec.color),
+      roughness: 0.7
+    })
+    const stripGeoF = new THREE.BoxGeometry(8.5, 1.5, 0.45)
+    const fStrip = new THREE.Mesh(stripGeoF, clothMat)
+    fStrip.position.z = 4.18
+    const bStrip = new THREE.Mesh(stripGeoF, clothMat)
+    bStrip.position.z = -4.18
+    const stripGeoS = new THREE.BoxGeometry(0.45, 1.5, 8.5)
+    const lStrip = new THREE.Mesh(stripGeoS, clothMat)
+    lStrip.position.x = 4.18
+    const rStrip = new THREE.Mesh(stripGeoS, clothMat)
+    rStrip.position.x = -4.18
+    bandGroup.add(fStrip, bStrip, lStrip, rStrip)
+
+    // Engraved metallic forehead plate + glowing central diamond crystal
+    const plate = new THREE.Mesh(
+      new THREE.BoxGeometry(3.1, 1.25, 0.35),
+      new THREE.MeshStandardMaterial({ map: getGoldFiligreeTexture(), color: '#e2e8f0', metalness: 0.8, roughness: 0.2 })
+    )
+    plate.position.set(0, 0, 4.4)
+    bandGroup.add(plate)
+
+    const jewel = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.48, 0),
+      new THREE.MeshStandardMaterial({
+        color: bandanaSpec.accentColor,
+        emissive: bandanaSpec.accentColor,
+        emissiveIntensity: 0.95
+      })
+    )
+    jewel.scale.set(0.85, 1.0, 0.5)
+    jewel.position.set(0, 0, 4.58)
+    bandGroup.add(jewel)
+
+    // Rounded back knot + twin trailing cloth tails
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.78, 10, 10), clothMat)
+    knot.position.set(0, 0, -4.5)
+    bandGroup.add(knot)
+
+    const tailPivots: THREE.Mesh[] = []
+    for (const s of [-1, 1]) {
+      const tailGeo = createSplineBoneGeometry(
+        [
+          [s * 0.4, 0, -4.6],
+          [s * 1.1, -2.0, -5.3],
+          [s * 1.8, -4.4, -5.9],
+          [s * 2.1, -6.2, -6.2]
+        ],
+        0.42,
+        0.06,
+        12,
+        6
+      )
+      const tail = new THREE.Mesh(tailGeo, clothMat)
+      bandGroup.add(tail)
+      tailPivots.push(tail)
+    }
+
+    group.add(bandGroup)
+    updaters.push((t) => {
+      tailPivots.forEach((tail, idx) => {
+        tail.rotation.y = Math.sin(t * 4.6 + idx) * 0.08
+      })
+    })
+  }
+
+  // ===========================================================================
+  // 4. HIGH-DETAIL SCULPTED & TEXTURED 3D PETS
+  // ===========================================================================
+  const petSpec = PET_CATALOG.find((p) => p.id === cosmetics.petId)
+  if (petSpec) {
+    const petRoot = new THREE.Group()
+    petRoot.position.set(-11.2, 9.5, 1.2)
+
+    if (petSpec.style === 'dragon') {
+      const scaleMat = new THREE.MeshStandardMaterial({
+        map: getDragonMembraneTexture(),
+        color: '#6d28d9',
+        roughness: 0.4
+      })
+      const hornMat = new THREE.MeshStandardMaterial({ map: getObsidianHornTexture(), color: '#581c87' })
+      const cyanGlow = new THREE.MeshStandardMaterial({
+        color: '#22d3ee',
+        emissive: '#22d3ee',
+        emissiveIntensity: 0.95
+      })
+      const memMat = new THREE.MeshStandardMaterial({
+        map: getDragonMembraneTexture(),
+        color: '#8b5cf6',
+        emissive: '#22d3ee',
+        emissiveIntensity: 0.25,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide
+      })
+
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(1.9, 14, 12), scaleMat)
+      torso.scale.set(0.92, 0.78, 1.35)
+      petRoot.add(torso)
+
+      // Curved neck & head/snout
+      petRoot.add(
+        new THREE.Mesh(
+          createSplineBoneGeometry(
+            [
+              [0, 0.2, 1.6],
+              [0, 1.0, 2.7],
+              [0, 1.7, 3.5]
+            ],
+            1.05,
+            0.82
+          ),
+          scaleMat
+        )
+      )
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 10), scaleMat)
+      skull.scale.set(0.95, 0.82, 1.1)
+      skull.position.set(0, 1.9, 4.0)
+      petRoot.add(skull)
+
+      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.92, 10, 8), scaleMat)
+      snout.scale.set(0.88, 0.65, 1.2)
+      snout.position.set(0, 1.7, 5.4)
+      petRoot.add(snout)
+
+      for (const s of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), cyanGlow)
+        eye.position.set(s * 1.15, 2.05, 4.55)
+        petRoot.add(eye)
+        petRoot.add(
+          new THREE.Mesh(
+            createSplineBoneGeometry(
+              [
+                [s * 0.8, 2.6, 3.6],
+                [s * 1.25, 3.5, 2.7],
+                [s * 1.5, 4.1, 1.6]
+              ],
+              0.35,
+              0.06
+            ),
+            hornMat
+          )
+        )
+      }
+
+      // Dorsal spine gems + wagging tail
+      const spineGemMat = new THREE.MeshStandardMaterial({
+        color: '#c084fc',
+        emissive: '#a855f7',
+        emissiveIntensity: 0.9
+      })
+      for (let i = 0; i < 4; i++) {
+        const dGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), spineGemMat)
+        dGem.scale.set(0.65, 1.4, 0.9)
+        dGem.position.set(0, 1.55 - Math.abs(i - 1.5) * 0.15, 1.6 - i * 1.1)
+        petRoot.add(dGem)
+      }
+
+      const tail = new THREE.Mesh(
+        createSplineBoneGeometry(
+          [
+            [0, 0, -2.3],
+            [0.3, -0.2, -3.9],
+            [-0.2, 0.1, -5.6],
+            [0, 0.3, -7.2]
+          ],
+          0.95,
+          0.12
+        ),
+        scaleMat
+      )
+      const tailSpade = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), cyanGlow)
+      tailSpade.scale.set(0.6, 0.5, 1.5)
+      tailSpade.position.set(0, 0.3, -7.3)
+      const tailGroup = new THREE.Group()
+      tailGroup.add(tail, tailSpade)
+      petRoot.add(tailGroup)
+
+      const petWings: Array<{ s: number; g: THREE.Group }> = []
+      for (const s of [-1, 1]) {
+        const wg = new THREE.Group()
+        wg.position.set(s * 1.4, 0.7, 0.3)
+        wg.add(
+          new THREE.Mesh(
+            createSplineBoneGeometry(
+              [
+                [0, 0, 0],
+                [s * 2.8, 1.3, 0.2],
+                [s * 5.6, 0.7, -0.3]
+              ],
+              0.28,
+              0.08
+            ),
+            hornMat
+          )
+        )
+        wg.add(
+          new THREE.Mesh(
+            createWingMembranePanelGeometry(
+              new THREE.Vector3(0, 0, 0),
+              new THREE.Vector3(0, -0.3, -2.8),
+              new THREE.Vector3(s * 2.8, 1.3, 0.2),
+              new THREE.Vector3(s * 5.6, 0.7, -2.4),
+              0.4
+            ),
+            memMat
+          )
+        )
+        petRoot.add(wg)
+        petWings.push({ s, g: wg })
+      }
+
+      updaters.push((t) => {
+        const flap = Math.sin(t * 8.5) * 0.48
+        for (const pw of petWings) {
+          pw.g.rotation.z = pw.s * (0.14 + flap)
+        }
+        tailGroup.rotation.y = Math.sin(t * 4.2) * 0.18
+      })
+    } else if (petSpec.style === 'drone') {
+      const hullMat = new THREE.MeshStandardMaterial({
+        map: getTechHullTexture(),
+        color: '#e2e8f0',
+        metalness: 0.75,
+        roughness: 0.22
+      })
+      const darkMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.4, metalness: 0.7 })
+      const cyanGlow = new THREE.MeshStandardMaterial({
+        color: '#22d3ee',
+        emissive: '#22d3ee',
+        emissiveIntensity: 0.95
+      })
+      const bladeMat = new THREE.MeshStandardMaterial({
+        map: getCyberBladeTexture(),
+        color: '#38bdf8',
+        emissive: '#22d3ee',
+        emissiveIntensity: 0.75,
+        transparent: true,
+        opacity: 0.88,
+        side: THREE.DoubleSide
+      })
+
+      petRoot.add(new THREE.Mesh(new THREE.SphereGeometry(2.4, 18, 16), hullMat))
+      const band = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.42, 10, 28), darkMat)
+      band.rotation.x = Math.PI / 2
+      petRoot.add(band)
+
+      const eyeGroup = new THREE.Group()
+      const eyeSphere = new THREE.Mesh(new THREE.SphereGeometry(0.78, 10, 10), cyanGlow)
+      eyeSphere.scale.set(1.0, 0.75, 0.5)
+      eyeSphere.position.set(0, 0.1, 2.38)
+      eyeGroup.add(eyeSphere)
+      petRoot.add(eyeGroup)
+
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.26, 1.6, 8), hullMat)
+      mast.position.set(0, 3.0, -0.3)
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 8), cyanGlow)
+      beacon.position.set(0, 3.85, -0.3)
+      petRoot.add(mast, beacon)
+
+      const thruster = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.0, 0.9, 10), darkMat)
+      thruster.position.set(0, -2.5, 0)
+      const flame = new THREE.Mesh(
+        new THREE.ConeGeometry(0.65, 1.4, 8),
+        new THREE.MeshStandardMaterial({ color: '#8b5cf6', emissive: '#8b5cf6', emissiveIntensity: 0.95, transparent: true, opacity: 0.85 })
+      )
+      flame.rotation.x = Math.PI
+      flame.position.set(0, -3.5, 0)
+      petRoot.add(thruster, flame)
+
+      for (const s of [-1, 1]) {
+        const winglet = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.25), bladeMat)
+        winglet.position.set(s * 3.4, 0.2, -0.6)
+        winglet.rotation.z = s * 0.35
+        winglet.rotation.y = s * -0.35
+        petRoot.add(winglet)
+      }
+
+      const gyro = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.19, 10, 32), cyanGlow)
+      gyro.rotation.x = Math.PI / 2 + 0.32
+      petRoot.add(gyro)
+
+      updaters.push((t) => {
+        eyeGroup.position.x = Math.sin(t * 2.2) * 0.52
+        gyro.rotation.y = t * 1.9
+        flame.scale.y = 0.85 + Math.sin(t * 16) * 0.3
+      })
+    } else if (petSpec.style === 'ghost') {
+      const ghostMat = new THREE.MeshStandardMaterial({
+        map: getFabricWeaveTexture(),
+        color: '#c084fc',
+        emissive: '#a855f7',
+        emissiveIntensity: 0.65,
+        transparent: true,
+        opacity: 0.86,
+        side: THREE.DoubleSide
+      })
+      const eyeMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.1 })
+      const sparkleMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 1.0 })
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(2.1, 14, 12), ghostMat)
+      head.position.set(0, 1.3, 0)
+      petRoot.add(head)
+
+      const skirtGeo = new THREE.CylinderGeometry(1.85, 2.85, 3.8, 16, 4, true)
+      const pos = skirtGeo.attributes.position as THREE.BufferAttribute
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i)
+        if (y < 0) {
+          const a = Math.atan2(pos.getZ(i), pos.getX(i))
+          pos.setY(i, y + Math.sin(a * 4) * 0.42 * (-y / 1.9))
+        }
+      }
+      skirtGeo.computeVertexNormals()
+      const cloak = new THREE.Mesh(skirtGeo, ghostMat)
+      cloak.position.set(0, -1.0, 0)
+      petRoot.add(cloak)
+
+      for (const s of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 8), eyeMat)
+        eye.scale.set(0.85, 1.25, 0.55)
+        eye.position.set(s * 0.85, 1.35, 1.95)
+        petRoot.add(eye)
+        const glint = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), sparkleMat)
+        glint.position.set(s * 0.72, 1.58, 2.15)
+        petRoot.add(glint)
+        const arm = new THREE.Mesh(new THREE.SphereGeometry(0.75, 8, 8), ghostMat)
+        arm.scale.set(0.75, 1.15, 0.75)
+        arm.position.set(s * 2.15, -0.1, 1.0)
+        petRoot.add(arm)
+      }
+
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(1.38, 0.16, 10, 24),
+        new THREE.MeshStandardMaterial({ color: '#f0abfc', emissive: '#e879f9', emissiveIntensity: 0.95 })
+      )
+      halo.rotation.x = Math.PI / 2
+      halo.position.set(0, 4.15, 0)
+      petRoot.add(halo)
+
+      const lantern = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.68, 0),
+        new THREE.MeshStandardMaterial({ color: '#22d3ee', emissive: '#22d3ee', emissiveIntensity: 0.95 })
+      )
+      lantern.scale.set(0.75, 1.35, 0.75)
+      lantern.position.set(0, -0.5, 2.8)
+      petRoot.add(lantern)
+
+      updaters.push((t) => {
+        lantern.rotation.y = t * 1.7
+        halo.rotation.y = t * 1.0
+      })
+    } else if (petSpec.style === 'slime') {
+      const slimeGroup = new THREE.Group()
+      const gelMat = new THREE.MeshStandardMaterial({
+        map: getSlimeGelTexture(),
+        color: '#34d399',
+        emissive: '#059669',
+        emissiveIntensity: 0.28,
+        transparent: true,
+        opacity: 0.84,
+        roughness: 0.15
+      })
+      const nucleus = new THREE.Mesh(
+        new THREE.OctahedronGeometry(1.2, 0),
+        new THREE.MeshStandardMaterial({ color: '#6ee7b7', emissive: '#10b981', emissiveIntensity: 0.95 })
+      )
+      nucleus.scale.set(0.85, 1.25, 0.85)
+      slimeGroup.add(nucleus)
+
+      const jelly = new THREE.Mesh(new THREE.SphereGeometry(2.45, 18, 14), gelMat)
+      jelly.scale.set(1.0, 0.92, 1.0)
+      slimeGroup.add(jelly)
+
+      const eyeMat = new THREE.MeshStandardMaterial({ color: '#052e16', roughness: 0.1 })
+      const sparkleMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 1.0 })
+      for (const s of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 8), eyeMat)
+        eye.position.set(s * 0.92, 0.35, 2.15)
+        slimeGroup.add(eye)
+        const sp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 6), sparkleMat)
+        sp.position.set(s * 0.82, 0.52, 2.38)
+        slimeGroup.add(sp)
+      }
+
+      // Miniature Royal Crown on top of King Slime
+      const crownMat = new THREE.MeshStandardMaterial({ map: getGoldFiligreeTexture(), color: '#facc15', metalness: 0.7, roughness: 0.2 })
+      const cGroup = new THREE.Group()
+      cGroup.position.set(0.3, 2.25, 0.15)
+      cGroup.rotation.z = -0.15
+      const cBand = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.12, 0.7, 10, 1, true), crownMat)
+      cBand.position.y = 0.35
+      cGroup.add(cBand)
+      for (let i = 0; i < 5; i++) {
+        const a = (i * Math.PI * 2) / 5
+        const sp = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.7, 5), crownMat)
+        sp.position.set(Math.cos(a) * 1.16, 0.98, Math.sin(a) * 1.16)
+        cGroup.add(sp)
+      }
+      slimeGroup.add(cGroup)
+      petRoot.add(slimeGroup)
+
+      updaters.push((t) => {
+        const sq = 1 + Math.sin(t * 5.0) * 0.1
+        const xz = 1 / Math.sqrt(sq)
+        slimeGroup.scale.set(xz, sq, xz)
+        nucleus.rotation.y = t * 1.3
+      })
+    } else {
+      // Fluffy Striped Royal Bee with fluttering veined wings + mini crown
+      const furMat = new THREE.MeshStandardMaterial({ map: getBeeFurTexture(), color: '#ffffff', roughness: 0.75 })
+      const darkMat = new THREE.MeshStandardMaterial({ color: '#1e1b4b', roughness: 0.5 })
+      const cyanGlow = new THREE.MeshStandardMaterial({ color: '#22d3ee', emissive: '#22d3ee', emissiveIntensity: 0.9 })
+      const goldMat = new THREE.MeshStandardMaterial({ map: getGoldFiligreeTexture(), color: '#facc15', metalness: 0.7 })
+      const beeWingMat = new THREE.MeshStandardMaterial({
+        map: getFeatherTexture(),
+        color: '#e0f2fe',
+        emissive: '#bae6fd',
+        emissiveIntensity: 0.45,
+        transparent: true,
+        alphaTest: 0.12,
+        side: THREE.DoubleSide
+      })
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(2.1, 16, 14), furMat)
+      body.scale.set(0.95, 0.88, 1.32)
+      body.rotation.x = Math.PI / 2
+      petRoot.add(body)
+
+      for (const s of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), cyanGlow)
+        eye.scale.set(0.7, 1.0, 0.6)
+        eye.position.set(s * 1.15, 0.25, 2.35)
+        petRoot.add(eye)
+        petRoot.add(
+          new THREE.Mesh(
+            createSplineBoneGeometry(
+              [
+                [s * 0.7, 1.05, 2.3],
+                [s * 1.05, 1.85, 3.25],
+                [s * 1.2, 1.7, 3.9]
+              ],
+              0.16,
+              0.12
+            ),
+            darkMat
+          )
+        )
+      }
+
+      const crown = new THREE.Group()
+      crown.position.set(0, 1.95, 0.75)
+      crown.rotation.x = 0.14
+      const cRim = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.14, 8, 18), goldMat)
+      cRim.rotation.x = Math.PI / 2
+      crown.add(cRim)
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI * 2) / 4 + Math.PI / 4
+        const sp = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.58, 5), goldMat)
+        sp.position.set(Math.cos(a) * 0.72, 0.34, Math.sin(a) * 0.72)
+        crown.add(sp)
+      }
+      petRoot.add(crown)
+
+      const beeWings: Array<{ s: number; m: THREE.Mesh }> = []
+      for (const s of [-1, 1]) {
+        const w = new THREE.Mesh(createSculptedFeatherGeometry(3.6, 1.5, s * 0.3, 0.15), beeWingMat)
+        w.position.set(s * 1.0, 1.55, 0.2)
+        w.rotation.z = s * -1.1
+        w.rotation.y = s * 0.3
+        petRoot.add(w)
+        beeWings.push({ s, m: w })
+      }
+
+      updaters.push((t) => {
+        const fl = Math.sin(t * 28.0) * 0.45
+        for (const bw of beeWings) {
+          bw.m.rotation.z = bw.s * (-1.1 + fl)
+        }
+      })
+    }
+
+    group.add(petRoot)
+    updaters.push((t) => {
+      petRoot.position.y = 9.5 + Math.sin(t * 3.1) * 1.15
+      petRoot.rotation.y = Math.sin(t * 1.3) * 0.22
+    })
+  }
+
+  // ===========================================================================
+  // 5. TRUE FACETED 3D ORBITING AURAS (6 Crystals / Flame Spires / 3D Stars / Shields)
+  // ===========================================================================
+  const auraSpec = AURA_CATALOG.find((a) => a.id === cosmetics.auraId)
+  if (auraSpec) {
+    const auraGroup = new THREE.Group()
+    auraGroup.position.set(0, 3.8, 0)
+
+    if (auraSpec.style === 'flame') {
+      const flames: Array<{ m: THREE.Mesh; idx: number }> = []
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI * 2) / 8
+        const fMat = new THREE.MeshStandardMaterial({
+          color: i % 2 === 0 ? '#fb923c' : '#f43f5e',
+          emissive: i % 2 === 0 ? '#f59e0b' : '#e11d48',
+          emissiveIntensity: 0.95
+        })
+        const fMesh = new THREE.Mesh(
+          createSplineBoneGeometry(
+            [
+              [0, -1.2, 0],
+              [0.15, 0, 0.15],
+              [-0.1, 1.4, -0.1],
+              [0, 2.4, 0]
+            ],
+            0.65,
+            0.05,
+            10,
+            6
+          ),
+          fMat
+        )
+        fMesh.position.set(Math.cos(a) * 9.8, 0, Math.sin(a) * 9.8)
+        auraGroup.add(fMesh)
+        flames.push({ m: fMesh, idx: i })
+      }
+      updaters.push((t) => {
+        auraGroup.rotation.y = t * 1.3
+        for (const f of flames) {
+          f.m.position.y = Math.sin(t * 4.8 + f.idx) * 1.8
+        }
+      })
+    } else if (auraSpec.style === 'galaxy') {
+      auraGroup.rotation.z = 0.28
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(10.8, 0.16, 10, 48),
+        new THREE.MeshStandardMaterial({ color: '#c084fc', emissive: '#a855f7', emissiveIntensity: 0.9 })
+      )
+      ring.rotation.x = Math.PI / 2
+      auraGroup.add(ring)
+
+      const starShape = createStarShape(1.3, 0.55, 5)
+      const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.45, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.1 })
+      starGeo.center()
+      const stars: THREE.Mesh[] = []
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI * 2) / 6
+        const pink = i % 2 === 0
+        const sMesh = new THREE.Mesh(
+          starGeo,
+          new THREE.MeshStandardMaterial({
+            color: pink ? '#f472b6' : '#38bdf8',
+            emissive: pink ? '#ec4899' : '#22d3ee',
+            emissiveIntensity: 0.95
+          })
+        )
+        sMesh.position.set(Math.cos(a) * 10.8, 0, Math.sin(a) * 10.8)
+        auraGroup.add(sMesh)
+        stars.push(sMesh)
+      }
+      updaters.push((t) => {
+        auraGroup.rotation.y = t * 1.0
+        stars.forEach((st, idx) => {
+          st.rotation.y = t * 2.2 + idx
+        })
+      })
+    } else if (auraSpec.style === 'shield') {
+      const goldMat = new THREE.MeshStandardMaterial({ map: getGoldFiligreeTexture(), color: '#facc15', metalness: 0.7 })
+      const emMat = new THREE.MeshStandardMaterial({
+        color: '#10b981',
+        emissive: '#34d399',
+        emissiveIntensity: 0.88,
+        transparent: true,
+        opacity: 0.9
+      })
+      const shields: Array<{ g: THREE.Group; idx: number }> = []
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3
+        const sh = new THREE.Group()
+        sh.position.set(Math.cos(a) * 10.2, 0, Math.sin(a) * 10.2)
+        sh.rotation.y = -a + Math.PI / 2
+        const border = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.24, 6, 6), goldMat)
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(1.85, 0), emMat)
+        core.scale.set(1.0, 1.0, 0.28)
+        sh.add(border, core)
+        auraGroup.add(sh)
+        shields.push({ g: sh, idx: i })
+      }
+      updaters.push((t) => {
+        auraGroup.rotation.y = t * 0.85
+        for (const s of shields) {
+          s.g.position.y = Math.sin(t * 2.8 + s.idx * 2.1) * 1.1
+        }
+      })
+    } else {
+      // 6 Faceted Bipyramid Obsidian Crystals
+      const crystals: Array<{ m: THREE.Mesh; idx: number }> = []
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI * 2) / 6
+        const cyan = i % 2 === 1
+        const cMat = new THREE.MeshStandardMaterial({
+          color: cyan ? '#22d3ee' : '#a855f7',
+          emissive: cyan ? '#06b6d4' : '#7c3aed',
+          emissiveIntensity: 0.92,
+          roughness: 0.1
+        })
+        const cMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), cMat)
+        cMesh.scale.set(0.68, 1.75, 0.68)
+        cMesh.position.set(Math.cos(a) * 10.0, 0, Math.sin(a) * 10.0)
+        auraGroup.add(cMesh)
+        crystals.push({ m: cMesh, idx: i })
+      }
+      updaters.push((t) => {
+        auraGroup.rotation.y = t * 0.95
+        for (const c of crystals) {
+          c.m.position.y = Math.sin(t * 3.0 + c.idx * 1.1) * 2.1
+          c.m.rotation.y = t * 2.4 + c.idx
+        }
+      })
+    }
+
+    group.add(auraGroup)
+  }
+
+  return {
+    group,
+    update: (t: number) => {
+      for (const fn of updaters) fn(t)
+    },
+    dispose: () => {
+      group.traverse((obj) => {
+        const mesh = obj as THREE.Mesh
+        if (mesh.geometry) mesh.geometry.dispose()
+        if (mesh.material) {
+          if (Array.isArray(mesh.material)) mesh.material.forEach((m) => m.dispose())
+          else mesh.material.dispose()
+        }
+      })
+    }
+  }
+}

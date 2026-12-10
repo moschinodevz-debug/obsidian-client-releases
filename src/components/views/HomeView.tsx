@@ -390,13 +390,13 @@ export const HomeView: React.FC = () => {
           <div className="space-y-3">
             <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
               <Layers className="w-4 h-4 text-cyan-400" />
-              Novità Obsidian v2.8.0
+              Novità Obsidian v2.8.1
             </h3>
             <ul className="space-y-2.5 text-xs text-slate-300">
               <li className="flex items-start gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-violet-400 mt-1.5 shrink-0" />
                 <span>
-                  <strong>Cosmetici 3D Reali In-Game (visibili tra utenti Obsidian)</strong>: Ali 3D animate, Halo/Corone/Corna/Orecchie, <strong>5 Pet 3D fluttuanti</strong> (Drago, Drone, Fantasma, Slime, Ape) e <strong>Aura Cristalli 3D</strong> sincronizzati live!
+                  <strong>Modelli 3D Scolpiti &amp; Texturizzati (In-Game + Anteprima)</strong>: Ali articolate multi-piuma/drago con membrane venate, Corona Reale &amp; Corna scolpite, <strong>5 Pet 3D multi-parte</strong> (Drago, Drone, Fantasma, Slime, Ape) e <strong>Aura 3D</strong> senza cubi grezzi!
                 </span>
               </li>
               <li className="flex items-start gap-2">
