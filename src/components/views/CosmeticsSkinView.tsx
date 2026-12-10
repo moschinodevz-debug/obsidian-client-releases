@@ -24,6 +24,7 @@ import {
   BANDANA_CATALOG,
   PET_CATALOG,
   AURA_CATALOG,
+  BACK_CATALOG,
   NAMETAG_BADGE_CATALOG,
   NAMETAG_LOGO_COLORS,
   type CapeCatalogItem
@@ -145,7 +146,7 @@ export const CosmeticsSkinView: React.FC = () => {
   const [stealing, setStealing] = useState(false)
   const [outfitName, setOutfitName] = useState('')
   const [animMode, setAnimMode] = useState<'walk' | 'run' | 'idle'>('walk')
-  const [cosmeticTab, setCosmeticTab] = useState<'capes' | 'wings' | 'halo' | 'pets' | 'aura' | 'bandana' | 'outfits'>('wings')
+  const [cosmeticTab, setCosmeticTab] = useState<'capes' | 'wings' | 'back' | 'halo' | 'pets' | 'aura' | 'bandana' | 'outfits'>('wings')
   const [webglError, setWebglError] = useState(false)
 
   // Initialize smooth 60fps Three.js / skinview3d Canvas
@@ -520,6 +521,7 @@ export const CosmeticsSkinView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#090A0F] border border-white/10">
               {[
                 { id: 'wings' as const, label: 'Ali 3D' },
+                { id: 'back' as const, label: 'Schiena 3D' },
                 { id: 'halo' as const, label: 'Halo & Corna' },
                 { id: 'pets' as const, label: 'Pet 3D' },
                 { id: 'aura' as const, label: 'Aura 3D' },
@@ -625,6 +627,46 @@ export const CosmeticsSkinView: React.FC = () => {
                     />
                     <div className="text-xs font-bold text-white">{w.name}</div>
                     <div className="text-[10px] text-slate-400 uppercase font-mono">Modello 3D • {w.style}</div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {cosmeticTab === 'back' && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <button
+                onClick={() => updateActiveCosmetics({ backId: null })}
+                className={`p-4 rounded-xl border text-xs font-bold ${
+                  !activeAccount.cosmetics.backId
+                    ? 'border-cyan-400 bg-cyan-500/10 text-white'
+                    : 'border-white/[0.07] bg-white/[0.02] text-slate-400'
+                }`}
+              >
+                Nessun Accessorio Schiena
+              </button>
+              {BACK_CATALOG.map((b) => {
+                const eq = activeAccount.cosmetics.backId === b.id
+                return (
+                  <button
+                    key={b.id}
+                    onClick={() => updateActiveCosmetics({ backId: b.id })}
+                    className={`p-4 rounded-xl border text-left space-y-1.5 transition-all relative ${
+                      eq ? 'border-violet-400 bg-violet-500/15 shadow-lunar-sm' : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                    }`}
+                  >
+                    {eq && (
+                      <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                        <Check className="w-3 h-3" />
+                      </span>
+                    )}
+                    <div
+                      className="w-9 h-9 rounded-xl border border-white/20"
+                      style={{ background: `linear-gradient(135deg, ${b.color}, ${b.accentColor})` }}
+                    />
+                    <div className="text-xs font-bold text-white">{b.name}</div>
+                    <div className="text-[10px] text-slate-400">{b.subtitle}</div>
+                    <div className="text-[9px] text-purple-300 font-mono uppercase">3D SCHIENA • LIVE SYNC</div>
                   </button>
                 )
               })}

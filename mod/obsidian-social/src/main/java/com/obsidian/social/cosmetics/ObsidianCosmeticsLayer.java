@@ -39,6 +39,8 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
     private static final Identifier TEX_THASUP_HORN = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/thasup_horn.png");
     private static final Identifier TEX_THASUP_HALO = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/thasup_halo.png");
     private static final Identifier TEX_OBSIDIAN_PET = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/obsidian_block_pet.png");
+    private static final Identifier TEX_WING_BUTTERFLY = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/wing_butterfly.png");
+    private static final Identifier TEX_BLADE_AMETHYST = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/blade_amethyst.png");
 
     public ObsidianCosmeticsLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
         super(parent);
@@ -83,6 +85,9 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
         if (peer.auraId != null && !peer.auraId.isBlank()) {
             renderAura3D(poseStack, collector, peer.auraId, t);
         }
+        if (peer.backId != null && !peer.backId.isBlank()) {
+            renderBackGear3D(poseStack, collector, model, lightCoords, peer.backId, t, fastMotion);
+        }
     }
 
     // =========================================================================
@@ -116,6 +121,10 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
                 renderArticulatedDragonWing(ps, col, s, outerFlap, billow, light, 118, 56, 225, 34, 211, 238);
             } else if ("wings-obsidian-amethyst".equals(wingsId)) {
                 renderArticulatedDragonWing(ps, col, s, outerFlap, billow, light, 147, 51, 234, 233, 213, 255);
+            } else if ("wings-butterfly-monarch".equals(wingsId)) {
+                renderButterflyWing(ps, col, s, outerFlap, t, light);
+            } else if ("wings-void-tentacles".equals(wingsId)) {
+                renderVoidTentacles(ps, col, s, t, light);
             } else if ("wings-cyber-holo".equals(wingsId)) {
                 renderCyberHoloWing(ps, col, s, outerFlap, t, light);
             } else {
@@ -376,6 +385,72 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
         ps.popPose();
     }
 
+    private static void renderButterflyWing(
+            PoseStack ps,
+            SubmitNodeCollector col,
+            int s,
+            float outerFlap,
+            double t,
+            int light
+    ) {
+        RenderType butterflyType = RenderTypes.entityTranslucent(TEX_WING_BUTTERFLY);
+        RenderType crystalGlow = RenderTypes.entityTranslucentEmissive(TEX_CRYSTAL);
+
+        ps.pushPose();
+        ps.rotate(Axis.YP.rotationDegrees(-s * outerFlap * 0.45f));
+        col.submitCustomGeometry(ps, butterflyType, (pose, vc) -> {
+            // Upper forewing panel
+            quadDoubleSided(pose, vc,
+                    0f, -0.32f, 0f, 0f, 0f,
+                    s * 0.72f, -0.52f, 0.06f, 1f, 0f,
+                    s * 0.68f, 0.14f, 0.04f, 1f, 1f,
+                    0f, 0.08f, 0f, 0f, 1f,
+                    255, 255, 255, 248, FULL_BRIGHT);
+            // Lower hindwing panel
+            quadDoubleSided(pose, vc,
+                    0f, 0.05f, 0.01f, 0f, 0f,
+                    s * 0.56f, 0.10f, 0.05f, 1f, 0f,
+                    s * 0.44f, 0.54f, 0.02f, 1f, 1f,
+                    0f, 0.40f, 0f, 0f, 1f,
+                    235, 210, 255, 240, light);
+        });
+        col.submitCustomGeometry(ps, crystalGlow, (pose, vc) ->
+                drawDiamondCrystal(pose, vc, s * 0.08f, 0.02f, -0.02f, 0.032f, 0.052f, 6, 253, 224, 71, 245, FULL_BRIGHT)
+        );
+        ps.popPose();
+    }
+
+    private static void renderVoidTentacles(
+            PoseStack ps,
+            SubmitNodeCollector col,
+            int s,
+            double t,
+            int light
+    ) {
+        RenderType darkTent = RenderTypes.entityTranslucent(TEX_HORN_OBSIDIAN);
+        RenderType tipGlow = RenderTypes.entityTranslucentEmissive(TEX_CRYSTAL);
+        for (int i = 0; i < 3; i++) {
+            float yOff = -0.08f + i * 0.18f;
+            float w1 = (float) Math.sin(t * 3.4 + i * 1.3 + s) * 0.08f;
+            float w2 = (float) Math.cos(t * 3.8 + i * 1.7 + s) * 0.11f;
+            final float tipX = s * (0.68f - i * 0.06f) + w1;
+            final float tipY = yOff - 0.14f + i * 0.08f + w2;
+            final float tipZ = 0.22f + i * 0.05f;
+            final float rBase = 0.048f - i * 0.007f;
+            col.submitCustomGeometry(ps, darkTent, (pose, vc) ->
+                    drawSplineTube(pose, vc, new float[][]{
+                            {0f, yOff, 0f, rBase},
+                            {s * 0.24f, yOff - 0.10f + w1 * 0.5f, 0.14f, rBase * 0.78f},
+                            {s * 0.48f + w1, yOff + 0.06f + w2 * 0.6f, 0.26f, rBase * 0.52f},
+                            {tipX, tipY, tipZ, 0.012f}
+                    }, 8, 96, 36, 175, 255, light)
+            );
+            col.submitCustomGeometry(ps, tipGlow, (pose, vc) ->
+                    drawDiamondCrystal(pose, vc, tipX, tipY, tipZ, 0.032f, 0.055f, 6, 232, 121, 249, 250, FULL_BRIGHT)
+            );
+        }
+    }
+
     // =========================================================================
     // 2. SMOOTH 3D HALOS, ROYAL CROWN, CURVED DEMON HORNS & SCULPTED CAT EARS
     // =========================================================================
@@ -523,6 +598,63 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
                     );
                     ps.popPose();
                 }
+            }
+            case "halo-kitsune-mask" -> {
+                // Sculpted Side-Worn Porcelain Kitsune Fox Mask with Violet Glow Markings
+                RenderType maskMat = RenderTypes.entityTranslucent(TEX_FABRIC);
+                RenderType glowMat = RenderTypes.entityTranslucentEmissive(TEX_CRYSTAL);
+                RenderType darkMat = RenderTypes.entityTranslucent(TEX_HORN_OBSIDIAN);
+                float sway = (float) Math.sin(t * 2.1) * 2.0f;
+
+                ps.pushPose();
+                ps.translate(0.16f, -0.46f, -0.22f);
+                ps.rotate(Axis.YP.rotationDegrees(-20.0f));
+                ps.rotate(Axis.XP.rotationDegrees(-14.0f));
+                ps.rotate(Axis.ZP.rotationDegrees(15.0f + sway));
+
+                col.submitCustomGeometry(ps, maskMat, (pose, vc) -> {
+                    drawEllipsoid(pose, vc, 0f, 0f, 0f, 0.135f, 0.115f, 0.058f, 10, 12, 248, 250, 255, 255, light);
+                    drawSplineTube(pose, vc, new float[][]{
+                            {0f, 0.03f, -0.02f, 0.056f},
+                            {0f, 0.04f, -0.105f, 0.014f}
+                    }, 6, 248, 250, 255, 255, light);
+                    for (int s = -1; s <= 1; s += 2) {
+                        drawSplineTube(pose, vc, new float[][]{
+                                {s * 0.075f, -0.09f, 0f, 0.045f},
+                                {s * 0.095f, -0.19f, 0f, 0.006f}
+                        }, 5, 248, 250, 255, 255, light);
+                    }
+                });
+                col.submitCustomGeometry(ps, glowMat, (pose, vc) -> {
+                    for (int s = -1; s <= 1; s += 2) {
+                        drawDiamondCrystal(pose, vc, s * 0.088f, -0.13f, -0.015f, 0.018f, 0.045f, 4, 192, 132, 252, 245, FULL_BRIGHT);
+                    }
+                });
+                col.submitCustomGeometry(ps, darkMat, (pose, vc) -> {
+                    drawEllipsoid(pose, vc, -0.048f, -0.01f, -0.06f, 0.024f, 0.011f, 0.01f, 6, 6, 30, 20, 60, 255, light);
+                    drawEllipsoid(pose, vc, 0.048f, -0.01f, -0.06f, 0.024f, 0.011f, 0.01f, 6, 6, 30, 20, 60, 255, light);
+                    drawEllipsoid(pose, vc, 0f, 0.04f, -0.11f, 0.015f, 0.015f, 0.015f, 6, 6, 20, 15, 40, 255, light);
+                });
+                ps.popPose();
+            }
+            case "halo-cyber-visor" -> {
+                // Futuristic Wrap-Around Holographic Visor + Side Pods + Animated Scanline
+                RenderType techType = RenderTypes.entityTranslucent(TEX_PET_TECH);
+                RenderType glassGlow = RenderTypes.entityTranslucentEmissive(TEX_WING_CYBER);
+                RenderType scanGlow = RenderTypes.entityTranslucentEmissive(TEX_CRYSTAL);
+                float scanY = (float) Math.sin(t * 4.2) * 0.036f;
+
+                col.submitCustomGeometry(ps, glassGlow, (pose, vc) ->
+                        drawTexturedBox(pose, vc, -0.268f, -0.34f, -0.285f, 0.268f, -0.21f, -0.258f, 34, 211, 238, 205, FULL_BRIGHT)
+                );
+                col.submitCustomGeometry(ps, scanGlow, (pose, vc) ->
+                        drawTexturedBox(pose, vc, -0.24f, -0.28f + scanY, -0.292f, 0.24f, -0.266f + scanY, -0.282f, 232, 121, 249, 250, FULL_BRIGHT)
+                );
+                col.submitCustomGeometry(ps, techType, (pose, vc) -> {
+                    for (int s = -1; s <= 1; s += 2) {
+                        drawTexturedBox(pose, vc, s > 0 ? 0.255f : -0.282f, -0.31f, -0.26f, s > 0 ? 0.282f : -0.255f, -0.23f, 0.14f, 55, 68, 98, 255, light);
+                    }
+                });
             }
             case "halo-thasup" -> {
                 // Iconic tha Supreme Sculpted 3D Deep Royal Purple Curved Horns + Floating Tilted Yellow Oval Halo
@@ -684,6 +816,8 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
         ps.rotate(Axis.YP.rotationDegrees(swayYaw));
 
         switch (petId) {
+            case "pet-baby-axolotl" -> renderAxolotlPet(ps, col, light, t);
+            case "pet-mini-phoenix" -> renderMiniPhoenixPet(ps, col, light, t);
             case "pet-obsidian-cube" -> renderObsidianBlockPet(ps, col, light, t);
             case "pet-cyber-drone" -> renderCyberDronePet(ps, col, light, t);
             case "pet-void-ghost" -> renderVoidSpiritGhostPet(ps, col, light, t);
@@ -720,6 +854,70 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
                         0.022f, 0.038f, 6, 217, 70, 239, 250, FULL_BRIGHT);
             }
         });
+    }
+
+    private static void renderAxolotlPet(PoseStack ps, SubmitNodeCollector col, int light, double t) {
+        RenderType skinMat = RenderTypes.entityTranslucent(TEX_FABRIC);
+        RenderType gillGlow = RenderTypes.entityTranslucentEmissive(TEX_CRYSTAL);
+        RenderType eyeDark = RenderTypes.entityTranslucent(TEX_HORN_OBSIDIAN);
+        float tailWag = (float) Math.sin(t * 5.2) * 0.055f;
+
+        col.submitCustomGeometry(ps, skinMat, (pose, vc) -> {
+            drawEllipsoid(pose, vc, 0f, 0f, 0f, 0.095f, 0.075f, 0.145f, 10, 12, 233, 213, 255, 255, light);
+            drawEllipsoid(pose, vc, 0f, -0.03f, -0.14f, 0.115f, 0.082f, 0.095f, 10, 12, 243, 232, 255, 255, light);
+            drawSplineTube(pose, vc, new float[][]{
+                    {0f, 0f, 0.13f, 0.052f},
+                    {tailWag * 0.5f, 0f, 0.24f, 0.032f},
+                    {tailWag, -0.01f, 0.34f, 0.008f}
+            }, 6, 216, 180, 254, 255, light);
+        });
+        col.submitCustomGeometry(ps, gillGlow, (pose, vc) -> {
+            for (int s = -1; s <= 1; s += 2) {
+                for (int g = 0; g < 3; g++) {
+                    float gy = -0.05f + g * 0.032f;
+                    drawDiamondCrystal(pose, vc, s * 0.145f, gy, -0.12f, 0.016f, 0.048f, 4, 244, 114, 182, 245, FULL_BRIGHT);
+                }
+            }
+        });
+        col.submitCustomGeometry(ps, eyeDark, (pose, vc) -> {
+            drawEllipsoid(pose, vc, -0.062f, -0.04f, -0.225f, 0.018f, 0.018f, 0.012f, 6, 6, 15, 23, 42, 255, FULL_BRIGHT);
+            drawEllipsoid(pose, vc, 0.062f, -0.04f, -0.225f, 0.018f, 0.018f, 0.012f, 6, 6, 15, 23, 42, 255, FULL_BRIGHT);
+        });
+    }
+
+    private static void renderMiniPhoenixPet(PoseStack ps, SubmitNodeCollector col, int light, double t) {
+        RenderType featherGlow = RenderTypes.entityTranslucentEmissive(TEX_WING_FEATHER);
+        RenderType goldType = RenderTypes.entityTranslucent(TEX_METAL_GOLD);
+        float flap = (float) Math.sin(t * 11.0) * 28.0f;
+
+        col.submitCustomGeometry(ps, featherGlow, (pose, vc) -> {
+            drawEllipsoid(pose, vc, 0f, 0f, 0f, 0.088f, 0.082f, 0.138f, 10, 12, 244, 63, 94, 255, FULL_BRIGHT);
+            drawEllipsoid(pose, vc, 0f, -0.09f, -0.11f, 0.065f, 0.062f, 0.068f, 8, 10, 251, 113, 133, 255, FULL_BRIGHT);
+        });
+        col.submitCustomGeometry(ps, goldType, (pose, vc) -> {
+            drawSplineTube(pose, vc, new float[][]{
+                    {0f, -0.09f, -0.16f, 0.022f},
+                    {0f, -0.085f, -0.23f, 0.004f}
+            }, 6, 253, 224, 71, 255, FULL_BRIGHT);
+            for (int i = -1; i <= 1; i++) {
+                float sway = (float) Math.sin(t * 4.5 + i) * 0.03f;
+                drawSplineTube(pose, vc, new float[][]{
+                        {i * 0.032f, 0f, 0.12f, 0.020f},
+                        {i * 0.055f + sway, -0.02f, 0.25f, 0.012f},
+                        {i * 0.07f + sway * 1.4f, 0.01f, 0.36f, 0.003f}
+                }, 5, 250, 204, 21, 255, FULL_BRIGHT);
+            }
+        });
+        for (int s = -1; s <= 1; s += 2) {
+            ps.pushPose();
+            ps.translate(s * 0.07f, -0.03f, -0.01f);
+            ps.rotate(Axis.ZP.rotationDegrees(s * (15.0f + flap)));
+            if (s < 0) ps.rotate(Axis.YP.rotationDegrees(180.0f));
+            col.submitCustomGeometry(ps, featherGlow, (pose, vc) ->
+                    drawSculptedFeather(pose, vc, 0.28f, 0.085f, 0.03f, 0.015f, 253, 224, 71, 245, FULL_BRIGHT)
+            );
+            ps.popPose();
+        }
     }
 
     private static void renderMiniObsidianDragonPet(PoseStack ps, SubmitNodeCollector col, int light, double t) {
@@ -1058,6 +1256,47 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
         RenderType goldType = RenderTypes.entityTranslucent(TEX_METAL_GOLD);
 
         switch (auraId) {
+            case "aura-arcane-circle" -> {
+                ps.pushPose();
+                ps.rotate(Axis.YP.rotationDegrees((float) ((t * 62.0) % 360.0)));
+                col.submitCustomGeometry(ps, runeGlow, (pose, vc) ->
+                        drawSmoothTorus(pose, vc, 0.72f, 0.012f, 32, 6, 168, 85, 247, 225, FULL_BRIGHT)
+                );
+                ps.popPose();
+                ps.pushPose();
+                ps.rotate(Axis.YP.rotationDegrees((float) ((-t * 88.0) % 360.0)));
+                col.submitCustomGeometry(ps, runeGlow, (pose, vc) ->
+                        drawSmoothTorus(pose, vc, 0.54f, 0.009f, 28, 6, 233, 213, 255, 230, FULL_BRIGHT)
+                );
+                ps.popPose();
+                col.submitCustomGeometry(ps, crystalGlow, (pose, vc) -> {
+                    for (int i = 0; i < 6; i++) {
+                        double a = (i * Math.PI * 2.0) / 6.0 + t * 1.1;
+                        float lift = (float) Math.sin(t * 3.4 + i) * 0.12f;
+                        drawDiamondCrystal(pose, vc, (float) Math.cos(a) * 0.63f, lift, (float) Math.sin(a) * 0.63f,
+                                0.024f, 0.11f, 6, 216, 180, 254, 240, FULL_BRIGHT);
+                    }
+                });
+            }
+            case "aura-lightning-storm" -> {
+                ps.rotate(Axis.YP.rotationDegrees((float) ((t * 115.0) % 360.0)));
+                col.submitCustomGeometry(ps, crystalGlow, (pose, vc) -> {
+                    for (int i = 0; i < 6; i++) {
+                        double a = (i * Math.PI * 2.0) / 6.0;
+                        float cx = (float) Math.cos(a) * 0.65f;
+                        float cz = (float) Math.sin(a) * 0.65f;
+                        float cy = (float) Math.sin(t * 8.0 + i * 1.5) * 0.09f;
+                        boolean cyan = (i % 2 == 0);
+                        drawSplineTube(pose, vc, new float[][]{
+                                {cx, cy - 0.19f, cz, 0.015f},
+                                {cx + 0.05f, cy - 0.08f, cz + 0.03f, 0.014f},
+                                {cx - 0.05f, cy + 0.02f, cz - 0.03f, 0.012f},
+                                {cx + 0.04f, cy + 0.12f, cz + 0.02f, 0.010f},
+                                {cx - 0.01f, cy + 0.21f, cz, 0.004f}
+                        }, 5, cyan ? 34 : 192, cyan ? 211 : 132, cyan ? 238 : 252, 245, FULL_BRIGHT);
+                    }
+                });
+            }
             case "aura-flame-ring" -> {
                 ps.rotate(Axis.YP.rotationDegrees((float) ((t * 82.0) % 360.0)));
                 col.submitCustomGeometry(ps, crystalGlow, (pose, vc) -> {
@@ -1134,6 +1373,134 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
                     );
                     ps.popPose();
                 }
+            }
+        }
+
+        ps.popPose();
+    }
+
+    // =========================================================================
+    // 6. SCULPTED 3D BACK GEAR & WEAPONS (KATANAS / SCYTHE / JETPACK / GREATSWORD)
+    // =========================================================================
+    private static void renderBackGear3D(
+            PoseStack ps,
+            SubmitNodeCollector col,
+            PlayerModel model,
+            int light,
+            String backId,
+            double t,
+            boolean boostFlame
+    ) {
+        ps.pushPose();
+        model.body.translateAndRotate(ps);
+        ps.translate(0.0f, 0.34f, 0.155f);
+
+        RenderType bladeMat = RenderTypes.entityTranslucent(TEX_BLADE_AMETHYST);
+        RenderType goldType = RenderTypes.entityTranslucent(TEX_METAL_GOLD);
+        RenderType darkType = RenderTypes.entityTranslucent(TEX_HORN_OBSIDIAN);
+        RenderType techType = RenderTypes.entityTranslucent(TEX_PET_TECH);
+        RenderType glowMat = RenderTypes.entityTranslucentEmissive(TEX_CRYSTAL);
+
+        switch (backId) {
+            case "back-dual-katanas" -> {
+                for (int side = -1; side <= 1; side += 2) {
+                    final int s = side;
+                    ps.pushPose();
+                    ps.translate(s * 0.04f, -0.02f, s > 0 ? 0.02f : 0.05f);
+                    ps.rotate(Axis.ZP.rotationDegrees(s * 32.0f));
+                    col.submitCustomGeometry(ps, bladeMat, (pose, vc) ->
+                            drawSplineTube(pose, vc, new float[][]{
+                                    {0f, 0.56f, 0f, 0.021f},
+                                    {0.02f, 0f, 0f, 0.018f},
+                                    {0.05f, -0.54f, 0f, 0.012f}
+                            }, 6, 235, 215, 255, 255, light)
+                    );
+                    col.submitCustomGeometry(ps, darkType, (pose, vc) -> {
+                        drawSplineTube(pose, vc, new float[][]{
+                                {0f, 0.56f, 0f, 0.028f},
+                                {0.025f, -0.22f, 0f, 0.026f}
+                        }, 6, 28, 16, 46, 255, light);
+                        drawSplineTube(pose, vc, new float[][]{
+                                {0.032f, -0.29f, 0f, 0.020f},
+                                {0.048f, -0.55f, 0f, 0.020f}
+                        }, 6, 36, 20, 58, 255, light);
+                    });
+                    col.submitCustomGeometry(ps, goldType, (pose, vc) ->
+                            drawSmoothTorus(pose, vc, 0.052f, 0.012f, 8, 6, 250, 204, 21, 255, light)
+                    );
+                    float swing = (float) Math.sin(t * 4.5 + s) * 0.04f;
+                    col.submitCustomGeometry(ps, glowMat, (pose, vc) ->
+                            drawSplineTube(pose, vc, new float[][]{
+                                    {0.05f, -0.56f, 0f, 0.014f},
+                                    {0.05f + swing, -0.68f, 0.02f, 0.005f}
+                            }, 5, 192, 132, 252, 240, FULL_BRIGHT)
+                    );
+                    ps.popPose();
+                }
+            }
+            case "back-void-scythe" -> {
+                ps.pushPose();
+                ps.rotate(Axis.ZP.rotationDegrees(-28.0f));
+                col.submitCustomGeometry(ps, darkType, (pose, vc) ->
+                        drawSplineTube(pose, vc, new float[][]{
+                                {0f, 0.62f, 0.03f, 0.025f},
+                                {0.01f, 0f, 0.02f, 0.025f},
+                                {-0.02f, -0.66f, 0.03f, 0.025f}
+                        }, 8, 46, 20, 82, 255, light)
+                );
+                col.submitCustomGeometry(ps, glowMat, (pose, vc) ->
+                        drawSplineTube(pose, vc, new float[][]{
+                                {-0.02f, -0.62f, 0.03f, 0.055f},
+                                {0.26f, -0.70f, 0.04f, 0.042f},
+                                {0.52f, -0.56f, 0.05f, 0.022f},
+                                {0.68f, -0.34f, 0.04f, 0.005f}
+                        }, 6, 232, 121, 249, 250, FULL_BRIGHT)
+                );
+                ps.translate(-0.02f, -0.62f, 0.03f);
+                ps.rotate(Axis.YP.rotationDegrees((float) ((t * 105.0) % 360.0)));
+                col.submitCustomGeometry(ps, glowMat, (pose, vc) ->
+                        drawSmoothTorus(pose, vc, 0.125f, 0.011f, 18, 6, 192, 132, 252, 235, FULL_BRIGHT)
+                );
+                ps.popPose();
+            }
+            case "back-obsidian-jetpack" -> {
+                col.submitCustomGeometry(ps, techType, (pose, vc) -> {
+                    drawTexturedBox(pose, vc, -0.17f, -0.22f, 0f, 0.17f, 0.22f, 0.14f, 75, 85, 110, 255, light);
+                    for (int s = -1; s <= 1; s += 2) {
+                        drawSplineTube(pose, vc, new float[][]{
+                                {s * 0.16f, -0.24f, 0.08f, 0.082f},
+                                {s * 0.16f, 0.24f, 0.08f, 0.086f}
+                        }, 10, 62, 74, 98, 255, light);
+                    }
+                });
+                float flameLen = (boostFlame ? 0.28f : 0.18f) + (float) Math.sin(t * 18.0) * 0.045f;
+                col.submitCustomGeometry(ps, glowMat, (pose, vc) -> {
+                    drawDiamondCrystal(pose, vc, 0f, -0.02f, 0.15f, 0.065f, 0.095f, 6, 192, 132, 252, 250, FULL_BRIGHT);
+                    for (int s = -1; s <= 1; s += 2) {
+                        drawDiamondCrystal(pose, vc, s * 0.16f, 0.26f + flameLen * 0.5f, 0.08f,
+                                boostFlame ? 0.068f : 0.052f, flameLen, 8, 34, 211, 238, 240, FULL_BRIGHT);
+                    }
+                });
+            }
+            default -> {
+                // Spadone Amethyst 3D
+                ps.pushPose();
+                ps.rotate(Axis.ZP.rotationDegrees(-26.0f));
+                col.submitCustomGeometry(ps, bladeMat, (pose, vc) -> {
+                    drawTexturedBox(pose, vc, -0.072f, -0.32f, 0.02f, 0.072f, 0.54f, 0.052f, 235, 200, 255, 255, FULL_BRIGHT);
+                    drawDiamondCrystal(pose, vc, 0f, 0.62f, 0.036f, 0.072f, 0.14f, 4, 235, 200, 255, 255, FULL_BRIGHT);
+                });
+                col.submitCustomGeometry(ps, goldType, (pose, vc) -> {
+                    drawTexturedBox(pose, vc, -0.17f, -0.35f, 0.01f, 0.17f, -0.29f, 0.062f, 250, 204, 21, 255, light);
+                    drawDiamondCrystal(pose, vc, 0f, -0.60f, 0.036f, 0.042f, 0.05f, 6, 250, 204, 21, 255, light);
+                });
+                col.submitCustomGeometry(ps, darkType, (pose, vc) ->
+                        drawSplineTube(pose, vc, new float[][]{
+                                {0f, -0.35f, 0.036f, 0.024f},
+                                {0f, -0.57f, 0.036f, 0.022f}
+                        }, 6, 30, 22, 52, 255, light)
+                );
+                ps.popPose();
             }
         }
 

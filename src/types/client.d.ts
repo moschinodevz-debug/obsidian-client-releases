@@ -92,6 +92,7 @@ export interface CosmeticEquip {
   bandanaId: string | null
   petId?: string | null
   auraId?: string | null
+  backId?: string | null
   auraColor: string
   logoColor?: string
   badgeId?: string | null

@@ -300,7 +300,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v3.1.0 inizializzato — Freelook 360 (ALT), Edit Nametag & 36 Badge, Fix SkinsRestorer Aternos, Outfit Presets e 64 Mod Obsidian.'
+            'Obsidian Client v3.2.0 inizializzato — 12 Nuovi Cosmetici 3D (Katane, Falce Void, Jetpack Plasma, Spadone, Ali Farfalla, Tentacoli Void, Kitsune, Visiera Cyber, Axolotl, Fenice, Cerchio Runico, Tempesta Fulmini).'
         }
       ],
       crashReport: null,

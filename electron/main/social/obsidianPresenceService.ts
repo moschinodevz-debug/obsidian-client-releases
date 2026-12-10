@@ -18,6 +18,7 @@ export interface ObsidianPeer {
   bandanaId: string | null
   petId: string | null
   auraId: string | null
+  backId?: string | null
   hasCustomSkin: boolean
   skinB64?: string
   updatedAt: number
@@ -212,6 +213,7 @@ class ObsidianPresenceService {
       bandanaId: account.cosmetics?.bandanaId ?? null,
       petId: account.cosmetics?.petId ?? null,
       auraId: account.cosmetics?.auraId ?? null,
+      backId: account.cosmetics?.backId ?? null,
       hasCustomSkin,
       skinB64,
       updatedAt: Date.now()

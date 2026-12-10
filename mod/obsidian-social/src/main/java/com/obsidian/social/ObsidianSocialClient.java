@@ -65,6 +65,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
         public final String bandanaId;
         public final String petId;
         public final String auraId;
+        public final String backId;
         public final String skinModel;
 
         public PeerInfo(
@@ -81,6 +82,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
                 String bandanaId,
                 String petId,
                 String auraId,
+                String backId,
                 String skinModel
         ) {
             this.username = username;
@@ -96,11 +98,13 @@ public class ObsidianSocialClient implements ClientModInitializer {
             this.bandanaId = bandanaId;
             this.petId = petId;
             this.auraId = auraId;
+            this.backId = backId;
             this.skinModel = skinModel;
         }
 
         public boolean hasAny3DCosmetic() {
-            return notBlank(wingsId) || notBlank(haloId) || notBlank(bandanaId) || notBlank(petId) || notBlank(auraId);
+            return notBlank(wingsId) || notBlank(haloId) || notBlank(bandanaId)
+                    || notBlank(petId) || notBlank(auraId) || notBlank(backId);
         }
 
         private static boolean notBlank(String s) {
@@ -275,6 +279,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
             String bandanaId = optStr(obj, "bandanaId");
             String petId = optStr(obj, "petId");
             String auraId = optStr(obj, "auraId");
+            String backId = optStr(obj, "backId");
             String skinModel = optStr(obj, "skinModel");
             if (skinModel == null || skinModel.isBlank()) skinModel = "classic";
 
@@ -304,6 +309,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
                             bandanaId,
                             petId,
                             auraId,
+                            backId,
                             skinModel
                     )
             );

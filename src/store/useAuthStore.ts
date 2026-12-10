@@ -112,14 +112,14 @@ export interface WingCatalogItem {
   name: string
   color: string
   glowColor: string
-  style: 'dragon' | 'amethyst' | 'cyber' | 'angel' | 'crystal' | 'phoenix'
+  style: 'dragon' | 'amethyst' | 'cyber' | 'angel' | 'crystal' | 'phoenix' | 'butterfly' | 'tentacles'
 }
 
 export interface HaloCatalogItem {
   id: string
   name: string
   color: string
-  style: 'ring' | 'crown' | 'orbit' | 'horns' | 'ears' | 'thasup' | 'amethyst-crown'
+  style: 'ring' | 'crown' | 'orbit' | 'horns' | 'ears' | 'thasup' | 'amethyst-crown' | 'kitsune' | 'visor'
 }
 
 export interface BandanaCatalogItem {
@@ -135,7 +135,7 @@ export interface PetCatalogItem {
   subtitle: string
   color: string
   accentColor: string
-  style: 'obsidian-cube' | 'dragon' | 'drone' | 'ghost' | 'slime' | 'bee'
+  style: 'obsidian-cube' | 'dragon' | 'drone' | 'ghost' | 'slime' | 'bee' | 'axolotl' | 'phoenix'
 }
 
 export interface AuraCatalogItem {
@@ -144,7 +144,16 @@ export interface AuraCatalogItem {
   subtitle: string
   color: string
   accentColor: string
-  style: 'crystals' | 'flame' | 'galaxy' | 'shield'
+  style: 'crystals' | 'flame' | 'galaxy' | 'shield' | 'arcane' | 'lightning'
+}
+
+export interface BackGearCatalogItem {
+  id: string
+  name: string
+  subtitle: string
+  color: string
+  accentColor: string
+  style: 'katanas' | 'scythe' | 'jetpack' | 'greatsword'
 }
 
 export const CAPE_CATALOG: CapeCatalogItem[] = [
@@ -303,6 +312,8 @@ export const CAPE_CATALOG: CapeCatalogItem[] = [
 export const WINGS_CATALOG: WingCatalogItem[] = [
   { id: 'wings-obsidian-amethyst', name: 'Ali Liquid Amethyst', color: '#9333EA', glowColor: '#E9D5FF', style: 'amethyst' },
   { id: 'wings-obsidian-dragon', name: 'Ali Drago Obsidian', color: '#7C3AED', glowColor: '#06B6D4', style: 'dragon' },
+  { id: 'wings-butterfly-monarch', name: 'Ali Farfalla Neon 3D', color: '#C026D3', glowColor: '#FDE047', style: 'butterfly' },
+  { id: 'wings-void-tentacles', name: 'Tentacoli Void 3D', color: '#581C87', glowColor: '#D946EF', style: 'tentacles' },
   { id: 'wings-cyber-holo', name: 'Ali Cyber Olografiche', color: '#06B6D4', glowColor: '#38BDF8', style: 'cyber' },
   { id: 'wings-seraphim', name: 'Ali Celesti Luminose', color: '#E2E8F0', glowColor: '#FDE047', style: 'angel' },
   { id: 'wings-crystal-prism', name: 'Ali Prisma Cristallo', color: '#EC4899', glowColor: '#A855F7', style: 'crystal' },
@@ -311,6 +322,8 @@ export const WINGS_CATALOG: WingCatalogItem[] = [
 
 export const HALO_CATALOG: HaloCatalogItem[] = [
   { id: 'halo-thasup', name: 'tha Supreme 3D (Corna Viola + Halo)', color: '#7E22CE', style: 'thasup' },
+  { id: 'halo-kitsune-mask', name: 'Maschera Kitsune 3D', color: '#F8FAFC', style: 'kitsune' },
+  { id: 'halo-cyber-visor', name: 'Visiera Cyberpunk 3D', color: '#06B6D4', style: 'visor' },
   { id: 'halo-amethyst-crown', name: 'Corona Liquid Ametista', color: '#C084FC', style: 'amethyst-crown' },
   { id: 'halo-lunar-ring', name: 'Halo Viola Neon', color: '#8B5CF6', style: 'ring' },
   { id: 'halo-solar-crown', name: 'Corona Reale 3D', color: '#F59E0B', style: 'crown' },
@@ -321,6 +334,8 @@ export const HALO_CATALOG: HaloCatalogItem[] = [
 
 export const PET_CATALOG: PetCatalogItem[] = [
   { id: 'pet-obsidian-cube', name: 'Mini Blocco Obsidian 3D', subtitle: 'Cubo Crying Obsidian con cristalli viola', color: '#2E1065', accentColor: '#D946EF', style: 'obsidian-cube' },
+  { id: 'pet-baby-axolotl', name: 'Axolotl Viola 3D', subtitle: 'Branchie piumate e coda fluttuante ametista', color: '#C084FC', accentColor: '#F472B6', style: 'axolotl' },
+  { id: 'pet-mini-phoenix', name: 'Mini Fenice 3D', subtitle: 'Uccello di fuoco con piume dorate animate', color: '#F43F5E', accentColor: '#FACC15', style: 'phoenix' },
   { id: 'pet-obsidian-dragon', name: 'Mini Drago Obsidian', subtitle: 'Vola con ali battenti & occhi ciano', color: '#4C1D95', accentColor: '#22D3EE', style: 'dragon' },
   { id: 'pet-cyber-drone', name: 'Drone Cyber AI', subtitle: 'Scanner olografico + anello rotante', color: '#0F172A', accentColor: '#38BDF8', style: 'drone' },
   { id: 'pet-void-ghost', name: 'Fantasmino Void', subtitle: 'Spirito ametista luminescente', color: '#A855F7', accentColor: '#F0ABFC', style: 'ghost' },
@@ -330,9 +345,18 @@ export const PET_CATALOG: PetCatalogItem[] = [
 
 export const AURA_CATALOG: AuraCatalogItem[] = [
   { id: 'aura-obsidian-crystals', name: 'Cristalli Obsidian 3D', subtitle: '6 cristalli sfaccettati viola e ciano orbitanti', color: '#7C3AED', accentColor: '#22D3EE', style: 'crystals' },
+  { id: 'aura-arcane-circle', name: 'Cerchio Runico 3D', subtitle: 'Doppio anello arcano rotante + pilastri di cristallo', color: '#9333EA', accentColor: '#E9D5FF', style: 'arcane' },
+  { id: 'aura-lightning-storm', name: 'Tempesta Fulmini 3D', subtitle: 'Saette 3D elettriche ciano e viola orbitanti', color: '#22D3EE', accentColor: '#A855F7', style: 'lightning' },
   { id: 'aura-flame-ring', name: 'Anello Fiamma Solare', subtitle: 'Sfere di fuoco ondeggianti', color: '#F43F5E', accentColor: '#F59E0B', style: 'flame' },
   { id: 'aura-galaxy-stars', name: 'Stelle Galassia Void', subtitle: 'Anello galattico inclinato', color: '#EC4899', accentColor: '#22D3EE', style: 'galaxy' },
   { id: 'aura-emerald-shield', name: 'Scudo Runico Smeraldo', subtitle: '3 piastre runiche rotanti', color: '#10B981', accentColor: '#A7F3D0', style: 'shield' }
+]
+
+export const BACK_CATALOG: BackGearCatalogItem[] = [
+  { id: 'back-dual-katanas', name: 'Doppie Katane Obsidian 3D', subtitle: 'Lame curve incrociate con guardia oro & nappe viola', color: '#581C87', accentColor: '#FACC15', style: 'katanas' },
+  { id: 'back-void-scythe', name: 'Falce del Vuoto 3D', subtitle: 'Falce energetica viola/magenta con anello runico rotante', color: '#9333EA', accentColor: '#F472B6', style: 'scythe' },
+  { id: 'back-obsidian-jetpack', name: 'Jetpack Plasma 3D', subtitle: 'Doppio propulsore al plasma con scarico reattivo', color: '#334155', accentColor: '#22D3EE', style: 'jetpack' },
+  { id: 'back-amethyst-greatsword', name: 'Spadone Amethyst 3D', subtitle: 'Spadone sfaccettato ametista con guardia alata dorata', color: '#7C3AED', accentColor: '#E9D5FF', style: 'greatsword' }
 ]
 
 export const BANDANA_CATALOG: BandanaCatalogItem[] = [
@@ -372,6 +396,7 @@ const DEFAULT_ACCOUNT: Account = {
     bandanaId: null,
     petId: 'pet-obsidian-dragon',
     auraId: 'aura-obsidian-crystals',
+    backId: null,
     auraColor: '#7C3AED',
     logoColor: 'purple',
     badgeId: 'obsidian_plus',

@@ -294,7 +294,43 @@ function main() {
     return [base + 12, base, base + 26, 255]
   })
 
-  console.log(`[generate-cosmetic-textures] Generated 15 HD cosmetic textures in ${OUT_DIR}`)
+  // 16. wing_butterfly.png (128x128) — Iridescent monarch/amethyst butterfly wing with dark velvet veins & glowing spots
+  writePng('wing_butterfly.png', 128, 128, (u, v) => {
+    // Organic swept butterfly silhouette anchored along u=0.05..0.96, v=0.04..0.95
+    const upperEnv = 0.08 + Math.sin(u * Math.PI * 0.92) * 0.88
+    const tailDrop = u < 0.35 ? 0.14 * (1 - u / 0.35) : 0
+    if (u < 0.04 || v < 0.04 || v > upperEnv + tailDrop || u > 0.97) return [0, 0, 0, 0]
+
+    // Vein lattice radiating from root (0.05, 0.52)
+    const dx = u - 0.04
+    const dy = v - 0.5
+    const ang = Math.atan2(dy, dx)
+    const rad = Math.hypot(dx, dy)
+    const vein = Math.abs(Math.sin(ang * 7.0)) < 0.14 || rad > 0.84
+    const edgeSpot = rad > 0.72 && rad < 0.82 && Math.sin(ang * 14.0) > 0.45
+
+    if (edgeSpot) return [253, 224, 71, 250]
+    if (vein) return [28, 12, 48, 245]
+    const irid = 0.5 + 0.5 * Math.sin(rad * 6.0 - ang * 2.0)
+    const r = 138 + irid * 102
+    const g = 38 + irid * 68
+    const b = 225 + irid * 30
+    return [r, g, b, 232]
+  })
+
+  // 17. blade_amethyst.png (64x64) — Crystalline obsidian/amethyst energy weapon blade with razor highlight & glowing runes
+  writePng('blade_amethyst.png', 64, 64, (u, v, x, y) => {
+    const edge = u < 0.14 || u > 0.86 || v < 0.06
+    const fuller = Math.abs(u - 0.5) < 0.09
+    const rune = fuller && Math.sin(v * Math.PI * 10.0) > 0.4
+    const n = (hash2(x, y) - 0.5) * 10
+    if (rune) return [240, 210, 255, 255]
+    if (edge) return [225, 195, 255, 255]
+    if (fuller) return [126, 34, 206, 255]
+    return [46 + n, 24 + n, 78 + n, 255]
+  })
+
+  console.log(`[generate-cosmetic-textures] Generated 17 HD cosmetic textures in ${OUT_DIR}`)
 }
 
 main()

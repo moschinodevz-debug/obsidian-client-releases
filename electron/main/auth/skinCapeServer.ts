@@ -451,6 +451,7 @@ class SkinCapeServer {
               bandanaId: p.bandanaId ?? null,
               petId: p.petId ?? null,
               auraId: p.auraId ?? null,
+              backId: p.backId ?? null,
               skinModel: p.skinModel
             }))
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
