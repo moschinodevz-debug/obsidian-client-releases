@@ -7,7 +7,14 @@ import {
   MousePointer2,
   Heart,
   Shield,
-  Sparkles
+  Sparkles,
+  Zap,
+  Swords,
+  Flame,
+  Crosshair,
+  Box,
+  Apple,
+  Music2
 } from 'lucide-react'
 import { useLunarModsStore } from '@/store/useLunarModsStore'
 import { useClientStore } from '@/store/useClientStore'
@@ -137,8 +144,12 @@ function renderHudPreviewContent(mod: ModConfig): React.ReactNode {
     case 'potion-effects':
       return (
         <div className="space-y-1 font-mono text-[10px]">
-          <div className="text-cyan-300">⚡ Velocità II  02:14</div>
-          <div className="text-rose-300">⚔ Forza II  01:42</div>
+          <div className="text-purple-200 flex items-center gap-1">
+            <Zap className="w-3 h-3 text-purple-300" /> Velocità II  02:14
+          </div>
+          <div className="text-rose-300 flex items-center gap-1">
+            <Swords className="w-3 h-3 text-rose-300" /> Forza II  01:42
+          </div>
         </div>
       )
     case 'target-hud':
@@ -202,9 +213,38 @@ function renderHudPreviewContent(mod: ModConfig): React.ReactNode {
       return (
         <div className="w-36 font-mono text-[10px] space-y-0.5">
           <div className="text-center font-extrabold text-amber-300">OBSIDIAN PVP</div>
-          <div className="text-slate-200">Kill: <span className="text-cyan-300">12</span></div>
+          <div className="text-slate-200">Kill: <span className="text-purple-300">12</span></div>
           <div className="text-slate-200">Streak: <span className="text-emerald-300">5</span></div>
           <div className="text-slate-400 text-[9px]">play.obsidian.mc</div>
+        </div>
+      )
+    case 'obsidian-totem-counter':
+      return (
+        <div className="font-mono text-[11px] flex items-center gap-2" style={colorStyle}>
+          <Shield className="w-3.5 h-3.5 text-purple-300" />
+          <span>Totem: 4 • Pop: 2</span>
+        </div>
+      )
+    case 'obsidian-item-counter':
+      return (
+        <div className="font-mono text-[10px] flex items-center gap-2.5 text-purple-100">
+          <span>Gapple: 16</span>
+          <span>Pearl: 8</span>
+          <span>XP: 64</span>
+        </div>
+      )
+    case 'obsidian-entity-health':
+      return (
+        <div className="font-mono text-[10px] flex items-center gap-1.5 text-fuchsia-200">
+          <Heart className="w-3 h-3 fill-rose-400 text-rose-400" />
+          <span>Player • 18.5 / 20 HP</span>
+        </div>
+      )
+    case 'obsidian-media-hud':
+      return (
+        <div className="font-mono text-[10px] flex items-center gap-2 text-purple-200">
+          <Music2 className="w-3.5 h-3.5 text-purple-300" />
+          <span>thasup - blun7 a swishland</span>
         </div>
       )
     default:
@@ -345,7 +385,7 @@ export const HudEditorView: React.FC = () => {
             </span>
           </h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            Trascina i widget con il mouse, usa la <strong>rotellina</strong> sopra un widget per ridimensionarlo (0.5x ➔ 2.5x).
+            Trascina i widget con il mouse, usa la <strong>rotellina</strong> sopra un widget per ridimensionarlo (0.5x – 2.5x).
           </p>
         </div>
 
@@ -458,23 +498,39 @@ export const HudEditorView: React.FC = () => {
         {/* Authentic Minecraft Hotbar at bottom-center */}
         <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 z-10">
           <div className="flex items-center justify-between w-[324px] px-1">
-            <div className="flex gap-0.5 text-rose-500 text-[10px]">❤️❤️❤️❤️❤️❤️❤️❤️❤️❤️</div>
-            <div className="flex gap-0.5 text-amber-400 text-[10px]">🍗🍗🍗🍗🍗🍗🍗🍗🍗🍗</div>
+            <div className="flex gap-0.5">
+              {Array.from({ length: 10 }).map((_, i) => (
+                <Heart key={i} className="w-3 h-3 fill-rose-500 text-rose-500" />
+              ))}
+            </div>
+            <div className="flex gap-0.5">
+              {Array.from({ length: 10 }).map((_, i) => (
+                <Flame key={i} className="w-3 h-3 fill-amber-400 text-amber-400" />
+              ))}
+            </div>
           </div>
           <div className="h-1.5 w-[324px] rounded-full bg-black/70 border border-white/20 overflow-hidden">
             <div className="h-full w-[68%] bg-emerald-400" />
           </div>
-          <div className="flex items-center bg-black/65 border-2 border-white/25 rounded-md p-0.5 gap-0.5">
+          <div className="flex items-center bg-black/65 border border-purple-300/30 rounded-lg p-0.5 gap-0.5 backdrop-blur-md">
             {Array.from({ length: 9 }).map((_, idx) => (
               <div
                 key={idx}
-                className={`w-8 h-8 rounded-sm border flex items-center justify-center text-[10px] font-mono ${
+                className={`w-8 h-8 rounded-md border flex items-center justify-center ${
                   idx === 0
-                    ? 'border-white bg-white/15 text-cyan-300 font-bold'
-                    : 'border-white/10 bg-white/[0.03] text-slate-500'
+                    ? 'border-purple-300 bg-purple-500/25 text-purple-200'
+                    : 'border-white/10 bg-white/[0.03] text-slate-400'
                 }`}
               >
-                {idx === 0 ? '⚔' : idx === 1 ? '🏹' : idx === 2 ? '🧱' : idx === 8 ? '🍎' : ''}
+                {idx === 0 ? (
+                  <Swords className="w-3.5 h-3.5" />
+                ) : idx === 1 ? (
+                  <Crosshair className="w-3.5 h-3.5" />
+                ) : idx === 2 ? (
+                  <Box className="w-3.5 h-3.5" />
+                ) : idx === 8 ? (
+                  <Apple className="w-3.5 h-3.5 text-amber-300" />
+                ) : null}
               </div>
             ))}
           </div>

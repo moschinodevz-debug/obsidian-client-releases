@@ -131,7 +131,7 @@ export const SettingsView: React.FC = () => {
     },
     {
       id: 'g1gc-lunar',
-      name: 'G1GC Lunar / Aikar Tuned',
+      name: 'G1GC Obsidian / Aikar Tuned',
       desc: 'Compatibile con tutte le versioni (Java 8–25) con limite pausa 35ms ottimizzato per PvP.',
       tag: 'UNIVERSALE'
     },
@@ -427,7 +427,7 @@ export const SettingsView: React.FC = () => {
             },
             {
               key: 'autoInjectLunarCore' as const,
-              label: 'Auto-Compila & Inietta Suite 56 Mod Lunar (.jar)'
+              label: 'Auto-Compila & Inietta Suite Mod Obsidian (.jar)'
             },
             {
               key: 'discordRpcEnabled' as const,
@@ -435,19 +435,19 @@ export const SettingsView: React.FC = () => {
             },
             {
               key: 'christmasEffects' as const,
-              label: 'Effetto Natalizio nel Launcher (Neve & Luci) 🎄'
+              label: 'Effetto Festivo Neve & Luci nel Launcher'
             }
           ].map((item) => (
             <label
               key={item.key}
-              className="flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/[0.06] text-xs font-semibold text-slate-200 cursor-pointer"
+              className="flex items-center justify-between p-3 rounded-xl bg-purple-950/35 border border-purple-300/15 text-xs font-semibold text-slate-200 cursor-pointer"
             >
               <span>{item.label}</span>
               <input
                 type="checkbox"
-                checked={profile[item.key] !== false}
+                checked={item.key === 'christmasEffects' ? Boolean(profile[item.key]) : profile[item.key] !== false}
                 onChange={(e) => updateProfile({ [item.key]: e.target.checked })}
-                className="accent-violet-500 w-4 h-4"
+                className="accent-purple-500 w-4 h-4"
               />
             </label>
           ))}

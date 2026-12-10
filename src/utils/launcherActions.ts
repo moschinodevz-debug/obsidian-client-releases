@@ -42,7 +42,7 @@ export async function triggerMinecraftLaunch(quickJoinServer?: {
     client.setLaunchProgress({
       stage: 'checking-java',
       message: `Inizializzazione avvio Minecraft ${client.profile.version}...`,
-      detail: quickJoinServer ? `Quick Join ➔ ${quickJoinServer.address}` : `Account: ${account.username}`,
+      detail: quickJoinServer ? `Quick Join -> ${quickJoinServer.address}` : `Account: ${account.username}`,
       percent: 4
     })
 

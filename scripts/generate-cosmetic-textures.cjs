@@ -252,16 +252,16 @@ function main() {
     return [20 + n, 195 + (edge ? 30 : 0) + n, 135 + n, edge ? 210 : 165]
   })
 
-  // 13. thasup_horn.png (64x64) — Iconic tha Supreme royal purple glossy curved horns with dark-ink contour base
+  // 13. thasup_horn.png (64x64) — Deep rich unmistakable royal tha Supreme purple horns (#6D1DB8 -> #7E22CE) with dark-plum contour
   writePng('thasup_horn.png', 64, 64, (u, v, x, y) => {
-    const radialSheen = Math.pow(0.5 + 0.5 * Math.cos((u - 0.35) * Math.PI * 2.0), 1.8)
-    const tipBright = Math.pow(v, 1.35) * 36
-    const rimDark = v < 0.09 ? 0.42 : 1.0
-    const inkEdge = Math.abs(u - 0.88) < 0.08 ? 0.58 : 1.0
-    const grain = (hash2(x, y) - 0.5) * 6
-    const r = (92 + radialSheen * 58 + tipBright + grain) * rimDark * inkEdge
-    const g = (24 + radialSheen * 30 + tipBright * 0.4 + grain * 0.4) * rimDark * inkEdge
-    const b = (178 + radialSheen * 68 + tipBright * 0.8 + grain) * rimDark * inkEdge
+    const radialSheen = Math.pow(0.5 + 0.5 * Math.cos((u - 0.35) * Math.PI * 2.0), 2.1)
+    const tipBright = Math.pow(v, 1.45) * 28
+    const rimDark = v < 0.09 ? 0.45 : 1.0
+    const inkEdge = Math.abs(u - 0.88) < 0.08 ? 0.52 : 1.0
+    const grain = (hash2(x, y) - 0.5) * 5
+    const r = (96 + radialSheen * 46 + tipBright + grain) * rimDark * inkEdge
+    const g = (12 + radialSheen * 16 + tipBright * 0.28 + grain * 0.3) * rimDark * inkEdge
+    const b = (182 + radialSheen * 54 + tipBright * 0.65 + grain) * rimDark * inkEdge
     return [r, g, b, 255]
   })
 
@@ -276,7 +276,25 @@ function main() {
     return [r, g, b, 255]
   })
 
-  console.log(`[generate-cosmetic-textures] Generated 14 HD cosmetic textures in ${OUT_DIR}`)
+  // 15. obsidian_block_pet.png (64x64) — Crying-obsidian basalt cube face with glowing purple crystal veins
+  writePng('obsidian_block_pet.png', 64, 64, (u, v, x, y) => {
+    const gx = Math.floor(u * 16)
+    const gy = Math.floor(v * 16)
+    const h = hash2(gx, gy)
+    const border = gx === 0 || gy === 0 || gx === 15 || gy === 15
+    const vein =
+      ((gx + gy) % 7 === 0 && h > 0.42) ||
+      (Math.abs(gx - 8) + Math.abs(gy - 8) === 4 && h > 0.32) ||
+      (gx >= 5 && gx <= 10 && gy >= 6 && gy <= 9 && (gx + gy) % 3 === 0)
+    if (vein) {
+      const bright = 0.72 + h * 0.28
+      return [178 * bright, 62 * bright, 255 * bright, 255]
+    }
+    const base = border ? 14 : 22 + h * 22
+    return [base + 12, base, base + 26, 255]
+  })
+
+  console.log(`[generate-cosmetic-textures] Generated 15 HD cosmetic textures in ${OUT_DIR}`)
 }
 
 main()

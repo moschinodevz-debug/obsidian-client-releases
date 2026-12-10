@@ -10,7 +10,21 @@ export interface CapeCatalogItem {
   primaryColor: string
   secondaryColor: string
   accentColor: string
-  pattern: 'lunar-eclipse' | 'neon-cyber' | 'obsidian-flame' | 'aurora' | 'dragon-wings' | 'migrator' | 'optifine-pro' | 'void-galaxy'
+  pattern:
+    | 'obsidian-block'
+    | 'thasup-purple'
+    | 'liquid-amethyst'
+    | 'crying-obsidian'
+    | 'royal-monarch'
+    | 'aurora-village'
+    | 'lunar-eclipse'
+    | 'neon-cyber'
+    | 'obsidian-flame'
+    | 'aurora'
+    | 'dragon-wings'
+    | 'migrator'
+    | 'optifine-pro'
+    | 'void-galaxy'
 }
 
 export interface WingCatalogItem {
@@ -18,14 +32,14 @@ export interface WingCatalogItem {
   name: string
   color: string
   glowColor: string
-  style: 'dragon' | 'cyber' | 'angel' | 'crystal' | 'phoenix'
+  style: 'dragon' | 'amethyst' | 'cyber' | 'angel' | 'crystal' | 'phoenix'
 }
 
 export interface HaloCatalogItem {
   id: string
   name: string
   color: string
-  style: 'ring' | 'crown' | 'orbit' | 'horns' | 'ears' | 'thasup'
+  style: 'ring' | 'crown' | 'orbit' | 'horns' | 'ears' | 'thasup' | 'amethyst-crown'
 }
 
 export interface BandanaCatalogItem {
@@ -41,7 +55,7 @@ export interface PetCatalogItem {
   subtitle: string
   color: string
   accentColor: string
-  style: 'dragon' | 'drone' | 'ghost' | 'slime' | 'bee'
+  style: 'obsidian-cube' | 'dragon' | 'drone' | 'ghost' | 'slime' | 'bee'
 }
 
 export interface AuraCatalogItem {
@@ -54,6 +68,66 @@ export interface AuraCatalogItem {
 }
 
 export const CAPE_CATALOG: CapeCatalogItem[] = [
+  {
+    id: 'cape-obsidian-block',
+    name: 'Obsidian Block Signature',
+    rarity: 'Leggendario',
+    animated: true,
+    primaryColor: '#13091F',
+    secondaryColor: '#6D28D9',
+    accentColor: '#D946EF',
+    pattern: 'obsidian-block'
+  },
+  {
+    id: 'cape-thasup-purple',
+    name: 'tha Supreme Purple & Gold',
+    rarity: 'Leggendario',
+    animated: true,
+    primaryColor: '#3B0764',
+    secondaryColor: '#7E22CE',
+    accentColor: '#FDE047',
+    pattern: 'thasup-purple'
+  },
+  {
+    id: 'cape-liquid-amethyst',
+    name: 'Liquid Amethyst Glass',
+    rarity: 'Leggendario',
+    animated: true,
+    primaryColor: '#1A0B2E',
+    secondaryColor: '#9333EA',
+    accentColor: '#E9D5FF',
+    pattern: 'liquid-amethyst'
+  },
+  {
+    id: 'cape-crying-obsidian',
+    name: 'Crying Obsidian Tears',
+    rarity: 'Epico',
+    animated: true,
+    primaryColor: '#0D0718',
+    secondaryColor: '#581C87',
+    accentColor: '#C084FC',
+    pattern: 'crying-obsidian'
+  },
+  {
+    id: 'cape-royal-monarch',
+    name: 'Void Monarch',
+    rarity: 'Leggendario',
+    animated: true,
+    primaryColor: '#140B29',
+    secondaryColor: '#7C3AED',
+    accentColor: '#DDD6FE',
+    pattern: 'royal-monarch'
+  },
+  {
+    id: 'cape-aurora-village',
+    name: 'Obsidian Twilight Aurora',
+    rarity: 'Esclusivo',
+    animated: true,
+    primaryColor: '#171036',
+    secondaryColor: '#8B5CF6',
+    accentColor: '#F0ABFC',
+    pattern: 'aurora-village'
+  },
   {
     id: 'cape-christmas-festive',
     name: 'Mantello Natale Innevato',
@@ -147,6 +221,7 @@ export const CAPE_CATALOG: CapeCatalogItem[] = [
 ]
 
 export const WINGS_CATALOG: WingCatalogItem[] = [
+  { id: 'wings-obsidian-amethyst', name: 'Ali Liquid Amethyst', color: '#9333EA', glowColor: '#E9D5FF', style: 'amethyst' },
   { id: 'wings-obsidian-dragon', name: 'Ali Drago Obsidian', color: '#7C3AED', glowColor: '#06B6D4', style: 'dragon' },
   { id: 'wings-cyber-holo', name: 'Ali Cyber Olografiche', color: '#06B6D4', glowColor: '#38BDF8', style: 'cyber' },
   { id: 'wings-seraphim', name: 'Ali Celesti Luminose', color: '#E2E8F0', glowColor: '#FDE047', style: 'angel' },
@@ -155,7 +230,8 @@ export const WINGS_CATALOG: WingCatalogItem[] = [
 ]
 
 export const HALO_CATALOG: HaloCatalogItem[] = [
-  { id: 'halo-thasup', name: 'tha Supreme 3D (Corna + Halo)', color: '#FDE047', style: 'thasup' },
+  { id: 'halo-thasup', name: 'tha Supreme 3D (Corna Viola + Halo)', color: '#7E22CE', style: 'thasup' },
+  { id: 'halo-amethyst-crown', name: 'Corona Liquid Ametista', color: '#C084FC', style: 'amethyst-crown' },
   { id: 'halo-lunar-ring', name: 'Halo Viola Neon', color: '#8B5CF6', style: 'ring' },
   { id: 'halo-solar-crown', name: 'Corona Reale 3D', color: '#F59E0B', style: 'crown' },
   { id: 'halo-cyber-orbit', name: 'Orbita Ciano Quantica', color: '#06B6D4', style: 'orbit' },
@@ -164,6 +240,7 @@ export const HALO_CATALOG: HaloCatalogItem[] = [
 ]
 
 export const PET_CATALOG: PetCatalogItem[] = [
+  { id: 'pet-obsidian-cube', name: 'Mini Blocco Obsidian 3D', subtitle: 'Cubo Crying Obsidian con cristalli viola', color: '#2E1065', accentColor: '#D946EF', style: 'obsidian-cube' },
   { id: 'pet-obsidian-dragon', name: 'Mini Drago Obsidian', subtitle: 'Vola con ali battenti & occhi ciano', color: '#4C1D95', accentColor: '#22D3EE', style: 'dragon' },
   { id: 'pet-cyber-drone', name: 'Drone Cyber AI', subtitle: 'Scanner olografico + anello rotante', color: '#0F172A', accentColor: '#38BDF8', style: 'drone' },
   { id: 'pet-void-ghost', name: 'Fantasmino Void', subtitle: 'Spirito ametista luminescente', color: '#A855F7', accentColor: '#F0ABFC', style: 'ghost' },

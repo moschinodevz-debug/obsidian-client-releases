@@ -7,21 +7,13 @@ import type { ModCategory, ModConfig } from '@/types/client'
 
 type FilterTab = 'all' | ModCategory
 
-const CATEGORY_TABS: { id: FilterTab; label: string }[] = [
-  { id: 'all', label: 'Tutte (56)' },
-  { id: 'hud', label: 'HUD & Display (16)' },
-  { id: 'pvp', label: 'PvP & Movimento (14)' },
-  { id: 'world', label: 'Mondo, Grafica & QoL (17)' },
-  { id: 'performance', label: 'FPS Boost Stack (9)' }
-]
-
 interface ModCardProps {
   mod: ModConfig
   onToggle: (id: string) => void
   onOpenSettings: (id: string) => void
 }
 
-// Memoized ModCard guarantees 60–144fps scrolling across all 56 Lunar modules
+// Memoized ModCard guarantees 60–144fps scrolling across all Obsidian modules
 const ModCard = React.memo<ModCardProps>(({ mod, onToggle, onOpenSettings }) => {
   const IconComp =
     (LucideIcons as unknown as Record<string, React.FC<{ className?: string }>>)[mod.icon] ??
@@ -30,7 +22,7 @@ const ModCard = React.memo<ModCardProps>(({ mod, onToggle, onOpenSettings }) => 
   return (
     <div
       className={`lunar-card lunar-card-hover rounded-2xl p-4 flex flex-col justify-between gap-3.5 relative overflow-hidden ${
-        mod.enabled ? 'border-violet-500/35' : 'opacity-80 hover:opacity-100'
+        mod.enabled ? 'border-purple-400/45' : 'opacity-80 hover:opacity-100'
       }`}
     >
       {/* Subtle top glow when active */}
@@ -39,8 +31,8 @@ const ModCard = React.memo<ModCardProps>(({ mod, onToggle, onOpenSettings }) => 
           className="absolute inset-x-0 top-0 h-[2px] opacity-85"
           style={{
             background: mod.chroma
-              ? 'linear-gradient(90deg, #7C3AED, #06B6D4, #10B981, #F59E0B)'
-              : `linear-gradient(90deg, ${mod.color}, #06B6D4)`
+              ? 'linear-gradient(90deg, #7C3AED, #C084FC, #F472B6, #A855F7)'
+              : `linear-gradient(90deg, ${mod.color}, #C084FC)`
           }}
         />
       )}
@@ -62,7 +54,7 @@ const ModCard = React.memo<ModCardProps>(({ mod, onToggle, onOpenSettings }) => 
               <h3 className="text-sm font-bold text-white truncate">{mod.name}</h3>
               <div className="flex items-center gap-1.5 mt-0.5">
                 {mod.isHud && (
-                  <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-cyan-500/15 text-cyan-300">
+                  <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-200 border border-purple-400/25">
                     HUD
                   </span>
                 )}
@@ -97,7 +89,7 @@ const ModCard = React.memo<ModCardProps>(({ mod, onToggle, onOpenSettings }) => 
       <div className="flex items-center justify-between pt-2.5 border-t border-white/[0.06]">
         <button
           onClick={() => onOpenSettings(mod.id)}
-          className="text-[11px] font-semibold text-slate-400 hover:text-cyan-300 transition-colors"
+          className="text-[11px] font-semibold text-purple-200/70 hover:text-purple-200 transition-colors"
         >
           Opzioni
         </button>
@@ -149,13 +141,23 @@ export const LunarModsView: React.FC = () => {
   }, [mods, category, onlyEnabled, deferredSearch])
 
   const enabledCount = useMemo(() => mods.filter((m) => m.enabled).length, [mods])
+  const categoryTabs = useMemo(
+    () => [
+      { id: 'all' as FilterTab, label: `Tutte (${mods.length})` },
+      { id: 'hud' as FilterTab, label: `HUD & Display (${mods.filter((m) => m.category === 'hud').length})` },
+      { id: 'pvp' as FilterTab, label: `PvP & Movimento (${mods.filter((m) => m.category === 'pvp').length})` },
+      { id: 'world' as FilterTab, label: `Mondo, Grafica & QoL (${mods.filter((m) => m.category === 'world').length})` },
+      { id: 'performance' as FilterTab, label: `FPS Boost Stack (${mods.filter((m) => m.category === 'performance').length})` }
+    ],
+    [mods]
+  )
 
   const handleApplyPreset = (preset: 'pvp' | 'smp' | 'ultra-fps', label: string) => {
     applyPresetProfile(preset)
     pushToast({
       type: 'success',
       title: `Preset "${label}" applicato`,
-      description: 'Tutte le mod e lo stack FPS sono stati configurati e sincronizzati.'
+      description: 'Tutte le Mod Obsidian e lo stack FPS sono stati configurati e sincronizzati.'
     })
   }
 
@@ -165,13 +167,13 @@ export const LunarModsView: React.FC = () => {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-white flex items-center gap-2.5">
-            Suite Mod Lunar Client
-            <span className="text-xs font-mono px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            Suite Mod Obsidian
+            <span className="text-xs font-mono px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-200 border border-purple-400/35">
               {enabledCount} / {mods.length} ATTIVE
             </span>
           </h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Attiva, disattiva e personalizza tutte le 56 mod con 1 click. Sincronizzazione istantanea via WebSocket.
+          <p className="text-xs text-purple-100/65 mt-1">
+            Attiva, disattiva e personalizza tutte le {mods.length} Mod Obsidian con 1 click. Sincronizzazione istantanea via WebSocket.
           </p>
         </div>
 
@@ -206,14 +208,14 @@ export const LunarModsView: React.FC = () => {
       {/* Search + Category Filter Bar */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-          {CATEGORY_TABS.map((tab) => (
+          {categoryTabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setCategory(tab.id)}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                 category === tab.id
-                  ? 'bg-violet-600/30 text-white border border-violet-500/50 shadow-lunar-sm'
-                  : 'bg-white/[0.03] text-slate-400 border border-white/[0.06] hover:text-white'
+                  ? 'bg-purple-600/35 text-white border border-purple-400/50 shadow-lunar-sm'
+                  : 'bg-purple-950/35 text-purple-200/70 border border-purple-300/15 hover:text-white'
               }`}
             >
               {tab.label}
@@ -223,21 +225,21 @@ export const LunarModsView: React.FC = () => {
 
         <div className="flex items-center gap-2.5 shrink-0">
           <div className="relative flex-1 md:w-64">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-purple-300/60 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cerca mod (es. Keystrokes, Zoom)..."
-              className="w-full bg-[#12141D] border border-white/10 focus:border-cyan-400 rounded-xl pl-9 pr-3 py-2 text-xs text-white outline-none"
+              placeholder="Cerca Mod Obsidian (es. Keystrokes, Totem)..."
+              className="w-full bg-purple-950/45 border border-purple-300/20 focus:border-purple-400 rounded-xl pl-9 pr-3 py-2 text-xs text-white outline-none"
             />
           </div>
           <button
             onClick={() => setOnlyEnabled((v) => !v)}
             className={`px-3 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 whitespace-nowrap transition-colors ${
               onlyEnabled
-                ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                : 'bg-[#12141D] border-white/10 text-slate-400 hover:text-white'
+                ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200'
+                : 'bg-purple-950/45 border-purple-300/20 text-purple-200/70 hover:text-white'
             }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5" /> Solo Attive

@@ -54,7 +54,7 @@ export const AutoModFactoryView: React.FC = () => {
   const [accentColor, setAccentColor] = useState('#7C3AED')
 
   // HUD Studio state
-  const [hudTemplate, setHudTemplate] = useState('⚡ {fps} FPS | 📡 {ping}ms | 🧭 {x} {y} {z} ({facing})')
+  const [hudTemplate, setHudTemplate] = useState('[{fps} FPS | {ping}ms | {x} {y} {z} ({facing})]')
   const [hudChroma, setHudChroma] = useState(false)
   const [hudConditions, setHudConditions] = useState<AutoHudCondition[]>([
     { variable: 'fps', operator: '<', threshold: 60, alertColor: '#F43F5E' },
@@ -520,7 +520,7 @@ export const AutoModFactoryView: React.FC = () => {
                       }
                       className="w-20 bg-[#090A0F] border border-white/10 rounded-lg px-2 py-1 font-mono text-white"
                     />
-                    <span className="text-slate-400">➔ Colore</span>
+                    <span className="text-purple-200/75">-&gt; Colore</span>
                     <input
                       type="color"
                       value={cond.alertColor}

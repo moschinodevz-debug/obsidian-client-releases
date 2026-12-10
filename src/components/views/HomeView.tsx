@@ -21,6 +21,8 @@ import { useLunarModsStore } from '@/store/useLunarModsStore'
 import { useAutoModStore } from '@/store/useAutoModStore'
 import { triggerMinecraftLaunch } from '@/utils/launcherActions'
 import type { FpsPreset } from '@/types/client'
+import scrittaImg from '@/assets/brand/scritta.png'
+import bgObsImg from '@/assets/brand/background-obs.png'
 
 const LAUNCH_STEPS = [
   { key: 'checking-java', label: 'Java JRE' },
@@ -69,8 +71,8 @@ export const HomeView: React.FC = () => {
   const fpsPresets: { id: FpsPreset; title: string; subtitle: string; tag: string }[] = [
     { id: 'ultra-smooth', title: 'Ultra Fluido', subtitle: 'Java 25 ZGC/G1GC + Sodium + MoreCulling', tag: 'CONSIGLIATO' },
     { id: 'competitive-pvp', title: 'PvP Competitivo', subtitle: 'Input lag minimo + G1GC 35ms + 8 Chunk', tag: 'ESPORTS' },
-    { id: 'balanced-shaders', title: 'Shader & Qualità', subtitle: 'Iris Shaders + Texture HD 4x + Animazioni & Luci Fancy', tag: 'VISUAL' },
-    { id: 'low-end-max', title: 'Potato PC Turbo (+300% FPS)', subtitle: 'Sodium + BadOptimizations + MoreCulling + Zero-Lag Launcher', tag: 'POTATO BOOST' }
+    { id: 'balanced-shaders', title: 'Shader & Qualità', subtitle: 'Iris Shaders + Texture HD 4x + Animazioni Fancy', tag: 'VISUAL' },
+    { id: 'low-end-max', title: 'Potato PC Turbo (+300% FPS)', subtitle: 'Sodium + BadOptimizations + MoreCulling + Zero-Lag', tag: 'POTATO BOOST' }
   ]
 
   const handleSelectFpsPreset = (presetId: FpsPreset) => {
@@ -98,111 +100,92 @@ export const HomeView: React.FC = () => {
   }
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      {/* HERO BANNER WITH GIANT MAGNETIC PLAY BUTTON */}
-      <section className="relative rounded-3xl overflow-hidden border border-white/[0.09] bg-[#10121C] shadow-2xl">
-        {/* Animated ambient background glow */}
+    <div className="p-6 space-y-5 max-w-7xl mx-auto">
+      {/* LUNAR-STYLE GREETING STRIP */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+        <div className="flex items-center gap-2.5">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981]" />
+          <span className="text-xs font-semibold text-purple-100/80">
+            Bentornato, <strong className="text-white">{activeAccount.username}</strong>
+          </span>
+        </div>
+        <button
+          onClick={() => setActiveView('cosmetics')}
+          className="text-xs font-bold text-purple-200 hover:text-white px-3 py-1 rounded-full bg-purple-500/15 hover:bg-purple-500/25 border border-purple-300/25 transition-all"
+        >
+          Personalizza Skin &amp; Cosmetici 3D
+        </button>
+      </div>
+
+      {/* LUNAR-STYLE FULL-BLEED PURPLE LIQUID GLASS HERO BANNER */}
+      <section className="relative rounded-3xl overflow-hidden border border-purple-300/25 shadow-lunar">
+        {/* Background Obs Village Artwork (anchored to lower village panorama + frosted purple glass overlay) */}
+        <img
+          src={bgObsImg}
+          alt=""
+          className="absolute inset-0 w-full h-full object-cover object-[50%_78%] opacity-70 scale-105 pointer-events-none select-none"
+        />
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              'radial-gradient(circle at 18% 20%, rgba(124,58,237,0.34), transparent 52%), radial-gradient(circle at 84% 75%, rgba(6,182,212,0.26), transparent 50%), linear-gradient(135deg, rgba(16,18,28,0.92) 0%, rgba(9,10,15,0.96) 100%)'
+              'linear-gradient(105deg, rgba(14,8,30,0.90) 0%, rgba(22,12,48,0.68) 48%, rgba(12,7,26,0.82) 100%)'
           }}
         />
-        <div className="absolute inset-0 opacity-[0.06] pointer-events-none bg-[linear-gradient(to_right,#fff_1px,transparent_1px),linear-gradient(to_bottom,#fff_1px,transparent_1px)] bg-[size:32px_32px]" />
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'radial-gradient(circle at 22% 30%, rgba(147,51,234,0.34), transparent 55%), radial-gradient(circle at 82% 75%, rgba(192,132,252,0.22), transparent 55%)'
+          }}
+        />
 
         <div className="relative z-10 p-7 lg:p-9 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-          {/* Left Hero Copy */}
-          <div className="space-y-4 max-w-2xl">
+          {/* Left: Official Wordmark + Status Badges */}
+          <div className="space-y-4 max-w-xl">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-violet-500/20 text-violet-200 border border-violet-500/40">
-                <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
-                MINECRAFT {profile.version} PRONTO
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-purple-500/25 text-purple-100 border border-purple-300/40 backdrop-blur-md">
+                <Sparkles className="w-3.5 h-3.5 text-purple-200" />
+                OBSIDIAN v3.0.0 • MC {profile.version}
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/35 backdrop-blur-md">
                 <Zap className="w-3 h-3" />
-                Java {selectedVersionInfo?.javaMajor ?? 25} Auto-Runtime
+                Java {selectedVersionInfo?.javaMajor ?? 25}
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-purple-950/65 text-purple-200 border border-purple-300/25 backdrop-blur-md">
                 {activeAccount.type === 'microsoft' ? 'Account Premium' : 'Cracked SP + Skin HD'}
               </span>
             </div>
 
-            <h1 className="text-3xl lg:text-4xl font-extrabold tracking-tight leading-[1.12]">
-              Gioca a{' '}
-              <span className="bg-gradient-to-r from-violet-400 via-cyan-300 to-emerald-300 bg-clip-text text-transparent">
-                Minecraft {profile.version}
-              </span>{' '}
-              con Fluidità Estrema.
-            </h1>
+            <img
+              src={scrittaImg}
+              alt="Obsidian Launcher"
+              className="h-24 sm:h-28 w-auto object-contain drop-shadow-[0_6px_26px_rgba(147,51,234,0.65)] select-none"
+            />
 
-            <p className="text-sm text-slate-300/90 leading-relaxed max-w-xl">
+            <p className="text-xs sm:text-sm text-purple-100/80 leading-relaxed max-w-lg">
               {selectedVersionInfo?.description ??
-                'Motore Lunar Parity con 56 mod integrate, Java 25 Generational ZGC zero-stutter, FPS Boost da Modrinth, Skin/Mantelli HD in Cracked e Auto-Mod Factory integrata.'}
+                `Motore stile Lunar Client con ${mods.length} Mod Obsidian, Java 25 zero-stutter, FPS Boost da Modrinth, Cosmetici 3D e Auto-Mod Factory.`}
             </p>
-
-            {/* Version + Loader Selector Row */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <div className="flex items-center gap-2 bg-[#090A0F]/85 border border-white/10 rounded-xl px-3 py-2">
-                <span className="text-[11px] font-bold uppercase text-slate-400">Versione</span>
-                <select
-                  value={profile.version}
-                  onChange={(e) => setVersion(e.target.value)}
-                  disabled={isLaunching || isGameRunning}
-                  className="bg-transparent text-sm font-mono font-bold text-white outline-none cursor-pointer pr-2"
-                >
-                  {availableVersions.map((v) => (
-                    <option key={v.id} value={v.id} className="bg-[#12141D] text-white">
-                      {v.id} {v.badge ? `(${v.badge})` : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center p-1 rounded-xl bg-[#090A0F]/85 border border-white/10">
-                <button
-                  onClick={() => setLoader('fabric')}
-                  disabled={isLaunching || isGameRunning || !selectedVersionInfo?.fabricSupported}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                    profile.loader === 'fabric'
-                      ? 'bg-violet-600 text-white shadow-lunar-sm'
-                      : 'text-slate-400 hover:text-white disabled:opacity-40'
-                  }`}
-                >
-                  Fabric + FPS Stack
-                </button>
-                <button
-                  onClick={() => setLoader('vanilla')}
-                  disabled={isLaunching || isGameRunning}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                    profile.loader === 'vanilla'
-                      ? 'bg-cyan-600 text-white'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  Vanilla Pure
-                </button>
-              </div>
-            </div>
           </div>
 
-          {/* Right: Giant Magnetic LAUNCH Button */}
-          <div className="flex flex-col items-stretch lg:items-end gap-3 shrink-0 min-w-[290px]">
+          {/* Right: Lunar-Style Integrated Split Launch Capsule */}
+          <div className="flex flex-col items-stretch gap-3 shrink-0 w-full lg:w-[330px] p-4 rounded-2xl liquid-glass border border-purple-300/30">
+            {/* Primary Giant Play Button */}
             <motion.button
-              whileHover={{ scale: isLaunching ? 1 : 1.025 }}
-              whileTap={{ scale: isLaunching ? 1 : 0.975 }}
-              transition={{ type: 'spring', stiffness: 450, damping: 24 }}
+              whileHover={{ scale: isLaunching ? 1 : 1.02 }}
+              whileTap={{ scale: isLaunching ? 1 : 0.98 }}
+              transition={{ type: 'spring', stiffness: 460, damping: 26 }}
               onClick={() => triggerMinecraftLaunch()}
               disabled={isLaunching}
-              className={`relative overflow-hidden h-[76px] px-9 rounded-2xl font-extrabold text-lg tracking-wider flex items-center justify-center gap-3.5 transition-all ${
+              className={`relative overflow-hidden h-[70px] px-7 rounded-2xl font-extrabold text-base tracking-wider flex items-center justify-center gap-3.5 transition-all ${
                 isGameRunning
                   ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-[0_0_32px_rgba(16,185,129,0.45)]'
                   : isLaunching
-                    ? 'bg-violet-700/60 text-white border border-violet-400/50 cursor-wait'
+                    ? 'bg-purple-700/65 text-white border border-purple-300/45 cursor-wait'
                     : 'bg-lunar-gradient text-white shadow-lunar hover:brightness-110'
               }`}
             >
-              {/* Continuous luminous shimmer sweep */}
               {!isLaunching && !isGameRunning && (
                 <span className="pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-shimmer" />
               )}
@@ -211,7 +194,7 @@ export const HomeView: React.FC = () => {
                 <>
                   <Loader2 className="w-6 h-6 animate-spin" />
                   <div className="text-left">
-                    <div className="text-sm font-extrabold leading-tight">PREPARAZIONE...</div>
+                    <div className="text-sm font-extrabold leading-tight">AVVIO IN CORSO...</div>
                     <div className="text-[11px] font-mono opacity-90">{launchProgress.percent}%</div>
                   </div>
                 </>
@@ -227,36 +210,78 @@ export const HomeView: React.FC = () => {
                 <>
                   <Play className="w-6 h-6 fill-current" />
                   <div className="text-left">
-                    <div className="text-base font-extrabold leading-tight">AVVIA IL GIOCO</div>
-                    <div className="text-[11px] font-mono text-white/85">
-                      MC {profile.version} • {enabledModsCount} MOD ATTIVE
+                    <div className="text-base font-extrabold leading-tight">AVVIA OBSIDIAN</div>
+                    <div className="text-[11px] font-mono text-purple-100/90">
+                      MC {profile.version} • {enabledModsCount} MOD OBSIDIAN
                     </div>
                   </div>
                 </>
               )}
             </motion.button>
 
-            <div className="flex items-center justify-between lg:justify-end gap-4 text-[11px] font-mono text-slate-400">
+            {/* Integrated Version & Loader Selector Pill */}
+            <div className="flex items-center justify-between gap-2 bg-[#090514]/75 border border-purple-300/20 rounded-xl px-3 py-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-[10px] font-bold uppercase text-purple-300/70">Ver</span>
+                <select
+                  value={profile.version}
+                  onChange={(e) => setVersion(e.target.value)}
+                  disabled={isLaunching || isGameRunning}
+                  className="bg-transparent text-xs font-mono font-bold text-white outline-none cursor-pointer pr-1"
+                >
+                  {availableVersions.map((v) => (
+                    <option key={v.id} value={v.id} className="bg-[#160D2B] text-white">
+                      {v.id} {v.badge ? `(${v.badge})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center p-0.5 rounded-lg bg-purple-950/60 border border-purple-300/15">
+                <button
+                  onClick={() => setLoader('fabric')}
+                  disabled={isLaunching || isGameRunning || !selectedVersionInfo?.fabricSupported}
+                  className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all ${
+                    profile.loader === 'fabric'
+                      ? 'bg-purple-600 text-white shadow-lunar-sm'
+                      : 'text-purple-200/60 hover:text-white disabled:opacity-40'
+                  }`}
+                >
+                  Fabric
+                </button>
+                <button
+                  onClick={() => setLoader('vanilla')}
+                  disabled={isLaunching || isGameRunning}
+                  className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all ${
+                    profile.loader === 'vanilla'
+                      ? 'bg-purple-600 text-white shadow-lunar-sm'
+                      : 'text-purple-200/60 hover:text-white'
+                  }`}
+                >
+                  Vanilla
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between px-1 text-[10px] font-mono text-purple-200/65">
               <span>RAM: {profile.ramMB} MB</span>
-              <span>•</span>
               <span>Auto-Mod: {autoMods.filter((r) => r.enabled).length}</span>
-              <span>•</span>
-              <span className="text-emerald-400">Anti-Lag ON</span>
+              <span className="text-emerald-300">Anti-Lag ON</span>
             </div>
           </div>
         </div>
 
         {/* Multi-Step Launch Progress Pipeline Strip */}
         {(isLaunching || isGameRunning || launchProgress.stage === 'error') && (
-          <div className="relative z-10 px-7 pb-6 pt-2 border-t border-white/[0.06] bg-[#090A0F]/65 space-y-3">
+          <div className="relative z-10 px-7 pb-6 pt-3 border-t border-purple-300/15 bg-[#090514]/75 backdrop-blur-md space-y-3">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-white">{launchProgress.message}</span>
-              <span className="font-mono text-cyan-300">
+              <span className="font-mono text-purple-200">
                 {launchProgress.percent}%
                 {launchProgress.speedMBps ? ` • ${launchProgress.speedMBps.toFixed(1)} MB/s` : ''}
               </span>
             </div>
-            <div className="h-2 w-full rounded-full bg-white/[0.08] overflow-hidden">
+            <div className="h-2 w-full rounded-full bg-purple-200/15 overflow-hidden">
               <div
                 className={`h-full transition-all duration-200 ${
                   launchProgress.stage === 'error'
@@ -276,7 +301,7 @@ export const HomeView: React.FC = () => {
                   <div
                     key={step.key}
                     className={`flex items-center gap-1.5 text-[11px] font-semibold ${
-                      done ? 'text-emerald-400' : current ? 'text-cyan-300' : 'text-slate-500'
+                      done ? 'text-emerald-400' : current ? 'text-purple-200' : 'text-purple-200/40'
                     }`}
                   >
                     <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${current ? 'animate-pulse' : ''}`} />
@@ -292,8 +317,8 @@ export const HomeView: React.FC = () => {
       {/* FLUIDITY & FPS PRESET SELECTOR */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-            <Flame className="w-4 h-4 text-cyan-400" />
+          <h2 className="text-sm font-extrabold uppercase tracking-wider text-purple-100/85 flex items-center gap-2">
+            <Flame className="w-4 h-4 text-purple-300" />
             Profilo Fluidità &amp; Ottimizzazione FPS
           </h2>
           <div className="flex items-center gap-3">
@@ -301,16 +326,16 @@ export const HomeView: React.FC = () => {
               onClick={activatePotatoTurbo}
               className={`px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 border transition-all ${
                 profile.fpsPreset === 'low-end-max'
-                  ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300 shadow-lunar-sm'
-                  : 'bg-gradient-to-r from-emerald-600/25 to-cyan-600/25 hover:from-emerald-500/35 hover:to-cyan-500/35 border-emerald-400/40 text-emerald-200'
+                  ? 'bg-emerald-500/20 border-emerald-400/55 text-emerald-200 shadow-lunar-sm'
+                  : 'bg-purple-600/25 hover:bg-purple-500/35 border-purple-300/35 text-purple-100'
               }`}
             >
-              <Zap className="w-3.5 h-3.5 text-emerald-300" />
+              <Zap className="w-3.5 h-3.5 text-purple-200" />
               {profile.fpsPreset === 'low-end-max' ? 'Potato PC Turbo ATTIVO' : 'Attiva Potato PC Turbo'}
             </button>
             <button
               onClick={() => setActiveView('settings')}
-              className="text-xs font-semibold text-violet-300 hover:text-cyan-300 flex items-center gap-1 transition-colors"
+              className="text-xs font-semibold text-purple-300 hover:text-white flex items-center gap-1 transition-colors"
             >
               Tuning JVM Avanzato <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -325,7 +350,7 @@ export const HomeView: React.FC = () => {
                 key={preset.id}
                 onClick={() => handleSelectFpsPreset(preset.id)}
                 className={`text-left p-4 rounded-2xl lunar-card lunar-card-hover ${
-                  active ? 'border-violet-500/60 bg-violet-600/15 shadow-lunar-sm' : ''
+                  active ? 'border-purple-300/60 bg-purple-600/25 shadow-lunar-sm' : ''
                 }`}
               >
                 <div className="flex items-center justify-between mb-1.5">
@@ -333,32 +358,31 @@ export const HomeView: React.FC = () => {
                   <span
                     className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-full ${
                       active
-                        ? 'bg-cyan-400/20 text-cyan-300 border border-cyan-400/40'
-                        : 'bg-white/[0.06] text-slate-400'
+                        ? 'bg-purple-400/30 text-purple-100 border border-purple-300/45'
+                        : 'bg-white/[0.06] text-purple-200/65'
                     }`}
                   >
                     {preset.tag}
                   </span>
                 </div>
-                <p className="text-xs text-slate-400">{preset.subtitle}</p>
+                <p className="text-xs text-purple-100/65">{preset.subtitle}</p>
               </button>
             )
           })}
         </div>
       </section>
 
-      {/* QUICK JOIN SERVERS + QUICK TOOLS */}
+      {/* QUICK JOIN SERVERS + CHANGELOG */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Quick Join Servers */}
         <div className="lg:col-span-2 lunar-card rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
-              <Server className="w-4 h-4 text-violet-400" />
+              <Server className="w-4 h-4 text-purple-300" />
               Accesso Rapido Server Multiplayer
             </h3>
             <button
               onClick={() => setActiveView('servers')}
-              className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 flex items-center gap-1"
+              className="text-xs font-semibold text-purple-300 hover:text-white flex items-center gap-1"
             >
               Tutti i Server <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -368,18 +392,18 @@ export const HomeView: React.FC = () => {
             {servers.slice(0, 4).map((srv) => (
               <div
                 key={srv.id}
-                className="p-3.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] flex items-center justify-between gap-3 transition-colors"
+                className="p-3.5 rounded-xl bg-purple-950/35 hover:bg-purple-900/35 border border-purple-300/15 flex items-center justify-between gap-3 transition-colors"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-bold text-white truncate">{srv.name}</span>
                     {srv.crackedFriendly && (
-                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
                         SP
                       </span>
                     )}
                   </div>
-                  <div className="text-[11px] font-mono text-slate-400 truncate">{srv.address}</div>
+                  <div className="text-[11px] font-mono text-purple-200/60 truncate">{srv.address}</div>
                 </div>
                 <button
                   onClick={() =>
@@ -390,7 +414,7 @@ export const HomeView: React.FC = () => {
                     })
                   }
                   disabled={isLaunching}
-                  className="px-3 py-1.5 rounded-lg bg-violet-600/25 hover:bg-lunar-gradient text-violet-200 hover:text-white text-xs font-bold border border-violet-500/30 transition-all shrink-0"
+                  className="px-3 py-1.5 rounded-lg bg-purple-600/30 hover:bg-lunar-gradient text-purple-100 hover:text-white text-xs font-bold border border-purple-400/35 transition-all shrink-0"
                 >
                   Entra
                 </button>
@@ -399,47 +423,48 @@ export const HomeView: React.FC = () => {
           </div>
         </div>
 
-        {/* Changelog & Quick Actions */}
+        {/* Changelog v3.0.0 */}
         <div className="lunar-card rounded-2xl p-5 flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
-              <Layers className="w-4 h-4 text-cyan-400" />
-              Novità Obsidian v2.8.3
+              <Layers className="w-4 h-4 text-purple-300" />
+              Novità Obsidian v3.0.0
             </h3>
-            <ul className="space-y-2.5 text-xs text-slate-300">
+            <ul className="space-y-2.5 text-xs text-purple-100/80">
               <li className="flex items-start gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-violet-400 mt-1.5 shrink-0" />
+                <span className="w-1.5 h-1.5 rounded-full bg-purple-400 mt-1.5 shrink-0" />
                 <span>
-                  <strong>Fix Definitivo Skin Server (SkinsRestorer + Cracked) + tha Supreme 3D</strong>: decodifica diretta delle texture Base64 inviate dai server su Minecraft 26.4 e nuovo set 3D scolpito <strong>tha Supreme</strong> (corna viola + halo giallo inclinato)!
+                  <strong>UI Definitiva Purple Liquid Glass</strong>: stile moderno Lunar Client con Search{' '}
+                  <code>Ctrl+K</code>, Zero Emoji, sfondo rotante in-game e logo ufficiale ovunque.
                 </span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 mt-1.5 shrink-0" />
+                <span className="w-1.5 h-1.5 rounded-full bg-fuchsia-400 mt-1.5 shrink-0" />
                 <span>
-                  <strong>Tag Obsidian Compatta Animata + Smooth Zoom (C)</strong>: pillola viola animata solo sulla tag (nome pulito) e zoom fluido <code>C</code> + rotellina.
+                  <strong>Icona in TAB &amp; Nametag + Corna tha Supreme Viola</strong>: stemma Obsidian accanto ai player in TAB e sopra la testa, più corna viola saturo e 6 nuovi mantelli.
                 </span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 shrink-0" />
                 <span>
-                  <strong>Menu Minecraft Custom + Fix SkinsRestorer + Potato PC Turbo</strong>: UI stile Lunar, skin server visibili e FPS boost ovunque.
+                  <strong>64 Mod Obsidian &amp; Cosmetici 3D</strong>: nuove Mod PvP/HUD (Totem Counter, Item Counter, Traiettorie, Entity Health) e Mini Blocco Obsidian Pet.
                 </span>
               </li>
             </ul>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-white/[0.06]">
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-purple-300/15">
             <button
               onClick={() => setActiveView('mods')}
-              className="py-2 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] text-xs font-bold text-slate-200 flex items-center justify-center gap-1.5 transition-colors"
+              className="py-2 px-3 rounded-xl bg-purple-950/50 hover:bg-purple-500/25 border border-purple-300/15 text-xs font-bold text-purple-100 flex items-center justify-center gap-1.5 transition-colors"
             >
-              <Sliders className="w-3.5 h-3.5 text-violet-400" /> 56 Mod
+              <Sliders className="w-3.5 h-3.5 text-purple-300" /> {mods.length} Mod Obsidian
             </button>
             <button
               onClick={() => setActiveView('automod')}
-              className="py-2 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] text-xs font-bold text-slate-200 flex items-center justify-center gap-1.5 transition-colors"
+              className="py-2 px-3 rounded-xl bg-purple-950/50 hover:bg-purple-500/25 border border-purple-300/15 text-xs font-bold text-purple-100 flex items-center justify-center gap-1.5 transition-colors"
             >
-              <Cpu className="w-3.5 h-3.5 text-cyan-400" /> Auto-Mod
+              <Cpu className="w-3.5 h-3.5 text-purple-300" /> Auto-Mod
             </button>
           </div>
         </div>
@@ -448,35 +473,35 @@ export const HomeView: React.FC = () => {
       {/* Bottom Capabilities Bar */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
         <div className="lunar-card rounded-2xl p-4 flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300">
+          <div className="w-10 h-10 rounded-xl bg-purple-500/20 border border-purple-400/35 flex items-center justify-center text-purple-200">
             <Shield className="w-5 h-5" />
           </div>
           <div>
             <div className="text-xs font-bold text-white">Profili Isolati per Versione</div>
-            <div className="text-[11px] text-slate-400">
+            <div className="text-[11px] text-purple-100/65">
               Le mod 26.4 e 26.3 non entrano mai in conflitto con 1.21 o 1.20.4.
             </div>
           </div>
         </div>
         <div className="lunar-card rounded-2xl p-4 flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-300">
+          <div className="w-10 h-10 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/35 flex items-center justify-center text-fuchsia-200">
             <Zap className="w-5 h-5" />
           </div>
           <div>
             <div className="text-xs font-bold text-white">Live Bridge WebSocket</div>
-            <div className="text-[11px] text-slate-400">
-              Modifica HUD, colori e cosmetici a caldo mentre giochi.
+            <div className="text-[11px] text-purple-100/65">
+              Modifica HUD, colori e cosmetici 3D a caldo mentre giochi.
             </div>
           </div>
         </div>
         <div className="lunar-card rounded-2xl p-4 flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300">
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/35 flex items-center justify-center text-emerald-300">
             <Sparkles className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-bold text-white">Skin &amp; Mantelli HD in Cracked</div>
-            <div className="text-[11px] text-slate-400">
-              Server locale + CustomSkinLoader preconfigurati in automatico.
+            <div className="text-xs font-bold text-white">Skin Server + Badge in TAB</div>
+            <div className="text-[11px] text-purple-100/65">
+              Skin SkinsRestorer sempre visibili e stemma Obsidian nel TAB e in-game.
             </div>
           </div>
         </div>

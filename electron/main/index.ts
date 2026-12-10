@@ -1,5 +1,6 @@
 import { app, BrowserWindow, Tray, Menu, nativeImage } from 'electron'
 import path from 'path'
+import fs from 'fs'
 import { configManager } from './store/configManager'
 import { skinCapeServer, createProceduralPng } from './auth/skinCapeServer'
 import { liveBridgeServer } from './automod/liveBridgeServer'
@@ -17,14 +18,35 @@ let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 
 function createObsidianIcon() {
+  const candidates = app.isPackaged
+    ? [
+        path.join(process.resourcesPath, 'resources', 'icons', 'icon.png'),
+        path.join(process.resourcesPath, 'icon.png')
+      ]
+    : [
+        path.join(__dirname, '../../resources/icons/icon.png'),
+        path.join(__dirname, '../../build/icon.png')
+      ]
+
+  for (const iconPath of candidates) {
+    try {
+      if (fs.existsSync(iconPath)) {
+        const img = nativeImage.createFromPath(iconPath)
+        if (!img.isEmpty()) return img
+      }
+    } catch {
+      // try next
+    }
+  }
+
   const png = createProceduralPng(32, 32, (x, y) => {
     const dx = x - 15.5
     const dy = y - 15.5
     const dist = Math.hypot(dx, dy)
     if (dist > 15) return [0, 0, 0, 0]
-    if (dist >= 11.5 && dist <= 14.5) return [124, 58, 237, 255]
-    if (Math.abs(dx) + Math.abs(dy) < 6.5) return [6, 182, 212, 255]
-    return [14, 16, 26, 255]
+    if (dist >= 11.5 && dist <= 14.5) return [147, 51, 234, 255]
+    if (Math.abs(dx) + Math.abs(dy) < 6.5) return [192, 132, 252, 255]
+    return [14, 10, 26, 255]
   })
   return nativeImage.createFromBuffer(png)
 }

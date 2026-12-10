@@ -54,10 +54,10 @@ export const ModSettingsModal: React.FC = () => {
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ type: 'spring', stiffness: 460, damping: 32 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[85vh] rounded-2xl bg-[#11131C] border border-white/10 shadow-2xl flex flex-col overflow-hidden"
+            className="w-full max-w-2xl max-h-[85vh] rounded-2xl liquid-glass border border-purple-300/30 shadow-lunar flex flex-col overflow-hidden"
           >
             {/* Header */}
-            <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between bg-gradient-to-r from-violet-600/15 via-transparent to-cyan-500/10">
+            <div className="px-6 py-4 border-b border-purple-300/15 flex items-center justify-between bg-gradient-to-r from-purple-700/30 via-transparent to-fuchsia-600/15">
               <div>
                 <div className="flex items-center gap-2.5">
                   <h2 className="text-lg font-extrabold text-white">{mod.name}</h2>

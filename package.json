@@ -1,6 +1,6 @@
 {
   "name": "obsidian-lunar-client",
-  "version": "2.8.3",
+  "version": "3.0.0",
   "description": "Obsidian Client - Next-Gen Minecraft Client & Launcher (Lunar Parity, Cracked/Premium, Minecraft 26.3 & Autonomous Mod Engine)",
   "main": "./out/main/index.js",
   "author": "moschinodevz-debug",
@@ -75,6 +75,14 @@
         "filter": [
           "*.jar"
         ]
+      },
+      {
+        "from": "resources/icons",
+        "to": "resources/icons",
+        "filter": [
+          "*.png",
+          "*.ico"
+        ]
       }
     ],
     "win": {
@@ -86,7 +94,7 @@
           ]
         }
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": true,

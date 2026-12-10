@@ -75,15 +75,43 @@ function buildCapeTextureDataUrl(cape: CapeCatalogItem): string {
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, 64, 32)
 
-  // Emblem inside Minecraft Cape front UV (x:1..11, y:1..17)
-  ctx.strokeStyle = cape.accentColor
-  ctx.lineWidth = 1.5
-  ctx.beginPath()
-  ctx.arc(6, 9, 3.2, 0, Math.PI * 2)
-  ctx.stroke()
+  if (cape.pattern === 'obsidian-block' || cape.pattern === 'crying-obsidian') {
+    ctx.strokeStyle = cape.accentColor
+    ctx.lineWidth = 1
+    ctx.strokeRect(1.5, 1.5, 9, 15)
+    ctx.fillStyle = cape.accentColor
+    ctx.fillRect(4, 5, 4, 2)
+    ctx.fillRect(3, 8, 2, 5)
+    ctx.fillRect(7, 8, 2, 4)
+  } else if (cape.pattern === 'thasup-purple') {
+    ctx.strokeStyle = '#FDE047'
+    ctx.lineWidth = 1.4
+    ctx.beginPath()
+    ctx.ellipse(6, 4.5, 3, 1.1, -0.2, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.fillStyle = '#7E22CE'
+    ctx.fillRect(2.5, 7.5, 2, 4)
+    ctx.fillRect(7.5, 7.5, 2, 4)
+  } else if (cape.pattern === 'liquid-amethyst' || cape.pattern === 'royal-monarch' || cape.pattern === 'aurora-village') {
+    ctx.strokeStyle = cape.accentColor
+    ctx.lineWidth = 1.3
+    ctx.beginPath()
+    ctx.moveTo(2, 4)
+    ctx.bezierCurveTo(6, 7, 4, 11, 9, 14)
+    ctx.stroke()
+    ctx.fillStyle = cape.accentColor
+    ctx.fillRect(5, 8, 2, 2)
+  } else {
+    // Emblem inside Minecraft Cape front UV (x:1..11, y:1..17)
+    ctx.strokeStyle = cape.accentColor
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.arc(6, 9, 3.2, 0, Math.PI * 2)
+    ctx.stroke()
 
-  ctx.fillStyle = cape.accentColor
-  ctx.fillRect(5, 8, 2, 2)
+    ctx.fillStyle = cape.accentColor
+    ctx.fillRect(5, 8, 2, 2)
+  }
   return canvas.toDataURL('image/png')
 }
 
@@ -304,7 +332,7 @@ export const CosmeticsSkinView: React.FC = () => {
         <div className="relative z-10 w-full flex items-center justify-between">
           <div>
             <h2 className="text-lg font-extrabold text-white">{activeAccount.username}</h2>
-            <span className="text-[11px] font-mono text-cyan-300">
+            <span className="text-[11px] font-mono text-purple-300">
               {activeAccount.type === 'cracked' ? 'Cracked SP • Skin HD Attiva' : 'Microsoft Premium'}
             </span>
           </div>
@@ -320,7 +348,7 @@ export const CosmeticsSkinView: React.FC = () => {
             <button
               onClick={() => setSkinModel('slim')}
               className={`px-2.5 py-1 rounded-lg ${
-                activeAccount.skinModel === 'slim' ? 'bg-cyan-600 text-white' : 'text-slate-400'
+                activeAccount.skinModel === 'slim' ? 'bg-purple-600 text-white' : 'text-slate-400'
               }`}
             >
               Slim
@@ -555,11 +583,11 @@ export const CosmeticsSkinView: React.FC = () => {
                   >
                     {h.style === 'thasup' ? (
                       <div className="flex items-center justify-between">
-                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-700 to-violet-900 border border-yellow-300/60 flex items-center justify-center shadow-inner">
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-700 to-purple-950 border border-yellow-300/60 flex items-center justify-center shadow-inner">
                           <div className="w-6 h-2.5 rounded-full border-2 border-yellow-300 -rotate-12" />
                         </div>
-                        <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-yellow-400/15 text-yellow-300 border border-yellow-400/30">
-                          3D ICONICO
+                        <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-purple-500/25 text-purple-200 border border-yellow-300/40">
+                          VIOLA 3D
                         </span>
                       </div>
                     ) : (

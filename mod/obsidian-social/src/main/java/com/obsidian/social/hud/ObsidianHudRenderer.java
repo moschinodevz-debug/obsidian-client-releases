@@ -110,15 +110,27 @@ public final class ObsidianHudRenderer {
         return 0xFF000000 | (cfg.chroma ? getChromaColor() : cfg.colorRgb);
     }
 
+    private static void drawGlassPanel(GuiGraphicsExtractor g, int w, int h, int bgAlpha, int borderColor, boolean borderEnabled) {
+        if (bgAlpha > 0 && w >= 4 && h >= 4) {
+            int colTop = (bgAlpha << 24) | 0x160C2A;
+            int colBot = (bgAlpha << 24) | 0x0C0719;
+            g.fill(1, 0, w - 1, 1, colTop);
+            g.fillGradient(0, 1, w, h - 1, colTop, colBot);
+            g.fill(1, h - 1, w - 1, h, colBot);
+            g.fill(1, 1, w - 1, 2, 0x1CE9D5FF);
+        }
+        if (borderEnabled && w >= 4 && h >= 4) {
+            g.fill(1, 0, w - 1, 1, borderColor);
+            g.fill(1, h - 1, w - 1, h, (borderColor & 0x00FFFFFF) | 0x44000000);
+            g.fill(0, 1, 1, h - 1, borderColor);
+            g.fill(w - 1, 1, w, h - 1, borderColor);
+        }
+    }
+
     private static void drawPillBox(GuiGraphicsExtractor g, Font font, ObsidianHudConfig.WidgetConfig cfg, String text, int textColor, int w, int h) {
         int bgAlpha = (int) Math.round(cfg.bgOpacity * 255.0);
-        if (bgAlpha > 0) {
-            g.fill(0, 0, w, h, (bgAlpha << 24) | 0x090A0F);
-        }
-        if (cfg.borderEnabled) {
-            int border = (cfg.chroma ? getChromaColor() : cfg.colorRgb);
-            g.outline(0, 0, w, h, 0x55000000 | border);
-        }
+        int border = 0x66000000 | (cfg.chroma ? getChromaColor() : 0xA855F7);
+        drawGlassPanel(g, w, h, bgAlpha, border, cfg.borderEnabled);
         g.text(font, text, 5, 4, textColor, cfg.textShadow);
     }
 
@@ -216,12 +228,11 @@ public final class ObsidianHudRenderer {
             case "memory-usage-bar": {
                 int pct = getUsedMemoryPct();
                 int bgAlpha = (int) Math.round(cfg.bgOpacity * 255.0);
-                if (bgAlpha > 0) g.fill(0, 0, w, h, (bgAlpha << 24) | 0x090A0F);
-                if (cfg.borderEnabled) g.outline(0, 0, w, h, 0x557C3AED);
+                drawGlassPanel(g, w, h, bgAlpha, 0x66A855F7, cfg.borderEnabled);
                 g.text(font, "[RAM " + pct + "%]", 5, 3, resolveAccentColor(cfg), cfg.textShadow);
-                g.fill(5, 13, w - 5, 16, 0x44FFFFFF);
+                g.fill(5, 13, w - 5, 16, 0x38E9D5FF);
                 int barFill = (int) Math.round(((w - 10) * pct) / 100.0);
-                g.fill(5, 13, 5 + barFill, 16, pct > 85 ? 0xFFF43F5E : 0xFF06B6D4);
+                g.fill(5, 13, 5 + barFill, 16, pct > 85 ? 0xFFF43F5E : 0xFFC084FC);
                 break;
             }
             case "clock-session-timer": {
@@ -238,10 +249,9 @@ public final class ObsidianHudRenderer {
             case "coordinates-hud": {
                 String[] lines = buildCoordLines(mc);
                 int bgAlpha = (int) Math.round(cfg.bgOpacity * 255.0);
-                if (bgAlpha > 0) g.fill(0, 0, w, h, (bgAlpha << 24) | 0x090A0F);
-                if (cfg.borderEnabled) g.outline(0, 0, w, h, 0x5506B6D4);
+                drawGlassPanel(g, w, h, bgAlpha, 0x66A855F7, cfg.borderEnabled);
                 g.text(font, lines[0], 5, 4, resolveAccentColor(cfg), cfg.textShadow);
-                g.text(font, lines[1], 5, 15, 0xFF94A3B8, cfg.textShadow);
+                g.text(font, lines[1], 5, 15, 0xFFCBD5E1, cfg.textShadow);
                 break;
             }
             case "keystrokes": {
@@ -255,8 +265,7 @@ public final class ObsidianHudRenderer {
             case "potion-effects": {
                 List<String> lines = buildPotionLines(mc, preview);
                 int bgAlpha = (int) Math.round(cfg.bgOpacity * 255.0);
-                if (bgAlpha > 0) g.fill(0, 0, w, h, (bgAlpha << 24) | 0x090A0F);
-                if (cfg.borderEnabled) g.outline(0, 0, w, h, 0x55A855F7);
+                drawGlassPanel(g, w, h, bgAlpha, 0x66A855F7, cfg.borderEnabled);
                 int y = 4;
                 for (String l : lines) {
                     g.text(font, l, 5, y, resolveAccentColor(cfg), cfg.textShadow);
@@ -298,20 +307,26 @@ public final class ObsidianHudRenderer {
             int x, int y, int w, int h,
             boolean active, int accent, ObsidianHudConfig.WidgetConfig cfg
     ) {
-        int bg = active ? ((0xAA << 24) | (accent & 0xFFFFFF)) : (((int) Math.round(cfg.bgOpacity * 255.0) << 24) | 0x090A0F);
-        g.fill(x, y, x + w, y + h, bg);
+        int bg = active ? ((0xB8 << 24) | (accent & 0xFFFFFF)) : (((int) Math.round(cfg.bgOpacity * 255.0) << 24) | 0x130A26);
+        g.fill(x + 1, y, x + w - 1, y + 1, bg);
+        g.fill(x, y + 1, x + w, y + h - 1, bg);
+        g.fill(x + 1, y + h - 1, x + w - 1, y + h, bg);
+        g.fill(x + 1, y + 1, x + w - 1, y + 2, active ? 0x44FFFFFF : 0x18E9D5FF);
         if (cfg.borderEnabled) {
-            g.outline(x, y, w, h, active ? 0xFFFFFFFF : (0x44FFFFFF));
+            int bc = active ? 0xFFF3E8FF : 0x55A855F7;
+            g.fill(x + 1, y, x + w - 1, y + 1, bc);
+            g.fill(x + 1, y + h - 1, x + w - 1, y + h, bc);
+            g.fill(x, y + 1, x + 1, y + h - 1, bc);
+            g.fill(x + w - 1, y + 1, x + w, y + h - 1, bc);
         }
-        int textCol = active ? 0xFF090A0F : accent;
+        int textCol = active ? 0xFF0A0516 : accent;
         int tw = font.width(label);
         g.text(font, label, x + (w - tw) / 2, y + (h - 8) / 2, textCol, !active && cfg.textShadow);
     }
 
     private static void drawArmorStatus(GuiGraphicsExtractor g, Font font, Minecraft mc, ObsidianHudConfig.WidgetConfig cfg, int w, int h) {
         int bgAlpha = (int) Math.round(cfg.bgOpacity * 255.0);
-        if (bgAlpha > 0) g.fill(0, 0, w, h, (bgAlpha << 24) | 0x090A0F);
-        if (cfg.borderEnabled) g.outline(0, 0, w, h, 0x44F59E0B);
+        drawGlassPanel(g, w, h, bgAlpha, 0x66A855F7, cfg.borderEnabled);
 
         EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
         int y = 4;

@@ -24,9 +24,9 @@ public abstract class EntityRendererMixin {
         if (peer == null) return;
 
         Component original = cir.getReturnValue();
-        // Compact crisp white/cyan bold badge prefix; player's own name stays clean & unboxed
-        MutableComponent prefixed = Component.literal("\u25C6 ").withStyle(Style.EMPTY.withColor(0xE0F2FE).withBold(true))
-                .append(Component.literal(peer.badge).withStyle(Style.EMPTY.withColor(0xFFFFFF).withBold(true)))
+        // Leading zero-width marker + 3 spaces reserve room for logo_block.png inside NameTagSubmitMixin
+        MutableComponent prefixed = Component.literal("\u200B   ").withStyle(Style.EMPTY.withBold(false))
+                .append(Component.literal(peer.badge).withStyle(Style.EMPTY.withColor(0xFFF3E8FF).withBold(true)))
                 .append(Component.literal("  ").withStyle(Style.EMPTY.withBold(false)));
 
         if (original != null) {

@@ -232,16 +232,37 @@ function getTechHullTexture(): THREE.CanvasTexture {
 }
 
 function getThasupHornTexture(): THREE.CanvasTexture {
-  return cachedTexture('thasup-horn-64', 64, 64, (ctx, w, h) => {
+  return cachedTexture('thasup-horn-64-v2', 64, 64, (ctx, w, h) => {
     const grad = ctx.createLinearGradient(0, h, w, 0)
-    grad.addColorStop(0, '#3b0764')
-    grad.addColorStop(0.45, '#6d1db8')
-    grad.addColorStop(0.82, '#9333ea')
-    grad.addColorStop(1, '#c084fc')
+    grad.addColorStop(0, '#2e064f')
+    grad.addColorStop(0.45, '#5b139e')
+    grad.addColorStop(0.85, '#7e22ce')
+    grad.addColorStop(1, '#9333ea')
     ctx.fillStyle = grad
     ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = 'rgba(15, 3, 28, 0.42)'
+    ctx.fillStyle = 'rgba(15, 3, 28, 0.45)'
     ctx.fillRect(0, h - 7, w, 7)
+  })
+}
+
+function getObsidianBlockPetTexture(): THREE.CanvasTexture {
+  return cachedTexture('obsidian-block-pet-64', 64, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#140c24'
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#1f1238'
+    for (let x = 0; x < 64; x += 8) {
+      for (let y = 0; y < 64; y += 8) {
+        if ((x + y) % 16 === 0) ctx.fillRect(x, y, 8, 8)
+      }
+    }
+    ctx.fillStyle = '#c084fc'
+    ctx.fillRect(12, 18, 14, 5)
+    ctx.fillRect(26, 22, 6, 12)
+    ctx.fillRect(38, 12, 10, 6)
+    ctx.fillRect(18, 42, 16, 6)
+    ctx.fillStyle = '#e879f9'
+    ctx.fillRect(16, 19, 8, 3)
+    ctx.fillRect(22, 44, 8, 3)
   })
 }
 
@@ -384,7 +405,7 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
 
       const outerPivot = new THREE.Group()
 
-      if (wingSpec.style === 'dragon') {
+      if (wingSpec.style === 'dragon' || wingSpec.style === 'amethyst') {
         const boneMat = new THREE.MeshStandardMaterial({
           map: getObsidianHornTexture(),
           color: new THREE.Color('#4c1d95'),
@@ -660,14 +681,14 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
   const haloSpec = HALO_CATALOG.find((h) => h.id === cosmetics.haloId)
   if (haloSpec) {
     if (haloSpec.style === 'thasup') {
-      // Sculpted 3D tha Supreme Royal Purple Crescent Horns + Tilted Yellow Oval Halo
+      // Sculpted 3D tha Supreme Deep Royal Purple Crescent Horns + Tilted Yellow Oval Halo
       const thasupHornMat = new THREE.MeshStandardMaterial({
         map: getThasupHornTexture(),
-        color: '#a855f7',
-        emissive: '#6b21a8',
-        emissiveIntensity: 0.38,
-        roughness: 0.25,
-        metalness: 0.15
+        color: '#7e22ce',
+        emissive: '#4c1d95',
+        emissiveIntensity: 0.42,
+        roughness: 0.24,
+        metalness: 0.14
       })
       const collarMat = new THREE.MeshStandardMaterial({
         color: '#2e0854',
@@ -877,6 +898,34 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
         ringA.rotation.y = t * 1.25
         ringB.rotation.y = -t * 0.95
       })
+    } else if (haloSpec.style === 'amethyst-crown') {
+      const amGroup = new THREE.Group()
+      amGroup.position.set(0, 19.0, 0)
+      const ringMat = new THREE.MeshStandardMaterial({
+        color: '#9333ea',
+        emissive: '#a855f7',
+        emissiveIntensity: 0.9
+      })
+      const rMesh = new THREE.Mesh(new THREE.TorusGeometry(4.7, 0.36, 16, 48), ringMat)
+      rMesh.rotation.x = Math.PI / 2
+      amGroup.add(rMesh)
+      const crystalMat = new THREE.MeshStandardMaterial({
+        color: '#e9d5ff',
+        emissive: '#c084fc',
+        emissiveIntensity: 0.95
+      })
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3
+        const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), crystalMat)
+        shard.scale.set(0.7, 1.55, 0.7)
+        shard.position.set(Math.cos(a) * 5.2, 0.45, Math.sin(a) * 5.2)
+        amGroup.add(shard)
+      }
+      group.add(amGroup)
+      updaters.push((t) => {
+        amGroup.position.y = 19.0 + Math.sin(t * 2.8) * 0.45
+        amGroup.rotation.y = t * 0.8
+      })
     } else {
       // Smooth Luminous Torus Ring + Inner Core + 4 Floating Runes
       const haloGroup = new THREE.Group()
@@ -1004,7 +1053,49 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
     const petRoot = new THREE.Group()
     petRoot.position.set(-11.2, 9.5, 1.2)
 
-    if (petSpec.style === 'dragon') {
+    if (petSpec.style === 'obsidian-cube') {
+      const blockMat = new THREE.MeshStandardMaterial({
+        map: getObsidianBlockPetTexture(),
+        color: '#ffffff',
+        emissive: '#7e22ce',
+        emissiveIntensity: 0.35,
+        roughness: 0.25
+      })
+      const cube = new THREE.Mesh(new THREE.BoxGeometry(3.6, 3.6, 3.6), blockMat)
+      cube.rotation.set(0.24, 0.5, -0.18)
+      petRoot.add(cube)
+
+      const ringMat = new THREE.MeshStandardMaterial({
+        color: '#c084fc',
+        emissive: '#a855f7',
+        emissiveIntensity: 0.9
+      })
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.16, 10, 32), ringMat)
+      ring.rotation.x = Math.PI / 2.2
+      petRoot.add(ring)
+
+      const shards: THREE.Mesh[] = []
+      const shardMat = new THREE.MeshStandardMaterial({
+        color: '#f0abfc',
+        emissive: '#d946ef',
+        emissiveIntensity: 0.95
+      })
+      for (let i = 0; i < 3; i++) {
+        const sMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), shardMat)
+        sMesh.scale.set(0.75, 1.35, 0.75)
+        petRoot.add(sMesh)
+        shards.push(sMesh)
+      }
+
+      updaters.push((t) => {
+        cube.rotation.y = t * 0.85
+        ring.rotation.z = t * 1.2
+        shards.forEach((sMesh, i) => {
+          const a = t * 2.2 + (i * Math.PI * 2) / 3
+          sMesh.position.set(Math.cos(a) * 3.8, Math.sin(t * 3.4 + i) * 0.75, Math.sin(a) * 3.8)
+        })
+      })
+    } else if (petSpec.style === 'dragon') {
       const scaleMat = new THREE.MeshStandardMaterial({
         map: getDragonMembraneTexture(),
         color: '#6d28d9',

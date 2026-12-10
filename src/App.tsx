@@ -17,12 +17,14 @@ import { ConsoleLogsView } from '@/components/views/ConsoleLogsView'
 import { SettingsView } from '@/components/views/SettingsView'
 import { ModSettingsModal } from '@/components/modals/ModSettingsModal'
 import { AccountManagerModal } from '@/components/modals/AccountManagerModal'
+import { CommandPaletteModal } from '@/components/modals/CommandPaletteModal'
 import { ChristmasEffects } from '@/components/effects/ChristmasEffects'
+import bgObsImg from '@/assets/brand/background-obs.png'
 
 export const App: React.FC = () => {
   const activeView = useClientStore((s) => s.activeView)
   const isGameRunning = useClientStore((s) => s.isGameRunning)
-  const christmasEnabled = useClientStore((s) => s.profile.christmasEffects !== false)
+  const christmasEnabled = useClientStore((s) => s.profile.christmasEffects === true)
   const toasts = useClientStore((s) => s.toasts)
   const dismissToast = useClientStore((s) => s.dismissToast)
   const setLaunchProgress = useClientStore((s) => s.setLaunchProgress)
@@ -141,36 +143,55 @@ export const App: React.FC = () => {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="h-screen w-screen flex flex-col bg-[#090A0F] bg-obsidian-radial text-white overflow-hidden">
-        <Titlebar />
-        <UpdateBanner />
-
-        <div className="flex-1 flex min-h-0 overflow-hidden">
-          <Sidebar />
-
-          <main className="flex-1 min-w-0 h-full smooth-scroll relative">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={activeView}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.13, ease: [0.22, 1, 0.36, 1] }}
-                className="min-h-full"
-              >
-                {renderView()}
-              </motion.div>
-            </AnimatePresence>
-          </main>
+      <div className="relative h-screen w-screen flex flex-col bg-[#070510] text-white overflow-hidden">
+        {/* Atmospheric blurred Background Obs wallpaper so every Purple Liquid Glass panel genuinely refracts it */}
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+          <img
+            src={bgObsImg}
+            alt=""
+            className="w-full h-full object-cover opacity-35 blur-2xl obsidian-bg-drift select-none"
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(ellipse at 22% 10%, rgba(147,51,234,0.28), transparent 55%), radial-gradient(ellipse at 85% 90%, rgba(124,58,237,0.24), transparent 55%), linear-gradient(180deg, rgba(8,5,18,0.68) 0%, rgba(7,5,16,0.88) 100%)'
+            }}
+          />
         </div>
 
-        <StatusFooter />
+        <div className="relative z-10 h-full w-full flex flex-col overflow-hidden">
+          <Titlebar />
+          <UpdateBanner />
+
+          <div className="flex-1 flex min-h-0 overflow-hidden">
+            <Sidebar />
+
+            <main className="flex-1 min-w-0 h-full smooth-scroll relative">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={activeView}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.13, ease: [0.22, 1, 0.36, 1] }}
+                  className="min-h-full"
+                >
+                  {renderView()}
+                </motion.div>
+              </AnimatePresence>
+            </main>
+          </div>
+
+          <StatusFooter />
+        </div>
 
         {christmasEnabled && !isGameRunning && <ChristmasEffects />}
 
         {/* Global Modals */}
         <ModSettingsModal />
         <AccountManagerModal />
+        <CommandPaletteModal />
 
         {/* Global Floating Toast Stack */}
         <div className="fixed bottom-16 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none">
@@ -182,7 +203,7 @@ export const App: React.FC = () => {
                 animate={{ opacity: 1, x: 0, scale: 1 }}
                 exit={{ opacity: 0, x: 24, scale: 0.96 }}
                 transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                className="pointer-events-auto p-3.5 rounded-2xl bg-[#141724]/95 backdrop-blur-xl border border-white/10 shadow-2xl flex items-start gap-3"
+                className="pointer-events-auto p-3.5 rounded-2xl liquid-glass shadow-lunar-sm flex items-start gap-3"
               >
                 {toast.type === 'success' && (
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />

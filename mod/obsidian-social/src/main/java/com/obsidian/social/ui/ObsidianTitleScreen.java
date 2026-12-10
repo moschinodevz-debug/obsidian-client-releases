@@ -34,41 +34,44 @@ public class ObsidianTitleScreen extends Screen {
 
         Minecraft mc = Minecraft.getInstance();
 
-        // Top-right compact Lunar-style utility controls
+        // Top-right sleek utility controls (zero emojis/dingbats)
         int topY = 12;
         int rightX = this.width - 12;
 
         this.addRenderableWidget(
-                Button.builder(Component.literal("✕ Esci").withColor(0xFCA5A5), btn -> mc.stop())
-                        .bounds(rightX - 54, topY, 54, 20)
+                Button.builder(Component.literal("Esci").withColor(0xFCA5A5), btn -> mc.stop())
+                        .bounds(rightX - 48, topY, 48, 20)
                         .build()
         );
         this.addRenderableWidget(
                 Button.builder(Component.literal("Lingua"), btn ->
                                 mc.gui.setScreen(new LanguageSelectScreen(this, mc.options, mc.getLanguageManager())))
-                        .bounds(rightX - 114, topY, 56, 20)
+                        .bounds(rightX - 106, topY, 54, 20)
                         .build()
         );
         this.addRenderableWidget(
-                Button.builder(Component.literal("⚙ Opzioni"), btn ->
+                Button.builder(Component.literal("Opzioni"), btn ->
                                 mc.gui.setScreen(new OptionsScreen(this, mc.options)))
-                        .bounds(rightX - 186, topY, 68, 20)
+                        .bounds(rightX - 172, topY, 62, 20)
                         .build()
         );
 
-        // Center Glassmorphic Menu Panel
-        this.cardW = 246;
-        this.cardH = 124;
+        // Center Semi-Liquid Glass Menu Container (responsive across all MC GUI scales)
+        int logoH = ObsidianThemeRenderer.getObsidianLogoHeight(this.width, this.height);
+        this.cardW = 248;
+        this.cardH = 126;
         this.cardX = (this.width - this.cardW) / 2;
-        int preferredY = Math.max(122, this.height / 2 - 14);
-        this.cardY = Math.min(preferredY, Math.max(104, this.height - this.cardH - 36));
+        int minTopForLogoAndBadge = 36 + logoH + 22;
+        int maxCardY = Math.max(82, this.height - this.cardH - 28);
+        int preferredY = Math.max(minTopForLogoAndBadge, this.height / 2 + 8);
+        this.cardY = Math.min(preferredY, maxCardY);
 
         int btnW = this.cardW - 24;
         int btnX = this.cardX + 12;
 
         // Primary CTA: Singleplayer
         this.addRenderableWidget(
-                Button.builder(Component.literal("▶  GIOCATORE SINGOLO").withColor(0xFFFFFF), btn ->
+                Button.builder(Component.literal("GIOCATORE SINGOLO").withColor(0xFFFFFF), btn ->
                                 mc.gui.setScreen(new SelectWorldScreen(this)))
                         .bounds(btnX, this.cardY + 14, btnW, 26)
                         .build()
@@ -76,7 +79,7 @@ public class ObsidianTitleScreen extends Screen {
 
         // Secondary CTA: Multiplayer
         this.addRenderableWidget(
-                Button.builder(Component.literal("⚡  MULTIGIOCATORE").withColor(0xE0F2FE), btn ->
+                Button.builder(Component.literal("MULTIGIOCATORE").withColor(0xF3E8FF), btn ->
                                 mc.gui.setScreen(new JoinMultiplayerScreen(this)))
                         .bounds(btnX, this.cardY + 46, btnW, 26)
                         .build()
@@ -85,14 +88,14 @@ public class ObsidianTitleScreen extends Screen {
         // Bottom split action buttons: HUD Editor & Quick Join Featured Server
         int halfW = (btnW - 8) / 2;
         this.addRenderableWidget(
-                Button.builder(Component.literal("◆ HUD & MODS").withColor(0xDDD6FE), btn ->
+                Button.builder(Component.literal("HUD & MODS").withColor(0xE9D5FF), btn ->
                                 mc.gui.setScreen(new ObsidianHudEditorScreen(this)))
                         .bounds(btnX, this.cardY + 80, halfW, 24)
                         .build()
         );
 
         this.addRenderableWidget(
-                Button.builder(Component.literal("★ CORALMC").withColor(0x6EE7B7), btn -> {
+                Button.builder(Component.literal("CORALMC").withColor(0xD8B4FE), btn -> {
                             ServerData data = new ServerData(FEATURED_SERVER_NAME, FEATURED_SERVER_ADDR, ServerData.Type.OTHER);
                             ConnectScreen.startConnecting(this, mc, ServerAddress.parseString(FEATURED_SERVER_ADDR), data, false, null);
                         })
@@ -123,49 +126,46 @@ public class ObsidianTitleScreen extends Screen {
     private void renderObsidianBackdropAndChrome(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
 
-        // 1. Animated dark Obsidian nebula + grid + floating particles
+        // 1. Blurred rotating background_obs + purple semi-liquid glass veil
         ObsidianThemeRenderer.renderAnimatedBackground(g, this.width, this.height, true);
 
-        // 2. Top-left Account & Network Status Pill
+        // 2. Top-left Account & Network Status Pill with real logo_block icon
         String username = (mc != null && mc.getUser() != null) ? mc.getUser().getName() : "Player";
         int onlinePeers = Math.max(1, ObsidianSocialClient.getPeerCount());
-        String accountText = "◆ " + username + "  •  " + onlinePeers + " Obsidian Online";
-        int pillW = this.font.width(accountText) + 22;
-        ObsidianThemeRenderer.renderGlassCard(g, 12, 12, pillW, 20, 0x667C3AED);
-        g.fill(19, 19, 24, 24, 0xFF10B981); // emerald online dot
-        g.text(this.font, accountText, 29, 18, 0xFFF8FAFC, true);
+        String accountText = username + "  •  " + onlinePeers + " Obsidian Online";
+        int pillW = this.font.width(accountText) + 36;
+        ObsidianThemeRenderer.renderGlassCard(g, 12, 12, pillW, 22, 0x88A855F7);
+        ObsidianThemeRenderer.renderLogoIcon(g, 17, 16, 14);
+        g.fill(34, 21, 38, 25, 0xFF10B981); // crisp emerald active status dot
+        g.text(this.font, accountText, 42, 19, 0xFFF8FAFC, true);
 
-        // 3. Center Logo + Version & Turbo FPS Status Pill
-        int logoTopY = Math.max(36, this.cardY - 96);
+        // 3. Center Official Wordmark (`scritta.png`) + Version Pill
+        int logoH = ObsidianThemeRenderer.getObsidianLogoHeight(this.width, this.height);
+        int badgeY = this.cardY - 22;
+        int logoTopY = Math.max(14, badgeY - logoH - 6);
         ObsidianThemeRenderer.renderObsidianLogo(g, this.font, this.width / 2, logoTopY);
 
         String mcVer = (mc != null) ? mc.getLaunchedVersion() : "26.4";
-        String badgeLine = "v2.8.3  •  MC " + mcVer + "  •  3D COSMETICS & TURBO FPS";
-        int badgeW = this.font.width(badgeLine) + 18;
+        String badgeLine = "v3.0.0  •  MC " + mcVer + "  •  LIQUID GLASS & 64 MOD";
+        int badgeW = this.font.width(badgeLine) + 20;
         int badgeX = (this.width - badgeW) / 2;
-        int badgeY = this.cardY - 22;
-        if (badgeY > logoTopY + 68) {
-            ObsidianThemeRenderer.renderGlassCard(g, badgeX, badgeY, badgeW, 16, 0x5506B6D4);
-            g.centeredText(this.font, badgeLine, this.width / 2, badgeY + 4, 0xFF6EE7B7);
+        if (badgeY >= logoTopY + logoH + 2) {
+            ObsidianThemeRenderer.renderGlassCard(g, badgeX, badgeY, badgeW, 16, 0x66C084FC);
+            g.centeredText(this.font, badgeLine, this.width / 2, badgeY + 4, 0xFFE9D5FF);
         }
 
-        // 4. Center Glass Menu Container behind buttons
-        ObsidianThemeRenderer.renderGlassCard(g, this.cardX, this.cardY, this.cardW, this.cardH, 0x667C3AED);
-        // Subtle glow accent strip along the top edge of the card
-        int cardMid = this.cardX + this.cardW / 2;
-        g.fill(this.cardX + 1, this.cardY + 1, cardMid, this.cardY + 3, 0xCC7C3AED);
-        g.fill(cardMid, this.cardY + 1, this.cardX + this.cardW - 1, this.cardY + 3, 0xCC06B6D4);
+        // 4. Center Semi-Liquid Glass Menu Panel behind CTA buttons
+        ObsidianThemeRenderer.renderGlassCard(g, this.cardX, this.cardY, this.cardW, this.cardH, 0x889333EA);
+        g.centeredText(this.font, "Skin HD, Cosmetici 3D & Minimappa Pronti", this.width / 2, this.cardY + 111, 0xFFD8B4FE);
 
-        // Quick hint inside bottom of menu card
-        g.centeredText(this.font, "Skin HD, Badge Obsidian & Minimappa Xaero Pronti", this.width / 2, this.cardY + 110, 0xFF94A3B8);
-
-        // 5. Sleek Bottom Footer Bar
+        // 5. Sleek Frosted Bottom Footer Bar
         int footerY = this.height - 20;
-        g.fill(0, footerY, this.width, this.height, 0xAA06070E);
-        g.fill(0, footerY, this.width, footerY + 1, 0x28FFFFFF);
-        g.text(this.font, "Obsidian Client v2.8.3  •  3D Cosmetics, Pets, Smooth Zoom & Ultra-FPS", 10, footerY + 6, 0xFF94A3B8, false);
-        String rightHint = "Premi RIGHT SHIFT in gioco per l'Editor HUD";
-        g.text(this.font, rightHint, this.width - this.font.width(rightHint) - 10, footerY + 6, 0xFF22D3EE, false);
+        g.fill(0, footerY, this.width, this.height, 0xAA0A0518);
+        g.fill(0, footerY, this.width, footerY + 1, 0x44C084FC);
+        ObsidianThemeRenderer.renderLogoIcon(g, 8, footerY + 4, 12);
+        g.text(this.font, "Obsidian Client v3.0.0  •  Liquid Glass UI & Ultra-FPS", 24, footerY + 6, 0xFFCBD5E1, false);
+        String rightHint = "RIGHT SHIFT in gioco -> Editor HUD";
+        g.text(this.font, rightHint, this.width - this.font.width(rightHint) - 10, footerY + 6, 0xFFC084FC, false);
     }
 
     @Override

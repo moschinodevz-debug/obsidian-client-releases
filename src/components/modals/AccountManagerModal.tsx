@@ -125,10 +125,10 @@ export const AccountManagerModal: React.FC = () => {
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={{ type: 'spring', stiffness: 460, damping: 32 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl rounded-2xl bg-[#11131C] border border-white/10 shadow-2xl overflow-hidden"
+            className="w-full max-w-xl rounded-2xl liquid-glass border border-purple-300/30 shadow-lunar overflow-hidden"
           >
             {/* Header */}
-            <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between bg-gradient-to-r from-violet-600/15 to-cyan-500/10">
+            <div className="px-6 py-4 border-b border-purple-300/15 flex items-center justify-between bg-gradient-to-r from-purple-700/30 to-fuchsia-600/15">
               <div>
                 <h2 className="text-lg font-extrabold text-white">Gestione Account Dual-Auth</h2>
                 <p className="text-xs text-slate-400">
@@ -309,7 +309,7 @@ export const AccountManagerModal: React.FC = () => {
                       Autenticazione Ufficiale Microsoft / Xbox Live
                     </div>
                     <p className="text-xs text-slate-400 leading-relaxed">
-                      Accedi con il tuo account Microsoft per giocare sui server Premium (Hypixel, Minemen, Realms) mantenendo tutte le 56 mod Lunar e il booster FPS.
+                      Accedi con il tuo account Microsoft per giocare sui server Premium (Hypixel, Minemen, Realms) mantenendo tutte le 64 Mod Obsidian e il booster FPS.
                     </p>
                     <button
                       onClick={handleMicrosoftLogin}

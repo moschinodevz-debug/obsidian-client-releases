@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Download, RefreshCw, Rocket, ExternalLink, Sparkles } from 'lucide-react'
+import { Download, RefreshCw, Rocket, ExternalLink, Sparkles, ArrowRight } from 'lucide-react'
 import type { UpdateStatusPayload } from '@/types/client'
 
 export const UpdateBanner: React.FC = () => {
@@ -27,7 +27,7 @@ export const UpdateBanner: React.FC = () => {
           animate={{ opacity: 1, height: 'auto' }}
           exit={{ opacity: 0, height: 0 }}
           transition={{ duration: 0.18 }}
-          className="shrink-0 overflow-hidden bg-gradient-to-r from-violet-600/35 via-cyan-500/20 to-emerald-500/30 border-b border-cyan-400/30 shadow-[0_4px_20px_rgba(6,182,212,0.18)]"
+          className="shrink-0 overflow-hidden bg-gradient-to-r from-purple-700/45 via-violet-600/30 to-fuchsia-600/30 border-b border-purple-300/30 shadow-[0_4px_20px_rgba(147,51,234,0.22)] backdrop-blur-xl"
         >
           <div className="px-4 py-2.5 flex items-center justify-between gap-4 text-xs">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -40,8 +40,9 @@ export const UpdateBanner: React.FC = () => {
                 <Sparkles className="w-3 h-3" /> Update
               </span>
               <span className="font-bold text-white truncate">{status.message}</span>
-              <span className="font-mono text-slate-300 shrink-0">
-                v{status.currentVersion} ➔ <strong className="text-emerald-300">v{status.newVersion ?? '?'}</strong>
+              <span className="font-mono text-purple-100 inline-flex items-center gap-1.5 shrink-0">
+                v{status.currentVersion} <ArrowRight className="w-3 h-3 text-purple-300" />{' '}
+                <strong className="text-emerald-300">v{status.newVersion ?? '?'}</strong>
               </span>
               {status.state === 'downloading' && status.speedMBps ? (
                 <span className="font-mono text-[11px] text-cyan-300 shrink-0">

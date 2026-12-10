@@ -26,7 +26,7 @@ const STARTER_RECIPES: AutoModRecipe[] = [
     enabled: true,
     accentColor: '#7C3AED',
     hudConfig: {
-      template: '⚡ {fps} FPS • 🖱 {cps} CPS • 📡 {ping}ms • 🛡 {durability}%',
+      template: '{fps} FPS • {cps} CPS • {ping}ms • ARM {durability}%',
       variables: ['fps', 'cps', 'ping', 'durability'],
       posX: 50,
       posY: 94,

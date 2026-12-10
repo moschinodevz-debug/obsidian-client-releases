@@ -17,7 +17,7 @@ public abstract class AbstractButtonMixin {
             cancellable = true,
             remap = false
     )
-    private void obsidian$renderGlassButton(GuiGraphicsExtractor g, CallbackInfo ci) {
+    private void obsidian$renderLiquidGlassButton(GuiGraphicsExtractor g, CallbackInfo ci) {
         AbstractWidget self = (AbstractWidget) (Object) this;
         int x = self.getX();
         int y = self.getY();
@@ -33,40 +33,52 @@ public abstract class AbstractButtonMixin {
         int bgBot;
         int borderCol;
         if (!active) {
-            bgTop = 0x77090A10;
-            bgBot = 0x770D0F18;
-            borderCol = 0x26FFFFFF;
+            bgTop = 0x6E0F091E;
+            bgBot = 0x6E090512;
+            borderCol = 0x2EE9D5FF;
         } else if (isPrimaryCta) {
-            bgTop = hovered ? 0xF07C3AED : 0xCC6D28D9;
-            bgBot = hovered ? 0xF00891B2 : 0xCC3B1D8E;
-            borderCol = hovered ? 0xFF22D3EE : 0xAA8B5CF6;
+            bgTop = hovered ? 0xEE9333EA : 0xD47C3AED;
+            bgBot = hovered ? 0xEE6D28D9 : 0xD4581C87;
+            borderCol = hovered ? 0xFFF3E8FF : 0xAAC084FC;
         } else if (hovered) {
-            bgTop = 0xE61A1E34;
-            bgBot = 0xE613172A;
-            borderCol = 0xFF7C3AED;
+            bgTop = 0xD82B1954;
+            bgBot = 0xDC1B0F3A;
+            borderCol = 0xFFC084FC;
         } else {
-            bgTop = 0xCC111422;
-            bgBot = 0xCC0B0D18;
-            borderCol = 0x38FFFFFF;
+            bgTop = 0xB0170E2E;
+            bgBot = 0xBC0F0821;
+            borderCol = 0x55A855F7;
         }
 
-        // Glass body with subtle gradient
-        g.fillGradient(x, y, x + w, y + h, bgTop, bgBot);
+        if (w < 4 || h < 4) {
+            g.fillGradient(x, y, x + w, y + h, bgTop, bgBot);
+            ci.cancel();
+            return;
+        }
 
-        // Crisp top specular highlight
+        // Smooth rounded-corner liquid glass body (1px corner trim removes boxy pixelated edge)
+        g.fill(x + 1, y, x + w - 1, y + 1, bgTop);
+        g.fillGradient(x, y + 1, x + w, y + h - 1, bgTop, bgBot);
+        g.fill(x + 1, y + h - 1, x + w - 1, y + h, bgBot);
+
+        // Translucent liquid-glass top specular reflection
         if (active) {
-            g.fill(x + 1, y + 1, x + w - 1, y + 2, hovered ? 0x38FFFFFF : 0x14FFFFFF);
+            int sheenTop = hovered ? 0x48F3E8FF : 0x22E9D5FF;
+            int glossH = Math.max(2, h / 3);
+            g.fillGradient(x + 1, y + 1, x + w - 1, y + 1 + glossH, sheenTop, 0x00A855F7);
+            g.fill(x + 2, y + 1, x + w - 2, y + 2, hovered ? 0x66FFFFFF : 0x2EE9D5FF);
         }
 
-        // Neon hover bottom accent strip
-        if (hovered && h >= 16) {
-            int mid = x + w / 2;
-            g.fill(x + 1, y + h - 2, mid, y + h - 1, 0xFF7C3AED);
-            g.fill(mid, y + h - 2, x + w - 1, y + h - 1, 0xFF22D3EE);
+        // Subtle luminous purple bottom lip when hovered
+        if (hovered && h >= 14) {
+            g.fill(x + 2, y + h - 2, x + w - 2, y + h - 1, 0xAA9333EA);
         }
 
-        // Sleek 1px frame outline
-        g.outline(x, y, w, h, borderCol);
+        // Rounded glass frame outline
+        g.fill(x + 1, y, x + w - 1, y + 1, borderCol);
+        g.fill(x + 1, y + h - 1, x + w - 1, y + h, (borderCol & 0x00FFFFFF) | 0x66000000);
+        g.fill(x, y + 1, x + 1, y + h - 1, borderCol);
+        g.fill(x + w - 1, y + 1, x + w, y + h - 1, borderCol);
 
         ci.cancel();
     }

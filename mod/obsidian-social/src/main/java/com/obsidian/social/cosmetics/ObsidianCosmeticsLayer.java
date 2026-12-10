@@ -38,6 +38,7 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
     private static final Identifier TEX_PET_SLIME = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/pet_slime_gel.png");
     private static final Identifier TEX_THASUP_HORN = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/thasup_horn.png");
     private static final Identifier TEX_THASUP_HALO = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/thasup_halo.png");
+    private static final Identifier TEX_OBSIDIAN_PET = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/obsidian_block_pet.png");
 
     public ObsidianCosmeticsLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
         super(parent);
@@ -113,6 +114,8 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
 
             if ("wings-obsidian-dragon".equals(wingsId)) {
                 renderArticulatedDragonWing(ps, col, s, outerFlap, billow, light, 118, 56, 225, 34, 211, 238);
+            } else if ("wings-obsidian-amethyst".equals(wingsId)) {
+                renderArticulatedDragonWing(ps, col, s, outerFlap, billow, light, 147, 51, 234, 233, 213, 255);
             } else if ("wings-cyber-holo".equals(wingsId)) {
                 renderCyberHoloWing(ps, col, s, outerFlap, t, light);
             } else {
@@ -522,11 +525,11 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
                 }
             }
             case "halo-thasup" -> {
-                // Iconic tha Supreme Sculpted 3D Royal Purple Curved Horns + Floating Tilted Yellow Oval Halo
+                // Iconic tha Supreme Sculpted 3D Deep Royal Purple Curved Horns + Floating Tilted Yellow Oval Halo
                 RenderType hornType = RenderTypes.entityTranslucent(TEX_THASUP_HORN);
                 RenderType haloType = RenderTypes.entityTranslucentEmissive(TEX_THASUP_HALO);
 
-                // 1. Pair of chunky crescent purple horns curving outward & cleanly upward into crescent tips
+                // 1. Pair of chunky crescent deep purple horns curving outward & cleanly upward
                 for (int side = -1; side <= 1; side += 2) {
                     final int s = side;
                     float[][] thasupHornCurve = {
@@ -539,12 +542,12 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
                             {s * 0.258f, -0.808f, -0.005f, 0.004f}
                     };
                     col.submitCustomGeometry(ps, hornType, (pose, vc) -> {
-                        drawEllipsoid(pose, vc, s * 0.162f, -0.445f, -0.040f, 0.072f, 0.034f, 0.072f, 6, 10, 42, 12, 74, 255, light);
-                        drawSplineTube(pose, vc, thasupHornCurve, 12, 240, 200, 255, 255, light);
+                        drawEllipsoid(pose, vc, s * 0.162f, -0.445f, -0.040f, 0.072f, 0.034f, 0.072f, 6, 10, 44, 10, 82, 255, light);
+                        drawSplineTube(pose, vc, thasupHornCurve, 12, 255, 255, 255, 255, light);
                     });
                 }
 
-                // 2. Floating slightly tilted vibrant canary-yellow oval halo above the horns
+                // 2. Floating slightly tilted vibrant canary-yellow oval halo above the purple horns
                 float bob = (float) Math.sin(t * 2.6) * 0.024f;
                 float tiltSway = (float) Math.sin(t * 1.8) * 2.6f;
                 ps.pushPose();
@@ -556,6 +559,27 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
                     drawSmoothTorus(pose, vc, 0.280f, 0.014f, 28, 10, 255, 252, 205, 255, FULL_BRIGHT);
                 });
                 ps.popPose();
+            }
+            case "halo-amethyst-crown" -> {
+                // Liquid Amethyst Ring + 6 Floating Faceted Lavender Shards
+                float bob = (float) Math.sin(t * 2.8) * 0.028f;
+                ps.translate(0.0f, -0.66f + bob, 0.0f);
+                ps.rotate(Axis.YP.rotationDegrees((float) ((t * 48.0) % 360.0)));
+                RenderType runeGlow = RenderTypes.entityTranslucentEmissive(TEX_HALO_RUNE);
+                RenderType crystalGlow = RenderTypes.entityTranslucentEmissive(TEX_CRYSTAL);
+
+                col.submitCustomGeometry(ps, runeGlow, (pose, vc) -> {
+                    drawSmoothTorus(pose, vc, 0.295f, 0.022f, 28, 10, 147, 51, 234, 235, FULL_BRIGHT);
+                    drawSmoothTorus(pose, vc, 0.295f, 0.010f, 24, 8, 233, 213, 255, 245, FULL_BRIGHT);
+                });
+                col.submitCustomGeometry(ps, crystalGlow, (pose, vc) -> {
+                    for (int i = 0; i < 6; i++) {
+                        double a = i * (Math.PI / 3.0);
+                        float lift = (float) Math.sin(t * 3.5 + i) * 0.022f;
+                        drawDiamondCrystal(pose, vc, (float) Math.cos(a) * 0.33f, -0.02f + lift, (float) Math.sin(a) * 0.33f,
+                                0.024f, 0.052f, 6, 192, 132, 252, 250, FULL_BRIGHT);
+                    }
+                });
             }
             default -> {
                 // halo-lunar-ring: True 28x12 Smooth 3D Glowing Torus + Inner Core + 4 Floating Runes
@@ -660,6 +684,7 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
         ps.rotate(Axis.YP.rotationDegrees(swayYaw));
 
         switch (petId) {
+            case "pet-obsidian-cube" -> renderObsidianBlockPet(ps, col, light, t);
             case "pet-cyber-drone" -> renderCyberDronePet(ps, col, light, t);
             case "pet-void-ghost" -> renderVoidSpiritGhostPet(ps, col, light, t);
             case "pet-emerald-slime" -> renderRoyalEmeraldSlimePet(ps, col, light, t);
@@ -668,6 +693,33 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
         }
 
         ps.popPose();
+    }
+
+    private static void renderObsidianBlockPet(PoseStack ps, SubmitNodeCollector col, int light, double t) {
+        RenderType cubeType = RenderTypes.entityTranslucent(TEX_OBSIDIAN_PET);
+        RenderType crystalGlow = RenderTypes.entityTranslucentEmissive(TEX_CRYSTAL);
+        RenderType runeGlow = RenderTypes.entityTranslucentEmissive(TEX_HALO_RUNE);
+
+        ps.pushPose();
+        ps.rotate(Axis.YP.rotationDegrees((float) ((t * 46.0) % 360.0)));
+        ps.rotate(Axis.XP.rotationDegrees(14.0f));
+        ps.rotate(Axis.ZP.rotationDegrees(-10.0f));
+        col.submitCustomGeometry(ps, cubeType, (pose, vc) ->
+                drawTexturedBox(pose, vc, -0.145f, -0.145f, -0.145f, 0.145f, 0.145f, 0.145f, 255, 255, 255, 255, FULL_BRIGHT)
+        );
+        col.submitCustomGeometry(ps, runeGlow, (pose, vc) ->
+                drawSmoothTorus(pose, vc, 0.24f, 0.011f, 24, 8, 192, 132, 252, 220, FULL_BRIGHT)
+        );
+        ps.popPose();
+
+        col.submitCustomGeometry(ps, crystalGlow, (pose, vc) -> {
+            for (int i = 0; i < 3; i++) {
+                double a = t * 2.4 + (i * Math.PI * 2.0) / 3.0;
+                float oy = (float) Math.sin(t * 3.8 + i) * 0.06f;
+                drawDiamondCrystal(pose, vc, (float) Math.cos(a) * 0.28f, oy, (float) Math.sin(a) * 0.28f,
+                        0.022f, 0.038f, 6, 217, 70, 239, 250, FULL_BRIGHT);
+            }
+        });
     }
 
     private static void renderMiniObsidianDragonPet(PoseStack ps, SubmitNodeCollector col, int light, double t) {

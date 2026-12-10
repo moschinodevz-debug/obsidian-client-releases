@@ -81,6 +81,12 @@ function hexToRgb(hex: string): [number, number, number] {
 }
 
 const CAPE_PALETTES: Record<string, [string, string, string]> = {
+  'cape-obsidian-block': ['#13091F', '#6D28D9', '#D946EF'],
+  'cape-thasup-purple': ['#3B0764', '#7E22CE', '#FDE047'],
+  'cape-liquid-amethyst': ['#1A0B2E', '#9333EA', '#E9D5FF'],
+  'cape-crying-obsidian': ['#0D0718', '#581C87', '#C084FC'],
+  'cape-royal-monarch': ['#140B29', '#7C3AED', '#DDD6FE'],
+  'cape-aurora-village': ['#171036', '#8B5CF6', '#F0ABFC'],
   'cape-obsidian-eclipse': ['#1E1038', '#7C3AED', '#06B6D4'],
   'cape-cyber-pulse': ['#081826', '#06B6D4', '#22D3EE'],
   'cape-void-galaxy': ['#0B0820', '#9333EA', '#F472B6'],
@@ -101,6 +107,54 @@ function generateCapePng(capeId: string): Buffer {
       }
       if ((x * 37 + y * 17) % 29 === 0) return [255, 255, 255, 255]
       return [185, 28, 28, 255]
+    })
+  }
+
+  if (capeId === 'cape-obsidian-block' || capeId === 'cape-crying-obsidian') {
+    const isTears = capeId === 'cape-crying-obsidian'
+    return createProceduralPng(64, 32, (x, y) => {
+      const inFront = x >= 1 && x <= 10 && y >= 1 && y <= 16
+      if (inFront && (x === 1 || x === 10 || y === 1 || y === 16)) {
+        return [147, 51, 234, 255]
+      }
+      const vein =
+        (inFront && Math.abs(x - 6) + Math.abs(y - 9) <= 3 && (x + y) % 2 === 0) ||
+        (isTears && inFront && (x === 3 || x === 8) && y >= 6 && y <= 13)
+      if (vein) return [217, 70, 239, 255]
+      const t = Math.min(1, y / 18)
+      return [Math.round(16 + t * 55), Math.round(8 + t * 18), Math.round(32 + t * 98), 255]
+    })
+  }
+
+  if (capeId === 'cape-thasup-purple') {
+    return createProceduralPng(64, 32, (x, y) => {
+      // Canary yellow tilted halo at upper chest, royal purple horns below
+      if (y === 4 && x >= 3 && x <= 8) return [253, 224, 71, 255]
+      if (y === 5 && (x === 3 || x === 8)) return [253, 224, 71, 255]
+      if ((x === 3 || x === 8) && y >= 7 && y <= 11) return [126, 34, 206, 255]
+      if ((x === 4 || x === 7) && y >= 9 && y <= 12) return [168, 85, 247, 255]
+      const t = Math.min(1, y / 18)
+      return [Math.round(45 + t * 48), Math.round(8 + t * 18), Math.round(86 + t * 88), 255]
+    })
+  }
+
+  if (capeId === 'cape-liquid-amethyst' || capeId === 'cape-royal-monarch' || capeId === 'cape-aurora-village') {
+    const [c1, c2, c3] = CAPE_PALETTES[capeId] ?? CAPE_PALETTES['cape-liquid-amethyst']
+    const rgb1 = hexToRgb(c1)
+    const rgb2 = hexToRgb(c2)
+    const rgb3 = hexToRgb(c3)
+    return createProceduralPng(64, 32, (x, y) => {
+      const wave = Math.sin(x * 0.55 + y * 0.35)
+      if (x >= 1 && x <= 10 && y >= 1 && y <= 16 && Math.abs(wave) > 0.88) {
+        return [rgb3[0], rgb3[1], rgb3[2], 255]
+      }
+      const t = Math.min(1, Math.max(0, y / 18))
+      return [
+        Math.round(rgb1[0] * (1 - t) + rgb2[0] * t),
+        Math.round(rgb1[1] * (1 - t) + rgb2[1] * t),
+        Math.round(rgb1[2] * (1 - t) + rgb2[2] * t),
+        255
+      ]
     })
   }
 

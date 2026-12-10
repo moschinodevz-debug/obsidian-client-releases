@@ -10,7 +10,7 @@
     width: 100%;
     margin: 0;
     padding: 0;
-    background-color: #090a0f;
+    background-color: #070510;
     color: #ffffff;
     font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
     overflow: hidden;
@@ -28,24 +28,46 @@
   -webkit-app-region: no-drag;
 }
 
-/* GPU-composited glass surfaces for silky 60–144fps scrolling */
-.lunar-card {
-  background: rgba(18, 20, 29, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+/* Purple Semi-Liquid Glass surfaces */
+.lunar-card,
+.liquid-glass {
+  background: linear-gradient(
+    158deg,
+    rgba(30, 17, 58, 0.62) 0%,
+    rgba(13, 8, 28, 0.78) 100%
+  );
+  border: 1px solid rgba(192, 132, 252, 0.18);
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  box-shadow:
+    0 10px 32px rgba(4, 2, 12, 0.48),
+    inset 0 1px 0 rgba(243, 232, 255, 0.16),
+    inset 0 -1px 0 rgba(124, 58, 237, 0.1);
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 180ms ease,
-    box-shadow 180ms ease;
+    box-shadow 180ms ease,
+    background 180ms ease;
   will-change: transform;
 }
 
 .lunar-card-hover:hover {
   transform: translateY(-2px);
-  border-color: rgba(124, 58, 237, 0.42);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48), 0 0 22px rgba(124, 58, 237, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  border-color: rgba(192, 132, 252, 0.45);
+  box-shadow:
+    0 14px 36px rgba(4, 2, 12, 0.56),
+    0 0 26px rgba(147, 51, 234, 0.24),
+    inset 0 1px 0 rgba(243, 232, 255, 0.24);
+}
+
+.liquid-glass-bar {
+  background: linear-gradient(
+    180deg,
+    rgba(22, 12, 44, 0.72) 0%,
+    rgba(11, 7, 23, 0.84) 100%
+  );
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  box-shadow: inset 0 1px 0 rgba(243, 232, 255, 0.12);
 }
 
 /* Ultra-smooth custom scrollbars */
@@ -54,7 +76,7 @@
   overflow-x: hidden;
   scroll-behavior: smooth;
   scrollbar-width: thin;
-  scrollbar-color: rgba(124, 58, 237, 0.4) transparent;
+  scrollbar-color: rgba(168, 85, 247, 0.45) transparent;
   contain: layout style;
 }
 
@@ -66,16 +88,16 @@
   background: transparent;
 }
 .smooth-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(192, 132, 252, 0.22);
   border-radius: 9999px;
 }
 .smooth-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(124, 58, 237, 0.65);
+  background: rgba(168, 85, 247, 0.7);
 }
 
 /* RGB Chroma text effect */
 .chroma-text {
-  background: linear-gradient(90deg, #7c3aed, #06b6d4, #10b981, #f59e0b, #f43f5e, #7c3aed);
+  background: linear-gradient(90deg, #9333ea, #c084fc, #f472b6, #a855f7, #7c3aed, #9333ea);
   background-size: 300% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -89,7 +111,7 @@ input[type='range'].lunar-slider {
   appearance: none;
   height: 6px;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(192, 132, 252, 0.16);
   outline: none;
 }
 
@@ -99,10 +121,10 @@ input[type='range'].lunar-slider::-webkit-slider-thumb {
   width: 16px;
   height: 16px;
   border-radius: 9999px;
-  background: linear-gradient(135deg, #8b5cf6, #06b6d4);
+  background: linear-gradient(135deg, #9333ea, #d8b4fe);
   border: 2px solid #ffffff;
   cursor: pointer;
-  box-shadow: 0 0 12px rgba(124, 58, 237, 0.65);
+  box-shadow: 0 0 14px rgba(168, 85, 247, 0.75);
   transition: transform 140ms ease;
 }
 
@@ -110,13 +132,27 @@ input[type='range'].lunar-slider::-webkit-slider-thumb:hover {
   transform: scale(1.18);
 }
 
-/* Subtle pixel crispness for skins/favicons */
+/* Keep Minecraft face thumbnails sharp */
 .pixelated {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
 
-/* Christmas garland bulbs */
+@keyframes bgSlowDrift {
+  0%,
+  100% {
+    transform: scale(1.06) translate3d(0px, 0px, 0px);
+  }
+  50% {
+    transform: scale(1.1) translate3d(-12px, -6px, 0px);
+  }
+}
+
+.obsidian-bg-drift {
+  animation: bgSlowDrift 26s ease-in-out infinite;
+}
+
+/* Christmas garland bulbs (opt-in) */
 @keyframes xmasTwinkle {
   0%,
   100% {
@@ -133,7 +169,7 @@ input[type='range'].lunar-slider::-webkit-slider-thumb:hover {
   width: 6px;
   height: 9px;
   border-radius: 9999px;
-  background-color: var(--bulb-color, #ef4444);
-  box-shadow: 0 0 8px var(--bulb-color, #ef4444), 0 0 14px var(--bulb-color, #ef4444);
+  background-color: var(--bulb-color, #a855f7);
+  box-shadow: 0 0 8px var(--bulb-color, #a855f7), 0 0 14px var(--bulb-color, #a855f7);
   animation: xmasTwinkle 1.4s ease-in-out infinite;
 }

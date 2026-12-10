@@ -208,7 +208,7 @@ const DEFAULT_PROFILE: ClientProfile = {
   autoInjectFpsStack: true,
   autoInjectLunarCore: true,
   ultraFluidUi: true,
-  christmasEffects: true
+  christmasEffects: false
 }
 
 const DEFAULT_LAUNCH_PROGRESS: LaunchProgressPayload = {
@@ -250,6 +250,7 @@ interface ClientStoreState {
   serverStatuses: Record<string, ServerStatus>
   toasts: ToastMessage[]
   accountModalOpen: boolean
+  commandPaletteOpen: boolean
   selectedModIdForModal: string | null
 
   setActiveView: (view: ViewId) => void
@@ -273,6 +274,7 @@ interface ClientStoreState {
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void
   dismissToast: (id: string) => void
   setAccountModalOpen: (open: boolean) => void
+  setCommandPaletteOpen: (open: boolean) => void
   setSelectedModIdForModal: (modId: string | null) => void
 }
 
@@ -294,7 +296,8 @@ export const useClientStore = create<ClientStoreState>()(
           timestamp: new Date().toLocaleTimeString('it-IT'),
           level: 'SYSTEM',
           source: 'ObsidianCore',
-          message: 'Obsidian Client v2.8.3 inizializzato — Fix Skin Server/SkinsRestorer, Cosmetico 3D tha Supreme, Fix Zoom F11 & Shader HD.'
+          message:
+            'Obsidian Client v3.0.0 inizializzato — UI Purple Semi-Liquid Glass, Icona TAB/NameTag, tha Supreme Viola, 6 Nuovi Mantelli e 64 Mod Obsidian.'
         }
       ],
       crashReport: null,
@@ -303,6 +306,7 @@ export const useClientStore = create<ClientStoreState>()(
       serverStatuses: {},
       toasts: [],
       accountModalOpen: false,
+      commandPaletteOpen: false,
       selectedModIdForModal: null,
 
       setActiveView: (activeView) => set({ activeView }),
@@ -477,6 +481,7 @@ export const useClientStore = create<ClientStoreState>()(
         })),
 
       setAccountModalOpen: (accountModalOpen) => set({ accountModalOpen }),
+      setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
       setSelectedModIdForModal: (selectedModIdForModal) => set({ selectedModIdForModal })
     }),
     {

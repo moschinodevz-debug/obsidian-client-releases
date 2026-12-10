@@ -25,7 +25,7 @@ public abstract class PauseScreenMixin extends Screen {
         int btnY = 14;
         this.addRenderableWidget(
                 Button.builder(
-                                Component.literal("◆ OBSIDIAN HUD & MINIMAPPA (Right Shift)").withColor(0xFFFFFF),
+                                Component.literal("OBSIDIAN HUD & MINIMAPPA (Right Shift)").withColor(0xF3E8FF),
                                 btn -> Minecraft.getInstance().gui.setScreen(new ObsidianHudEditorScreen((Screen) (Object) this))
                         )
                         .bounds(btnX, btnY, btnW, 20)

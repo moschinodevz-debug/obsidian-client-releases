@@ -15,7 +15,7 @@ export const DEFAULT_CROSSHAIR_GRID: number[] = (() => {
 })()
 
 export const CROSSHAIR_PRESETS: Record<string, { label: string; grid: number[] }> = {
-  lunarCross: { label: 'Lunar Cross', grid: DEFAULT_CROSSHAIR_GRID },
+  lunarCross: { label: 'Obsidian Cross', grid: DEFAULT_CROSSHAIR_GRID },
   dot: {
     label: 'Punto Precisione',
     grid: Array.from({ length: 121 }, (_, idx) => (idx === 60 ? 1 : 0))
@@ -265,7 +265,7 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
   makeMod({
     id: 'bossbar-compass',
     name: 'Compass (Bossbar Bussola)',
-    description: 'Bussola orizzontale scorrevole stile Lunar/Skyrim nella parte alta con indicatori Waypoint.',
+    description: 'Bussola orizzontale scorrevole stile Obsidian/Skyrim nella parte alta con indicatori Waypoint.',
     category: 'hud',
     icon: 'Navigation',
     enabled: true,
@@ -445,9 +445,85 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
       { key: 'rangeBlocks', label: 'Raggio Rilevamento', type: 'slider', min: 4, max: 32, step: 1, unit: 'm' }
     ]
   }),
+  makeMod({
+    id: 'obsidian-totem-counter',
+    name: 'Totem & Pop Counter',
+    description: 'Conta in tempo reale i Totem dell’Immortalità rimasti in inventario e i Pop inflitti in Crystal PvP.',
+    category: 'hud',
+    icon: 'ShieldAlert',
+    enabled: true,
+    isHud: true,
+    hud: { x: 2, y: 66, scale: 0.95, anchor: 'bottom-left' },
+    color: '#C084FC',
+    tags: ['totem', 'pop', 'cpvp', 'obsidian'],
+    badge: 'OBSIDIAN',
+    settings: { showRemainingTotems: true, showPopAlerts: true, ...{ brackets: true, padding: 6 } },
+    schema: [
+      { key: 'showRemainingTotems', label: 'Mostra Totem in Inventario', type: 'boolean' },
+      { key: 'showPopAlerts', label: 'Contatore Pop Avversari', type: 'boolean' },
+      ...hudCommonSchema
+    ]
+  }),
+  makeMod({
+    id: 'obsidian-item-counter',
+    name: 'Item Counter PvP',
+    description: 'Mostra la scorta esatta di Mele d’Oro Enchanted, Perle Ender, Frecce ed XP Bottle sullo schermo.',
+    category: 'hud',
+    icon: 'Package',
+    enabled: true,
+    isHud: true,
+    hud: { x: 2, y: 74, scale: 0.9, anchor: 'bottom-left' },
+    color: '#A855F7',
+    tags: ['items', 'gapple', 'pearl', 'obsidian'],
+    badge: 'OBSIDIAN',
+    settings: { trackGapples: true, trackPearls: true, trackXpBottles: true, compactLayout: true },
+    schema: [
+      { key: 'trackGapples', label: 'Traccia Mele d’Oro', type: 'boolean' },
+      { key: 'trackPearls', label: 'Traccia Perle Ender', type: 'boolean' },
+      { key: 'trackXpBottles', label: 'Traccia Ampolle XP', type: 'boolean' },
+      { key: 'compactLayout', label: 'Layout Orizzontale Compatto', type: 'boolean' }
+    ]
+  }),
+  makeMod({
+    id: 'obsidian-entity-health',
+    name: 'Entity Health Bar',
+    description: 'Mostra cuori ed HP numerici precisi sopra player e mob puntati dal mirino con transizione fluida.',
+    category: 'hud',
+    icon: 'HeartPulse',
+    enabled: true,
+    isHud: true,
+    hud: { x: 50, y: 8, scale: 0.95, anchor: 'top-center' },
+    color: '#E879F9',
+    tags: ['health', 'hp', 'entity', 'obsidian'],
+    badge: 'NUOVA',
+    settings: { showNumbers: true, showAbsorption: true, hidePassives: false },
+    schema: [
+      { key: 'showNumbers', label: 'Mostra HP Numerici (es. 18.5)', type: 'boolean' },
+      { key: 'showAbsorption', label: 'Mostra Cuori Assorbimento Oro', type: 'boolean' },
+      { key: 'hidePassives', label: 'Mostra solo Mob Ostili e Player', type: 'boolean' }
+    ]
+  }),
+  makeMod({
+    id: 'obsidian-media-hud',
+    name: 'Now Playing Media HUD',
+    description: 'Widget Obsidian Liquid Glass con titolo traccia audio e barra avanzamento sincronizzata da Windows.',
+    category: 'hud',
+    icon: 'Music2',
+    enabled: false,
+    isHud: true,
+    hud: { x: 80, y: 66, scale: 0.9, anchor: 'bottom-right' },
+    color: '#D8B4FE',
+    tags: ['spotify', 'music', 'media', 'obsidian'],
+    badge: 'OBSIDIAN',
+    settings: { showCoverGlow: true, compactMode: true, brackets: false, padding: 6 },
+    schema: [
+      { key: 'showCoverGlow', label: 'Bagliore Liquid Viola', type: 'boolean' },
+      { key: 'compactMode', label: 'Modalità Compatta', type: 'boolean' }
+    ]
+  }),
 
   // =========================================================================
-  // 2. PVP, MOVIMENTO & MECCANICHE DI GIOCO (14 MODS)
+  // 2. PVP, MOVIMENTO & MECCANICHE DI GIOCO (16 MODS)
   // =========================================================================
   makeMod({
     id: 'togglesprint-sneak',
@@ -728,9 +804,45 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
       { key: 'slotOpacity', label: 'Opacità Sfondo Slot', type: 'slider', min: 0.2, max: 1, step: 0.05 }
     ]
   }),
+  makeMod({
+    id: 'obsidian-armor-alert',
+    name: 'Armor Break Alert',
+    description: 'Avviso visivo Liquid Glass e segnale acustico immediato quando un pezzo d’armatura scende sotto la soglia.',
+    category: 'pvp',
+    icon: 'AlertTriangle',
+    enabled: true,
+    isHud: false,
+    color: '#F43F5E',
+    tags: ['armor', 'durability', 'alert', 'obsidian'],
+    badge: 'NUOVA',
+    settings: { thresholdPercent: 20, playAlertSound: true, flashScreenBorder: true },
+    schema: [
+      { key: 'thresholdPercent', label: 'Soglia Allarme Durabilità', type: 'slider', min: 5, max: 45, step: 5, unit: '%' },
+      { key: 'playAlertSound', label: 'Suono Allerta', type: 'boolean' },
+      { key: 'flashScreenBorder', label: 'Impulso Visivo Bordo Schermo', type: 'boolean' }
+    ]
+  }),
+  makeMod({
+    id: 'obsidian-trajectories',
+    name: 'Projectile Trajectories',
+    description: 'Calcola e visualizza la parabola 3D di Perle Ender, Frecce, Pozioni e Tridente prima del lancio.',
+    category: 'pvp',
+    icon: 'TrendingUp',
+    enabled: false,
+    isHud: false,
+    color: '#A855F7',
+    tags: ['pearl', 'bow', 'trajectory', 'obsidian'],
+    badge: 'NUOVA',
+    settings: { lineColor: '#C084FC', showImpactRing: true, showPearlsOnly: false },
+    schema: [
+      { key: 'lineColor', label: 'Colore Traiettoria', type: 'color' },
+      { key: 'showImpactRing', label: 'Cerchio Punto d’Impatto', type: 'boolean' },
+      { key: 'showPearlsOnly', label: 'Solo Perle Ender & Arco', type: 'boolean' }
+    ]
+  }),
 
   // =========================================================================
-  // 3. MONDO, GRAFICA, AUDIO & QOL (17 MODS)
+  // 3. MONDO, GRAFICA, AUDIO & QOL (19 MODS)
   // =========================================================================
   makeMod({
     id: 'fullbright',
@@ -893,7 +1005,7 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
     settings: { showMilliseconds: true, dynamicWarningColor: true, scale: 1.1 },
     schema: [
       { key: 'showMilliseconds', label: 'Precisione Millisecondi', type: 'boolean' },
-      { key: 'dynamicWarningColor', label: 'Colore Verde ➔ Giallo ➔ Rosso', type: 'boolean' },
+      { key: 'dynamicWarningColor', label: 'Colore Verde -> Giallo -> Rosso', type: 'boolean' },
       { key: 'scale', label: 'Dimensione Etichetta', type: 'slider', min: 0.6, max: 2, step: 0.1, unit: 'x' }
     ]
   }),
@@ -1093,6 +1205,44 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
       { key: 'hideOtherPlayers', label: 'Maschera anche Altri Giocatori', type: 'boolean' },
       { key: 'hideServerIp', label: 'Oscura IP Server', type: 'boolean' },
       { key: 'protectOwnSkin', label: 'Usa Skin Predefinita in Stream', type: 'boolean' }
+    ]
+  }),
+  makeMod({
+    id: 'obsidian-chunk-borders',
+    name: 'Chunk Borders Pro',
+    description: 'Griglia chunk pulita viola-ametista senza aprire F3, ideale per Slime Chunk, Redstone e claim SMP.',
+    category: 'world',
+    icon: 'Grid3x3',
+    enabled: false,
+    isHud: false,
+    keybind: 'KEY_F9',
+    color: '#9333EA',
+    tags: ['chunk', 'grid', 'redstone', 'obsidian'],
+    badge: 'OBSIDIAN',
+    settings: { borderColor: '#A855F7', highlightSubChunks: false, lineOpacity: 0.75 },
+    schema: [
+      { key: 'borderColor', label: 'Colore Linee Chunk', type: 'color' },
+      { key: 'highlightSubChunks', label: 'Mostra Sub-Chunk Y (16m)', type: 'boolean' },
+      { key: 'lineOpacity', label: 'Opacità Griglia', type: 'slider', min: 0.2, max: 1, step: 0.05 }
+    ]
+  }),
+  makeMod({
+    id: 'obsidian-clip-marker',
+    name: 'Obsidian Clip & Highlight',
+    description: 'Registra automaticamente i timestamp di Kill, Combo e Vittorie per ritrovare subito i momenti migliori.',
+    category: 'world',
+    icon: 'Clapperboard',
+    enabled: true,
+    isHud: false,
+    keybind: 'KEY_F8',
+    color: '#D946EF',
+    tags: ['clip', 'replay', 'highlight', 'obsidian'],
+    badge: 'NUOVA',
+    settings: { autoMarkKills: true, autoMarkMultiKill: true, saveClipToast: true },
+    schema: [
+      { key: 'autoMarkKills', label: 'Segna Automaticamente le Kill', type: 'boolean' },
+      { key: 'autoMarkMultiKill', label: 'Evidenzia Multi-Kill & Bed Break', type: 'boolean' },
+      { key: 'saveClipToast', label: 'Mostra Notifica Marker in Gioco', type: 'boolean' }
     ]
   }),
 

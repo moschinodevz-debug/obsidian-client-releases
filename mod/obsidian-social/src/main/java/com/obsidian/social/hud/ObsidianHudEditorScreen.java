@@ -73,8 +73,8 @@ public class ObsidianHudEditorScreen extends Screen {
     }
 
     private static Component buildToggleLabel(ObsidianHudConfig.WidgetConfig w) {
-        return Component.literal((w.enabled ? "✔ " : "✖ ") + w.label)
-                .withColor(w.enabled ? 0x10B981 : 0x94A3B8);
+        return Component.literal((w.enabled ? "[ON] " : "[OFF] ") + w.label)
+                .withColor(w.enabled ? 0xD8B4FE : 0x94A3B8);
     }
 
     // Minecraft 26.4 Screen signature
