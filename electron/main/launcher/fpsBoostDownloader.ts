@@ -59,17 +59,21 @@ const POTATO_HEAVY_SLUGS = new Set(['iris', 'continuity', '3dskinlayers'])
 
 export function computeManagedRootSlugs(
   mods: ModConfig[],
-  opts: { fpsStack: boolean; featureMods: boolean; fpsPreset?: FpsPreset }
+  opts: { fpsStack: boolean; featureMods: boolean; fpsPreset?: FpsPreset; hasShaders?: boolean }
 ): string[] {
   const enabledMap = new Map(mods.map((m) => [m.id, m.enabled]))
   const roots: string[] = []
   const isPotatoPreset = opts.fpsPreset === 'low-end-max'
+  const shadersMode = opts.fpsPreset === 'balanced-shaders'
 
   if (opts.fpsStack) {
     for (const item of FPS_STACK_SLUGS) {
-      if (enabledMap.get(item.modId) ?? true) {
+      const enabled = shadersMode && (item.modId === 'perf-iris' || item.modId === 'perf-continuity')
+        ? true
+        : (enabledMap.get(item.modId) ?? true)
+      if (enabled) {
         for (const slug of item.slugs) {
-          if (isPotatoPreset && POTATO_HEAVY_SLUGS.has(slug)) continue
+          if (isPotatoPreset && POTATO_HEAVY_SLUGS.has(slug) && !(slug === 'iris' && opts.hasShaders)) continue
           roots.push(slug)
         }
       }
@@ -85,6 +89,11 @@ export function computeManagedRootSlugs(
         }
       }
     }
+  }
+
+  if (shadersMode) {
+    if (!roots.includes('iris')) roots.push('iris')
+    if (!roots.includes('continuity')) roots.push('continuity')
   }
 
   roots.push('customskinloader')

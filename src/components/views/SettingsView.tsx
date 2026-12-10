@@ -278,7 +278,7 @@ export const SettingsView: React.FC = () => {
               />
             </label>
             <label className="flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/[0.06] text-xs font-semibold text-slate-200 cursor-pointer">
-              Borderless Alt+Tab
+              Borderless (Fix F11 Zoom)
               <input
                 type="checkbox"
                 checked={profile.borderless}

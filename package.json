@@ -1,6 +1,6 @@
 {
   "name": "obsidian-lunar-client",
-  "version": "2.8.1",
+  "version": "2.8.2",
   "description": "Obsidian Client - Next-Gen Minecraft Client & Launcher (Lunar Parity, Cracked/Premium, Minecraft 26.3 & Autonomous Mod Engine)",
   "main": "./out/main/index.js",
   "author": "moschinodevz-debug",

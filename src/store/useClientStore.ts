@@ -197,8 +197,8 @@ const DEFAULT_PROFILE: ClientProfile = {
   ramMB: 4096,
   gcPreset: 'zgc-ultra',
   fpsPreset: 'ultra-smooth',
-  resolutionWidth: 1920,
-  resolutionHeight: 1080,
+  resolutionWidth: 1280,
+  resolutionHeight: 720,
   fullscreen: false,
   borderless: true,
   closeOnLaunch: false,
@@ -294,7 +294,7 @@ export const useClientStore = create<ClientStoreState>()(
           timestamp: new Date().toLocaleTimeString('it-IT'),
           level: 'SYSTEM',
           source: 'ObsidianCore',
-          message: 'Obsidian Client v2.8.1 inizializzato — Modelli 3D Scolpiti & Texturizzati (Ali, Corone, Corna, Pet, Aura), Tag Animata & Smooth Zoom (C).'
+          message: 'Obsidian Client v2.8.2 inizializzato — Fix Zoom F11 Borderless, Ripristino Texture HD con Shader & Cosmetici 3D Scolpiti.'
         }
       ],
       crashReport: null,

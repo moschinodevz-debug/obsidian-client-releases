@@ -1,6 +1,6 @@
 import path from 'path'
 import fs from 'fs'
-import { app } from 'electron'
+import { app, screen } from 'electron'
 import { spawn, type ChildProcess } from 'child_process'
 import type {
   Account,
@@ -23,6 +23,8 @@ import {
   buildSafeModeJvmArgs,
   applyFluidOptionsTxt,
   writeFpsModConfigs,
+  hasActiveIrisShaders,
+  hasInstalledShaderPacks,
   type JvmOptimizationPlan
 } from './jvmOptimizer'
 import { lunarCoreBuilder } from '../automod/lunarCoreBuilder'
@@ -291,6 +293,9 @@ class ProcessRunner {
         }
       }
 
+      const activeIrisShaders = hasActiveIrisShaders(profileDir)
+      const installedShaders = hasInstalledShaderPacks(profileDir)
+
       // STEP 5: Auto-inject Managed Stack (FPS Boost + HUD/Feature Mods + CustomSkinLoader) from Modrinth API v2
       if (fabricJson) {
         hooks.onProgress({
@@ -302,7 +307,8 @@ class ProcessRunner {
           const rootSlugs = computeManagedRootSlugs(mods, {
             fpsStack: profile.autoInjectFpsStack,
             featureMods: profile.autoInjectLunarCore !== false,
-            fpsPreset: profile.fpsPreset
+            fpsPreset: profile.fpsPreset,
+            hasShaders: activeIrisShaders || installedShaders
           })
           const syncRes = await fpsBoostDownloader.syncManagedMods({
             profileDir,
@@ -413,6 +419,15 @@ class ProcessRunner {
       // Apply fluid options.txt tuning & FPS mod configurations (Sodium, Sodium Extra, EntityCulling, ImmediatelyFast, MoreCulling)
       applyFluidOptionsTxt(profileDir, profile)
       writeFpsModConfigs(profileDir, profile)
+      if (profile.fpsPreset === 'balanced-shaders' || activeIrisShaders) {
+        hooks.onLog(
+          makeLog(
+            'SUCCESS',
+            'FPSOptimizer',
+            'Modalità Shader rilevata: texture HD, mipmap 4x, animazioni e illuminazione Fancy ripristinate.'
+          )
+        )
+      }
       hooks.onLog(
         makeLog(
           'SUCCESS',
@@ -452,6 +467,19 @@ class ProcessRunner {
         is_quick_play_realms: false
       }
 
+      // Clamp launch window size to the primary display workArea so DPI scaling or <1080p screens never overflow/zoom on F11
+      let safeWinW = Math.max(854, profile.resolutionWidth || 1280)
+      let safeWinH = Math.max(480, profile.resolutionHeight || 720)
+      try {
+        const workArea = screen.getPrimaryDisplay().workAreaSize
+        if (workArea.width > 0 && workArea.height > 0) {
+          safeWinW = Math.min(safeWinW, Math.max(854, Math.floor(workArea.width * 0.92)))
+          safeWinH = Math.min(safeWinH, Math.max(480, Math.floor(workArea.height * 0.90)))
+        }
+      } catch {
+        // fallback to profile dimensions
+      }
+
       const vars: Record<string, string> = {
         auth_player_name: account.username,
         version_name: fabricJson?.id ?? mcVersion,
@@ -466,12 +494,12 @@ class ProcessRunner {
         version_type: 'Obsidian Client',
         natives_directory: vanillaAssets.nativesDir,
         launcher_name: 'ObsidianClient',
-        launcher_version: '2.6.3',
+        launcher_version: '2.8.2',
         classpath: classpathStr,
         classpath_separator: sep,
         library_directory: path.join(gameDir, 'libraries'),
-        resolution_width: String(profile.resolutionWidth),
-        resolution_height: String(profile.resolutionHeight),
+        resolution_width: String(safeWinW),
+        resolution_height: String(safeWinH),
         quickPlayMultiplayer: quickJoinServer ? `${quickJoinServer.address}:${quickJoinServer.port}` : ''
       }
 

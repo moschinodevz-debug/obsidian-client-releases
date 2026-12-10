@@ -55,6 +55,7 @@ export const HomeView: React.FC = () => {
 
   const activeAccount = useAuthStore((s) => s.getActiveAccount())
   const mods = useLunarModsStore((s) => s.mods)
+  const updateMod = useLunarModsStore((s) => s.updateMod)
   const applyPresetProfile = useLunarModsStore((s) => s.applyPresetProfile)
   const autoMods = useAutoModStore((s) => s.recipes)
 
@@ -68,9 +69,22 @@ export const HomeView: React.FC = () => {
   const fpsPresets: { id: FpsPreset; title: string; subtitle: string; tag: string }[] = [
     { id: 'ultra-smooth', title: 'Ultra Fluido', subtitle: 'Java 25 ZGC/G1GC + Sodium + MoreCulling', tag: 'CONSIGLIATO' },
     { id: 'competitive-pvp', title: 'PvP Competitivo', subtitle: 'Input lag minimo + G1GC 35ms + 8 Chunk', tag: 'ESPORTS' },
-    { id: 'balanced-shaders', title: 'Shader & Qualità', subtitle: 'Iris Shaders + Continuity CTM', tag: 'VISUAL' },
+    { id: 'balanced-shaders', title: 'Shader & Qualità', subtitle: 'Iris Shaders + Texture HD 4x + Animazioni & Luci Fancy', tag: 'VISUAL' },
     { id: 'low-end-max', title: 'Potato PC Turbo (+300% FPS)', subtitle: 'Sodium + BadOptimizations + MoreCulling + Zero-Lag Launcher', tag: 'POTATO BOOST' }
   ]
+
+  const handleSelectFpsPreset = (presetId: FpsPreset) => {
+    setFpsPreset(presetId)
+    if (presetId === 'balanced-shaders') {
+      updateMod('perf-iris', { enabled: true })
+      updateMod('perf-continuity', { enabled: true })
+      pushToast({
+        type: 'success',
+        title: 'Shader & Qualità attivato!',
+        description: 'Iris Shaders, Continuity, Texture HD (mipmap 4x) e animazioni Fancy ripristinate.'
+      })
+    }
+  }
 
   const activatePotatoTurbo = () => {
     setFpsPreset('low-end-max')
@@ -309,7 +323,7 @@ export const HomeView: React.FC = () => {
             return (
               <button
                 key={preset.id}
-                onClick={() => setFpsPreset(preset.id)}
+                onClick={() => handleSelectFpsPreset(preset.id)}
                 className={`text-left p-4 rounded-2xl lunar-card lunar-card-hover ${
                   active ? 'border-violet-500/60 bg-violet-600/15 shadow-lunar-sm' : ''
                 }`}
@@ -390,13 +404,13 @@ export const HomeView: React.FC = () => {
           <div className="space-y-3">
             <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
               <Layers className="w-4 h-4 text-cyan-400" />
-              Novità Obsidian v2.8.1
+              Novità Obsidian v2.8.2
             </h3>
             <ul className="space-y-2.5 text-xs text-slate-300">
               <li className="flex items-start gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-violet-400 mt-1.5 shrink-0" />
                 <span>
-                  <strong>Modelli 3D Scolpiti &amp; Texturizzati (In-Game + Anteprima)</strong>: Ali articolate multi-piuma/drago con membrane venate, Corona Reale &amp; Corna scolpite, <strong>5 Pet 3D multi-parte</strong> (Drago, Drone, Fantasma, Slime, Ape) e <strong>Aura 3D</strong> senza cubi grezzi!
+                  <strong>Fix Zoom F11 &amp; Ripristino Texture HD Shader</strong>: corretto il ridimensionamento fullscreen Borderless su F11 (niente più schermo zoomato) e ripristino automatico di mipmap 4x, animazioni e luci Fancy quando usi gli Shader dopo Potato PC.
                 </span>
               </li>
               <li className="flex items-start gap-2">
