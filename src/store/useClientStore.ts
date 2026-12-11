@@ -209,7 +209,8 @@ const DEFAULT_PROFILE: ClientProfile = {
   autoInjectLunarCore: true,
   ultraFluidUi: true,
   christmasEffects: false,
-  skinPriority: 'server'
+  skinPriority: 'server',
+  autoSyncSkinsRestorer: true
 }
 
 const DEFAULT_LAUNCH_PROGRESS: LaunchProgressPayload = {
@@ -300,7 +301,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v3.2.0 inizializzato — 12 Nuovi Cosmetici 3D (Katane, Falce Void, Jetpack Plasma, Spadone, Ali Farfalla, Tentacoli Void, Kitsune, Visiera Cyber, Axolotl, Fenice, Cerchio Runico, Tempesta Fulmini).'
+            'Obsidian Client v3.3.0 inizializzato — Auto-Sync /skin su Server Cracked & Aternos (SkinsRestorer pubblico per TUTTI i giocatori) + Cosmetici 3D & HUD Lunar.'
         }
       ],
       crashReport: null,

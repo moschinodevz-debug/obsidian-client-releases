@@ -197,7 +197,26 @@ class SkinCapeServer {
   private storageDir = ''
   private activeLocalAccount: Account | null = null
   private skinPriority: 'server' | 'obsidian' = 'server'
+  private autoSyncSkinsRestorer = true
   private resolveCache = new Map<string, CachedResolveEntry>()
+  private publicUrlCacheLoaded = false
+  private publicUrlCache: Record<string, { url: string; host: string; uploadedAt: number; expiresAt: number }> = {}
+  private publicUrlUploadInFlight = new Map<string, Promise<string | null>>()
+  private activePublicSkinState: {
+    username: string
+    hash: string
+    command: string | null
+    sourceType: 'mojang' | 'url' | 'none'
+    url: string | null
+    updatedAt: number
+  } = {
+    username: '',
+    hash: '',
+    command: null,
+    sourceType: 'none',
+    url: null,
+    updatedAt: 0
+  }
 
   public setSkinPriority(priority: 'server' | 'obsidian'): void {
     this.skinPriority = priority === 'obsidian' ? 'obsidian' : 'server'
@@ -205,6 +224,263 @@ class SkinCapeServer {
 
   public getSkinPriority(): 'server' | 'obsidian' {
     return this.skinPriority
+  }
+
+  public setAutoSyncSkinsRestorer(enabled: boolean): void {
+    this.autoSyncSkinsRestorer = enabled !== false
+  }
+
+  public getAutoSyncSkinsRestorer(): boolean {
+    return this.autoSyncSkinsRestorer
+  }
+
+  private getPublicUrlCachePath(): string {
+    const { texturesDir } = this.ensureDirs()
+    return path.join(texturesDir, 'public-urls.json')
+  }
+
+  private loadPublicUrlCache(): void {
+    if (this.publicUrlCacheLoaded) return
+    this.publicUrlCacheLoaded = true
+    try {
+      const cachePath = this.getPublicUrlCachePath()
+      if (fs.existsSync(cachePath)) {
+        const parsed = JSON.parse(fs.readFileSync(cachePath, 'utf-8'))
+        if (parsed && typeof parsed === 'object') {
+          this.publicUrlCache = parsed
+        }
+      }
+    } catch {
+      this.publicUrlCache = {}
+    }
+  }
+
+  private savePublicUrlCache(): void {
+    try {
+      fs.writeFileSync(
+        this.getPublicUrlCachePath(),
+        JSON.stringify(this.publicUrlCache, null, 2),
+        'utf-8'
+      )
+    } catch {
+      // ignore cache write error
+    }
+  }
+
+  private buildMultipartPayload(
+    fields: Record<string, string>,
+    fileField: string,
+    filename: string,
+    fileBuffer: Buffer
+  ): { body: Buffer; contentType: string } {
+    const boundary = `----ObsidianSkin${crypto.randomBytes(12).toString('hex')}`
+    const chunks: Buffer[] = []
+    for (const [key, val] of Object.entries(fields)) {
+      chunks.push(
+        Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="${key}"\r\n\r\n${val}\r\n`,
+          'utf-8'
+        )
+      )
+    }
+    chunks.push(
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="${fileField}"; filename="${filename}"\r\nContent-Type: image/png\r\n\r\n`,
+        'utf-8'
+      )
+    )
+    chunks.push(fileBuffer)
+    chunks.push(Buffer.from(`\r\n--${boundary}--\r\n`, 'utf-8'))
+    return {
+      body: Buffer.concat(chunks),
+      contentType: `multipart/form-data; boundary=${boundary}`
+    }
+  }
+
+  private getCachedPublicUrl(sha: string): string | null {
+    this.loadPublicUrlCache()
+    const entry = this.publicUrlCache[sha]
+    if (!entry || !entry.url) return null
+    if (entry.expiresAt && Date.now() > entry.expiresAt) {
+      delete this.publicUrlCache[sha]
+      this.savePublicUrlCache()
+      return null
+    }
+    return entry.url
+  }
+
+  public async uploadSkinPngToPublicHost(buf: Buffer, sha: string): Promise<string | null> {
+    const cached = this.getCachedPublicUrl(sha)
+    if (cached) return cached
+
+    const existing = this.publicUrlUploadInFlight.get(sha)
+    if (existing) return existing
+
+    const task = (async (): Promise<string | null> => {
+      const now = Date.now()
+
+      // 1) Catbox.moe (persistent direct PNG link)
+      try {
+        const { body, contentType } = this.buildMultipartPayload(
+          { reqtype: 'fileupload' },
+          'fileToUpload',
+          `obsidian_${sha.slice(0, 12)}.png`,
+          buf
+        )
+        const resp = await axios.post<string>('https://catbox.moe/user/api.php', body, {
+          headers: { 'Content-Type': contentType, 'User-Agent': 'ObsidianClient/3.3.0' },
+          responseType: 'text',
+          timeout: 15000
+        })
+        const url = typeof resp.data === 'string' ? resp.data.trim() : ''
+        if (url.startsWith('https://')) {
+          this.publicUrlCache[sha] = {
+            url,
+            host: 'catbox',
+            uploadedAt: now,
+            expiresAt: now + 30 * 24 * 3600 * 1000
+          }
+          this.savePublicUrlCache()
+          return url
+        }
+      } catch {
+        // try fallback host
+      }
+
+      // 2) Litterbox (72h temporary direct PNG link)
+      try {
+        const { body, contentType } = this.buildMultipartPayload(
+          { reqtype: 'fileupload', time: '72h' },
+          'fileToUpload',
+          `obsidian_${sha.slice(0, 12)}.png`,
+          buf
+        )
+        const resp = await axios.post<string>(
+          'https://litterbox.catbox.moe/resources/internals/api.php',
+          body,
+          {
+            headers: { 'Content-Type': contentType, 'User-Agent': 'ObsidianClient/3.3.0' },
+            responseType: 'text',
+            timeout: 15000
+          }
+        )
+        const url = typeof resp.data === 'string' ? resp.data.trim() : ''
+        if (url.startsWith('https://')) {
+          this.publicUrlCache[sha] = {
+            url,
+            host: 'litterbox',
+            uploadedAt: now,
+            expiresAt: now + 48 * 3600 * 1000
+          }
+          this.savePublicUrlCache()
+          return url
+        }
+      } catch {
+        // try fallback host
+      }
+
+      // 3) Tmpfiles.org (60m temporary direct PNG link via /dl/)
+      try {
+        const { body, contentType } = this.buildMultipartPayload(
+          {},
+          'file',
+          `obsidian_${sha.slice(0, 12)}.png`,
+          buf
+        )
+        const resp = await axios.post<{ status?: string; data?: { url?: string } }>(
+          'https://tmpfiles.org/api/v1/upload',
+          body,
+          {
+            headers: { 'Content-Type': contentType, 'User-Agent': 'ObsidianClient/3.3.0' },
+            timeout: 15000
+          }
+        )
+        const rawUrl = resp.data?.data?.url?.trim() ?? ''
+        if (rawUrl.includes('tmpfiles.org/')) {
+          const directUrl = rawUrl.replace(/^https?:\/\/tmpfiles\.org\//i, 'https://tmpfiles.org/dl/')
+          this.publicUrlCache[sha] = {
+            url: directUrl,
+            host: 'tmpfiles',
+            uploadedAt: now,
+            expiresAt: now + 40 * 60 * 1000
+          }
+          this.savePublicUrlCache()
+          return directUrl
+        }
+      } catch {
+        // all upload hosts failed
+      }
+
+      return null
+    })()
+
+    this.publicUrlUploadInFlight.set(sha, task)
+    try {
+      return await task
+    } finally {
+      this.publicUrlUploadInFlight.delete(sha)
+    }
+  }
+
+  public async buildPublicSkinCommand(account: Account): Promise<{
+    command: string | null
+    sourceType: 'mojang' | 'url' | 'none'
+    url?: string | null
+    hash?: string | null
+  }> {
+    const variant = account.skinModel === 'slim' ? 'slim' : 'classic'
+    const rawSource = (account.skinSourceName ?? '').trim()
+
+    let result: {
+      command: string | null
+      sourceType: 'mojang' | 'url' | 'none'
+      url: string | null
+      hash: string | null
+    } = { command: null, sourceType: 'none', url: null, hash: null }
+
+    if (/^[a-zA-Z0-9_]{3,16}$/.test(rawSource)) {
+      result = {
+        command: `skin set ${rawSource}`,
+        sourceType: 'mojang',
+        url: null,
+        hash: `mojang:${rawSource.toLowerCase()}:${variant}`
+      }
+    } else if (account.skinDataUrl && account.skinDataUrl.startsWith('data:image/png;base64,')) {
+      const buf = Buffer.from(account.skinDataUrl.replace(/^data:image\/png;base64,/, ''), 'base64')
+      const sha = crypto.createHash('sha256').update(buf).digest('hex')
+      const publicUrl = await this.uploadSkinPngToPublicHost(buf, sha)
+      if (publicUrl) {
+        result = {
+          command: `skin url ${publicUrl} ${variant}`,
+          sourceType: 'url',
+          url: publicUrl,
+          hash: `url:${sha}:${variant}`
+        }
+      }
+    } else if (account.type === 'microsoft' && /^[a-zA-Z0-9_]{3,16}$/.test(account.username)) {
+      result = {
+        command: `skin set ${account.username}`,
+        sourceType: 'mojang',
+        url: null,
+        hash: `mojang:${account.username.toLowerCase()}:${variant}`
+      }
+    }
+
+    if (
+      this.activeLocalAccount &&
+      this.activeLocalAccount.username.toLowerCase() === account.username.toLowerCase()
+    ) {
+      this.activePublicSkinState = {
+        username: account.username,
+        hash: result.hash ?? '',
+        command: result.command,
+        sourceType: result.sourceType,
+        url: result.url,
+        updatedAt: Date.now()
+      }
+    }
+
+    return result
   }
 
   public getPort(): number {
@@ -455,7 +731,27 @@ class SkinCapeServer {
               skinModel: p.skinModel
             }))
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
-            res.end(JSON.stringify({ peers: list, skinPriority: this.skinPriority, updatedAt: Date.now() }))
+            const activeSelfSync =
+              this.activeLocalAccount &&
+              this.activePublicSkinState.username.toLowerCase() ===
+                this.activeLocalAccount.username.toLowerCase() &&
+              this.activePublicSkinState.command
+                ? {
+                    username: this.activeLocalAccount.username,
+                    hash: this.activePublicSkinState.hash,
+                    command: this.activePublicSkinState.command,
+                    sourceType: this.activePublicSkinState.sourceType
+                  }
+                : null
+            res.end(
+              JSON.stringify({
+                peers: list,
+                skinPriority: this.skinPriority,
+                autoSyncSkinsRestorer: this.autoSyncSkinsRestorer,
+                selfSkinSync: activeSelfSync,
+                updatedAt: Date.now()
+              })
+            )
             return
           }
 
@@ -712,6 +1008,61 @@ class SkinCapeServer {
     )
 
     this.resolveCache.delete(safeUser)
+
+    // Synchronously seed public skin sync state if Mojang or already cached, else upload async in background
+    const variant = account.skinModel === 'slim' ? 'slim' : 'classic'
+    const rawSource = (account.skinSourceName ?? '').trim()
+    if (/^[a-zA-Z0-9_]{3,16}$/.test(rawSource)) {
+      this.activePublicSkinState = {
+        username: account.username,
+        hash: `mojang:${rawSource.toLowerCase()}:${variant}`,
+        command: `skin set ${rawSource}`,
+        sourceType: 'mojang',
+        url: null,
+        updatedAt: Date.now()
+      }
+    } else if (skinSha) {
+      const cachedUrl = this.getCachedPublicUrl(skinSha)
+      if (cachedUrl) {
+        this.activePublicSkinState = {
+          username: account.username,
+          hash: `url:${skinSha}:${variant}`,
+          command: `skin url ${cachedUrl} ${variant}`,
+          sourceType: 'url',
+          url: cachedUrl,
+          updatedAt: Date.now()
+        }
+      } else {
+        this.activePublicSkinState = {
+          username: account.username,
+          hash: '',
+          command: null,
+          sourceType: 'none',
+          url: null,
+          updatedAt: Date.now()
+        }
+        void this.buildPublicSkinCommand(account)
+      }
+    } else if (account.type === 'microsoft' && /^[a-zA-Z0-9_]{3,16}$/.test(account.username)) {
+      this.activePublicSkinState = {
+        username: account.username,
+        hash: `mojang:${account.username.toLowerCase()}:${variant}`,
+        command: `skin set ${account.username}`,
+        sourceType: 'mojang',
+        url: null,
+        updatedAt: Date.now()
+      }
+    } else {
+      this.activePublicSkinState = {
+        username: account.username,
+        hash: '',
+        command: null,
+        sourceType: 'none',
+        url: null,
+        updatedAt: Date.now()
+      }
+    }
+
     return { skinUrl, capeUrl }
   }
 }

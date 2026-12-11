@@ -349,8 +349,13 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
   ipcMain.handle('config:set', (_e, key: string, value: unknown) => {
     configManager.set(key, value)
     if (key === 'profile' && value && typeof value === 'object') {
-      const prof = value as { skinPriority?: unknown; version?: string }
+      const prof = value as {
+        skinPriority?: unknown
+        autoSyncSkinsRestorer?: unknown
+        version?: string
+      }
       skinCapeServer.setSkinPriority(prof.skinPriority === 'obsidian' ? 'obsidian' : 'server')
+      skinCapeServer.setAutoSyncSkinsRestorer(prof.autoSyncSkinsRestorer !== false)
     } else if (key === 'accounts' && Array.isArray(value)) {
       const activeId = configManager.get<string>('activeAccountId', '')
       const active =
@@ -577,6 +582,10 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
       return result
     }
   )
+
+  ipcMain.handle('auth:getPublicSkinCommand', async (_e, account: Account) => {
+    return skinCapeServer.buildPublicSkinCommand(account)
+  })
 
   // Launcher Execution
   ipcMain.handle('launcher:launch', async (_e, payload: LaunchRequestPayload) => {

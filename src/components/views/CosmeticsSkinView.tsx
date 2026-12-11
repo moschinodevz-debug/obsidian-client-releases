@@ -14,7 +14,8 @@ import {
   Tag,
   Bookmark,
   Trash2,
-  Server
+  Server,
+  Copy
 } from 'lucide-react'
 import {
   useAuthStore,
@@ -144,6 +145,7 @@ export const CosmeticsSkinView: React.FC = () => {
 
   const [stealName, setStealName] = useState('')
   const [stealing, setStealing] = useState(false)
+  const [copyingSkinCmd, setCopyingSkinCmd] = useState(false)
   const [outfitName, setOutfitName] = useState('')
   const [animMode, setAnimMode] = useState<'walk' | 'run' | 'idle'>('walk')
   const [cosmeticTab, setCosmeticTab] = useState<'capes' | 'wings' | 'back' | 'halo' | 'pets' | 'aura' | 'bandana' | 'outfits'>('wings')
@@ -331,6 +333,40 @@ export const CosmeticsSkinView: React.FC = () => {
     }
   }
 
+  const handleCopyServerSkinCmd = async () => {
+    if (!window.clientAPI) return
+    setCopyingSkinCmd(true)
+    try {
+      const res = await window.clientAPI.getPublicSkinCommand(activeAccount)
+      if (!res.command) {
+        pushToast({
+          type: 'warning',
+          title: 'Nessuna skin pubblica generabile',
+          description:
+            'Importa prima una skin da nickname o carica un file .png per generare /skin.'
+        })
+        return
+      }
+      const slashCmd = `/${res.command}`
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(slashCmd)
+      }
+      pushToast({
+        type: 'success',
+        title: 'Comando /skin copiato!',
+        description: `${slashCmd} — Incollalo in chat se il server disabilita i comandi automatici.`
+      })
+    } catch (err) {
+      pushToast({
+        type: 'error',
+        title: 'Errore generazione link pubblico skin',
+        description: String(err)
+      })
+    } finally {
+      setCopyingSkinCmd(false)
+    }
+  }
+
   return (
     <div className="p-6 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* LEFT: 3D INTERACTIVE SKIN & COSMETICS STAGE */}
@@ -509,6 +545,49 @@ export const CosmeticsSkinView: React.FC = () => {
                 }`}
               >
                 Obsidian PNG
+              </button>
+            </div>
+          </div>
+
+          {/* Public SkinsRestorer Auto-Sync (Visible to non-Obsidian players too) */}
+          <div className="pt-3 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-white">
+                Auto-Sync /skin su Server (Visibile a TUTTI)
+              </div>
+              <div className="text-[11px] text-slate-400">
+                Invia automaticamente <span className="font-mono text-purple-300">/skin set</span> o{' '}
+                <span className="font-mono text-purple-300">/skin url</span> quando entri in un server con SkinsRestorer, così anche chi non usa Obsidian vede la tua skin.
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleCopyServerSkinCmd}
+                disabled={copyingSkinCmd}
+                className="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 text-[11px] font-bold text-slate-200 flex items-center gap-1.5 disabled:opacity-60"
+              >
+                {copyingSkinCmd ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5 text-purple-300" />
+                )}
+                Copia /skin per Server
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateProfile({
+                    autoSyncSkinsRestorer: !(profile.autoSyncSkinsRestorer ?? true)
+                  })
+                }
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-colors ${
+                  (profile.autoSyncSkinsRestorer ?? true)
+                    ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
+                    : 'bg-[#090A0F]/80 border-white/10 text-slate-400 hover:text-white'
+                }`}
+              >
+                {(profile.autoSyncSkinsRestorer ?? true) ? 'Attivo' : 'Disattivo'}
               </button>
             </div>
           </div>

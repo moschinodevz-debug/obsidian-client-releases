@@ -54,6 +54,8 @@ const clientAPI: ClientAPI = {
   startMicrosoftLogin: () => ipcRenderer.invoke('auth:microsoftLogin'),
   syncSkinAndCosmetics: (account: Account, mcVersion: string, gameDirectory: string) =>
     ipcRenderer.invoke('auth:syncSkinCosmetics', account, mcVersion, gameDirectory),
+  getPublicSkinCommand: (account: Account) =>
+    ipcRenderer.invoke('auth:getPublicSkinCommand', account),
 
   // Launcher Execution
   launchGame: (payload: LaunchRequestPayload) => ipcRenderer.invoke('launcher:launch', payload),

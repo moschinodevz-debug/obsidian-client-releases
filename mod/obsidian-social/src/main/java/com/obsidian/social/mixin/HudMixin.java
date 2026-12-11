@@ -1,5 +1,6 @@
 package com.obsidian.social.mixin;
 
+import com.obsidian.social.ObsidianSocialClient;
 import com.obsidian.social.hud.ObsidianHudRenderer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
@@ -14,5 +15,6 @@ public abstract class HudMixin {
     @Inject(method = "extractDebugOverlay", at = @At("RETURN"), remap = false)
     private void obsidian$renderLunarHud(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         ObsidianHudRenderer.renderHud(graphics);
+        ObsidianSocialClient.tickAutoSkinsRestorer();
     }
 }

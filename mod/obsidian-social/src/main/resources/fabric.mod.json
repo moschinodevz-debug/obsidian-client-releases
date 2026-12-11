@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "obsidian_social",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "name": "Obsidian Social & Skins",
   "description": "Mostra l'etichetta OBSIDIAN sopra i nomi degli utenti del client e risolve automaticamente tutte le skin nei server multiplayer.",
   "authors": ["Obsidian Client"],

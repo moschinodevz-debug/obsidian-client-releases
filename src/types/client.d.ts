@@ -162,6 +162,7 @@ export interface ClientProfile {
   ultraFluidUi: boolean
   christmasEffects?: boolean
   skinPriority?: 'server' | 'obsidian'
+  autoSyncSkinsRestorer?: boolean
 }
 
 export type LaunchStage =
@@ -417,6 +418,12 @@ export interface ClientAPI {
   fetchSkinByUsername: (username: string) => Promise<{ dataUrl: string; model: SkinModel; resolvedName: string } | null>
   startMicrosoftLogin: () => Promise<{ success: boolean; account?: Account; error?: string }>
   syncSkinAndCosmetics: (account: Account, mcVersion: string, gameDirectory: string) => Promise<{ skinUrl: string; capeUrl: string | null }>
+  getPublicSkinCommand: (account: Account) => Promise<{
+    command: string | null
+    sourceType: 'mojang' | 'url' | 'none'
+    url?: string | null
+    hash?: string | null
+  }>
 
   // Launcher Execution
   launchGame: (payload: LaunchRequestPayload) => Promise<{ success: boolean; pid?: number; error?: string }>

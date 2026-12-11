@@ -6,6 +6,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.obsidian.social.hud.ObsidianHudConfig;
 import net.fabricmc.api.ClientModInitializer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.commands.SuggestionBox;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -50,6 +54,16 @@ public class ObsidianSocialClient implements ClientModInitializer {
     private static volatile Path cacheDir;
     private static volatile String skinPriority = "server";
     private static volatile long skinRevision = 1L;
+    private static volatile boolean autoSyncSkinsRestorer = true;
+    private static volatile String selfSkinUsername = null;
+    private static volatile String selfSkinHash = null;
+    private static volatile String selfSkinCommand = null;
+
+    private static final Map<String, String> APPLIED_SERVER_SKIN_HASH = new ConcurrentHashMap<>();
+    private static volatile String activeServerKey = null;
+    private static volatile long joinedServerAtMs = 0L;
+    private static volatile long lastSkinCmdSentAtMs = 0L;
+    private static volatile long lastAutoSkinCheckAtMs = 0L;
 
     public static final class PeerInfo {
         public final String username;
@@ -259,6 +273,20 @@ public class ObsidianSocialClient implements ClientModInitializer {
             skinStateChanged = true;
         }
 
+        if (root.has("autoSyncSkinsRestorer") && !root.get("autoSyncSkinsRestorer").isJsonNull()) {
+            autoSyncSkinsRestorer = root.get("autoSyncSkinsRestorer").getAsBoolean();
+        }
+        if (root.has("selfSkinSync") && root.get("selfSkinSync").isJsonObject()) {
+            JsonObject ss = root.getAsJsonObject("selfSkinSync");
+            selfSkinUsername = optStr(ss, "username");
+            selfSkinHash = optStr(ss, "hash");
+            selfSkinCommand = optStr(ss, "command");
+        } else {
+            selfSkinUsername = null;
+            selfSkinHash = null;
+            selfSkinCommand = null;
+        }
+
         JsonArray arr = root.getAsJsonArray("peers");
         Map<String, PeerInfo> next = new ConcurrentHashMap<>();
         for (JsonElement el : arr) {
@@ -363,6 +391,83 @@ public class ObsidianSocialClient implements ClientModInitializer {
             return new ResolvedSkin(found, skinUrl, capeUrl, model, hash);
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    public static void tickAutoSkinsRestorer() {
+        try {
+            if (!autoSyncSkinsRestorer) return;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc == null || mc.player == null || mc.level == null) {
+                activeServerKey = null;
+                joinedServerAtMs = 0L;
+                return;
+            }
+
+            ClientPacketListener conn = mc.getConnection();
+            if (conn == null) {
+                activeServerKey = null;
+                joinedServerAtMs = 0L;
+                return;
+            }
+
+            ServerData serverData = conn.getServerData();
+            if (serverData == null || serverData.ip == null || serverData.ip.isBlank()) {
+                activeServerKey = null;
+                joinedServerAtMs = 0L;
+                return;
+            }
+
+            String playerName = mc.player.getScoreboardName();
+            if (playerName == null || playerName.isBlank()) return;
+
+            String serverKey = serverData.ip.trim().toLowerCase(Locale.ROOT)
+                    + "|" + playerName.toLowerCase(Locale.ROOT);
+            long now = System.currentTimeMillis();
+            if (!serverKey.equals(activeServerKey)) {
+                activeServerKey = serverKey;
+                joinedServerAtMs = now;
+                return;
+            }
+
+            if (now - joinedServerAtMs < 2500L) return;
+
+            String targetUser = selfSkinUsername;
+            String targetHash = selfSkinHash;
+            String targetCmd = selfSkinCommand;
+            if (targetUser == null || targetHash == null || targetHash.isBlank()
+                    || targetCmd == null || targetCmd.isBlank()) {
+                return;
+            }
+            if (!targetUser.equalsIgnoreCase(playerName)) {
+                return;
+            }
+
+            if (targetHash.equals(APPLIED_SERVER_SKIN_HASH.get(serverKey))) {
+                return;
+            }
+            if (now - lastSkinCmdSentAtMs < 6000L || now - lastAutoSkinCheckAtMs < 500L) {
+                return;
+            }
+            lastAutoSkinCheckAtMs = now;
+
+            SuggestionBox suggestions = conn.commandSuggestions();
+            if (suggestions == null) return;
+            JsonElement reportEl = suggestions.dumpReport();
+            if (reportEl == null || !reportEl.isJsonObject()) return;
+            JsonObject reportObj = reportEl.getAsJsonObject();
+            if (!reportObj.has("children") || !reportObj.get("children").isJsonObject()) return;
+            JsonObject children = reportObj.getAsJsonObject("children");
+            if (!children.has("skin")) return;
+
+            String cleanCmd = targetCmd.startsWith("/") ? targetCmd.substring(1) : targetCmd;
+            if (cleanCmd.isBlank()) return;
+
+            APPLIED_SERVER_SKIN_HASH.put(serverKey, targetHash);
+            lastSkinCmdSentAtMs = now;
+            conn.sendCommand(cleanCmd);
+            LOGGER.info("[ObsidianSocial] Auto-synced server skin on {} via /{}", serverData.ip, cleanCmd);
+        } catch (Throwable ignored) {
         }
     }
 }
