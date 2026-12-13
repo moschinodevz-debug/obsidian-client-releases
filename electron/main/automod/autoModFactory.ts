@@ -26,12 +26,17 @@ const PRESETS: Record<AutoPackPresetId, PresetDefinition> = {
     description: 'Stack PvP competitivo a latenza zero con Sodium, ImmediatelyFast, EntityCulling, No Hurt Cam e opzioni grafiche esports.',
     slugs: ['fabric-api', 'sodium', 'lithium', 'ferrite-core', 'entityculling', 'immediatelyfast', 'dynamic-fps'],
     optionsOverrides: {
-      renderDistance: '10',
-      simulationDistance: '8',
+      renderDistance: '8',
+      simulationDistance: '6',
       maxFps: '260',
       enableVsync: 'false',
+      prioritizeChunkUpdates: '0',
+      chunkSectionFadeInTime: '0.0',
+      mipmapLevels: '4',
+      biomeBlendRadius: '2',
       entityShadows: 'false',
-      clouds: 'false',
+      clouds: '"false"',
+      renderClouds: '"false"',
       particles: '1',
       rawMouseInput: 'true',
       fovEffectScale: '0.4',
@@ -46,10 +51,15 @@ const PRESETS: Record<AutoPackPresetId, PresetDefinition> = {
     description: 'Modpack tecnico per Survival & Redstone con Sodium, Lithium, Iris Shaders, Continuity, ModMenu e Cloth Config.',
     slugs: ['fabric-api', 'sodium', 'lithium', 'ferrite-core', 'entityculling', 'immediatelyfast', 'iris', 'continuity', 'modmenu', 'cloth-config'],
     optionsOverrides: {
-      renderDistance: '14',
-      simulationDistance: '10',
+      renderDistance: '10',
+      simulationDistance: '6',
       maxFps: '260',
       enableVsync: 'false',
+      prioritizeChunkUpdates: '0',
+      chunkSectionFadeInTime: '0.0',
+      mipmapLevels: '4',
+      biomeBlendRadius: '2',
+      entityShadows: 'false',
       rawMouseInput: 'true'
     }
   },
@@ -58,19 +68,24 @@ const PRESETS: Record<AutoPackPresetId, PresetDefinition> = {
     modId: 'obsidian_pack_ultra_lowend',
     name: 'Auto-Pack Ultra Low-End PC (+500 FPS)',
     accentColor: '#10B981',
-    description: 'Configurazione estrema per PC portatili o datati: taglio RAM -45%, culling aggressivo entità e zero particelle pesanti.',
+    description: 'Configurazione estrema per PC portatili o datati: taglio RAM -45%, culling aggressivo entità e zero texture corrotte.',
     slugs: ['fabric-api', 'sodium', 'lithium', 'ferrite-core', 'entityculling', 'immediatelyfast', 'dynamic-fps'],
     optionsOverrides: {
-      renderDistance: '6',
+      renderDistance: '7',
       simulationDistance: '5',
       maxFps: '260',
       enableVsync: 'false',
+      prioritizeChunkUpdates: '0',
+      chunkSectionFadeInTime: '0.0',
       entityShadows: 'false',
-      clouds: 'false',
+      clouds: '"false"',
+      renderClouds: '"false"',
       graphicsMode: '0',
-      particles: '2',
-      biomeBlendRadius: '0',
-      mipmapLevels: '0',
+      graphicsPreset: '"fast"',
+      particles: '1',
+      biomeBlendRadius: '2',
+      mipmapLevels: '3',
+      cutoutLeaves: 'true',
       rawMouseInput: 'true'
     }
   }
@@ -131,6 +146,20 @@ class AutoModFactory {
         presetId: preset.id,
         includedSlugs: preset.slugs,
         optionsOverrides: preset.optionsOverrides
+      }
+    }
+
+    // Clean older pack jars so multiple pack configs never conflict in mods/
+    const modsDir = path.join(profileDir, 'mods')
+    if (fs.existsSync(modsDir)) {
+      for (const f of fs.readdirSync(modsDir)) {
+        if (f.startsWith('obsidian-auto-obsidian_pack_') && f.endsWith('.jar')) {
+          try {
+            fs.unlinkSync(path.join(modsDir, f))
+          } catch {
+            // ignore
+          }
+        }
       }
     }
 

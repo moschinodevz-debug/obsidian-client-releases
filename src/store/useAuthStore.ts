@@ -105,6 +105,16 @@ export interface CapeCatalogItem {
     | 'migrator'
     | 'optifine-pro'
     | 'void-galaxy'
+    | 'sakura'
+    | 'glacier'
+    | 'blood-moon'
+    | 'imperium'
+    | 'matrix'
+    | 'cosmos'
+    | 'samurai'
+    | 'thunder'
+    | 'kraken'
+    | 'diamond'
 }
 
 export interface WingCatalogItem {
@@ -112,14 +122,51 @@ export interface WingCatalogItem {
   name: string
   color: string
   glowColor: string
-  style: 'dragon' | 'amethyst' | 'cyber' | 'angel' | 'crystal' | 'phoenix' | 'butterfly' | 'tentacles'
+  style:
+    | 'dragon'
+    | 'amethyst'
+    | 'cyber'
+    | 'angel'
+    | 'crystal'
+    | 'phoenix'
+    | 'butterfly'
+    | 'tentacles'
+    | 'valkyrie'
+    | 'archangel'
+    | 'frost'
+    | 'mecha'
+    | 'vampire'
+    | 'galaxy'
+    | 'fairy'
+    | 'thunder'
+    | 'reaper'
+    | 'cherub'
 }
 
 export interface HaloCatalogItem {
   id: string
   name: string
   color: string
-  style: 'ring' | 'crown' | 'orbit' | 'horns' | 'ears' | 'thasup' | 'amethyst-crown' | 'kitsune' | 'visor'
+  style:
+    | 'ring'
+    | 'crown'
+    | 'orbit'
+    | 'horns'
+    | 'ears'
+    | 'thasup'
+    | 'amethyst-crown'
+    | 'kitsune'
+    | 'visor'
+    | 'oni'
+    | 'mage-hat'
+    | 'valkyrie'
+    | 'ice-crown'
+    | 'angel-double'
+    | 'ram-horns'
+    | 'headphones'
+    | 'eclipse'
+    | 'laurel'
+    | 'diadem'
 }
 
 export interface BandanaCatalogItem {
@@ -135,7 +182,25 @@ export interface PetCatalogItem {
   subtitle: string
   color: string
   accentColor: string
-  style: 'obsidian-cube' | 'dragon' | 'drone' | 'ghost' | 'slime' | 'bee' | 'axolotl' | 'phoenix'
+  style:
+    | 'obsidian-cube'
+    | 'dragon'
+    | 'drone'
+    | 'ghost'
+    | 'slime'
+    | 'bee'
+    | 'axolotl'
+    | 'phoenix'
+    | 'kitsune'
+    | 'warden'
+    | 'owl'
+    | 'penguin'
+    | 'golem'
+    | 'jellyfish'
+    | 'shiba'
+    | 'imp'
+    | 'whale'
+    | 'turtle'
 }
 
 export interface AuraCatalogItem {
@@ -144,7 +209,23 @@ export interface AuraCatalogItem {
   subtitle: string
   color: string
   accentColor: string
-  style: 'crystals' | 'flame' | 'galaxy' | 'shield' | 'arcane' | 'lightning'
+  style:
+    | 'crystals'
+    | 'flame'
+    | 'galaxy'
+    | 'shield'
+    | 'arcane'
+    | 'lightning'
+    | 'dna'
+    | 'sakura'
+    | 'blackhole'
+    | 'frost'
+    | 'swords'
+    | 'music'
+    | 'planets'
+    | 'bats'
+    | 'dragon-spirit'
+    | 'lotus'
 }
 
 export interface BackGearCatalogItem {
@@ -153,7 +234,21 @@ export interface BackGearCatalogItem {
   subtitle: string
   color: string
   accentColor: string
-  style: 'katanas' | 'scythe' | 'jetpack' | 'greatsword'
+  style:
+    | 'katanas'
+    | 'scythe'
+    | 'jetpack'
+    | 'greatsword'
+    | 'excalibur'
+    | 'daggers'
+    | 'hammer'
+    | 'shield'
+    | 'staff'
+    | 'quiver'
+    | 'cyber-spine'
+    | 'trident'
+    | 'harp'
+    | 'cannons'
 }
 
 export const CAPE_CATALOG: CapeCatalogItem[] = [
@@ -306,6 +401,106 @@ export const CAPE_CATALOG: CapeCatalogItem[] = [
     secondaryColor: '#D97706',
     accentColor: '#FDE68A',
     pattern: 'migrator'
+  },
+  {
+    id: 'cape-sakura-night',
+    name: 'Sakura Blossom Night',
+    rarity: 'Leggendario',
+    animated: true,
+    primaryColor: '#1E0B24',
+    secondaryColor: '#BE185D',
+    accentColor: '#F9A8D4',
+    pattern: 'sakura'
+  },
+  {
+    id: 'cape-frost-glacier',
+    name: 'Frostbite Glacier',
+    rarity: 'Epico',
+    animated: true,
+    primaryColor: '#082F49',
+    secondaryColor: '#0284C7',
+    accentColor: '#BAE6FD',
+    pattern: 'glacier'
+  },
+  {
+    id: 'cape-blood-moon',
+    name: 'Crimson Blood Moon',
+    rarity: 'Leggendario',
+    animated: true,
+    primaryColor: '#1A0509',
+    secondaryColor: '#991B1B',
+    accentColor: '#FB7185',
+    pattern: 'blood-moon'
+  },
+  {
+    id: 'cape-golden-imperium',
+    name: 'Golden Imperium',
+    rarity: 'Esclusivo',
+    animated: true,
+    primaryColor: '#271705',
+    secondaryColor: '#B45309',
+    accentColor: '#FEF08A',
+    pattern: 'imperium'
+  },
+  {
+    id: 'cape-cyber-matrix',
+    name: 'Cyber Matrix Grid',
+    rarity: 'Epico',
+    animated: true,
+    primaryColor: '#031912',
+    secondaryColor: '#059669',
+    accentColor: '#6EE7B7',
+    pattern: 'matrix'
+  },
+  {
+    id: 'cape-starlight-cosmos',
+    name: 'Starlight Cosmos',
+    rarity: 'Leggendario',
+    animated: true,
+    primaryColor: '#070B1E',
+    secondaryColor: '#4338CA',
+    accentColor: '#E0E7FF',
+    pattern: 'cosmos'
+  },
+  {
+    id: 'cape-samurai-ronin',
+    name: 'Samurai Ronin Crest',
+    rarity: 'Esclusivo',
+    animated: true,
+    primaryColor: '#18181B',
+    secondaryColor: '#7F1D1D',
+    accentColor: '#FBBF24',
+    pattern: 'samurai'
+  },
+  {
+    id: 'cape-thunder-storm',
+    name: 'Thunder Volt Storm',
+    rarity: 'Epico',
+    animated: true,
+    primaryColor: '#0C1427',
+    secondaryColor: '#1D4ED8',
+    accentColor: '#38BDF8',
+    pattern: 'thunder'
+  },
+  {
+    id: 'cape-abyssal-kraken',
+    name: 'Abyssal Deep Kraken',
+    rarity: 'Leggendario',
+    animated: true,
+    primaryColor: '#041C1F',
+    secondaryColor: '#0F766E',
+    accentColor: '#5EEAD4',
+    pattern: 'kraken'
+  },
+  {
+    id: 'cape-diamond-prestige',
+    name: 'Diamond Prestige',
+    rarity: 'Esclusivo',
+    animated: true,
+    primaryColor: '#0F172A',
+    secondaryColor: '#06B6D4',
+    accentColor: '#E0F2FE',
+    pattern: 'diamond'
   }
 ]
 
@@ -317,7 +512,17 @@ export const WINGS_CATALOG: WingCatalogItem[] = [
   { id: 'wings-cyber-holo', name: 'Ali Cyber Olografiche', color: '#06B6D4', glowColor: '#38BDF8', style: 'cyber' },
   { id: 'wings-seraphim', name: 'Ali Celesti Luminose', color: '#E2E8F0', glowColor: '#FDE047', style: 'angel' },
   { id: 'wings-crystal-prism', name: 'Ali Prisma Cristallo', color: '#EC4899', glowColor: '#A855F7', style: 'crystal' },
-  { id: 'wings-inferno-phoenix', name: 'Ali Fenice Inferno', color: '#E11D48', glowColor: '#F59E0B', style: 'phoenix' }
+  { id: 'wings-inferno-phoenix', name: 'Ali Fenice Inferno', color: '#E11D48', glowColor: '#F59E0B', style: 'phoenix' },
+  { id: 'wings-valkyrie-gold', name: 'Ali Valchiria Oro 3D', color: '#FACC15', glowColor: '#FEF08A', style: 'valkyrie' },
+  { id: 'wings-void-archangel', name: 'Ali Arcangelo Void', color: '#3B0764', glowColor: '#C084FC', style: 'archangel' },
+  { id: 'wings-frost-wyvern', name: 'Ali Viverna Glaciale', color: '#0284C7', glowColor: '#BAE6FD', style: 'frost' },
+  { id: 'wings-mecha-gundam', name: 'Ali Mecha Thruster', color: '#334155', glowColor: '#38BDF8', style: 'mecha' },
+  { id: 'wings-blood-vampire', name: 'Ali Pipistrello Cremisi', color: '#7F1D1D', glowColor: '#FB7185', style: 'vampire' },
+  { id: 'wings-galaxy-nebula', name: 'Ali Nebulosa Cosmica', color: '#4F46E5', glowColor: '#F472B6', style: 'galaxy' },
+  { id: 'wings-emerald-fairy', name: 'Ali Fata Smeraldo', color: '#10B981', glowColor: '#A7F3D0', style: 'fairy' },
+  { id: 'wings-thunder-raijin', name: 'Ali Tempesta Raijin', color: '#2563EB', glowColor: '#22D3EE', style: 'thunder' },
+  { id: 'wings-fallen-reaper', name: 'Ali Mietitore Oscuro', color: '#18181B', glowColor: '#A855F7', style: 'reaper' },
+  { id: 'wings-solar-cherub', name: 'Ali Cherubino Solare', color: '#FB923C', glowColor: '#FDE047', style: 'cherub' }
 ]
 
 export const HALO_CATALOG: HaloCatalogItem[] = [
@@ -329,7 +534,17 @@ export const HALO_CATALOG: HaloCatalogItem[] = [
   { id: 'halo-solar-crown', name: 'Corona Reale 3D', color: '#F59E0B', style: 'crown' },
   { id: 'halo-cyber-orbit', name: 'Orbita Ciano Quantica', color: '#06B6D4', style: 'orbit' },
   { id: 'halo-demon-horns', name: 'Corna Demone Obsidian', color: '#F43F5E', style: 'horns' },
-  { id: 'halo-cat-ears', name: 'Orecchie Cyber Neon', color: '#EC4899', style: 'ears' }
+  { id: 'halo-cat-ears', name: 'Orecchie Cyber Neon', color: '#EC4899', style: 'ears' },
+  { id: 'halo-oni-mask', name: 'Maschera Oni Demone 3D', color: '#DC2626', style: 'oni' },
+  { id: 'halo-archmage-hat', name: 'Cappello Arcimago 3D', color: '#581C87', style: 'mage-hat' },
+  { id: 'halo-valkyrie-circlet', name: 'Elmo Alato Valchiria', color: '#FACC15', style: 'valkyrie' },
+  { id: 'halo-ice-crown', name: 'Corona Cristalli Ghiaccio', color: '#38BDF8', style: 'ice-crown' },
+  { id: 'halo-angelic-double', name: 'Doppio Halo Angelico', color: '#FEF08A', style: 'angel-double' },
+  { id: 'halo-ram-horns', name: 'Corna Ariete Spirale', color: '#4C1D95', style: 'ram-horns' },
+  { id: 'halo-cyber-headphones', name: 'Cuffie Gaming Cyber RGB', color: '#22D3EE', style: 'headphones' },
+  { id: 'halo-void-eclipse', name: 'Eclissi Void Rotante', color: '#7C3AED', style: 'eclipse' },
+  { id: 'halo-laurel-wreath', name: 'Corona Alloro Imperiale', color: '#EAB308', style: 'laurel' },
+  { id: 'halo-lightning-diadem', name: 'Diadema Saette Ciano', color: '#06B6D4', style: 'diadem' }
 ]
 
 export const PET_CATALOG: PetCatalogItem[] = [
@@ -340,7 +555,17 @@ export const PET_CATALOG: PetCatalogItem[] = [
   { id: 'pet-cyber-drone', name: 'Drone Cyber AI', subtitle: 'Scanner olografico + anello rotante', color: '#0F172A', accentColor: '#38BDF8', style: 'drone' },
   { id: 'pet-void-ghost', name: 'Fantasmino Void', subtitle: 'Spirito ametista luminescente', color: '#A855F7', accentColor: '#F0ABFC', style: 'ghost' },
   { id: 'pet-emerald-slime', name: 'Mini Slime Smeraldo', subtitle: 'Slime coronato traslucido con nucleo cristallo', color: '#10B981', accentColor: '#6EE7B7', style: 'slime' },
-  { id: 'pet-golden-bee', name: 'Ape Dorata Reale', subtitle: 'Ali velocissime + strisce oro', color: '#FACC15', accentColor: '#22D3EE', style: 'bee' }
+  { id: 'pet-golden-bee', name: 'Ape Dorata Reale', subtitle: 'Ali velocissime + strisce oro', color: '#FACC15', accentColor: '#22D3EE', style: 'bee' },
+  { id: 'pet-kitsune-fox', name: 'Volpe Kitsune 9-Code 3D', subtitle: 'Volpina spirituale con code a ventaglio', color: '#F8FAFC', accentColor: '#C084FC', style: 'kitsune' },
+  { id: 'pet-mini-warden', name: 'Mini Warden Sculk 3D', subtitle: 'Corna sensori sculk & nucleo battente', color: '#0F172A', accentColor: '#2DD4BF', style: 'warden' },
+  { id: 'pet-crystal-owl', name: 'Gufo Cristallo Notturno', subtitle: 'Ali articolate + occhi dorati luminosi', color: '#312E81', accentColor: '#FACC15', style: 'owl' },
+  { id: 'pet-baby-penguin', name: 'Pinguino Imperiale 3D', subtitle: 'Sciarpa viola & pinne sventolanti', color: '#1E293B', accentColor: '#F97316', style: 'penguin' },
+  { id: 'pet-mini-golem', name: 'Mini Golem di Ferro 3D', subtitle: 'Braccia massicce & fiore di loto', color: '#CBD5E1', accentColor: '#F43F5E', style: 'golem' },
+  { id: 'pet-ender-jellyfish', name: 'Medusa Ender Luminosa', subtitle: 'Campana pulsante & 6 tentacoli ondeggianti', color: '#7E22CE', accentColor: '#F0ABFC', style: 'jellyfish' },
+  { id: 'pet-cyber-shiba', name: 'Cyber Shiba Inu 3D', subtitle: 'Visore neon ciano & coda arrotolata', color: '#F59E0B', accentColor: '#22D3EE', style: 'shiba' },
+  { id: 'pet-flame-imp', name: 'Folletto Fuoco Infernale', subtitle: 'Corna ardenti & orbita di braci', color: '#DC2626', accentColor: '#FDE047', style: 'imp' },
+  { id: 'pet-star-whale', name: 'Balena Cosmica Stellare', subtitle: 'Pinne eteree & anello planetario', color: '#1D4ED8', accentColor: '#F472B6', style: 'whale' },
+  { id: 'pet-amethyst-turtle', name: 'Tartaruga Geode Ametista', subtitle: 'Guscio con 7 punte cristalline viola', color: '#065F46', accentColor: '#C084FC', style: 'turtle' }
 ]
 
 export const AURA_CATALOG: AuraCatalogItem[] = [
@@ -349,20 +574,50 @@ export const AURA_CATALOG: AuraCatalogItem[] = [
   { id: 'aura-lightning-storm', name: 'Tempesta Fulmini 3D', subtitle: 'Saette 3D elettriche ciano e viola orbitanti', color: '#22D3EE', accentColor: '#A855F7', style: 'lightning' },
   { id: 'aura-flame-ring', name: 'Anello Fiamma Solare', subtitle: 'Sfere di fuoco ondeggianti', color: '#F43F5E', accentColor: '#F59E0B', style: 'flame' },
   { id: 'aura-galaxy-stars', name: 'Stelle Galassia Void', subtitle: 'Anello galattico inclinato', color: '#EC4899', accentColor: '#22D3EE', style: 'galaxy' },
-  { id: 'aura-emerald-shield', name: 'Scudo Runico Smeraldo', subtitle: '3 piastre runiche rotanti', color: '#10B981', accentColor: '#A7F3D0', style: 'shield' }
+  { id: 'aura-emerald-shield', name: 'Scudo Runico Smeraldo', subtitle: '3 piastre runiche rotanti', color: '#10B981', accentColor: '#A7F3D0', style: 'shield' },
+  { id: 'aura-dna-helix', name: 'Doppia Elica DNA Neon', subtitle: 'Elica energetica viola/ciano a spirale', color: '#7C3AED', accentColor: '#22D3EE', style: 'dna' },
+  { id: 'aura-sakura-vortex', name: 'Vortice Petali Sakura', subtitle: 'Petali rosa lucenti in orbita ascendente', color: '#EC4899', accentColor: '#FBCFE8', style: 'sakura' },
+  { id: 'aura-void-blackhole', name: 'Buco Nero Event Horizon', subtitle: 'Dischi relativistici viola & ciano alla base', color: '#3B0764', accentColor: '#E879F9', style: 'blackhole' },
+  { id: 'aura-frost-blizzard', name: 'Tormenta Cristalli Ghiaccio', subtitle: 'Prismi glaciali rotanti ad alta quota', color: '#0284C7', accentColor: '#BAE6FD', style: 'frost' },
+  { id: 'aura-floating-swords', name: '6 Spade Spettro Rotanti', subtitle: 'Lame olografiche puntate verso l esterno', color: '#9333EA', accentColor: '#FDE047', style: 'swords' },
+  { id: 'aura-musical-symphony', name: 'Sinfonia Note Musicali', subtitle: 'Pentagramma orbitante & note prismatiche', color: '#D946EF', accentColor: '#38BDF8', style: 'music' },
+  { id: 'aura-solar-planets', name: 'Sistema Solare Orbitante', subtitle: 'Pianeti colorati con anelli intorno a te', color: '#F59E0B', accentColor: '#38BDF8', style: 'planets' },
+  { id: 'aura-blood-bats', name: 'Sciame Pipistrelli Ombra', subtitle: 'Pipistrelli 3D svolazzanti intorno al player', color: '#991B1B', accentColor: '#F43F5E', style: 'bats' },
+  { id: 'aura-dragon-spirit', name: 'Spirito Drago Serpente', subtitle: 'Serpente energetico ametista in orbita', color: '#6D28D9', accentColor: '#22D3EE', style: 'dragon-spirit' },
+  { id: 'aura-emerald-lotus', name: 'Loto Smeraldo Fiorito', subtitle: 'Petali verdi & corona floreale sacra', color: '#059669', accentColor: '#6EE7B7', style: 'lotus' }
 ]
 
 export const BACK_CATALOG: BackGearCatalogItem[] = [
-  { id: 'back-dual-katanas', name: 'Doppie Katane Obsidian 3D', subtitle: 'Lame curve incrociate con guardia oro & nappe viola', color: '#581C87', accentColor: '#FACC15', style: 'katanas' },
+  { id: 'back-dual-katanas', name: 'Doppie Katane Obsidian 3D', subtitle: 'Lame curve simmetriche con tsuba oro & saya', color: '#581C87', accentColor: '#FACC15', style: 'katanas' },
   { id: 'back-void-scythe', name: 'Falce del Vuoto 3D', subtitle: 'Falce energetica viola/magenta con anello runico rotante', color: '#9333EA', accentColor: '#F472B6', style: 'scythe' },
   { id: 'back-obsidian-jetpack', name: 'Jetpack Plasma 3D', subtitle: 'Doppio propulsore al plasma con scarico reattivo', color: '#334155', accentColor: '#22D3EE', style: 'jetpack' },
-  { id: 'back-amethyst-greatsword', name: 'Spadone Amethyst 3D', subtitle: 'Spadone sfaccettato ametista con guardia alata dorata', color: '#7C3AED', accentColor: '#E9D5FF', style: 'greatsword' }
+  { id: 'back-amethyst-greatsword', name: 'Spadone Amethyst 3D', subtitle: 'Lama bisellata ametista con guardia alata dorata', color: '#7C3AED', accentColor: '#E9D5FF', style: 'greatsword' },
+  { id: 'back-excalibur-paladin', name: 'Spada Excalibur Oro 3D', subtitle: 'Spada sacra dorata con lama di luce azzurra', color: '#F59E0B', accentColor: '#BAE6FD', style: 'excalibur' },
+  { id: 'back-shadow-daggers', name: 'Doppi Pugnali Ombra 3D', subtitle: 'Pugnali curvi incrociati viola & veleno', color: '#4C1D95', accentColor: '#E879F9', style: 'daggers' },
+  { id: 'back-thunder-hammer', name: 'Martello Tempesta 3D', subtitle: 'Testa runica con archi elettrici ciano', color: '#334155', accentColor: '#22D3EE', style: 'hammer' },
+  { id: 'back-dragon-shield', name: 'Scudo Drago Obsidian', subtitle: 'Scudo esagonale con nucleo cristallino viola', color: '#1E1B4B', accentColor: '#C084FC', style: 'shield' },
+  { id: 'back-arcane-staff', name: 'Scettro Arcano Galassia', subtitle: 'Bastone con anelli giroscopici e sfera cosmica', color: '#7E22CE', accentColor: '#F472B6', style: 'staff' },
+  { id: 'back-ranger-quiver', name: 'Faretra & Arco Elfico', subtitle: 'Faretra con 4 frecce impennate & arco dorato', color: '#78350F', accentColor: '#10B981', style: 'quiver' },
+  { id: 'back-cyber-spine', name: 'Esoscheletro Spinale Cyber', subtitle: 'Vertebre titanio con reattori luminosi ciano', color: '#0F172A', accentColor: '#06B6D4', style: 'cyber-spine' },
+  { id: 'back-demon-trident', name: 'Tridente Infernale 3D', subtitle: '3 punte affilate cremisi incise al fuoco', color: '#991B1B', accentColor: '#FB923C', style: 'trident' },
+  { id: 'back-angel-harp', name: 'Arpa Angelica Dorata', subtitle: 'Cornice d oro alata con corde luminescenti', color: '#EAB308', accentColor: '#FEF9C3', style: 'harp' },
+  { id: 'back-mecha-cannons', name: 'Cannoni Spalla Mecha', subtitle: 'Doppi cannoni a rotaia montati sulle spalle', color: '#1E293B', accentColor: '#38BDF8', style: 'cannons' }
 ]
 
 export const BANDANA_CATALOG: BandanaCatalogItem[] = [
   { id: 'bandana-shadow', name: 'Bandana Shadow PvP', color: '#7C3AED', accentColor: '#06B6D4' },
   { id: 'bandana-crimson', name: 'Bandana Crimson Ace', color: '#F43F5E', accentColor: '#FBBF24' },
-  { id: 'bandana-emerald', name: 'Bandana Emerald Ghost', color: '#10B981', accentColor: '#A7F3D0' }
+  { id: 'bandana-emerald', name: 'Bandana Emerald Ghost', color: '#10B981', accentColor: '#A7F3D0' },
+  { id: 'bandana-obsidian-gold', name: 'Bandana Obsidian & Oro', color: '#3B0764', accentColor: '#FACC15' },
+  { id: 'bandana-cyber-neon', name: 'Bandana Cyber Glitch', color: '#0284C7', accentColor: '#22D3EE' },
+  { id: 'bandana-white-samurai', name: 'Fascia Ronin Bianca', color: '#F8FAFC', accentColor: '#EF4444' },
+  { id: 'bandana-pirate-corsair', name: 'Bandana Corsaro Nero', color: '#18181B', accentColor: '#F59E0B' },
+  { id: 'bandana-frost-ice', name: 'Fascia Glaciale Ciano', color: '#0369A1', accentColor: '#BAE6FD' },
+  { id: 'bandana-void-assassin', name: 'Fascia Assassino Void', color: '#4C1D95', accentColor: '#E879F9' },
+  { id: 'bandana-sakura-pink', name: 'Bandana Sakura Rosa', color: '#EC4899', accentColor: '#FDF2F8' },
+  { id: 'bandana-inferno-flame', name: 'Bandana Fiamma Solare', color: '#DC2626', accentColor: '#FDE047' },
+  { id: 'bandana-royal-amethyst', name: 'Fascia Ametista Reale', color: '#7E22CE', accentColor: '#E9D5FF' },
+  { id: 'bandana-monochrome-pro', name: 'Fascia Monochrome Pro', color: '#27272A', accentColor: '#F8FAFC' }
 ]
 
 function computeOfflineUuidSync(username: string): string {

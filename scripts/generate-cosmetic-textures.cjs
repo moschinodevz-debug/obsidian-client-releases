@@ -16,6 +16,22 @@ const OUT_DIR = path.resolve(
   'cosmetics'
 )
 
+const UI_OUT_DIR = path.resolve(
+  __dirname,
+  '..',
+  'mod',
+  'obsidian-social',
+  'src',
+  'main',
+  'resources',
+  'assets',
+  'obsidian_social',
+  'textures',
+  'ui'
+)
+
+const BRAND_BG_PATH = path.resolve(__dirname, '..', 'src', 'assets', 'brand', 'background-obs.png')
+
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256)
   for (let n = 0; n < 256; n++) {
@@ -41,7 +57,7 @@ function chunk(type, data) {
   return Buffer.concat([len, tb, data, cb])
 }
 
-function writePng(fileName, w, h, pixelFn) {
+function writePng(fileName, w, h, pixelFn, targetDir = OUT_DIR) {
   const raw = Buffer.alloc(h * (1 + w * 4))
   for (let y = 0; y < h; y++) {
     const row = y * (1 + w * 4)
@@ -68,7 +84,7 @@ function writePng(fileName, w, h, pixelFn) {
     chunk('IDAT', zlib.deflateSync(raw)),
     chunk('IEND', Buffer.alloc(0))
   ])
-  fs.writeFileSync(path.join(OUT_DIR, fileName), png)
+  fs.writeFileSync(path.join(targetDir, fileName), png)
 }
 
 function hash2(x, y) {
@@ -331,6 +347,63 @@ function main() {
   })
 
   console.log(`[generate-cosmetic-textures] Generated 17 HD cosmetic textures in ${OUT_DIR}`)
+
+  // Ensure crisp UI assets exist for the ObsidianTitleScreen remake
+  fs.mkdirSync(UI_OUT_DIR, { recursive: true })
+  if (fs.existsSync(BRAND_BG_PATH)) {
+    fs.copyFileSync(BRAND_BG_PATH, path.join(UI_OUT_DIR, 'background_obs.png'))
+  }
+
+  // Smooth right-pointing play triangle (32x32)
+  writePng('icon_play.png', 32, 32, (u, v) => {
+    if (u < 0.22 || u > 0.86) return [0, 0, 0, 0]
+    const prog = (u - 0.22) / (0.86 - 0.22)
+    const halfH = (1.0 - prog) * 0.36
+    const dy = Math.abs(v - 0.5)
+    const edge = (dy - halfH) * 32.0
+    if (edge > 1.0) return [0, 0, 0, 0]
+    const alpha = edge > 0 ? Math.max(0, 1.0 - edge) : 1.0
+    return [255, 255, 255, alpha * 255]
+  }, UI_OUT_DIR)
+
+  // Two-person social icon (32x32)
+  writePng('icon_social.png', 32, 32, (u, v) => {
+    const dHead1 = Math.hypot(u - 0.38, v - 0.32)
+    const dBody1 = Math.hypot((u - 0.38) * 0.72, (v - 0.74) * 1.15)
+    const inBody1 = v >= 0.50 && v <= 0.80 && dBody1 <= 0.22
+    const dHead2 = Math.hypot(u - 0.67, v - 0.37)
+    const dBody2 = Math.hypot((u - 0.67) * 0.80, (v - 0.74) * 1.25)
+    const inBody2 = v >= 0.53 && v <= 0.80 && dBody2 <= 0.17
+    if (dHead1 <= 0.13 || inBody1) return [255, 255, 255, 245]
+    if (dHead2 <= 0.105 || inBody2) return [225, 232, 245, 200]
+    return [0, 0, 0, 0]
+  }, UI_OUT_DIR)
+
+  // Cogwheel settings icon (32x32)
+  writePng('icon_settings.png', 32, 32, (u, v) => {
+    const dx = u - 0.5
+    const dy = v - 0.5
+    const rad = Math.hypot(dx, dy)
+    const ang = Math.atan2(dy, dx)
+    const tooth = Math.cos(ang * 8.0) > 0.25 ? 0.42 : 0.33
+    if (rad <= 0.14 || rad > tooth) return [0, 0, 0, 0]
+    const edge = (rad - (tooth - 0.03)) * 32.0
+    const alpha = edge > 0 ? Math.max(0, 1.0 - edge) : 1.0
+    return [245, 245, 255, alpha * 245]
+  }, UI_OUT_DIR)
+
+  // Power button icon (32x32)
+  writePng('icon_power.png', 32, 32, (u, v) => {
+    const dx = u - 0.5
+    const dy = v - 0.54
+    const rad = Math.hypot(dx, dy)
+    const ang = Math.atan2(dy, dx)
+    const topGap = ang > -Math.PI * 0.68 && ang < -Math.PI * 0.32
+    const inRing = !topGap && rad >= 0.24 && rad <= 0.34
+    const inStem = Math.abs(dx) <= 0.05 && v >= 0.14 && v <= 0.48
+    if (inRing || inStem) return [245, 245, 255, 245]
+    return [0, 0, 0, 0]
+  }, UI_OUT_DIR)
 }
 
 main()

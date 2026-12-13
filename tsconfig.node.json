@@ -15,7 +15,8 @@
   },
   "include": [
     "electron.vite.config.ts",
-    "electron/**/*.ts",
+    "electron/main/**/*.ts",
+    "electron/preload/**/*.ts",
     "src/types/client.d.ts"
   ]
 }

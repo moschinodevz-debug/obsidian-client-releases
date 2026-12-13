@@ -236,45 +236,47 @@ export function applyFluidOptionsTxt(
   if (shadersActive) {
     const prevRd = parseInt(map.get('renderDistance') ?? '', 10)
     const prevSim = parseInt(map.get('simulationDistance') ?? '', 10)
+    const targetRd = Number.isFinite(prevRd) ? Math.max(8, Math.min(12, prevRd)) : 10
+    const targetSim = Number.isFinite(prevSim) ? Math.max(5, Math.min(8, prevSim)) : 6
     presetEnforced = {
-      renderDistance: Number.isFinite(prevRd) && prevRd >= 10 ? String(prevRd) : '12',
-      simulationDistance: Number.isFinite(prevSim) && prevSim >= 6 ? String(prevSim) : '8',
-      entityDistanceScaling: '1.0',
+      renderDistance: String(isPotatoPc ? Math.min(8, targetRd) : targetRd),
+      simulationDistance: String(isPotatoPc ? Math.min(5, targetSim) : targetSim),
+      entityDistanceScaling: isPotatoPc ? '0.7' : '0.85',
       graphicsMode: '1',
       graphicsPreset: '"fancy"',
       mipmapLevels: '4',
-      maxAnisotropyBit: '2',
+      maxAnisotropyBit: isPotatoPc ? '1' : '2',
       ao: 'true',
       biomeBlendRadius: '2',
       cutoutLeaves: 'true',
       improvedFog: 'true',
-      particles: '0',
+      particles: '1',
       clouds: '"true"',
       renderClouds: '"true"',
-      weatherRadius: '10',
-      cloudRange: '128',
-      entityShadows: 'true',
+      weatherRadius: '8',
+      cloudRange: '64',
+      entityShadows: 'false',
       vignette: 'true',
-      menuBackgroundBlurriness: '2'
+      menuBackgroundBlurriness: '1'
     }
   } else if (profile.fpsPreset === 'low-end-max') {
     presetEnforced = {
-      renderDistance: '6',
+      renderDistance: '7',
       simulationDistance: '5',
-      entityDistanceScaling: '0.5',
+      entityDistanceScaling: '0.6',
       graphicsMode: '0',
       graphicsPreset: '"fast"',
-      cutoutLeaves: 'false',
+      cutoutLeaves: 'true',
       improvedFog: 'false',
       clouds: '"false"',
       renderClouds: '"false"',
-      particles: '2',
-      biomeBlendRadius: '0',
-      mipmapLevels: '2',
+      particles: '1',
+      biomeBlendRadius: '2',
+      mipmapLevels: '3',
       maxAnisotropyBit: '0',
-      ao: 'false',
-      weatherRadius: '3',
-      cloudRange: '2',
+      ao: 'true',
+      weatherRadius: '4',
+      cloudRange: '4',
       entityShadows: 'false',
       menuBackgroundBlurriness: '0',
       inactivityFpsLimit: '"minimized"'
@@ -284,13 +286,13 @@ export function applyFluidOptionsTxt(
       renderDistance: '8',
       simulationDistance: '6',
       entityDistanceScaling: '0.75',
-      graphicsMode: '0',
+      graphicsMode: '1',
       graphicsPreset: '"fast"',
       cutoutLeaves: 'true',
       clouds: '"false"',
       renderClouds: '"false"',
       particles: '1',
-      biomeBlendRadius: '1',
+      biomeBlendRadius: '2',
       mipmapLevels: '4',
       maxAnisotropyBit: '1',
       ao: 'true',
@@ -302,17 +304,17 @@ export function applyFluidOptionsTxt(
   } else if (isPotatoPc) {
     presetEnforced = {
       renderDistance: '8',
-      simulationDistance: '6',
+      simulationDistance: '5',
       entityDistanceScaling: '0.7',
-      graphicsMode: '0',
+      graphicsMode: '1',
       graphicsPreset: '"fast"',
       cutoutLeaves: 'true',
       clouds: '"false"',
       renderClouds: '"false"',
       particles: '1',
-      biomeBlendRadius: '1',
-      mipmapLevels: '2',
-      maxAnisotropyBit: '0',
+      biomeBlendRadius: '2',
+      mipmapLevels: '3',
+      maxAnisotropyBit: '1',
       ao: 'true',
       weatherRadius: '5',
       entityShadows: 'false',
@@ -321,8 +323,8 @@ export function applyFluidOptionsTxt(
   } else {
     presetEnforced = {
       renderDistance: '10',
-      simulationDistance: '8',
-      entityDistanceScaling: '0.9',
+      simulationDistance: '6',
+      entityDistanceScaling: '0.8',
       graphicsMode: '1',
       graphicsPreset: '"fancy"',
       cutoutLeaves: 'true',
@@ -332,11 +334,12 @@ export function applyFluidOptionsTxt(
       particles: '1',
       biomeBlendRadius: '2',
       mipmapLevels: '4',
-      maxAnisotropyBit: '2',
+      maxAnisotropyBit: '1',
       ao: 'true',
-      weatherRadius: '8',
+      weatherRadius: '6',
       entityShadows: 'false',
-      menuBackgroundBlurriness: '0'
+      menuBackgroundBlurriness: '0',
+      inactivityFpsLimit: '"minimized"'
     }
   }
 
@@ -344,11 +347,12 @@ export function applyFluidOptionsTxt(
     map.set(k, v)
   }
 
-  // Universal smoothness, anti-VSync, low-latency input, and Borderless F11 DPI fix
+  // Universal smoothness, anti-VSync, non-blocking threaded chunk builder, low-latency input, Borderless F11 DPI fix
   map.set('enableVsync', 'false')
   map.set('maxFps', '260')
   map.set('rawMouseInput', 'true')
-  map.set('prioritizeChunkUpdates', '2')
+  map.set('prioritizeChunkUpdates', '0')
+  map.set('chunkSectionFadeInTime', '0.0')
   map.set('glDebugVerbosity', '0')
   map.set('snooperEnabled', 'false')
   map.set('tutorialStep', 'none')
@@ -380,11 +384,23 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
   const configDir = path.join(profileDir, 'config')
   fs.mkdirSync(configDir, { recursive: true })
 
+  const isPotato = detectPotatoPc()
   const shadersActive = profile.fpsPreset === 'balanced-shaders' || hasActiveIrisShaders(profileDir)
-  const aggressive = !shadersActive && (profile.fpsPreset === 'low-end-max' || (profile.fpsPreset === 'ultra-smooth' && detectPotatoPc()))
+  const aggressive = !shadersActive && (profile.fpsPreset === 'low-end-max' || (profile.fpsPreset === 'ultra-smooth' && isPotato))
 
   try {
-    // 1. Sodium core options (merge existing keys so Sodium 0.9 settings persist cleanly)
+    // Clean up any prior corrupt Sodium Extra backup files so config stays clean
+    for (const entry of fs.readdirSync(configDir)) {
+      if (entry.startsWith('sodium-extra-options.json.corrupt')) {
+        try {
+          fs.unlinkSync(path.join(configDir, entry))
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    // 1. Sodium 0.9+ (MC 26.4 exact schema)
     const sodiumPath = path.join(configDir, 'sodium-options.json')
     const existingSodium = readJsonObject(sodiumPath)
     const existingQuality = (existingSodium.quality as Record<string, unknown> | undefined) ?? {}
@@ -394,103 +410,103 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     const sodiumOptions = {
       ...existingSodium,
       quality: {
-        ...existingQuality,
-        weather_quality: shadersActive ? 'FANCY' : 'FAST',
-        leaves_quality: shadersActive ? 'FANCY' : 'FAST',
-        enable_vignette: shadersActive,
-        enable_clouds: shadersActive
+        hidden_fluid_culling: true,
+        improved_fluid_shaping: shadersActive,
+        use_closest_point_entity_sort: Boolean(existingQuality.use_closest_point_entity_sort ?? false),
+        pixel_filtering_mode: (existingQuality.pixel_filtering_mode as string) || 'NEAREST'
       },
       advanced: {
         ...existingAdvanced,
-        enable_memory_tracing: false,
-        use_advanced_staging_buffers: true,
-        cpu_render_ahead_limit: aggressive ? 3 : 2
+        enable_memory_tracing: false
       },
       performance: {
         ...existingPerf,
         chunk_builder_threads: 0,
-        always_defer_chunk_updates_v2: true,
+        chunk_build_defer_mode: 'ALWAYS',
         animate_only_visible_textures: true,
         use_entity_culling: true,
         use_fog_occlusion: true,
+        use_spherical_render_fog: false,
         use_block_face_culling: true,
-        use_no_error_g_l_context: true
+        use_no_error_g_l_context: true,
+        quad_splitting_mode: 'SAFE'
       }
     }
     fs.writeFileSync(sodiumPath, JSON.stringify(sodiumOptions, null, 2), 'utf-8')
 
-    // 2. Sodium Extra options (merge nested sections & NEVER disable shaders)
+    // 2. Sodium Extra 0.9.9+mc26.4 exact schema (avoids .corrupt rejection & keeps visuals intact)
     const sodiumExtraPath = path.join(configDir, 'sodium-extra-options.json')
     const existingExtra = readJsonObject(sodiumExtraPath)
-    const existingAnim = (existingExtra.animation_settings as Record<string, unknown> | undefined) ?? {}
     const existingParticles = (existingExtra.particle_settings as Record<string, unknown> | undefined) ?? {}
-    const existingDetails = (existingExtra.detail_settings as Record<string, unknown> | undefined) ?? {}
     const existingRender = (existingExtra.render_settings as Record<string, unknown> | undefined) ?? {}
-    const existingExtraSettings = (existingExtra.extra_settings as Record<string, unknown> | undefined) ?? {}
+    const existingFog = (existingRender.fog_settings as Record<string, unknown> | undefined) ?? {
+      advanced: false,
+      multi_dimension_fog_control: false,
+      atmospheric: {
+        distance_chunks: 0,
+        start_percent: 100,
+        shape_mode: 'VANILLA',
+        cloud_fog_percent: 100
+      },
+      dimension_overrides: {},
+      protected_gameplay: {
+        enabled_when_allowed: false,
+        blindness_distance_blocks: 0,
+        darkness_distance_blocks: 0,
+        lava_distance_blocks: 0,
+        powder_snow_distance_blocks: 0,
+        water_distance_blocks: 0
+      }
+    }
 
     const sodiumExtraOptions = {
-      ...existingExtra,
       animation_settings: {
-        ...existingAnim,
-        animation: !aggressive,
-        water: !aggressive,
-        lava: !aggressive,
-        fire: !aggressive,
-        portal: !aggressive,
-        block_animations: !aggressive,
-        sculk_sensor: !aggressive
+        animation: true,
+        water: true,
+        lava: true,
+        fire: true,
+        portal: true,
+        block_animations: true,
+        sculk_sensor: true
       },
       particle_settings: {
-        ...existingParticles,
         particles: true,
-        rain_splash: shadersActive,
-        explosion: true,
+        rain_splash: shadersActive || !aggressive,
         block_break: true,
         block_breaking: true,
-        water: !aggressive,
-        smoke: !aggressive,
-        potion: true,
-        portal: !aggressive,
-        redstone: !aggressive,
-        drip: shadersActive,
-        firewall: !aggressive,
-        bubble: shadersActive,
-        environment: !aggressive,
-        villager: !aggressive,
-        composter: shadersActive,
-        campfire: !aggressive,
         other:
           existingParticles.other && typeof existingParticles.other === 'object' && !Array.isArray(existingParticles.other)
             ? existingParticles.other
             : {}
       },
       detail_settings: {
-        ...existingDetails,
         sky: true,
         sun: true,
         moon: true,
         stars: true,
-        sun_moon: true,
-        sky_colors: !aggressive,
-        rain_snow: !aggressive,
-        biome_colors: !aggressive
+        rain_snow: shadersActive || !aggressive,
+        biome_colors: true,
+        sky_colors: true
       },
       render_settings: {
-        ...existingRender,
-        fog_distance: 0,
-        multi_dimension_fog_control: false,
-        use_fast_fog: !shadersActive,
+        fog_settings: existingFog,
         light_updates: true,
-        item_frame: !aggressive,
+        item_frame: true,
         armor_stand: true,
-        painting: !aggressive,
+        painting: true,
         piston: true,
-        beacon_beam: !aggressive,
+        beacon_beam: true,
         limit_beacon_beam_height: true,
-        enchanting_table_book: !aggressive
+        enchanting_table_book: !aggressive,
+        item_frame_name_tag: true,
+        player_name_tag: true
       },
       extra_settings: {
-        ...existingExtraSettings,
+        overlay_corner: 'TOP_LEFT',
+        text_contrast: 'NONE',
+        show_fps: false,
+        show_f_p_s_extended: false,
+        show_coords: false,
         reduce_resolution_on_mac: true,
         use_adaptive_sync: false,
         cloud_height: 192,
@@ -500,41 +516,63 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         system_toast: true,
         tutorial_toast: false,
         instant_sneak: false,
-        prevent_shaders: false
+        show_tooltip: true,
+        steady_debug_hud: true,
+        steady_debug_hud_refresh_interval: 1
       }
     }
     fs.writeFileSync(sodiumExtraPath, JSON.stringify(sodiumExtraOptions, null, 2), 'utf-8')
 
-    // 3. EntityCulling configuration
+    // 3. EntityCulling v9+ configuration (merge existing whitelists cleanly)
+    const ecPath = path.join(configDir, 'entityculling.json')
+    const existingEc = readJsonObject(ecPath)
     const entityCulling = {
-      configVersion: 7,
+      ...existingEc,
+      configVersion: Number(existingEc.configVersion ?? 9),
+      safeMode: true,
       renderNametagsThroughWalls: true,
-      blockEntityWhitelist: ['minecraft:beacon', 'create:rope_pulley'],
-      entityWhitelist: ['minecraft:boat', 'minecraft:ender_dragon'],
-      tracingDistance: aggressive ? 64 : 128,
+      tracingDistance: aggressive ? 64 : 96,
       debugMode: false,
       sleepDelay: 10,
       hitboxLimit: 50,
-      skipMarkerArmorStands: true,
+      captureRate: 5,
       tickCulling: true,
       disableF3: false,
       skipEntityCulling: false,
       skipBlockEntityCulling: false
     }
-    fs.writeFileSync(path.join(configDir, 'entityculling.json'), JSON.stringify(entityCulling, null, 2), 'utf-8')
+    fs.writeFileSync(ecPath, JSON.stringify(entityCulling, null, 2), 'utf-8')
 
-    // 4. ImmediatelyFast configuration
+    // 4. ImmediatelyFast 1.18+ exact schema
+    const ifPath = path.join(configDir, 'immediatelyfast.json')
+    const existingIf = readJsonObject(ifPath)
     const immediatelyFast = {
+      ...existingIf,
+      enhanced_batching: true,
       font_atlas_resizing: true,
+      font_atlas_size: 1024,
       map_atlas_generation: true,
-      hud_batching: true,
+      map_atlas_size: 2048,
+      skip_text_translucency_sorting: true,
       fast_text_lookup: true,
-      fast_buffer_upload: true,
-      experimental_disable_error_checking: true,
-      experimental_screen_batching: true,
+      avoid_redundant_framebuffer_switching: true,
+      batch_animated_item_updates: true,
+      fast_gui_layer_lookup: true,
       experimental_sign_text_buffering: true
     }
-    fs.writeFileSync(path.join(configDir, 'immediatelyfast.json'), JSON.stringify(immediatelyFast, null, 2), 'utf-8')
+    fs.writeFileSync(ifPath, JSON.stringify(immediatelyFast, null, 2), 'utf-8')
+
+    // 5. Cap runaway Iris maxShadowRenderDistance (default 32 kills FPS without noticeable visual gain)
+    const irisPath = path.join(configDir, 'iris.properties')
+    if (fs.existsSync(irisPath)) {
+      let irisTxt = fs.readFileSync(irisPath, 'utf-8')
+      const cap = isPotato ? 8 : 12
+      const mShadow = /^maxShadowRenderDistance=(\d+)/m.exec(irisTxt)
+      if (mShadow && parseInt(mShadow[1], 10) > cap) {
+        irisTxt = irisTxt.replace(/^maxShadowRenderDistance=.*$/m, `maxShadowRenderDistance=${cap}`)
+        fs.writeFileSync(irisPath, irisTxt, 'utf-8')
+      }
+    }
 
     // 5. MoreCulling TOML configuration
     const moreCullingPath = path.join(configDir, 'moreculling.toml')

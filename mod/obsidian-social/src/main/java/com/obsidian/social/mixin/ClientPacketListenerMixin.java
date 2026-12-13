@@ -7,6 +7,7 @@ import com.obsidian.social.ObsidianSocialClient;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -50,6 +51,13 @@ public abstract class ClientPacketListenerMixin {
                 }
                 ObsidianSocialClient.bumpSkinRevision();
             }
+        }
+    }
+
+    @Inject(method = "handleSystemChat", at = @At("TAIL"), remap = false)
+    private void obsidian$observeSkinsRestorerChat(ClientboundSystemChatPacket packet, CallbackInfo ci) {
+        if (packet != null && packet.content() != null) {
+            ObsidianSocialClient.onSystemChatMessage(packet.content().getString());
         }
     }
 

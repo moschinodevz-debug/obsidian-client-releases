@@ -58,12 +58,18 @@ public class ObsidianSocialClient implements ClientModInitializer {
     private static volatile String selfSkinUsername = null;
     private static volatile String selfSkinHash = null;
     private static volatile String selfSkinCommand = null;
+    private static volatile String selfSkinFallbackCommand = null;
 
-    private static final Map<String, String> APPLIED_SERVER_SKIN_HASH = new ConcurrentHashMap<>();
+    private static final Map<String, String> CONFIRMED_SERVER_SKIN_HASH = new ConcurrentHashMap<>();
+    private static final Map<String, Integer> SERVER_SKIN_ATTEMPTS = new ConcurrentHashMap<>();
     private static volatile String activeServerKey = null;
     private static volatile long joinedServerAtMs = 0L;
+    private static volatile double joinedSpawnX = 0.0;
+    private static volatile double joinedSpawnZ = 0.0;
     private static volatile long lastSkinCmdSentAtMs = 0L;
     private static volatile long lastAutoSkinCheckAtMs = 0L;
+    private static volatile boolean usedFallbackCommand = false;
+    private static volatile boolean loginConfirmedInSession = false;
 
     public static final class PeerInfo {
         public final String username;
@@ -80,6 +86,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
         public final String petId;
         public final String auraId;
         public final String backId;
+        public final String emoteId;
+        public final long emoteStartedAt;
         public final String skinModel;
 
         public PeerInfo(
@@ -97,6 +105,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
                 String petId,
                 String auraId,
                 String backId,
+                String emoteId,
+                long emoteStartedAt,
                 String skinModel
         ) {
             this.username = username;
@@ -113,6 +123,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
             this.petId = petId;
             this.auraId = auraId;
             this.backId = backId;
+            this.emoteId = emoteId;
+            this.emoteStartedAt = emoteStartedAt;
             this.skinModel = skinModel;
         }
 
@@ -281,10 +293,12 @@ public class ObsidianSocialClient implements ClientModInitializer {
             selfSkinUsername = optStr(ss, "username");
             selfSkinHash = optStr(ss, "hash");
             selfSkinCommand = optStr(ss, "command");
+            selfSkinFallbackCommand = optStr(ss, "fallbackCommand");
         } else {
             selfSkinUsername = null;
             selfSkinHash = null;
             selfSkinCommand = null;
+            selfSkinFallbackCommand = null;
         }
 
         JsonArray arr = root.getAsJsonArray("peers");
@@ -308,6 +322,10 @@ public class ObsidianSocialClient implements ClientModInitializer {
             String petId = optStr(obj, "petId");
             String auraId = optStr(obj, "auraId");
             String backId = optStr(obj, "backId");
+            String emoteId = optStr(obj, "emoteId");
+            long emoteStartedAt = (obj.has("emoteStartedAt") && !obj.get("emoteStartedAt").isJsonNull())
+                    ? obj.get("emoteStartedAt").getAsLong()
+                    : 0L;
             String skinModel = optStr(obj, "skinModel");
             if (skinModel == null || skinModel.isBlank()) skinModel = "classic";
 
@@ -338,6 +356,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
                             petId,
                             auraId,
                             backId,
+                            emoteId,
+                            emoteStartedAt,
                             skinModel
                     )
             );
@@ -364,6 +384,22 @@ public class ObsidianSocialClient implements ClientModInitializer {
     public static boolean hasCustomOverride(String username) {
         PeerInfo p = getPeer(username);
         return p != null && (p.hasCustomSkin || (p.capeId != null && !p.capeId.isBlank()));
+    }
+
+    public static void sendTriggerEmoteAsync(String emoteId) {
+        IO_POOL.execute(() -> {
+            try {
+                String clean = emoteId != null ? emoteId.trim() : "";
+                String encoded = java.net.URLEncoder.encode(clean, java.nio.charset.StandardCharsets.UTF_8);
+                HttpRequest req = HttpRequest.newBuilder()
+                        .uri(URI.create(serverBaseUrl + "/obsidian/trigger-emote?id=" + encoded))
+                        .timeout(Duration.ofSeconds(3))
+                        .GET()
+                        .build();
+                HTTP.send(req, HttpResponse.BodyHandlers.discarding());
+            } catch (Exception ignored) {
+            }
+        });
     }
 
     public static ResolvedSkin resolveSkin(String username) {
@@ -394,6 +430,42 @@ public class ObsidianSocialClient implements ClientModInitializer {
         }
     }
 
+    public static void onSystemChatMessage(String msg) {
+        if (msg == null || msg.isBlank()) return;
+        String lower = msg.toLowerCase(Locale.ROOT);
+        String key = activeServerKey;
+        String targetHash = selfSkinHash;
+
+        if (lower.contains("[skinsrestorer]") || lower.contains("skinsrestorer")) {
+            if (lower.contains("changed") || lower.contains("has been set")
+                    || lower.contains("impostata") || lower.contains("aggiornata")
+                    || lower.contains("cambiata") || lower.contains("success")) {
+                if (key != null && targetHash != null && !targetHash.isBlank()) {
+                    CONFIRMED_SERVER_SKIN_HASH.put(key, targetHash);
+                }
+            } else if ((lower.contains("error") || lower.contains("usage")
+                    || lower.contains("invalid") || lower.contains("unknown")
+                    || lower.contains("errore") || lower.contains("comando"))
+                    && !usedFallbackCommand
+                    && selfSkinFallbackCommand != null
+                    && !selfSkinFallbackCommand.isBlank()
+                    && !selfSkinFallbackCommand.equals(selfSkinCommand)) {
+                usedFallbackCommand = true;
+                lastSkinCmdSentAtMs = 0L;
+                if (key != null && targetHash != null) {
+                    SERVER_SKIN_ATTEMPTS.put(key + "|" + targetHash, 1);
+                }
+            }
+            return;
+        }
+
+        if (lower.contains("successfully logged") || lower.contains("logged in")
+                || lower.contains("autenticazione") || lower.contains("login effettuato")
+                || lower.contains("sei entrato") || lower.contains("bentornato")) {
+            loginConfirmedInSession = true;
+        }
+    }
+
     public static void tickAutoSkinsRestorer() {
         try {
             if (!autoSyncSkinsRestorer) return;
@@ -401,6 +473,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
             if (mc == null || mc.player == null || mc.level == null) {
                 activeServerKey = null;
                 joinedServerAtMs = 0L;
+                loginConfirmedInSession = false;
+                usedFallbackCommand = false;
                 return;
             }
 
@@ -427,6 +501,10 @@ public class ObsidianSocialClient implements ClientModInitializer {
             if (!serverKey.equals(activeServerKey)) {
                 activeServerKey = serverKey;
                 joinedServerAtMs = now;
+                joinedSpawnX = mc.player.getX();
+                joinedSpawnZ = mc.player.getZ();
+                loginConfirmedInSession = false;
+                usedFallbackCommand = false;
                 return;
             }
 
@@ -434,39 +512,64 @@ public class ObsidianSocialClient implements ClientModInitializer {
 
             String targetUser = selfSkinUsername;
             String targetHash = selfSkinHash;
-            String targetCmd = selfSkinCommand;
+            String rawCmd = (usedFallbackCommand && selfSkinFallbackCommand != null && !selfSkinFallbackCommand.isBlank())
+                    ? selfSkinFallbackCommand
+                    : selfSkinCommand;
             if (targetUser == null || targetHash == null || targetHash.isBlank()
-                    || targetCmd == null || targetCmd.isBlank()) {
+                    || rawCmd == null || rawCmd.isBlank()) {
                 return;
             }
             if (!targetUser.equalsIgnoreCase(playerName)) {
                 return;
             }
 
-            if (targetHash.equals(APPLIED_SERVER_SKIN_HASH.get(serverKey))) {
+            if (targetHash.equals(CONFIRMED_SERVER_SKIN_HASH.get(serverKey))) {
                 return;
             }
-            if (now - lastSkinCmdSentAtMs < 6000L || now - lastAutoSkinCheckAtMs < 500L) {
+
+            String attemptKey = serverKey + "|" + targetHash;
+            int attempts = SERVER_SKIN_ATTEMPTS.getOrDefault(attemptKey, 0);
+            if (attempts >= 2) {
+                return;
+            }
+            if (attempts == 1) {
+                // Retry once after AuthMe login message OR after player moves >2 blocks (passed lobby/login gate)
+                double moved = Math.hypot(mc.player.getX() - joinedSpawnX, mc.player.getZ() - joinedSpawnZ);
+                boolean readyToRetry = loginConfirmedInSession || (moved > 2.0 && now - lastSkinCmdSentAtMs > 8000L);
+                if (!readyToRetry || now - lastSkinCmdSentAtMs < 4000L) {
+                    return;
+                }
+            }
+
+            if (now - lastSkinCmdSentAtMs < 4000L || now - lastAutoSkinCheckAtMs < 500L) {
                 return;
             }
             lastAutoSkinCheckAtMs = now;
 
+            boolean hasSkinCmd = false;
             SuggestionBox suggestions = conn.commandSuggestions();
-            if (suggestions == null) return;
-            JsonElement reportEl = suggestions.dumpReport();
-            if (reportEl == null || !reportEl.isJsonObject()) return;
-            JsonObject reportObj = reportEl.getAsJsonObject();
-            if (!reportObj.has("children") || !reportObj.get("children").isJsonObject()) return;
-            JsonObject children = reportObj.getAsJsonObject("children");
-            if (!children.has("skin")) return;
+            if (suggestions != null) {
+                JsonElement reportEl = suggestions.dumpReport();
+                if (reportEl != null && reportEl.isJsonObject()) {
+                    JsonObject reportObj = reportEl.getAsJsonObject();
+                    if (reportObj.has("children") && reportObj.get("children").isJsonObject()) {
+                        JsonObject children = reportObj.getAsJsonObject("children");
+                        hasSkinCmd = children.has("skin") || children.has("skins");
+                    }
+                }
+            }
+            if (!hasSkinCmd) {
+                return;
+            }
 
-            String cleanCmd = targetCmd.startsWith("/") ? targetCmd.substring(1) : targetCmd;
+            String cleanCmd = rawCmd.startsWith("/") ? rawCmd.substring(1) : rawCmd;
             if (cleanCmd.isBlank()) return;
 
-            APPLIED_SERVER_SKIN_HASH.put(serverKey, targetHash);
+            SERVER_SKIN_ATTEMPTS.put(attemptKey, attempts + 1);
             lastSkinCmdSentAtMs = now;
             conn.sendCommand(cleanCmd);
-            LOGGER.info("[ObsidianSocial] Auto-synced server skin on {} via /{}", serverData.ip, cleanCmd);
+            LOGGER.info("[ObsidianSocial] Auto-synced server skin (attempt #{}) on {} via /{}",
+                    attempts + 1, serverData.ip, cleanCmd);
         } catch (Throwable ignored) {
         }
     }

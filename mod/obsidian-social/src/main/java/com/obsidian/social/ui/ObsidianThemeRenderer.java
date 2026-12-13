@@ -8,11 +8,23 @@ import net.minecraft.resources.Identifier;
 public final class ObsidianThemeRenderer {
     public static final Identifier TEX_BG_BLUR =
             Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/background_obs_blur.png");
+    public static final Identifier TEX_BG_SHARP =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/background_obs.png");
     public static final Identifier TEX_SCRITTA =
             Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/scritta.png");
     public static final Identifier TEX_LOGO_BLOCK =
             Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/logo_block.png");
+    public static final Identifier TEX_ICON_PLAY =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/icon_play.png");
+    public static final Identifier TEX_ICON_SOCIAL =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/icon_social.png");
+    public static final Identifier TEX_ICON_SETTINGS =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/icon_settings.png");
+    public static final Identifier TEX_ICON_POWER =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/icon_power.png");
 
+    private static final int SHARP_W = 1024;
+    private static final int SHARP_H = 576;
     private static final int PANO_W = 2048;
     private static final int PANO_H = 576;
     private static final int SCRITTA_W = 512;
@@ -21,6 +33,119 @@ public final class ObsidianThemeRenderer {
     private static final int LOGO_H = 128;
 
     private ObsidianThemeRenderer() {}
+
+    /**
+     * Renders the sharp full-art Obsidian twilight village backdrop (1024x576) with cover framing
+     * so the integrated "OBSIDIAN CLIENT" centerpiece aligns crisply at any aspect ratio.
+     */
+    public static void renderCrispTitleBackground(GuiGraphicsExtractor g, int width, int height) {
+        g.fillGradient(0, 0, width, height, 0xFF0A0516, 0xFF14092B);
+
+        double t = System.currentTimeMillis() / 1000.0;
+        double screenAspect = width / (double) Math.max(1, height);
+        double texAspect = SHARP_W / (double) SHARP_H;
+
+        float srcU = 0.0f;
+        float srcV = 0.0f;
+        int srcW = SHARP_W;
+        int srcH = SHARP_H;
+
+        if (screenAspect > texAspect) {
+            srcH = Math.max(240, Math.min(SHARP_H, (int) Math.round(SHARP_W / screenAspect)));
+            srcV = (SHARP_H - srcH) * 0.42f;
+        } else if (screenAspect < texAspect) {
+            srcW = Math.max(320, Math.min(SHARP_W, (int) Math.round(SHARP_H * screenAspect)));
+            srcU = (SHARP_W - srcW) * 0.5f;
+        }
+
+        // Subtle breathing micro-pan (+-1.5px) keeping the integrated logo rock-steady
+        srcU = Math.max(0.0f, Math.min(SHARP_W - srcW, srcU + (float) Math.sin(t * 0.35) * 1.5f));
+        srcV = Math.max(0.0f, Math.min(SHARP_H - srcH, srcV + (float) Math.cos(t * 0.28) * 1.0f));
+
+        g.blit(GuiPipeline.TEXTURED, TEX_BG_SHARP,
+                0, 0, srcU, srcV,
+                width, height, srcW, srcH, SHARP_W, SHARP_H, 0xFFFFFFFF);
+
+        // Gentle bottom gradient vignette so bottom-left watermark & lower capsules remain readable
+        g.fillGradient(0, Math.max(0, (int) (height * 0.65)), width, height, 0x00070410, 0x52070410);
+    }
+
+    /**
+     * Draws a true stadium pill / capsule button with vertical gradient, top liquid specular rim,
+     * crisp 1px rounded border, and optional soft outer glow halo.
+     */
+    public static void drawStadiumCapsule(
+            GuiGraphicsExtractor g,
+            int x, int y, int w, int h,
+            int topArgb, int botArgb,
+            int borderArgb, int outerGlowArgb
+    ) {
+        if (w < 6 || h < 6) return;
+        double r = h / 2.0;
+        double cy = r - 0.5;
+        int flatMargin = (int) Math.ceil(r);
+
+        int tA = (topArgb >>> 24) & 0xFF, tR = (topArgb >>> 16) & 0xFF, tG = (topArgb >>> 8) & 0xFF, tB = topArgb & 0xFF;
+        int bA = (botArgb >>> 24) & 0xFF, bR = (botArgb >>> 16) & 0xFF, bG = (botArgb >>> 8) & 0xFF, bB = botArgb & 0xFF;
+
+        if (outerGlowArgb != 0) {
+            int gA = (outerGlowArgb >>> 24) & 0xFF;
+            int gRgb = outerGlowArgb & 0x00FFFFFF;
+            for (int dy = -2; dy < h + 2; dy++) {
+                double relY = Math.max(0.0, Math.min(h - 1, dy)) - cy;
+                int baseInset = (int) Math.round(r - Math.sqrt(Math.max(0.0, r * r - relY * relY)));
+                int pad = (dy < 0 || dy >= h) ? 1 : -2;
+                int x1 = x + baseInset + pad;
+                int x2 = x + w - baseInset - pad;
+                if (x2 > x1) {
+                    int rowAlpha = (dy == -2 || dy == h + 1) ? (gA / 3) : gA;
+                    g.fill(x1, y + dy, x2, y + dy + 1, (rowAlpha << 24) | gRgb);
+                }
+            }
+        }
+
+        for (int dy = 0; dy < h; dy++) {
+            double distY = dy - cy;
+            int inset = (int) Math.round(r - Math.sqrt(Math.max(0.0, r * r - distY * distY)));
+            int left = x + inset;
+            int right = x + w - inset;
+            if (right <= left) continue;
+
+            float frac = dy / (float) Math.max(1, h - 1);
+            int ca = Math.round(tA + (bA - tA) * frac);
+            int cr = Math.round(tR + (bR - tR) * frac);
+            int cg = Math.round(tG + (bG - tG) * frac);
+            int cb = Math.round(tB + (bB - tB) * frac);
+            int fillCol = (ca << 24) | (cr << 16) | (cg << 8) | cb;
+            g.fill(left, y + dy, right, y + dy + 1, fillCol);
+
+            // Top frosted liquid reflection in upper third
+            if (dy >= 1 && dy <= h / 3) {
+                int sheenAlpha = Math.round(0x28 * (1.0f - dy / (float) Math.max(1, h / 3)));
+                if (sheenAlpha > 2 && right - left > 4) {
+                    g.fill(left + 1, y + dy, right - 1, y + dy + 1, (sheenAlpha << 24) | 0xF5E8FF);
+                }
+            }
+
+            // Crisp border along stadium perimeter
+            if (dy == 0 || dy == h - 1) {
+                g.fill(Math.max(left, x + flatMargin / 2), y + dy, Math.min(right, x + w - flatMargin / 2), y + dy + 1, borderArgb);
+            } else {
+                g.fill(left, y + dy, left + 1, y + dy + 1, borderArgb);
+                g.fill(right - 1, y + dy, right, y + dy + 1, borderArgb);
+            }
+        }
+    }
+
+    /**
+     * Draws a rounded-square translucent glass icon button for top-right title screen utilities.
+     */
+    public static void drawRoundedGlassSquare(GuiGraphicsExtractor g, int x, int y, int size, boolean hovered) {
+        int topCol = hovered ? 0xCE4A2885 : 0xA81D1633;
+        int botCol = hovered ? 0xCE2F175B : 0xB8110C22;
+        int borderCol = hovered ? 0xEED8B4FE : 0x62CBD5E1;
+        drawStadiumCapsule(g, x, y, size, Math.max(8, size), topCol, botCol, borderCol, hovered ? 0x3A9333EA : 0);
+    }
 
     /**
      * Renders the blurred Obsidian twilight village panorama panning smoothly in a seamless loop,

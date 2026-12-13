@@ -19,6 +19,10 @@ public abstract class AbstractButtonMixin {
     )
     private void obsidian$renderLiquidGlassButton(GuiGraphicsExtractor g, CallbackInfo ci) {
         AbstractWidget self = (AbstractWidget) (Object) this;
+        if (self instanceof com.obsidian.social.ui.ObsidianTitleScreen.ObsidianCustomButton) {
+            ci.cancel();
+            return;
+        }
         int x = self.getX();
         int y = self.getY();
         int w = self.getWidth();

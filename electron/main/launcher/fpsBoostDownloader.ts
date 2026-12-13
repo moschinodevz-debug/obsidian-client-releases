@@ -68,6 +68,9 @@ export function computeManagedRootSlugs(
 
   if (opts.fpsStack) {
     for (const item of FPS_STACK_SLUGS) {
+      if ((item.modId === 'perf-iris' || item.modId === 'perf-continuity') && !shadersMode && !opts.hasShaders) {
+        continue
+      }
       const enabled = shadersMode && (item.modId === 'perf-iris' || item.modId === 'perf-continuity')
         ? true
         : (enabledMap.get(item.modId) ?? true)

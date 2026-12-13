@@ -1,6 +1,7 @@
 package com.obsidian.social.mixin;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.obsidian.social.emote.ObsidianEmoteWheelScreen;
 import com.obsidian.social.hud.ObsidianHudConfig;
 import com.obsidian.social.hud.ObsidianHudEditorScreen;
 import com.obsidian.social.hud.ObsidianInputTracker;
@@ -24,6 +25,16 @@ public abstract class KeyboardHandlerMixin {
         // Right Shift (SDL3 InputConstants.KEY_RSHIFT = 229) opens in-game Lunar HUD Editor
         if (keyEvent.key() == InputConstants.KEY_RSHIFT && mc.gui.screen() == null) {
             mc.execute(() -> mc.gui.setScreen(new ObsidianHudEditorScreen()));
+            return;
+        }
+
+        // Hold B (SDL3 InputConstants.KEY_B = 5) opens the Obsidian Radial Emote Wheel
+        if (keyEvent.key() == InputConstants.KEY_B && mc.gui.screen() == null) {
+            mc.execute(() -> {
+                if (mc.gui.screen() == null) {
+                    mc.gui.setScreen(new ObsidianEmoteWheelScreen());
+                }
+            });
             return;
         }
 

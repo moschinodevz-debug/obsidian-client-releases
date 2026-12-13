@@ -95,7 +95,17 @@ const CAPE_PALETTES: Record<string, [string, string, string]> = {
   'cape-dragon-emblem': ['#12081F', '#A855F7', '#E879F9'],
   'cape-optifine-classic': ['#1F2433', '#6366F1', '#FFFFFF'],
   'cape-migrator-gold': ['#5B1118', '#D97706', '#FDE68A'],
-  'cape-christmas-festive': ['#B91C1C', '#15803D', '#FFFFFF']
+  'cape-christmas-festive': ['#B91C1C', '#15803D', '#FFFFFF'],
+  'cape-sakura-night': ['#1E0B24', '#BE185D', '#F9A8D4'],
+  'cape-frost-glacier': ['#082F49', '#0284C7', '#BAE6FD'],
+  'cape-blood-moon': ['#1A0509', '#991B1B', '#FB7185'],
+  'cape-golden-imperium': ['#271705', '#B45309', '#FEF08A'],
+  'cape-cyber-matrix': ['#031912', '#059669', '#6EE7B7'],
+  'cape-starlight-cosmos': ['#070B1E', '#4338CA', '#E0E7FF'],
+  'cape-samurai-ronin': ['#18181B', '#7F1D1D', '#FBBF24'],
+  'cape-thunder-storm': ['#0C1427', '#1D4ED8', '#38BDF8'],
+  'cape-abyssal-kraken': ['#041C1F', '#0F766E', '#5EEAD4'],
+  'cape-diamond-prestige': ['#0F172A', '#06B6D4', '#E0F2FE']
 }
 
 function generateCapePng(capeId: string): Buffer {
@@ -206,6 +216,7 @@ class SkinCapeServer {
     username: string
     hash: string
     command: string | null
+    fallbackCommand: string | null
     sourceType: 'mojang' | 'url' | 'none'
     url: string | null
     updatedAt: number
@@ -213,10 +224,15 @@ class SkinCapeServer {
     username: '',
     hash: '',
     command: null,
+    fallbackCommand: null,
     sourceType: 'none',
     url: null,
     updatedAt: 0
   }
+  private mojangSkinVerifyCache = new Map<
+    string,
+    { exists: boolean; sha256: string | null; variant: 'classic' | 'slim'; expiresAt: number }
+  >()
 
   public setSkinPriority(priority: 'server' | 'obsidian'): void {
     this.skinPriority = priority === 'obsidian' ? 'obsidian' : 'server'
@@ -301,12 +317,73 @@ class SkinCapeServer {
     this.loadPublicUrlCache()
     const entry = this.publicUrlCache[sha]
     if (!entry || !entry.url) return null
+    if (entry.host === 'tmpfiles' || entry.url.includes('tmpfiles.org')) {
+      delete this.publicUrlCache[sha]
+      this.savePublicUrlCache()
+      return null
+    }
     if (entry.expiresAt && Date.now() > entry.expiresAt) {
       delete this.publicUrlCache[sha]
       this.savePublicUrlCache()
       return null
     }
     return entry.url
+  }
+
+  private async verifyMojangSkinMatches(
+    mojangName: string,
+    localBuf: Buffer | null,
+    desiredVariant: 'classic' | 'slim'
+  ): Promise<boolean> {
+    const clean = mojangName.trim()
+    if (!/^[a-zA-Z0-9_]{3,16}$/.test(clean)) return false
+    const key = clean.toLowerCase()
+    const now = Date.now()
+    let info = this.mojangSkinVerifyCache.get(key)
+    if (!info || info.expiresAt <= now) {
+      info = { exists: false, sha256: null, variant: 'classic', expiresAt: now + 30 * 60 * 1000 }
+      try {
+        const prof = await axios.get<{ id?: string }>(
+          `https://api.mojang.com/users/profiles/minecraft/${encodeURIComponent(clean)}`,
+          { timeout: 4500 }
+        )
+        if (prof.data?.id) {
+          const sess = await axios.get<{ properties?: { name: string; value: string }[] }>(
+            `https://sessionserver.mojang.com/session/minecraft/profile/${prof.data.id}`,
+            { timeout: 4500 }
+          )
+          const texProp = sess.data.properties?.find((p) => p.name === 'textures')
+          if (texProp?.value) {
+            const decoded = JSON.parse(Buffer.from(texProp.value, 'base64').toString('utf8')) as {
+              textures?: { SKIN?: { url?: string; metadata?: { model?: string } } }
+            }
+            const skinInfo = decoded.textures?.SKIN
+            if (skinInfo?.url) {
+              const imgRes = await axios.get<ArrayBuffer>(skinInfo.url, {
+                responseType: 'arraybuffer',
+                timeout: 6000
+              })
+              const sha = crypto.createHash('sha256').update(Buffer.from(imgRes.data)).digest('hex')
+              info = {
+                exists: true,
+                sha256: sha,
+                variant: skinInfo.metadata?.model === 'slim' ? 'slim' : 'classic',
+                expiresAt: now + 30 * 60 * 1000
+              }
+            }
+          }
+        }
+      } catch {
+        // Network offline/rate-limited: keep short negative TTL
+        info.expiresAt = now + 2 * 60 * 1000
+      }
+      this.mojangSkinVerifyCache.set(key, info)
+    }
+
+    if (!info.exists) return false
+    if (!localBuf) return true
+    const localSha = crypto.createHash('sha256').update(localBuf).digest('hex')
+    return info.sha256 === localSha && info.variant === desiredVariant
   }
 
   public async uploadSkinPngToPublicHost(buf: Buffer, sha: string): Promise<string | null> {
@@ -319,35 +396,7 @@ class SkinCapeServer {
     const task = (async (): Promise<string | null> => {
       const now = Date.now()
 
-      // 1) Catbox.moe (persistent direct PNG link)
-      try {
-        const { body, contentType } = this.buildMultipartPayload(
-          { reqtype: 'fileupload' },
-          'fileToUpload',
-          `obsidian_${sha.slice(0, 12)}.png`,
-          buf
-        )
-        const resp = await axios.post<string>('https://catbox.moe/user/api.php', body, {
-          headers: { 'Content-Type': contentType, 'User-Agent': 'ObsidianClient/3.3.0' },
-          responseType: 'text',
-          timeout: 15000
-        })
-        const url = typeof resp.data === 'string' ? resp.data.trim() : ''
-        if (url.startsWith('https://')) {
-          this.publicUrlCache[sha] = {
-            url,
-            host: 'catbox',
-            uploadedAt: now,
-            expiresAt: now + 30 * 24 * 3600 * 1000
-          }
-          this.savePublicUrlCache()
-          return url
-        }
-      } catch {
-        // try fallback host
-      }
-
-      // 2) Litterbox (72h temporary direct PNG link)
+      // 1) Litterbox (fast direct image/png CDN, 72h TTL)
       try {
         const { body, contentType } = this.buildMultipartPayload(
           { reqtype: 'fileupload', time: '72h' },
@@ -359,9 +408,9 @@ class SkinCapeServer {
           'https://litterbox.catbox.moe/resources/internals/api.php',
           body,
           {
-            headers: { 'Content-Type': contentType, 'User-Agent': 'ObsidianClient/3.3.0' },
+            headers: { 'Content-Type': contentType, 'User-Agent': 'ObsidianClient/3.4.0' },
             responseType: 'text',
-            timeout: 15000
+            timeout: 8000
           }
         )
         const url = typeof resp.data === 'string' ? resp.data.trim() : ''
@@ -379,33 +428,60 @@ class SkinCapeServer {
         // try fallback host
       }
 
-      // 3) Tmpfiles.org (60m temporary direct PNG link via /dl/)
+      // 2) Catbox.moe (persistent direct PNG link, fast timeout so blocked networks fail fast)
       try {
         const { body, contentType } = this.buildMultipartPayload(
-          {},
-          'file',
+          { reqtype: 'fileupload' },
+          'fileToUpload',
           `obsidian_${sha.slice(0, 12)}.png`,
           buf
         )
-        const resp = await axios.post<{ status?: string; data?: { url?: string } }>(
-          'https://tmpfiles.org/api/v1/upload',
-          body,
-          {
-            headers: { 'Content-Type': contentType, 'User-Agent': 'ObsidianClient/3.3.0' },
-            timeout: 15000
-          }
-        )
-        const rawUrl = resp.data?.data?.url?.trim() ?? ''
-        if (rawUrl.includes('tmpfiles.org/')) {
-          const directUrl = rawUrl.replace(/^https?:\/\/tmpfiles\.org\//i, 'https://tmpfiles.org/dl/')
+        const resp = await axios.post<string>('https://catbox.moe/user/api.php', body, {
+          headers: { 'Content-Type': contentType, 'User-Agent': 'ObsidianClient/3.4.0' },
+          responseType: 'text',
+          timeout: 4500
+        })
+        const url = typeof resp.data === 'string' ? resp.data.trim() : ''
+        if (url.startsWith('https://')) {
           this.publicUrlCache[sha] = {
-            url: directUrl,
-            host: 'tmpfiles',
+            url,
+            host: 'catbox',
             uploadedAt: now,
-            expiresAt: now + 40 * 60 * 1000
+            expiresAt: now + 30 * 24 * 3600 * 1000
           }
           this.savePublicUrlCache()
-          return directUrl
+          return url
+        }
+      } catch {
+        // try fallback host
+      }
+
+      // 3) FreeImage.host / iili.io (persistent direct image/png URL)
+      try {
+        const { body, contentType } = this.buildMultipartPayload(
+          { key: '6d207e02198a847aa98d0a2a901485a5', action: 'upload', format: 'json' },
+          'source',
+          `obsidian_${sha.slice(0, 12)}.png`,
+          buf
+        )
+        const resp = await axios.post<{ image?: { url?: string } }>(
+          'https://freeimage.host/api/1/upload',
+          body,
+          {
+            headers: { 'Content-Type': contentType, 'User-Agent': 'ObsidianClient/3.4.0' },
+            timeout: 8000
+          }
+        )
+        const rawUrl = resp.data?.image?.url?.trim() ?? ''
+        if (rawUrl.startsWith('https://')) {
+          this.publicUrlCache[sha] = {
+            url: rawUrl,
+            host: 'freeimage',
+            uploadedAt: now,
+            expiresAt: now + 30 * 24 * 3600 * 1000
+          }
+          this.savePublicUrlCache()
+          return rawUrl
         }
       } catch {
         // all upload hosts failed
@@ -424,42 +500,57 @@ class SkinCapeServer {
 
   public async buildPublicSkinCommand(account: Account): Promise<{
     command: string | null
+    fallbackCommand?: string | null
     sourceType: 'mojang' | 'url' | 'none'
     url?: string | null
     hash?: string | null
   }> {
     const variant = account.skinModel === 'slim' ? 'slim' : 'classic'
     const rawSource = (account.skinSourceName ?? '').trim()
+    const localBuf =
+      account.skinDataUrl && account.skinDataUrl.startsWith('data:image/png;base64,')
+        ? Buffer.from(account.skinDataUrl.replace(/^data:image\/png;base64,/, ''), 'base64')
+        : null
 
     let result: {
       command: string | null
+      fallbackCommand: string | null
       sourceType: 'mojang' | 'url' | 'none'
       url: string | null
       hash: string | null
-    } = { command: null, sourceType: 'none', url: null, hash: null }
+    } = { command: null, fallbackCommand: null, sourceType: 'none', url: null, hash: null }
 
     if (/^[a-zA-Z0-9_]{3,16}$/.test(rawSource)) {
-      result = {
-        command: `skin set ${rawSource}`,
-        sourceType: 'mojang',
-        url: null,
-        hash: `mojang:${rawSource.toLowerCase()}:${variant}`
+      const matchesMojang = await this.verifyMojangSkinMatches(rawSource, localBuf, variant)
+      if (matchesMojang) {
+        result = {
+          command: `skin set ${rawSource}`,
+          fallbackCommand: `skin set ${rawSource} ${variant}`,
+          sourceType: 'mojang',
+          url: null,
+          hash: `mojang:${rawSource.toLowerCase()}:${variant}`
+        }
       }
-    } else if (account.skinDataUrl && account.skinDataUrl.startsWith('data:image/png;base64,')) {
-      const buf = Buffer.from(account.skinDataUrl.replace(/^data:image\/png;base64,/, ''), 'base64')
-      const sha = crypto.createHash('sha256').update(buf).digest('hex')
-      const publicUrl = await this.uploadSkinPngToPublicHost(buf, sha)
+    }
+
+    if (!result.command && localBuf) {
+      const sha = crypto.createHash('sha256').update(localBuf).digest('hex')
+      const publicUrl = await this.uploadSkinPngToPublicHost(localBuf, sha)
       if (publicUrl) {
         result = {
-          command: `skin url ${publicUrl} ${variant}`,
+          command: `skin url "${publicUrl}" ${variant}`,
+          fallbackCommand: `skin url "${publicUrl}"`,
           sourceType: 'url',
           url: publicUrl,
           hash: `url:${sha}:${variant}`
         }
       }
-    } else if (account.type === 'microsoft' && /^[a-zA-Z0-9_]{3,16}$/.test(account.username)) {
+    }
+
+    if (!result.command && account.type === 'microsoft' && /^[a-zA-Z0-9_]{3,16}$/.test(account.username)) {
       result = {
         command: `skin set ${account.username}`,
+        fallbackCommand: `skin set ${account.username} ${variant}`,
         sourceType: 'mojang',
         url: null,
         hash: `mojang:${account.username.toLowerCase()}:${variant}`
@@ -474,6 +565,7 @@ class SkinCapeServer {
         username: account.username,
         hash: result.hash ?? '',
         command: result.command,
+        fallbackCommand: result.fallbackCommand,
         sourceType: result.sourceType,
         url: result.url,
         updatedAt: Date.now()
@@ -728,6 +820,8 @@ class SkinCapeServer {
               petId: p.petId ?? null,
               auraId: p.auraId ?? null,
               backId: p.backId ?? null,
+              emoteId: p.emoteId ?? null,
+              emoteStartedAt: p.emoteStartedAt ?? 0,
               skinModel: p.skinModel
             }))
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
@@ -740,6 +834,7 @@ class SkinCapeServer {
                     username: this.activeLocalAccount.username,
                     hash: this.activePublicSkinState.hash,
                     command: this.activePublicSkinState.command,
+                    fallbackCommand: this.activePublicSkinState.fallbackCommand,
                     sourceType: this.activePublicSkinState.sourceType
                   }
                 : null
@@ -761,6 +856,15 @@ class SkinCapeServer {
             const resolved = await this.resolveRemoteOrCachedSkin(name)
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
             res.end(JSON.stringify(resolved))
+            return
+          }
+
+          // Trigger or stop local in-game emote and broadcast via MQTT to Obsidian peers
+          if (urlPath === '/obsidian/trigger-emote') {
+            const id = (parsedUrl.searchParams.get('id') ?? '').trim()
+            obsidianPresenceService.triggerLocalEmote(id || null)
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+            res.end(JSON.stringify({ ok: true, emoteId: id || null }))
             return
           }
 
@@ -1009,25 +1113,17 @@ class SkinCapeServer {
 
     this.resolveCache.delete(safeUser)
 
-    // Synchronously seed public skin sync state if Mojang or already cached, else upload async in background
+    // Synchronously seed public skin sync state if cached, and always verify Mojang / upload in background
     const variant = account.skinModel === 'slim' ? 'slim' : 'classic'
     const rawSource = (account.skinSourceName ?? '').trim()
-    if (/^[a-zA-Z0-9_]{3,16}$/.test(rawSource)) {
-      this.activePublicSkinState = {
-        username: account.username,
-        hash: `mojang:${rawSource.toLowerCase()}:${variant}`,
-        command: `skin set ${rawSource}`,
-        sourceType: 'mojang',
-        url: null,
-        updatedAt: Date.now()
-      }
-    } else if (skinSha) {
+    if (skinSha) {
       const cachedUrl = this.getCachedPublicUrl(skinSha)
       if (cachedUrl) {
         this.activePublicSkinState = {
           username: account.username,
           hash: `url:${skinSha}:${variant}`,
-          command: `skin url ${cachedUrl} ${variant}`,
+          command: `skin url "${cachedUrl}" ${variant}`,
+          fallbackCommand: `skin url "${cachedUrl}"`,
           sourceType: 'url',
           url: cachedUrl,
           updatedAt: Date.now()
@@ -1035,19 +1131,37 @@ class SkinCapeServer {
       } else {
         this.activePublicSkinState = {
           username: account.username,
-          hash: '',
-          command: null,
-          sourceType: 'none',
+          hash: /^[a-zA-Z0-9_]{3,16}$/.test(rawSource)
+            ? `mojang:${rawSource.toLowerCase()}:${variant}`
+            : '',
+          command: /^[a-zA-Z0-9_]{3,16}$/.test(rawSource) ? `skin set ${rawSource}` : null,
+          fallbackCommand: /^[a-zA-Z0-9_]{3,16}$/.test(rawSource)
+            ? `skin set ${rawSource} ${variant}`
+            : null,
+          sourceType: /^[a-zA-Z0-9_]{3,16}$/.test(rawSource) ? 'mojang' : 'none',
           url: null,
           updatedAt: Date.now()
         }
-        void this.buildPublicSkinCommand(account)
       }
+      // Verify Mojang exact match or upload PNG asynchronously
+      void this.buildPublicSkinCommand(account)
+    } else if (/^[a-zA-Z0-9_]{3,16}$/.test(rawSource)) {
+      this.activePublicSkinState = {
+        username: account.username,
+        hash: `mojang:${rawSource.toLowerCase()}:${variant}`,
+        command: `skin set ${rawSource}`,
+        fallbackCommand: `skin set ${rawSource} ${variant}`,
+        sourceType: 'mojang',
+        url: null,
+        updatedAt: Date.now()
+      }
+      void this.buildPublicSkinCommand(account)
     } else if (account.type === 'microsoft' && /^[a-zA-Z0-9_]{3,16}$/.test(account.username)) {
       this.activePublicSkinState = {
         username: account.username,
         hash: `mojang:${account.username.toLowerCase()}:${variant}`,
         command: `skin set ${account.username}`,
+        fallbackCommand: `skin set ${account.username} ${variant}`,
         sourceType: 'mojang',
         url: null,
         updatedAt: Date.now()
@@ -1057,6 +1171,7 @@ class SkinCapeServer {
         username: account.username,
         hash: '',
         command: null,
+        fallbackCommand: null,
         sourceType: 'none',
         url: null,
         updatedAt: Date.now()

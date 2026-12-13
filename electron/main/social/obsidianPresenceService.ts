@@ -19,6 +19,8 @@ export interface ObsidianPeer {
   petId: string | null
   auraId: string | null
   backId?: string | null
+  emoteId?: string | null
+  emoteStartedAt?: number
   hasCustomSkin: boolean
   skinB64?: string
   updatedAt: number
@@ -214,6 +216,8 @@ class ObsidianPresenceService {
       petId: account.cosmetics?.petId ?? null,
       auraId: account.cosmetics?.auraId ?? null,
       backId: account.cosmetics?.backId ?? null,
+      emoteId: this.localPeer?.emoteId ?? null,
+      emoteStartedAt: this.localPeer?.emoteStartedAt ?? 0,
       hasCustomSkin,
       skinB64,
       updatedAt: Date.now()
@@ -235,6 +239,21 @@ class ObsidianPresenceService {
 
     if (this.connected) {
       this.publishLocalPeer(peer)
+    }
+  }
+
+  public triggerLocalEmote(emoteId: string | null): void {
+    if (!this.localPeer) return
+    const clean = emoteId && emoteId.trim().length > 0 ? emoteId.trim() : null
+    this.localPeer = {
+      ...this.localPeer,
+      emoteId: clean,
+      emoteStartedAt: clean ? Date.now() : 0,
+      updatedAt: Date.now()
+    }
+    this.peers.set(this.localPeer.username.toLowerCase(), this.localPeer)
+    if (this.connected) {
+      this.publishLocalPeer(this.localPeer)
     }
   }
 

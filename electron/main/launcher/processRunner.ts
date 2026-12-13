@@ -294,7 +294,6 @@ class ProcessRunner {
       }
 
       const activeIrisShaders = hasActiveIrisShaders(profileDir)
-      const installedShaders = hasInstalledShaderPacks(profileDir)
 
       // STEP 5: Auto-inject Managed Stack (FPS Boost + HUD/Feature Mods + CustomSkinLoader) from Modrinth API v2
       if (fabricJson) {
@@ -308,7 +307,7 @@ class ProcessRunner {
             fpsStack: profile.autoInjectFpsStack,
             featureMods: profile.autoInjectLunarCore !== false,
             fpsPreset: profile.fpsPreset,
-            hasShaders: activeIrisShaders || installedShaders
+            hasShaders: activeIrisShaders
           })
           const syncRes = await fpsBoostDownloader.syncManagedMods({
             profileDir,

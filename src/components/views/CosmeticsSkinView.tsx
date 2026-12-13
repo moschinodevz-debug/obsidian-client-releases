@@ -725,7 +725,11 @@ export const CosmeticsSkinView: React.FC = () => {
                 Nessun Accessorio Schiena
               </button>
               {BACK_CATALOG.map((b) => {
-                const eq = activeAccount.cosmetics.backId === b.id
+                const normBackId =
+                  activeAccount.cosmetics.backId === 'back-crystal-greatsword'
+                    ? 'back-amethyst-greatsword'
+                    : activeAccount.cosmetics.backId
+                const eq = normBackId === b.id
                 return (
                   <button
                     key={b.id}
@@ -891,15 +895,21 @@ export const CosmeticsSkinView: React.FC = () => {
                   <button
                     key={b.id}
                     onClick={() => updateActiveCosmetics({ bandanaId: b.id })}
-                    className={`p-4 rounded-xl border text-left space-y-2 ${
-                      eq ? 'border-violet-400 bg-violet-500/15' : 'border-white/[0.07] bg-white/[0.02]'
+                    className={`p-4 rounded-xl border text-left space-y-2 transition-all relative ${
+                      eq ? 'border-violet-400 bg-violet-500/15 shadow-lunar-sm' : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
                     }`}
                   >
+                    {eq && (
+                      <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                        <Check className="w-3 h-3" />
+                      </span>
+                    )}
                     <div
-                      className="h-3 w-12 rounded-full"
+                      className="h-3.5 w-14 rounded-full border border-white/20"
                       style={{ background: `linear-gradient(90deg, ${b.color}, ${b.accentColor})` }}
                     />
                     <div className="text-xs font-bold text-white">{b.name}</div>
+                    <div className="text-[9px] text-purple-300 font-mono uppercase">3D HEADWEAR • LIVE SYNC</div>
                   </button>
                 )
               })}

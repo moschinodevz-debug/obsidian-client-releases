@@ -3,26 +3,27 @@ package com.obsidian.social.ui;
 import com.obsidian.social.ObsidianSocialClient;
 import com.obsidian.social.hud.ObsidianHudEditorScreen;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
-import net.minecraft.client.gui.screens.options.LanguageSelectScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
-import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.PlayerSkin;
+
+import java.util.function.Supplier;
 
 public class ObsidianTitleScreen extends Screen {
-    private static final String FEATURED_SERVER_NAME = "CoralMC Italia";
-    private static final String FEATURED_SERVER_ADDR = "play.coralmc.it";
+    public interface ObsidianCustomButton {}
 
-    private int cardX;
-    private int cardY;
-    private int cardW;
-    private int cardH;
+    private Supplier<PlayerSkin> selfSkinLookup;
 
     public ObsidianTitleScreen() {
         super(Component.literal("Obsidian Client"));
@@ -31,88 +32,112 @@ public class ObsidianTitleScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-
         Minecraft mc = Minecraft.getInstance();
 
-        // Top-right sleek utility controls (zero emojis/dingbats)
-        int topY = 12;
-        int rightX = this.width - 12;
+        if (mc != null && mc.getSkinManager() != null && mc.getGameProfile() != null) {
+            this.selfSkinLookup = mc.getSkinManager().createLookup(mc.getGameProfile(), false);
+        }
 
-        this.addRenderableWidget(
-                Button.builder(Component.literal("Esci").withColor(0xFCA5A5), btn -> mc.stop())
-                        .bounds(rightX - 48, topY, 48, 20)
-                        .build()
-        );
-        this.addRenderableWidget(
-                Button.builder(Component.literal("Lingua"), btn ->
-                                mc.gui.setScreen(new LanguageSelectScreen(this, mc.options, mc.getLanguageManager())))
-                        .bounds(rightX - 106, topY, 54, 20)
-                        .build()
-        );
-        this.addRenderableWidget(
-                Button.builder(Component.literal("Opzioni"), btn ->
-                                mc.gui.setScreen(new OptionsScreen(this, mc.options)))
-                        .bounds(rightX - 172, topY, 62, 20)
-                        .build()
-        );
+        // Top-right 3 glass icon square buttons [Social, Settings, Power]
+        int topY = 14;
+        int right = this.width - 14;
+        int iconSize = 24;
+        int iconGap = 6;
 
-        // Center Semi-Liquid Glass Menu Container (responsive across all MC GUI scales)
-        int logoH = ObsidianThemeRenderer.getObsidianLogoHeight(this.width, this.height);
-        this.cardW = 248;
-        this.cardH = 126;
-        this.cardX = (this.width - this.cardW) / 2;
-        int minTopForLogoAndBadge = 36 + logoH + 22;
-        int maxCardY = Math.max(82, this.height - this.cardH - 28);
-        int preferredY = Math.max(minTopForLogoAndBadge, this.height / 2 + 8);
-        this.cardY = Math.min(preferredY, maxCardY);
+        this.addRenderableWidget(new GlassIconButton(
+                right - iconSize * 3 - iconGap * 2, topY, iconSize,
+                ObsidianThemeRenderer.TEX_ICON_SOCIAL, Component.literal("Multiplayer & Social"),
+                () -> mc.gui.setScreen(new JoinMultiplayerScreen(this))
+        ));
+        this.addRenderableWidget(new GlassIconButton(
+                right - iconSize * 2 - iconGap, topY, iconSize,
+                ObsidianThemeRenderer.TEX_ICON_SETTINGS, Component.literal("Options"),
+                () -> mc.gui.setScreen(new OptionsScreen(this, mc.options))
+        ));
+        this.addRenderableWidget(new GlassIconButton(
+                right - iconSize, topY, iconSize,
+                ObsidianThemeRenderer.TEX_ICON_POWER, Component.literal("Quit"),
+                mc::stop
+        ));
 
-        int btnW = this.cardW - 24;
-        int btnX = this.cardX + 12;
-
-        // Primary CTA: Singleplayer
-        this.addRenderableWidget(
-                Button.builder(Component.literal("GIOCATORE SINGOLO").withColor(0xFFFFFF), btn ->
-                                mc.gui.setScreen(new SelectWorldScreen(this)))
-                        .bounds(btnX, this.cardY + 14, btnW, 26)
-                        .build()
+        // Center 4-row Stadium Capsule Stack matching reference mockup
+        int fullW = Math.min(204, Math.max(150, this.width - 40));
+        int row1H = 26;
+        int rowH = 24;
+        int gapY = 6;
+        int gapX = 7;
+        int halfW = (fullW - gapX) / 2;
+        int leftX = (this.width - fullW) / 2;
+        int stackH = row1H + rowH * 3 + gapY * 3;
+        int startY = Math.min(
+                Math.max((int) Math.round(this.height * 0.44), 76),
+                Math.max(76, this.height - stackH - 20)
         );
 
-        // Secondary CTA: Multiplayer
-        this.addRenderableWidget(
-                Button.builder(Component.literal("MULTIGIOCATORE").withColor(0xF3E8FF), btn ->
-                                mc.gui.setScreen(new JoinMultiplayerScreen(this)))
-                        .bounds(btnX, this.cardY + 46, btnW, 26)
-                        .build()
-        );
+        // Row 1: Primary Purple Glow "SINGLE PLAYER"
+        this.addRenderableWidget(new StadiumCapsuleButton(
+                leftX, startY, fullW, row1H,
+                "SINGLE PLAYER", null, true, true,
+                () -> mc.gui.setScreen(new SelectWorldScreen(this))
+        ));
 
-        // Bottom split action buttons: HUD Editor & Quick Join Featured Server
-        int halfW = (btnW - 8) / 2;
-        this.addRenderableWidget(
-                Button.builder(Component.literal("HUD & MODS").withColor(0xE9D5FF), btn ->
-                                mc.gui.setScreen(new ObsidianHudEditorScreen(this)))
-                        .bounds(btnX, this.cardY + 80, halfW, 24)
-                        .build()
-        );
+        // Row 2: Smoked Frosted Glass "MULTIPLAYER"
+        int y2 = startY + row1H + gapY;
+        this.addRenderableWidget(new StadiumCapsuleButton(
+                leftX, y2, fullW, rowH,
+                "MULTIPLAYER", null, false, false,
+                () -> mc.gui.setScreen(new JoinMultiplayerScreen(this))
+        ));
 
-        this.addRenderableWidget(
-                Button.builder(Component.literal("CORALMC").withColor(0xD8B4FE), btn -> {
-                            ServerData data = new ServerData(FEATURED_SERVER_NAME, FEATURED_SERVER_ADDR, ServerData.Type.OTHER);
-                            ConnectScreen.startConnecting(this, mc, ServerAddress.parseString(FEATURED_SERVER_ADDR), data, false, null);
-                        })
-                        .bounds(btnX + halfW + 8, this.cardY + 80, halfW, 24)
-                        .build()
-        );
+        // Row 3: Split "MODS" | "OBSIDIAN OPTIONS"
+        int y3 = y2 + rowH + gapY;
+        this.addRenderableWidget(new StadiumCapsuleButton(
+                leftX, y3, halfW, rowH,
+                "MODS", null, false, false,
+                () -> openModsScreen(mc)
+        ));
+        this.addRenderableWidget(new StadiumCapsuleButton(
+                leftX + halfW + gapX, y3, halfW, rowH,
+                "OBSIDIAN", "OPTIONS", false, false,
+                () -> mc.gui.setScreen(new ObsidianHudEditorScreen(this))
+        ));
+
+        // Row 4: Split "OPTIONS" | "QUIT"
+        int y4 = y3 + rowH + gapY;
+        this.addRenderableWidget(new StadiumCapsuleButton(
+                leftX, y4, halfW, rowH,
+                "OPTIONS", null, false, false,
+                () -> mc.gui.setScreen(new OptionsScreen(this, mc.options))
+        ));
+        this.addRenderableWidget(new StadiumCapsuleButton(
+                leftX + halfW + gapX, y4, halfW, rowH,
+                "QUIT", null, false, false,
+                mc::stop
+        ));
+    }
+
+    private void openModsScreen(Minecraft mc) {
+        try {
+            Class<?> cls = Class.forName("com.terraformersmc.modmenu.gui.ModsScreen");
+            Object scr = cls.getConstructor(Screen.class).newInstance(this);
+            if (scr instanceof Screen s) {
+                mc.gui.setScreen(s);
+                return;
+            }
+        } catch (Throwable ignored) {
+        }
+        mc.gui.setScreen(new ObsidianHudEditorScreen(this));
     }
 
     // Minecraft 26.4 signature
     public void extractRenderState(GuiGraphicsExtractor graphics) {
-        renderObsidianBackdropAndChrome(graphics);
+        renderMockupChrome(graphics);
         super.extractRenderState(graphics);
     }
 
-    // Minecraft 26.3 fallback signature (compiles cleanly against 26.4 jar)
+    // Minecraft 26.3 fallback signature
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        renderObsidianBackdropAndChrome(graphics);
+        renderMockupChrome(graphics);
         try {
             java.lang.invoke.MethodType mt = java.lang.invoke.MethodType.methodType(
                     void.class, GuiGraphicsExtractor.class, int.class, int.class, float.class);
@@ -123,53 +148,179 @@ public class ObsidianTitleScreen extends Screen {
         }
     }
 
-    private void renderObsidianBackdropAndChrome(GuiGraphicsExtractor g) {
+    private void renderMockupChrome(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
 
-        // 1. Blurred rotating background_obs + purple semi-liquid glass veil
-        ObsidianThemeRenderer.renderAnimatedBackground(g, this.width, this.height, true);
+        // 1. Crisp scenic twilight village artwork with integrated OBSIDIAN CLIENT header
+        ObsidianThemeRenderer.renderCrispTitleBackground(g, this.width, this.height);
 
-        // 2. Top-left Account & Network Status Pill with real logo_block icon
+        // 2. Top-left Account Pill: protruding 3D obsidian block + live 2D head + Name + green ONLINE
         String username = (mc != null && mc.getUser() != null) ? mc.getUser().getName() : "Player";
         int onlinePeers = Math.max(1, ObsidianSocialClient.getPeerCount());
-        String accountText = username + "  •  " + onlinePeers + " Obsidian Online";
-        int pillW = this.font.width(accountText) + 36;
-        ObsidianThemeRenderer.renderGlassCard(g, 12, 12, pillW, 22, 0x88A855F7);
-        ObsidianThemeRenderer.renderLogoIcon(g, 17, 16, 14);
-        g.fill(34, 21, 38, 25, 0xFF10B981); // crisp emerald active status dot
-        g.text(this.font, accountText, 42, 19, 0xFFF8FAFC, true);
+        int nameW = this.font.width(username);
+        int pillX = 24;
+        int pillY = 14;
+        int pillH = 26;
+        int pillW = Math.max(88, 42 + nameW + 16);
 
-        // 3. Center Official Wordmark (`scritta.png`) + Version Pill
-        int logoH = ObsidianThemeRenderer.getObsidianLogoHeight(this.width, this.height);
-        int badgeY = this.cardY - 22;
-        int logoTopY = Math.max(14, badgeY - logoH - 6);
-        ObsidianThemeRenderer.renderObsidianLogo(g, this.font, this.width / 2, logoTopY);
+        ObsidianThemeRenderer.drawStadiumCapsule(
+                g, pillX, pillY, pillW, pillH,
+                0xA41B142E, 0xB8100B1D,
+                0x5EE2E8F0, 0
+        );
 
-        String mcVer = (mc != null) ? mc.getLaunchedVersion() : "26.4";
-        String badgeLine = "v3.0.0  •  MC " + mcVer + "  •  LIQUID GLASS & 64 MOD";
-        int badgeW = this.font.width(badgeLine) + 20;
-        int badgeX = (this.width - badgeW) / 2;
-        if (badgeY >= logoTopY + logoH + 2) {
-            ObsidianThemeRenderer.renderGlassCard(g, badgeX, badgeY, badgeW, 16, 0x66C084FC);
-            g.centeredText(this.font, badgeLine, this.width / 2, badgeY + 4, 0xFFE9D5FF);
+        // Protruding crying obsidian block on left side of account capsule
+        ObsidianThemeRenderer.renderLogoIcon(g, 11, 10, 32);
+
+        // Live 2D skin head face + hat overlay
+        Identifier skinTex = DefaultPlayerSkin.getDefaultTexture();
+        if (this.selfSkinLookup != null) {
+            try {
+                PlayerSkin skin = this.selfSkinLookup.get();
+                if (skin != null && skin.body() != null && skin.body().texturePath() != null) {
+                    skinTex = skin.body().texturePath();
+                }
+            } catch (Throwable ignored) {
+            }
         }
+        int headX = pillX + 20;
+        int headY = pillY + 5;
+        g.fill(headX - 1, headY - 1, headX + 17, headY + 17, 0x66090514);
+        g.blit(GuiPipeline.TEXTURED, skinTex, headX, headY, 8.0f, 8.0f, 16, 16, 8, 8, 64, 64, 0xFFFFFFFF);
+        g.blit(GuiPipeline.TEXTURED, skinTex, headX, headY, 40.0f, 8.0f, 16, 16, 8, 8, 64, 64, 0xFFFFFFFF);
 
-        // 4. Center Semi-Liquid Glass Menu Panel behind CTA buttons
-        ObsidianThemeRenderer.renderGlassCard(g, this.cardX, this.cardY, this.cardW, this.cardH, 0x889333EA);
-        g.centeredText(this.font, "Skin HD, Cosmetici 3D & Minimappa Pronti", this.width / 2, this.cardY + 111, 0xFFD8B4FE);
+        int textX = headX + 21;
+        g.text(this.font, username, textX, pillY + 5, 0xFFF8FAFC, true);
+        // Green dot + ONLINE
+        g.fill(textX, pillY + 16, textX + 3, pillY + 19, 0xFF34D399);
+        g.pose().pushMatrix();
+        g.pose().translate((float) (textX + 6), (float) (pillY + 15));
+        g.pose().scale(0.68f, 0.68f);
+        g.text(this.font, "ONLINE (" + onlinePeers + ")", 0, 0, 0xFF6EE7B7, false);
+        g.pose().popMatrix();
 
-        // 5. Sleek Frosted Bottom Footer Bar
-        int footerY = this.height - 20;
-        g.fill(0, footerY, this.width, this.height, 0xAA0A0518);
-        g.fill(0, footerY, this.width, footerY + 1, 0x44C084FC);
-        ObsidianThemeRenderer.renderLogoIcon(g, 8, footerY + 4, 12);
-        g.text(this.font, "Obsidian Client v3.0.0  •  Liquid Glass UI & Ultra-FPS", 24, footerY + 6, 0xFFCBD5E1, false);
-        String rightHint = "RIGHT SHIFT in gioco -> Editor HUD";
-        g.text(this.font, rightHint, this.width - this.font.width(rightHint) - 10, footerY + 6, 0xFFC084FC, false);
+        // 3. Bottom-left subtle version label matching mockup
+        String mcVer = (mc != null) ? mc.getLaunchedVersion() : "26.4";
+        g.text(this.font, "Obsidian Client  •  " + mcVer, 12, this.height - 15, 0xCCFFFFFF, true);
     }
 
     @Override
     public boolean shouldCloseOnEsc() {
         return false;
+    }
+
+    private static final class StadiumCapsuleButton extends AbstractButton implements ObsidianCustomButton {
+        private final String line1;
+        private final String line2;
+        private final boolean primary;
+        private final boolean showPlayIcon;
+        private final Runnable action;
+
+        StadiumCapsuleButton(
+                int x, int y, int w, int h,
+                String line1, String line2,
+                boolean primary, boolean showPlayIcon,
+                Runnable action
+        ) {
+            super(x, y, w, h, Component.literal(line2 != null ? line1 + " " + line2 : line1));
+            this.line1 = line1;
+            this.line2 = line2;
+            this.primary = primary;
+            this.showPlayIcon = showPlayIcon;
+            this.action = action;
+        }
+
+        @Override
+        public void onPress(InputWithModifiers input) {
+            this.action.run();
+        }
+
+        @Override
+        protected void extractContents(GuiGraphicsExtractor g) {
+            int x = this.getX();
+            int y = this.getY();
+            int w = this.getWidth();
+            int h = this.getHeight();
+            boolean hovered = this.isHovered() || this.isFocused();
+
+            if (this.primary) {
+                int topCol = hovered ? 0xF0A855F7 : 0xE29333EA;
+                int botCol = hovered ? 0xF07C3AED : 0xE26D28D9;
+                int borderCol = hovered ? 0xFFFDF4FF : 0xD8E9D5FF;
+                int glowCol = hovered ? 0x58A855F7 : 0x389333EA;
+                ObsidianThemeRenderer.drawStadiumCapsule(g, x, y, w, h, topCol, botCol, borderCol, glowCol);
+            } else {
+                int topCol = hovered ? 0xD03B2364 : 0x9E19132B;
+                int botCol = hovered ? 0xD6241345 : 0xAC100B1E;
+                int borderCol = hovered ? 0xEEE9D5FF : 0x6EE2E8F0;
+                int glowCol = hovered ? 0x2E9333EA : 0;
+                ObsidianThemeRenderer.drawStadiumCapsule(g, x, y, w, h, topCol, botCol, borderCol, glowCol);
+            }
+
+            Minecraft mc = Minecraft.getInstance();
+            Font font = mc != null ? mc.font : null;
+            if (font == null) return;
+
+            int textColor = hovered ? 0xFFFFFFFF : (this.primary ? 0xFFFDF8FF : 0xFFF1F5F9);
+            if (this.line2 == null) {
+                int textW = font.width(this.line1);
+                if (this.showPlayIcon) {
+                    int iconSize = 9;
+                    int totalW = iconSize + 6 + textW;
+                    int drawX = x + (w - totalW) / 2;
+                    g.blit(GuiPipeline.TEXTURED, ObsidianThemeRenderer.TEX_ICON_PLAY,
+                            drawX, y + (h - iconSize) / 2,
+                            0.0f, 0.0f, iconSize, iconSize, 32, 32, 32, 32, 0xFFFFFFFF);
+                    g.text(font, this.line1, drawX + iconSize + 6, y + (h - 8) / 2, textColor, true);
+                } else {
+                    g.centeredText(font, this.line1, x + w / 2, y + (h - 8) / 2, textColor);
+                }
+            } else {
+                float sc = 0.80f;
+                g.pose().pushMatrix();
+                g.pose().translate((float) (x + w / 2), (float) (y + h / 2 - 7));
+                g.pose().scale(sc, sc);
+                g.centeredText(font, this.line1, 0, 0, textColor);
+                g.centeredText(font, this.line2, 0, 9, 0xFFE9D5FF);
+                g.pose().popMatrix();
+            }
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            this.defaultButtonNarrationText(output);
+        }
+    }
+
+    private static final class GlassIconButton extends AbstractButton implements ObsidianCustomButton {
+        private final Identifier iconTex;
+        private final Runnable action;
+
+        GlassIconButton(int x, int y, int size, Identifier iconTex, Component narration, Runnable action) {
+            super(x, y, size, size, narration);
+            this.iconTex = iconTex;
+            this.action = action;
+        }
+
+        @Override
+        public void onPress(InputWithModifiers input) {
+            this.action.run();
+        }
+
+        @Override
+        protected void extractContents(GuiGraphicsExtractor g) {
+            boolean hovered = this.isHovered() || this.isFocused();
+            ObsidianThemeRenderer.drawRoundedGlassSquare(g, this.getX(), this.getY(), this.getWidth(), hovered);
+            int iconSize = 14;
+            int ix = this.getX() + (this.getWidth() - iconSize) / 2;
+            int iy = this.getY() + (this.getHeight() - iconSize) / 2;
+            g.blit(GuiPipeline.TEXTURED, this.iconTex, ix, iy, 0.0f, 0.0f, iconSize, iconSize, 32, 32, 32, 32,
+                    hovered ? 0xFFFFFFFF : 0xE6E2E8F0);
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            this.defaultButtonNarrationText(output);
+        }
     }
 }

@@ -12,6 +12,21 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 public final class ObsidianMeshBuilder {
     public static final int FULL_BRIGHT = 0x00F000F0;
 
+    private static final int MAX_KNOTS = 24;
+    private static final int MAX_SIDES = 33;
+
+    private static final ThreadLocal<TubeScratch> TUBE_SCRATCH = ThreadLocal.withInitial(TubeScratch::new);
+    private static final ThreadLocal<float[]> WEB_PT = ThreadLocal.withInitial(() -> new float[3]);
+
+    private static final class TubeScratch {
+        final float[][] ringX = new float[MAX_KNOTS][MAX_SIDES];
+        final float[][] ringY = new float[MAX_KNOTS][MAX_SIDES];
+        final float[][] ringZ = new float[MAX_KNOTS][MAX_SIDES];
+        final float[][] normX = new float[MAX_KNOTS][MAX_SIDES];
+        final float[][] normY = new float[MAX_KNOTS][MAX_SIDES];
+        final float[][] normZ = new float[MAX_KNOTS][MAX_SIDES];
+    }
+
     private ObsidianMeshBuilder() {}
 
     public static void quadDoubleSided(
@@ -129,12 +144,13 @@ public final class ObsidianMeshBuilder {
         int n = knots.length;
         if (n < 2) return;
 
-        float[][] ringX = new float[n][sides + 1];
-        float[][] ringY = new float[n][sides + 1];
-        float[][] ringZ = new float[n][sides + 1];
-        float[][] normX = new float[n][sides + 1];
-        float[][] normY = new float[n][sides + 1];
-        float[][] normZ = new float[n][sides + 1];
+        TubeScratch sc = (n <= MAX_KNOTS && sides < MAX_SIDES) ? TUBE_SCRATCH.get() : null;
+        float[][] ringX = sc != null ? sc.ringX : new float[n][sides + 1];
+        float[][] ringY = sc != null ? sc.ringY : new float[n][sides + 1];
+        float[][] ringZ = sc != null ? sc.ringZ : new float[n][sides + 1];
+        float[][] normX = sc != null ? sc.normX : new float[n][sides + 1];
+        float[][] normY = sc != null ? sc.normY : new float[n][sides + 1];
+        float[][] normZ = sc != null ? sc.normZ : new float[n][sides + 1];
 
         for (int i = 0; i < n; i++) {
             int prev = Math.max(0, i - 1);
@@ -361,29 +377,36 @@ public final class ObsidianMeshBuilder {
                 float fv0 = (float) iv / vSteps;
                 float fv1 = (float) (iv + 1) / vSteps;
 
-                float[] p00 = evalWebPoint(r0x, r0y, r0z, t0x, t0y, t0z, r1x, r1y, r1z, t1x, t1y, t1z, fu0, fv0, billowZ);
-                float[] p10 = evalWebPoint(r0x, r0y, r0z, t0x, t0y, t0z, r1x, r1y, r1z, t1x, t1y, t1z, fu1, fv0, billowZ);
-                float[] p11 = evalWebPoint(r0x, r0y, r0z, t0x, t0y, t0z, r1x, r1y, r1z, t1x, t1y, t1z, fu1, fv1, billowZ);
-                float[] p01 = evalWebPoint(r0x, r0y, r0z, t0x, t0y, t0z, r1x, r1y, r1z, t1x, t1y, t1z, fu0, fv1, billowZ);
+                float p00x, p00y, p00z, p10x, p10y, p10z, p11x, p11y, p11z, p01x, p01y, p01z;
+                float[] pt = WEB_PT.get();
+                evalWebPoint(r0x, r0y, r0z, t0x, t0y, t0z, r1x, r1y, r1z, t1x, t1y, t1z, fu0, fv0, billowZ, pt);
+                p00x = pt[0]; p00y = pt[1]; p00z = pt[2];
+                evalWebPoint(r0x, r0y, r0z, t0x, t0y, t0z, r1x, r1y, r1z, t1x, t1y, t1z, fu1, fv0, billowZ, pt);
+                p10x = pt[0]; p10y = pt[1]; p10z = pt[2];
+                evalWebPoint(r0x, r0y, r0z, t0x, t0y, t0z, r1x, r1y, r1z, t1x, t1y, t1z, fu1, fv1, billowZ, pt);
+                p11x = pt[0]; p11y = pt[1]; p11z = pt[2];
+                evalWebPoint(r0x, r0y, r0z, t0x, t0y, t0z, r1x, r1y, r1z, t1x, t1y, t1z, fu0, fv1, billowZ, pt);
+                p01x = pt[0]; p01y = pt[1]; p01z = pt[2];
 
                 quadDoubleSided(
                         pose, vc,
-                        p00[0], p00[1], p00[2], texU0, fv0,
-                        p10[0], p10[1], p10[2], texU1, fv0,
-                        p11[0], p11[1], p11[2], texU1, fv1,
-                        p01[0], p01[1], p01[2], texU0, fv1,
+                        p00x, p00y, p00z, texU0, fv0,
+                        p10x, p10y, p10z, texU1, fv0,
+                        p11x, p11y, p11z, texU1, fv1,
+                        p01x, p01y, p01z, texU0, fv1,
                         r, g, b, a, light
                 );
             }
         }
     }
 
-    private static float[] evalWebPoint(
+    private static void evalWebPoint(
             float r0x, float r0y, float r0z,
             float t0x, float t0y, float t0z,
             float r1x, float r1y, float r1z,
             float t1x, float t1y, float t1z,
-            float u, float v, float billowZ
+            float u, float v, float billowZ,
+            float[] out
     ) {
         float ax = r0x + (t0x - r0x) * v;
         float ay = r0y + (t0y - r0y) * v;
@@ -394,11 +417,9 @@ public final class ObsidianMeshBuilder {
         float bz = r1z + (t1z - r1z) * v;
 
         float dome = (float) (Math.sin(u * Math.PI) * Math.sin(v * Math.PI)) * billowZ;
-        return new float[]{
-                ax + (bx - ax) * u,
-                ay + (by - ay) * u,
-                az + (bz - az) * u + dome
-        };
+        out[0] = ax + (bx - ax) * u;
+        out[1] = ay + (by - ay) * u;
+        out[2] = az + (bz - az) * u + dome;
     }
 
     /**

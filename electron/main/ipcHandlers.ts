@@ -356,13 +356,24 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
       }
       skinCapeServer.setSkinPriority(prof.skinPriority === 'obsidian' ? 'obsidian' : 'server')
       skinCapeServer.setAutoSyncSkinsRestorer(prof.autoSyncSkinsRestorer !== false)
-    } else if (key === 'accounts' && Array.isArray(value)) {
-      const activeId = configManager.get<string>('activeAccountId', '')
-      const active =
-        (value as Account[]).find((a) => a.id === activeId) ?? (value as Account[])[0]
+    } else if ((key === 'accounts' || key === 'activeAccountId') && (Array.isArray(value) || typeof value === 'string')) {
+      const accounts = Array.isArray(value)
+        ? (value as Account[])
+        : configManager.get<Account[]>('accounts', [])
+      const activeId =
+        typeof value === 'string'
+          ? value
+          : configManager.get<string>('activeAccountId', '')
+      const active = accounts.find((a) => a.id === activeId) ?? accounts[0]
       if (active) {
-        const prof = configManager.get<{ version?: string }>('profile', { version: '26.4' })
-        obsidianPresenceService.announceLocalAccount(active, prof.version || '26.4')
+        const prof = configManager.get<{ version?: string; gameDirectory?: string }>('profile', {
+          version: '26.4',
+          gameDirectory: ''
+        })
+        const mcVer = prof.version || '26.4'
+        const profileDir = configManager.getProfileDirectory(prof.gameDirectory || '', mcVer)
+        skinCapeServer.syncAccountTextures(active, profileDir)
+        obsidianPresenceService.announceLocalAccount(active, mcVer)
       }
     }
   })
