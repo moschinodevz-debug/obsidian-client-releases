@@ -413,6 +413,8 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     const existingQuality = (existingSodium.quality as Record<string, unknown> | undefined) ?? {}
     const existingAdvanced = (existingSodium.advanced as Record<string, unknown> | undefined) ?? {}
     const existingPerf = (existingSodium.performance as Record<string, unknown> | undefined) ?? {}
+    const validPixelFilter =
+      existingQuality.pixel_filtering_mode === 'LINEAR' ? 'LINEAR' : 'NEAREST'
 
     const sodiumOptions = {
       ...existingSodium,
@@ -420,7 +422,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         hidden_fluid_culling: true,
         improved_fluid_shaping: shadersActive,
         use_closest_point_entity_sort: Boolean(existingQuality.use_closest_point_entity_sort ?? false),
-        pixel_filtering_mode: (existingQuality.pixel_filtering_mode as string) || 'NEAREST'
+        pixel_filtering_mode: validPixelFilter
       },
       advanced: {
         ...existingAdvanced,
@@ -430,7 +432,8 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       performance: {
         ...existingPerf,
         chunk_builder_threads: 0,
-        chunk_build_defer_mode: shadersPresent ? 'NEARBY' : 'ALWAYS',
+        // Sodium 0.9+ DeferMode only supports ALWAYS | ONE_FRAME | ZERO_FRAMES
+        chunk_build_defer_mode: shadersPresent ? 'ONE_FRAME' : 'ALWAYS',
         animate_only_visible_textures: true,
         use_entity_culling: true,
         use_fog_occlusion: true,
