@@ -30,9 +30,18 @@ public abstract class EntityRendererMixin {
         Component namePart = original != null ? original : player.getDisplayName();
         String style = peer.nametagStyle != null ? peer.nametagStyle : "minimal";
         boolean hasBadge = !"clean".equalsIgnoreCase(style) && peer.badgeId != null && !peer.badgeId.isBlank();
+        int logoRgb = ObsidianSocialClient.resolveNametagIconRgb(peer.logoColor);
 
-        // Leading zero-width marker + 4 spaces reserve generous room for logo_block.png inside NameTagSubmitMixin
-        MutableComponent formatted = Component.literal("\u200B    ").withStyle(Style.EMPTY.withBold(false));
+        // Native BitmapFont glyph (\uE900) from obsidian_social:icons renders reliably across
+        // Vanilla, Sodium, ImmediatelyFast, Iris Shaders, and Vulkan without negative-scale culling!
+        MutableComponent formatted = Component.empty()
+                .append(Component.literal("\uE900 ").withStyle(
+                        Style.EMPTY
+                                .withFont(ObsidianSocialClient.OBSIDIAN_ICON_FONT)
+                                .withColor(logoRgb)
+                                .withBold(false)
+                ))
+                .append(Component.literal("\u200B").withStyle(Style.EMPTY.withBold(false)));
 
         if ("pill".equalsIgnoreCase(style)) {
             formatted.append(Component.literal(peer.badge).withStyle(Style.EMPTY.withColor(0xFFF3E8FF).withBold(true)))

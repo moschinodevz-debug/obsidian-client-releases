@@ -13,24 +13,38 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Smooth 30-Emote multi-joint Engine with cubic ease-in/out blending,
- * customizable 8-slot Hold-B Wheel, automatic 3rd-person showcase camera,
- * movement cancellation, and MQTT peer synchronization.
+ * Smooth 30-Emote Multi-Joint Engine with mathematically locked hip/shoulder kinematics
+ * (preventing leg-to-torso detachment during leans, kicks, flips, and dances),
+ * cubic ease-in/out transitions, customizable 8-slot Wheel, and live 3D GUI doll preview.
  */
 public final class ObsidianEmoteController {
     public static final class EmoteDef {
         public final String id;
         public final String label;
         public final String subtitle;
+        public final String category;
+        public final String rarity;
         public final String iconKey;
         public final int accentColor;
         public final boolean looping;
         public final long durationMs;
 
-        public EmoteDef(String id, String label, String subtitle, String iconKey, int accentColor, boolean looping, long durationMs) {
+        public EmoteDef(
+                String id,
+                String label,
+                String subtitle,
+                String category,
+                String rarity,
+                String iconKey,
+                int accentColor,
+                boolean looping,
+                long durationMs
+        ) {
             this.id = id;
             this.label = label;
             this.subtitle = subtitle;
+            this.category = category;
+            this.rarity = rarity;
             this.iconKey = iconKey;
             this.accentColor = accentColor;
             this.looping = looping;
@@ -39,47 +53,47 @@ public final class ObsidianEmoteController {
     }
 
     public static final List<String> DEFAULT_WHEEL_IDS = List.of(
-            "take_the_l",
-            "wave",
-            "griddy",
-            "backflip",
-            "floss",
             "meditate",
-            "victory_dance",
-            "arcane_charge"
+            "wave",
+            "dab",
+            "floss",
+            "bow",
+            "hype_clap",
+            "take_the_l",
+            "breakdance"
     );
 
     public static final List<EmoteDef> EMOTES = List.of(
-            new EmoteDef("take_the_l", "Take the L", "L sulla fronte & calci a ritmo", "takel", 0xEC4899, true, 60000L),
-            new EmoteDef("wave", "Saluto", "Braccio alzato & cenno amichevole", "wave", 0xA855F7, false, 2600L),
-            new EmoteDef("victory_dance", "Ballo Vittoria", "Groove festoso con braccia su", "dance", 0x22D3EE, true, 60000L),
-            new EmoteDef("backflip", "Salto Indietro", "Capriola aerea 360 gradi", "flip", 0xF472B6, false, 1400L),
-            new EmoteDef("frontflip", "Capriola Avanti", "Rovesciata atletica in avanti", "flip", 0xFB7185, false, 1350L),
-            new EmoteDef("dab", "Dab", "Posa iconica rapida e pulita", "hype", 0xFACC15, false, 2100L),
-            new EmoteDef("floss", "Floss", "Oscillazione fianchi & braccia veloci", "dance", 0x38BDF8, true, 60000L),
-            new EmoteDef("griddy", "Griddy", "Passo scivolato con gomiti ritmici", "sport", 0xA78BFA, true, 60000L),
-            new EmoteDef("orange_justice", "Orange Justice", "Braccia incrociate & ginocchia scatenate", "dance", 0xFB923C, true, 60000L),
-            new EmoteDef("default_dance", "Classic Groove", "Battito mani & passo iconico", "dance", 0x4ADE80, true, 60000L),
-            new EmoteDef("moonwalk", "Moonwalk", "Camminata scivolata all'indietro", "sport", 0x60A5FA, true, 60000L),
-            new EmoteDef("breakdance", "Windmill", "Rotazione busto & stile b-boy", "flip", 0x38BDF8, true, 60000L),
-            new EmoteDef("meditate", "Levitazione", "Fluttuazione zen & aura calma", "magic", 0xC084FC, true, 60000L),
-            new EmoteDef("bow", "Inchino Reale", "Saluto nobile con rispetto", "bow", 0x34D399, false, 2400L),
-            new EmoteDef("hype_clap", "Applauso Hype", "Applausi energici a ritmo", "hype", 0xFB923C, true, 60000L),
-            new EmoteDef("salute", "Saluto Militare", "Scatto d'attenti & mano alla visiera", "combat", 0x94A3B8, false, 2400L),
-            new EmoteDef("facepalm", "Facepalm", "Mano in fronte incredulo", "wave", 0xF87171, false, 2500L),
-            new EmoteDef("shrug", "Spallucce", "Braccia larghe & testa inclinata", "wave", 0xCBD5E1, false, 2300L),
-            new EmoteDef("pushups", "Flessioni", "Serie rapida di piegamenti a terra", "sport", 0x2DD4BF, true, 60000L),
-            new EmoteDef("jumping_jacks", "Jumping Jacks", "Saltelli fitness coordinati", "sport", 0x34D399, true, 60000L),
-            new EmoteDef("t_pose", "T-Pose", "Dominazione assoluta immobile", "star", 0xE879F9, true, 60000L),
-            new EmoteDef("sit_chill", "Relax Seduto", "Seduto comodo in sospensione", "chill", 0x818CF8, true, 60000L),
-            new EmoteDef("sleep_nap", "Riposino", "Pisolino flottante ad occhi chiusi", "chill", 0x64748B, true, 60000L),
-            new EmoteDef("air_guitar", "Air Guitar", "Assolo rock scatenato", "hype", 0xF43F5E, true, 60000L),
-            new EmoteDef("dj_scratch", "DJ Scratch", "Mix alla console con cuffie", "dance", 0x22D3EE, true, 60000L),
-            new EmoteDef("boxing_shadow", "Shadow Box", "Combinazione jab e ganci rapidi", "combat", 0xEF4444, true, 60000L),
-            new EmoteDef("sword_flourish", "Scherma Pro", "Roteamento spada da maestro", "combat", 0xC084FC, false, 2400L),
-            new EmoteDef("arcane_charge", "Carica Arcana", "Concentrazione mana & levitazione", "magic", 0x8B5CF6, true, 60000L),
-            new EmoteDef("robot_dance", "Robot Dance", "Movimenti meccanici a scatti", "star", 0x06B6D4, true, 60000L),
-            new EmoteDef("cheer_jump", "Esultanza", "Salti di gioia con braccia al cielo", "hype", 0xFBBF24, true, 60000L)
+            new EmoteDef("meditate", "Levita Ossidiana", "Fluttuazione zen & cristalli", "azioni", "LEGGENDARIA", "levitate", 0xC084FC, true, 60000L),
+            new EmoteDef("take_the_l", "Take the L", "L sulla fronte & calci ritmici", "balli", "LEGGENDARIA", "takel", 0xEC4899, true, 60000L),
+            new EmoteDef("floss", "Floss", "Oscillazione fianchi & braccia 4-beat", "balli", "EPICA", "floss", 0x38BDF8, true, 60000L),
+            new EmoteDef("wave", "Saluto (Wave)", "Braccio alzato & cenno amichevole", "azioni", "COMUNE", "wave", 0xA855F7, false, 2600L),
+            new EmoteDef("dab", "Dab", "Posa iconica rapida e pulita", "azioni", "RARA", "dab", 0xFACC15, false, 2100L),
+            new EmoteDef("bow", "Inchino", "Saluto nobile con rispetto", "azioni", "RARA", "bow", 0x34D399, false, 2400L),
+            new EmoteDef("hype_clap", "Applauso", "Applausi energici a ritmo", "azioni", "RARA", "clap", 0xFB923C, true, 60000L),
+            new EmoteDef("cheer_jump", "Esultanza", "Salti di gioia con braccia al cielo", "azioni", "EPICA", "hype", 0xFBBF24, true, 60000L),
+            new EmoteDef("breakdance", "Breakdance", "Rotazione busto & stile b-boy", "balli", "LEGGENDARIA", "flip", 0x38BDF8, true, 60000L),
+            new EmoteDef("victory_dance", "Ballo Vittoria", "Groove festoso con braccia su", "balli", "EPICA", "dance", 0x22D3EE, true, 60000L),
+            new EmoteDef("backflip", "Salto Indietro", "Capriola aerea 360 gradi", "custom", "LEGGENDARIA", "flip", 0xF472B6, false, 1400L),
+            new EmoteDef("frontflip", "Capriola Avanti", "Rovesciata atletica in avanti", "custom", "EPICA", "flip", 0xFB7185, false, 1350L),
+            new EmoteDef("griddy", "Griddy", "Passo scivolato con gomiti ritmici", "balli", "LEGGENDARIA", "sport", 0xA78BFA, true, 60000L),
+            new EmoteDef("orange_justice", "Orange Justice", "Braccia incrociate & ginocchia scatenate", "balli", "EPICA", "dance", 0xFB923C, true, 60000L),
+            new EmoteDef("default_dance", "Classic Groove", "Battito mani & passo iconico", "balli", "RARA", "dance", 0x4ADE80, true, 60000L),
+            new EmoteDef("moonwalk", "Moonwalk", "Camminata scivolata all'indietro", "balli", "LEGGENDARIA", "sport", 0x60A5FA, true, 60000L),
+            new EmoteDef("salute", "Saluto Militare", "Scatto d'attenti & mano alla visiera", "azioni", "COMUNE", "combat", 0x94A3B8, false, 2400L),
+            new EmoteDef("facepalm", "Facepalm", "Mano in fronte incredulo", "azioni", "COMUNE", "wave", 0xF87171, false, 2500L),
+            new EmoteDef("shrug", "Spallucce", "Braccia larghe & testa inclinata", "azioni", "COMUNE", "wave", 0xCBD5E1, false, 2300L),
+            new EmoteDef("pushups", "Flessioni", "Serie rapida di piegamenti a terra", "custom", "RARA", "sport", 0x2DD4BF, true, 60000L),
+            new EmoteDef("jumping_jacks", "Jumping Jacks", "Saltelli fitness coordinati", "custom", "COMUNE", "sport", 0x34D399, true, 60000L),
+            new EmoteDef("t_pose", "T-Pose", "Dominazione assoluta immobile", "custom", "RARA", "star", 0xE879F9, true, 60000L),
+            new EmoteDef("sit_chill", "Relax Seduto", "Seduto comodo in sospensione", "custom", "RARA", "chill", 0x818CF8, true, 60000L),
+            new EmoteDef("sleep_nap", "Riposino", "Pisolino flottante ad occhi chiusi", "custom", "RARA", "chill", 0x64748B, true, 60000L),
+            new EmoteDef("air_guitar", "Air Guitar", "Assolo rock scatenato", "balli", "EPICA", "hype", 0xF43F5E, true, 60000L),
+            new EmoteDef("dj_scratch", "DJ Scratch", "Mix alla console con cuffie", "balli", "EPICA", "dance", 0x22D3EE, true, 60000L),
+            new EmoteDef("boxing_shadow", "Shadow Box", "Combinazione jab e ganci rapidi", "custom", "RARA", "combat", 0xEF4444, true, 60000L),
+            new EmoteDef("sword_flourish", "Scherma Pro", "Roteamento spada da maestro", "azioni", "EPICA", "combat", 0xC084FC, false, 2400L),
+            new EmoteDef("arcane_charge", "Carica Arcana", "Concentrazione mana & levitazione", "custom", "LEGGENDARIA", "magic", 0x8B5CF6, true, 60000L),
+            new EmoteDef("robot_dance", "Robot Dance", "Movimenti meccanici a scatti", "balli", "EPICA", "star", 0x06B6D4, true, 60000L)
     );
 
     private static volatile EmoteDef activeLocalEmote = null;
@@ -89,6 +103,11 @@ public final class ObsidianEmoteController {
     private static CameraType savedCameraType = CameraType.FIRST_PERSON;
     private static double startX = 0.0;
     private static double startZ = 0.0;
+
+    // Thread-safe GUI Hologram Doll Preview State (for ObsidianEmoteWheelScreen right panel)
+    public static volatile boolean renderingGuiPreview = false;
+    public static volatile String guiPreviewEmoteId = null;
+    public static volatile long guiPreviewElapsedMs = 0L;
 
     private ObsidianEmoteController() {}
 
@@ -139,6 +158,10 @@ public final class ObsidianEmoteController {
         if (player == null) return 0.0f;
         Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
+        if ((renderingGuiPreview || (mc != null && mc.gui != null && mc.gui.screen() instanceof ObsidianEmoteWheelScreen))
+                && mc != null && player == mc.player && guiPreviewEmoteId != null) {
+            return findById(guiPreviewEmoteId) != null ? 1.0f : 0.0f;
+        }
         if (mc != null && player == mc.player) {
             if (activeLocalEmote == null) return 0.0f;
             long elapsed = Math.max(0L, now - localStartedAtMs);
@@ -253,6 +276,106 @@ public final class ObsidianEmoteController {
         return c * c * (3.0f - 2.0f * c);
     }
 
+    /**
+     * Exact Rz * Ry * Rx local point transform matching Minecraft ModelPart rotation order,
+     * pinning shoulders & hips seamlessly onto the torso regardless of lean/tilt/spin!
+     */
+    private static void rotateTorsoLocal(
+            float lx, float ly, float lz,
+            float rx, float ry, float rz,
+            float[] out
+    ) {
+        float cx = (float) Math.cos(rx), sx = (float) Math.sin(rx);
+        float y1 = ly * cx - lz * sx;
+        float z1 = ly * sx + lz * cx;
+        float x1 = lx;
+
+        float cy = (float) Math.cos(ry), sy = (float) Math.sin(ry);
+        float x2 = x1 * cy + z1 * sy;
+        float z2 = -x1 * sy + z1 * cy;
+        float y2 = y1;
+
+        float cz = (float) Math.cos(rz), sz = (float) Math.sin(rz);
+        out[0] = x2 * cz - y2 * sz;
+        out[1] = x2 * sz + y2 * cz;
+        out[2] = z2;
+    }
+
+    /**
+     * Shared rig solver used by both Emotes and Animation Packs. Ensures legs and arms stay
+     * physically attached to the rotated torso waist & shoulders at all crouch/lean/kick poses.
+     */
+    public static void applyConnectedHumanoidRig(
+            ModelPart head, ModelPart body,
+            ModelPart rightArm, ModelPart leftArm,
+            ModelPart rightLeg, ModelPart leftLeg,
+            float headX, float headY, float headZ,
+            float bodyX, float bodyY, float bodyZ,
+            float hipShiftX, float offY,
+            float rArmX, float rArmY, float rArmZ,
+            float lArmX, float lArmY, float lArmZ,
+            float rLegX, float rLegY, float rLegZ,
+            float lLegX, float lLegY, float lLegZ,
+            float weight,
+            boolean preserveItemArms
+    ) {
+        float[] pt = new float[3];
+        float pivotBaseY = body.y;
+
+        // Head follows neck (hipShiftX, pivotBaseY + offY, 0)
+        head.x = lerp(head.x, hipShiftX, weight);
+        head.y = lerp(head.y, pivotBaseY + offY, weight);
+        head.z = lerp(head.z, 0.0f, weight);
+        head.xRot = lerp(head.xRot, headX, weight);
+        head.yRot = lerp(head.yRot, headY, weight);
+        head.zRot = lerp(head.zRot, headZ, weight);
+
+        // Torso
+        body.x = lerp(body.x, hipShiftX, weight);
+        body.y = lerp(body.y, pivotBaseY + offY, weight);
+        body.z = lerp(body.z, 0.0f, weight);
+        body.xRot = lerp(body.xRot, bodyX, weight);
+        body.yRot = lerp(body.yRot, bodyY, weight);
+        body.zRot = lerp(body.zRot, bodyZ, weight);
+
+        // Shoulders pinned cleanly to upper torso
+        rotateTorsoLocal(-5.0f, 2.0f, 0.0f, bodyX * 0.65f, bodyY, bodyZ * 0.65f, pt);
+        rightArm.x = lerp(rightArm.x, hipShiftX + pt[0], weight);
+        rightArm.y = lerp(rightArm.y, pivotBaseY + offY + pt[1], weight);
+        rightArm.z = lerp(rightArm.z, pt[2], weight);
+
+        rotateTorsoLocal(5.0f, 2.0f, 0.0f, bodyX * 0.65f, bodyY, bodyZ * 0.65f, pt);
+        leftArm.x = lerp(leftArm.x, hipShiftX + pt[0], weight);
+        leftArm.y = lerp(leftArm.y, pivotBaseY + offY + pt[1], weight);
+        leftArm.z = lerp(leftArm.z, pt[2], weight);
+
+        if (!preserveItemArms) {
+            rightArm.xRot = lerp(rightArm.xRot, rArmX, weight);
+            rightArm.yRot = lerp(rightArm.yRot, rArmY, weight);
+            rightArm.zRot = lerp(rightArm.zRot, rArmZ, weight);
+            leftArm.xRot = lerp(leftArm.xRot, lArmX, weight);
+            leftArm.yRot = lerp(leftArm.yRot, lArmY, weight);
+            leftArm.zRot = lerp(leftArm.zRot, lArmZ, weight);
+        }
+
+        // Hips pinned cleanly to lower torso (12.0 units below neck pivot!)
+        rotateTorsoLocal(-1.9f, 12.0f, 0.0f, bodyX, bodyY, bodyZ, pt);
+        rightLeg.x = lerp(rightLeg.x, hipShiftX + pt[0], weight);
+        rightLeg.y = lerp(rightLeg.y, pivotBaseY + offY + pt[1], weight);
+        rightLeg.z = lerp(rightLeg.z, pt[2], weight);
+        rightLeg.xRot = lerp(rightLeg.xRot, rLegX, weight);
+        rightLeg.yRot = lerp(rightLeg.yRot, rLegY, weight);
+        rightLeg.zRot = lerp(rightLeg.zRot, rLegZ, weight);
+
+        rotateTorsoLocal(1.9f, 12.0f, 0.0f, bodyX, bodyY, bodyZ, pt);
+        leftLeg.x = lerp(leftLeg.x, hipShiftX + pt[0], weight);
+        leftLeg.y = lerp(leftLeg.y, pivotBaseY + offY + pt[1], weight);
+        leftLeg.z = lerp(leftLeg.z, pt[2], weight);
+        leftLeg.xRot = lerp(leftLeg.xRot, lLegX, weight);
+        leftLeg.yRot = lerp(leftLeg.yRot, lLegY, weight);
+        leftLeg.zRot = lerp(leftLeg.zRot, lLegZ, weight);
+    }
+
     public static void applyEmoteToModel(
             Player player,
             ModelPart head,
@@ -270,7 +393,13 @@ public final class ObsidianEmoteController {
         long elapsedMs = 0L;
         float weight = 0.0f;
 
-        if (mc != null && player == mc.player) {
+        if ((renderingGuiPreview || (mc != null && mc.gui != null && mc.gui.screen() instanceof ObsidianEmoteWheelScreen))
+                && mc != null && player == mc.player && guiPreviewEmoteId != null) {
+            emote = findById(guiPreviewEmoteId);
+            if (emote == null) return;
+            elapsedMs = guiPreviewElapsedMs;
+            weight = 1.0f;
+        } else if (mc != null && player == mc.player) {
             emote = activeLocalEmote;
             if (emote == null) return;
             elapsedMs = Math.max(0L, now - localStartedAtMs);
@@ -300,35 +429,58 @@ public final class ObsidianEmoteController {
         float sec = elapsedMs / 1000.0f;
 
         float headX = 0f, headY = 0f, headZ = 0f;
-        float bodyX = 0f, bodyY = 0f, bodyZ = 0f, bodyOffY = 0f;
+        float bodyX = 0f, bodyY = 0f, bodyZ = 0f, hipShiftX = 0f, bodyOffY = 0f;
         float rArmX = 0f, rArmY = 0f, rArmZ = 0f;
         float lArmX = 0f, lArmY = 0f, lArmZ = 0f;
-        float rLegX = 0f, rLegZ = 0f, lLegX = 0f, lLegZ = 0f;
+        float rLegX = 0f, rLegY = 0f, rLegZ = 0f;
+        float lLegX = 0f, lLegY = 0f, lLegZ = 0f;
 
         switch (emote.id) {
             case "take_the_l" -> {
-                float step = (float) Math.sin(sec * 7.8f);
+                float omega = sec * 8.4f;
+                float step = (float) Math.sin(omega);
                 float bounce = Math.abs(step);
-                float kickR = Math.max(0.0f, step);
-                float kickL = Math.max(0.0f, -step);
-                bodyOffY = -bounce * 1.45f;
-                bodyZ = step * 0.13f;
-                bodyY = step * 0.14f;
-                headZ = -step * 0.16f;
-                headX = -0.10f + bounce * 0.10f;
-                // Right arm held crisply to forehead forming the L-salute
-                rArmX = -2.35f;
-                rArmY = -0.45f;
-                rArmZ = 0.18f;
-                // Left hand planted with swagger on hip
-                lArmX = -0.35f;
-                lArmY = 0.25f;
-                lArmZ = -0.58f;
-                // Alternating energetic forward straight-leg kicks
-                rLegX = -kickR * 0.92f + kickL * 0.18f;
-                lLegX = -kickL * 0.92f + kickR * 0.18f;
-                rLegZ = 0.14f + kickR * 0.12f;
-                lLegZ = -0.14f - kickL * 0.12f;
+                float kickR = (float) Math.pow(Math.max(0.0f, step), 1.3);
+                float kickL = (float) Math.pow(Math.max(0.0f, -step), 1.3);
+                bodyOffY = -bounce * 1.65f;
+                hipShiftX = step * 0.85f;
+                bodyX = -0.09f;
+                bodyZ = step * 0.15f;
+                bodyY = step * 0.12f;
+                headX = -0.10f + bounce * 0.09f;
+                headY = -step * 0.08f;
+                headZ = -step * 0.14f;
+                // Crisp L-salute right arm at forehead + left fist planted on hip
+                rArmX = -2.42f;
+                rArmY = -0.58f;
+                rArmZ = 0.34f;
+                lArmX = -0.42f;
+                lArmY = 0.38f;
+                lArmZ = -0.64f;
+                // Rhythmic splayed frog kicks staying locked cleanly to hip joints
+                rLegX = -kickR * 0.96f + kickL * 0.14f;
+                rLegZ = 0.22f + kickR * 0.36f;
+                lLegX = -kickL * 0.96f + kickR * 0.14f;
+                lLegZ = -0.22f - kickL * 0.36f;
+            }
+            case "floss" -> {
+                float omega = sec * 9.2f;
+                float hipSway = (float) Math.sin(omega);
+                float frontBack = (float) Math.sin(omega * 0.5f);
+                hipShiftX = hipSway * 1.35f;
+                bodyOffY = -Math.abs(hipSway) * 0.65f;
+                bodyZ = hipSway * 0.20f;
+                headZ = -hipSway * 0.08f;
+                // Parallel arms whip opposite the hips while alternating front-to-back across the waist
+                float sweep = -hipSway * 0.92f;
+                float armDepth = frontBack >= 0 ? -0.36f : 0.40f;
+                rArmX = armDepth;
+                lArmX = armDepth;
+                rArmZ = 0.18f + sweep;
+                lArmZ = -0.18f + sweep;
+                // Planted counter-angled legs compensating for hip sway
+                rLegZ = 0.14f - hipSway * 0.22f;
+                lLegZ = -0.14f - hipSway * 0.22f;
             }
             case "wave" -> {
                 float wv = (float) Math.sin(sec * 8.5f);
@@ -357,7 +509,7 @@ public final class ObsidianEmoteController {
                 lLegZ = -0.12f;
             }
             case "backflip" -> {
-                float p = Math.min(1.0f, sec / 1.4f);
+                float p = Math.min(1.0f, (sec % 1.4f) / 1.4f);
                 if (p < 0.18f) {
                     float crouch = smoothstep(p / 0.18f);
                     bodyX = 0.35f * crouch;
@@ -384,7 +536,7 @@ public final class ObsidianEmoteController {
                 }
             }
             case "frontflip" -> {
-                float p = Math.min(1.0f, sec / 1.35f);
+                float p = Math.min(1.0f, (sec % 1.35f) / 1.35f);
                 if (p < 0.18f) {
                     float crouch = smoothstep(p / 0.18f);
                     bodyX = 0.38f * crouch;
@@ -421,19 +573,6 @@ public final class ObsidianEmoteController {
                 lArmZ = -1.25f;
                 rLegX = 0.15f;
                 lLegX = -0.18f;
-            }
-            case "floss" -> {
-                float sw = (float) Math.sin(sec * 9.5f);
-                float half = (float) Math.sin(sec * 4.75f);
-                bodyZ = sw * 0.22f;
-                bodyOffY = -Math.abs(sw) * 0.7f;
-                headZ = -sw * 0.10f;
-                rArmZ = 0.45f + sw * 0.78f;
-                lArmZ = -0.45f + sw * 0.78f;
-                rArmX = half > 0 ? 0.52f : -0.52f;
-                lArmX = half > 0 ? 0.52f : -0.52f;
-                rLegZ = 0.12f - sw * 0.08f;
-                lLegZ = -0.12f - sw * 0.08f;
             }
             case "griddy" -> {
                 float walk = (float) Math.sin(sec * 8.0f);
@@ -524,7 +663,7 @@ public final class ObsidianEmoteController {
                 lLegZ = -0.65f;
             }
             case "bow" -> {
-                float p = (float) Math.sin(Math.min(1.0f, sec / 2.2f) * Math.PI);
+                float p = (float) Math.sin(Math.min(1.0f, (sec % 2.4f) / 2.2f) * Math.PI);
                 bodyX = 0.58f * p;
                 headX = 0.42f * p;
                 rArmX = -0.95f * p;
@@ -560,7 +699,7 @@ public final class ObsidianEmoteController {
                 lArmZ = -0.16f;
             }
             case "shrug" -> {
-                float w = (float) Math.sin(Math.min(1.0f, sec / 2.1f) * Math.PI);
+                float w = (float) Math.sin(Math.min(1.0f, (sec % 2.3f) / 2.1f) * Math.PI);
                 headZ = 0.24f * w;
                 headX = -0.10f * w;
                 rArmX = -0.68f * w;
@@ -655,7 +794,7 @@ public final class ObsidianEmoteController {
                 lLegX = -0.24f;
             }
             case "sword_flourish" -> {
-                float p = Math.min(1.0f, sec / 2.2f);
+                float p = Math.min(1.0f, (sec % 2.4f) / 2.2f);
                 bodyY = p * (float) (Math.PI * 2.0);
                 headY = bodyY;
                 rArmX = -1.85f + (float) Math.sin(p * Math.PI * 4.0) * 0.75f;
@@ -697,33 +836,18 @@ public final class ObsidianEmoteController {
             }
         }
 
-        head.xRot = lerp(head.xRot, headX, weight);
-        head.yRot = lerp(head.yRot, headY, weight);
-        head.zRot = lerp(head.zRot, headZ, weight);
-        head.y += bodyOffY * weight;
-
-        body.xRot = lerp(body.xRot, bodyX, weight);
-        body.yRot = lerp(body.yRot, bodyY, weight);
-        body.zRot = lerp(body.zRot, bodyZ, weight);
-        body.y += bodyOffY * weight;
-
-        rightArm.xRot = lerp(rightArm.xRot, rArmX, weight);
-        rightArm.yRot = lerp(rightArm.yRot, rArmY, weight);
-        rightArm.zRot = lerp(rightArm.zRot, rArmZ, weight);
-        rightArm.y += bodyOffY * weight;
-
-        leftArm.xRot = lerp(leftArm.xRot, lArmX, weight);
-        leftArm.yRot = lerp(leftArm.yRot, lArmY, weight);
-        leftArm.zRot = lerp(leftArm.zRot, lArmZ, weight);
-        leftArm.y += bodyOffY * weight;
-
-        rightLeg.xRot = lerp(rightLeg.xRot, rLegX, weight);
-        rightLeg.zRot = lerp(rightLeg.zRot, rLegZ, weight);
-        rightLeg.y += bodyOffY * weight;
-
-        leftLeg.xRot = lerp(leftLeg.xRot, lLegX, weight);
-        leftLeg.zRot = lerp(leftLeg.zRot, lLegZ, weight);
-        leftLeg.y += bodyOffY * weight;
+        applyConnectedHumanoidRig(
+                head, body, rightArm, leftArm, rightLeg, leftLeg,
+                headX, headY, headZ,
+                bodyX, bodyY, bodyZ,
+                hipShiftX, bodyOffY,
+                rArmX, rArmY, rArmZ,
+                lArmX, lArmY, lArmZ,
+                rLegX, rLegY, rLegZ,
+                lLegX, lLegY, lLegZ,
+                weight,
+                false
+        );
     }
 
     private static float lerp(float a, float b, float t) {

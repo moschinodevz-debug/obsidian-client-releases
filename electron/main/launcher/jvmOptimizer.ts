@@ -230,7 +230,10 @@ export function applyFluidOptionsTxt(
   }
 
   const isPotatoPc = detectPotatoPc()
-  const shadersActive = profile.fpsPreset === 'balanced-shaders' || hasActiveIrisShaders(profileDir)
+  const shadersActive =
+    profile.fpsPreset === 'balanced-shaders' ||
+    hasActiveIrisShaders(profileDir) ||
+    hasInstalledShaderPacks(profileDir)
 
   let presetEnforced: Record<string, string>
   if (shadersActive) {
@@ -385,7 +388,11 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
   fs.mkdirSync(configDir, { recursive: true })
 
   const isPotato = detectPotatoPc()
-  const shadersActive = profile.fpsPreset === 'balanced-shaders' || hasActiveIrisShaders(profileDir)
+  const shadersPresent =
+    profile.fpsPreset === 'balanced-shaders' ||
+    hasActiveIrisShaders(profileDir) ||
+    hasInstalledShaderPacks(profileDir)
+  const shadersActive = shadersPresent
   const aggressive = !shadersActive && (profile.fpsPreset === 'low-end-max' || (profile.fpsPreset === 'ultra-smooth' && isPotato))
 
   try {
@@ -417,12 +424,13 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       },
       advanced: {
         ...existingAdvanced,
-        enable_memory_tracing: false
+        enable_memory_tracing: false,
+        cpu_render_ahead_limit: 3
       },
       performance: {
         ...existingPerf,
         chunk_builder_threads: 0,
-        chunk_build_defer_mode: 'ALWAYS',
+        chunk_build_defer_mode: shadersPresent ? 'NEARBY' : 'ALWAYS',
         animate_only_visible_textures: true,
         use_entity_culling: true,
         use_fog_occlusion: true,
@@ -562,17 +570,39 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     }
     fs.writeFileSync(ifPath, JSON.stringify(immediatelyFast, null, 2), 'utf-8')
 
-    // 5. Cap runaway Iris maxShadowRenderDistance (default 32 kills FPS without noticeable visual gain)
+    // 5. Cap Iris maxShadowRenderDistance=8 for 80-90+ FPS parity under shaders & write fast 3D SkinLayers LOD config
     const irisPath = path.join(configDir, 'iris.properties')
+    const shadowCap = 8
     if (fs.existsSync(irisPath)) {
       let irisTxt = fs.readFileSync(irisPath, 'utf-8')
-      const cap = isPotato ? 8 : 12
       const mShadow = /^maxShadowRenderDistance=(\d+)/m.exec(irisTxt)
-      if (mShadow && parseInt(mShadow[1], 10) > cap) {
-        irisTxt = irisTxt.replace(/^maxShadowRenderDistance=.*$/m, `maxShadowRenderDistance=${cap}`)
+      if (!mShadow) {
+        irisTxt = `${irisTxt.trimEnd()}\nmaxShadowRenderDistance=${shadowCap}\n`
+        fs.writeFileSync(irisPath, irisTxt, 'utf-8')
+      } else if (parseInt(mShadow[1], 10) > shadowCap) {
+        irisTxt = irisTxt.replace(/^maxShadowRenderDistance=.*$/m, `maxShadowRenderDistance=${shadowCap}`)
         fs.writeFileSync(irisPath, irisTxt, 'utf-8')
       }
+    } else if (shadersPresent) {
+      fs.writeFileSync(irisPath, `maxShadowRenderDistance=${shadowCap}\n`, 'utf-8')
     }
+
+    const skinLayersPath = path.join(configDir, 'skinlayers.json')
+    const existingSkinLayers = readJsonObject(skinLayersPath)
+    fs.writeFileSync(
+      skinLayersPath,
+      JSON.stringify(
+        {
+          ...existingSkinLayers,
+          enableSkulls: false,
+          renderDistanceLOD: 14,
+          voxelSize: 1.04
+        },
+        null,
+        2
+      ),
+      'utf-8'
+    )
 
     // 5. MoreCulling TOML configuration
     const moreCullingPath = path.join(configDir, 'moreculling.toml')

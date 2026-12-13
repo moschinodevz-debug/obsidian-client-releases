@@ -2237,6 +2237,62 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
     group.add(backRoot)
   }
 
+  // =========================================================================
+  // 7. LIQUID RIBBON TRAIL (SCIA A NASTRO 3D) PREVIEW
+  // =========================================================================
+  if (cosmetics.trailId) {
+    const trailPalette: Record<string, [string, string]> = {
+      'trail-aurora-cyan': ['#22d3ee', '#818cf8'],
+      'trail-crimson-silk': ['#f43f5e', '#fb923c'],
+      'trail-golden-solar': ['#f59e0b', '#fef08a'],
+      'trail-sculk-soul': ['#14b8a6', '#22d3ee'],
+      'trail-chroma-prism': ['#ec4899', '#06b6d4']
+    }
+    const [pCol, sCol] = trailPalette[cosmetics.trailId] ?? ['#9333ea', '#e879f9']
+    const ribbonOuterMat = new THREE.MeshStandardMaterial({
+      color: pCol,
+      emissive: pCol,
+      emissiveIntensity: 0.72,
+      transparent: true,
+      opacity: 0.62,
+      side: THREE.DoubleSide,
+      roughness: 0.2
+    })
+    const ribbonCoreMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      emissive: sCol,
+      emissiveIntensity: 0.95,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide
+    })
+    const ribbonGroup = new THREE.Group()
+    const ptsA: [number, number, number][] = [
+      [0, 1.5, -2.2],
+      [-2.8, 2.4, -7.2],
+      [-5.6, 0.8, -12.6],
+      [-3.5, 3.2, -17.5],
+      [0.4, 2.1, -22.0]
+    ]
+    const ptsB: [number, number, number][] = [
+      [0, -1.5, -2.2],
+      [2.8, -0.8, -7.5],
+      [5.4, 1.2, -12.8],
+      [3.2, -2.1, -17.6],
+      [-0.5, 0.2, -22.2]
+    ]
+    const outerMesh = new THREE.Mesh(createSplineBoneGeometry(ptsA, 0.95, 0.14, 24, 6), ribbonOuterMat)
+    outerMesh.scale.set(0.38, 1.35, 1.0)
+    const coreMesh = new THREE.Mesh(createSplineBoneGeometry(ptsB, 0.55, 0.08, 24, 6), ribbonCoreMat)
+    coreMesh.scale.set(0.32, 1.15, 1.0)
+    ribbonGroup.add(outerMesh, coreMesh)
+    group.add(ribbonGroup)
+    updaters.push((t) => {
+      ribbonGroup.position.y = Math.sin(t * 3.4) * 0.65
+      ribbonGroup.rotation.z = Math.sin(t * 2.6) * 0.08
+    })
+  }
+
   return {
     group,
     update: (t: number) => {

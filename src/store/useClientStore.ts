@@ -301,7 +301,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v3.5.0 inizializzato — Ruota Emote moderna (30 Emote tra cui Take the L, 8 Slot), 5 Animation Pack, UI anti-aliased Liquid Glass, Texture Warden & Fix Logo Nametag.'
+            'Obsidian Client v3.6.0 inizializzato — Selettore Emote Olografico 3D (Take the L & Floss), Scie a Nastro Liquide, Kill FX Player/Mob, Logo Nametag Nativo & Boost FPS Shader Iris.'
         }
       ],
       crashReport: null,

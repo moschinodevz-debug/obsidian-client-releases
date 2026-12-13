@@ -653,6 +653,8 @@ const DEFAULT_ACCOUNT: Account = {
     petId: 'pet-obsidian-dragon',
     auraId: 'aura-obsidian-crystals',
     backId: null,
+    trailId: 'trail-liquid-obsidian',
+    killEffectId: 'kill-obsidian-shatter',
     emoteWheel: [...DEFAULT_EMOTE_WHEEL],
     animationPack: 'default',
     auraColor: '#7C3AED',

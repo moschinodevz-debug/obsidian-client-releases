@@ -820,11 +820,43 @@ class SkinCapeServer {
               petId: p.petId ?? null,
               auraId: p.auraId ?? null,
               backId: p.backId ?? null,
+              trailId: p.trailId ?? null,
+              killEffectId: p.killEffectId ?? null,
               animationPack: p.animationPack ?? 'default',
               emoteId: p.emoteId ?? null,
               emoteStartedAt: p.emoteStartedAt ?? 0,
               skinModel: p.skinModel
             }))
+            // Guarantee local player is ALWAYS present in /obsidian/peers.json even before MQTT finishes connecting
+            if (
+              this.activeLocalAccount &&
+              !list.some((p) => p.username.toLowerCase() === this.activeLocalAccount!.username.toLowerCase())
+            ) {
+              const localAcc = this.activeLocalAccount
+              const c = localAcc.cosmetics
+              list.push({
+                username: localAcc.username,
+                badge: 'OBSIDIAN',
+                badgeColor: '#A855F7',
+                logoColor: c?.logoColor ?? 'purple',
+                badgeId: c?.badgeId ?? null,
+                nametagStyle: c?.nametagStyle ?? 'minimal',
+                hasCustomSkin: Boolean(localAcc.skinDataUrl),
+                capeId: c?.capeId ?? null,
+                wingsId: c?.wingsId ?? null,
+                haloId: c?.haloId ?? null,
+                bandanaId: c?.bandanaId ?? null,
+                petId: c?.petId ?? null,
+                auraId: c?.auraId ?? null,
+                backId: c?.backId ?? null,
+                trailId: c?.trailId ?? null,
+                killEffectId: c?.killEffectId ?? null,
+                animationPack: c?.animationPack ?? 'default',
+                emoteId: obsidianPresenceService.getLocalPeer()?.emoteId ?? null,
+                emoteStartedAt: obsidianPresenceService.getLocalPeer()?.emoteStartedAt ?? 0,
+                skinModel: localAcc.skinModel
+              })
+            }
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
             const activeSelfSync =
               this.activeLocalAccount &&
@@ -868,6 +900,25 @@ class SkinCapeServer {
             obsidianPresenceService.triggerLocalEmote(id || null)
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
             res.end(JSON.stringify({ ok: true, emoteId: id || null }))
+            return
+          }
+
+          // Update local custom emote wheel slots from in-game selector
+          if (urlPath === '/obsidian/set-wheel') {
+            const idsRaw = (parsedUrl.searchParams.get('ids') ?? '').trim()
+            const parts = idsRaw
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .slice(0, 8)
+            if (parts.length > 0 && this.activeLocalAccount) {
+              this.activeLocalAccount = {
+                ...this.activeLocalAccount,
+                cosmetics: { ...this.activeLocalAccount.cosmetics, emoteWheel: parts }
+              }
+            }
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+            res.end(JSON.stringify({ ok: true, wheel: parts }))
             return
           }
 

@@ -1,6 +1,7 @@
 package com.obsidian.social.mixin;
 
 import com.obsidian.social.ObsidianSocialClient;
+import com.obsidian.social.cosmetics.ObsidianWorldFxRenderer;
 import com.obsidian.social.emote.ObsidianEmoteController;
 import com.obsidian.social.hud.ObsidianHudRenderer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -18,5 +19,6 @@ public abstract class HudMixin {
         ObsidianHudRenderer.renderHud(graphics);
         ObsidianSocialClient.tickAutoSkinsRestorer();
         ObsidianEmoteController.tick();
+        ObsidianWorldFxRenderer.tick();
     }
 }

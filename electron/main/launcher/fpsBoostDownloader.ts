@@ -51,8 +51,7 @@ const FPS_STACK_SLUGS: { modId: string; slugs: string[] }[] = [
 ]
 
 export const FEATURE_MOD_SLUGS: { modIds: string[]; slugs: string[] }[] = [
-  { modIds: ['3d-skin-layers'], slugs: ['3dskinlayers'] },
-  { modIds: ['minimap-xaero'], slugs: ['xaeros-minimap', 'xaeros-world-map'] }
+  { modIds: ['3d-skin-layers'], slugs: ['3dskinlayers'] }
 ]
 
 const POTATO_HEAVY_SLUGS = new Set(['iris', 'continuity', '3dskinlayers'])
@@ -87,6 +86,7 @@ export function computeManagedRootSlugs(
     for (const item of FEATURE_MOD_SLUGS) {
       if (item.modIds.some((id) => enabledMap.get(id) === true)) {
         for (const slug of item.slugs) {
+          if (slug === '3dskinlayers' && (isPotatoPreset || shadersMode || opts.hasShaders)) continue
           if (isPotatoPreset && POTATO_HEAVY_SLUGS.has(slug)) continue
           roots.push(slug)
         }
@@ -94,9 +94,9 @@ export function computeManagedRootSlugs(
     }
   }
 
-  if (shadersMode) {
+  if (shadersMode || opts.hasShaders) {
     if (!roots.includes('iris')) roots.push('iris')
-    if (!roots.includes('continuity')) roots.push('continuity')
+    if (shadersMode && !roots.includes('continuity')) roots.push('continuity')
   }
 
   roots.push('customskinloader')

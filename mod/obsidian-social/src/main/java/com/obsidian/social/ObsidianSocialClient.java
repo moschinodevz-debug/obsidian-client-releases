@@ -10,6 +10,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.commands.SuggestionBox;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,6 +37,8 @@ import java.util.concurrent.Executors;
 
 public class ObsidianSocialClient implements ClientModInitializer {
     public static final Logger LOGGER = LoggerFactory.getLogger("ObsidianSocial");
+    public static final FontDescription OBSIDIAN_ICON_FONT =
+            new FontDescription.Resource(Identifier.fromNamespaceAndPath("obsidian_social", "icons"));
     private static final Gson GSON = new Gson();
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(4))
@@ -92,6 +96,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
         public final String petId;
         public final String auraId;
         public final String backId;
+        public final String trailId;
+        public final String killEffectId;
         public final String animationPack;
         public final String emoteId;
         public final long emoteStartedAt;
@@ -112,6 +118,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
                 String petId,
                 String auraId,
                 String backId,
+                String trailId,
+                String killEffectId,
                 String animationPack,
                 String emoteId,
                 long emoteStartedAt,
@@ -131,6 +139,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
             this.petId = petId;
             this.auraId = auraId;
             this.backId = backId;
+            this.trailId = trailId;
+            this.killEffectId = killEffectId;
             this.animationPack = (animationPack != null && !animationPack.isBlank()) ? animationPack.toLowerCase(Locale.ROOT) : "default";
             this.emoteId = emoteId;
             this.emoteStartedAt = emoteStartedAt;
@@ -225,6 +235,40 @@ public class ObsidianSocialClient implements ClientModInitializer {
 
     public static List<String> getLocalEmoteWheel() {
         return localEmoteWheel;
+    }
+
+    public static void setLocalEmoteWheelSlot(int slotIdx, String emoteId) {
+        if (emoteId == null || emoteId.isBlank() || slotIdx < 0 || slotIdx >= 8) return;
+        List<String> updated = new ArrayList<>(8);
+        for (com.obsidian.social.emote.ObsidianEmoteController.EmoteDef def
+                : com.obsidian.social.emote.ObsidianEmoteController.getWheelEmotes()) {
+            updated.add(def.id);
+        }
+        while (updated.size() < 8) {
+            updated.add(com.obsidian.social.emote.ObsidianEmoteController.EMOTES.get(updated.size()).id);
+        }
+        int existing = updated.indexOf(emoteId);
+        if (existing >= 0 && existing != slotIdx) {
+            String prev = updated.get(slotIdx);
+            updated.set(slotIdx, emoteId);
+            updated.set(existing, prev);
+        } else {
+            updated.set(slotIdx, emoteId);
+        }
+        localEmoteWheel = Collections.unmodifiableList(updated);
+        String joined = String.join(",", updated);
+        IO_POOL.execute(() -> {
+            try {
+                String encoded = java.net.URLEncoder.encode(joined, java.nio.charset.StandardCharsets.UTF_8);
+                HttpRequest req = HttpRequest.newBuilder()
+                        .uri(URI.create(serverBaseUrl + "/obsidian/set-wheel?ids=" + encoded))
+                        .timeout(Duration.ofSeconds(3))
+                        .GET()
+                        .build();
+                HTTP.send(req, HttpResponse.BodyHandlers.discarding());
+            } catch (Exception ignored) {
+            }
+        });
     }
 
     public static String getLocalAnimationPack() {
@@ -392,6 +436,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
             String petId = optStr(obj, "petId");
             String auraId = optStr(obj, "auraId");
             String backId = optStr(obj, "backId");
+            String trailId = optStr(obj, "trailId");
+            String killEffectId = optStr(obj, "killEffectId");
             String animationPack = optStr(obj, "animationPack");
             String emoteId = optStr(obj, "emoteId");
             long emoteStartedAt = (obj.has("emoteStartedAt") && !obj.get("emoteStartedAt").isJsonNull())
@@ -427,6 +473,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
                             petId,
                             auraId,
                             backId,
+                            trailId,
+                            killEffectId,
                             animationPack,
                             emoteId,
                             emoteStartedAt,
@@ -446,7 +494,34 @@ public class ObsidianSocialClient implements ClientModInitializer {
 
     public static PeerInfo getPeer(String username) {
         if (username == null || username.isBlank()) return null;
-        return PEERS.get(username.toLowerCase(Locale.ROOT));
+        PeerInfo found = PEERS.get(username.toLowerCase(Locale.ROOT));
+        if (found != null) return found;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.getUser() != null && username.equalsIgnoreCase(mc.getUser().getName())) {
+            return new PeerInfo(
+                    username,
+                    "OBSIDIAN",
+                    0xA855F7,
+                    "purple",
+                    "obsidian_plus",
+                    "minimal",
+                    false,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    localAnimationPack,
+                    null,
+                    0L,
+                    "classic"
+            );
+        }
+        return null;
     }
 
     public static int getPeerCount() {

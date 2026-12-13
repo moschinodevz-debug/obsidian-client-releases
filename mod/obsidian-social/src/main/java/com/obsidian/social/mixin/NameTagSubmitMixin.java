@@ -124,7 +124,7 @@ public abstract class NameTagSubmitMixin {
     ) {
         if (attachment == null || text == null || camera == null) return;
         String raw = text.getString();
-        boolean hasMarker = raw.contains("\u200B");
+        boolean hasMarker = raw.contains("\uE900") || raw.contains("\u200B");
         ObsidianSocialClient.PeerInfo peer = ObsidianSocialClient.findTagPeer(raw);
         if (peer == null) {
             peer = ObsidianSocialClient.findPeerInRawNameTag(raw);
@@ -139,28 +139,36 @@ public abstract class NameTagSubmitMixin {
         int logoRgb = ObsidianSocialClient.resolveNametagIconRgb(peer != null ? peer.logoColor : "purple");
         int barRgb = ObsidianSocialClient.resolveLogoTintRgb(peer != null ? peer.logoColor : "purple");
 
+        // If a server plugin replaced/prefixed the nametag text after EntityRendererMixin, prepend native \uE900 glyph
+        Component finalText = text;
+        if (!raw.contains("\uE900")) {
+            finalText = Component.empty()
+                    .append(Component.literal("\uE900 ").withStyle(
+                            Style.EMPTY
+                                    .withFont(ObsidianSocialClient.OBSIDIAN_ICON_FONT)
+                                    .withColor(logoRgb)
+                                    .withBold(false)
+                    ))
+                    .append(text);
+        }
+
         Font font = mc.font;
-        int totalW = font.width(text);
+        int totalW = font.width(finalText);
         float startX = -totalW / 2.0f;
         float startY = (float) yOffset;
 
         int fullBright = LightCoordsUtil.lightCoordsWithEmission(lightCoords, 2);
-        FormattedCharSequence visual = text.getVisualOrderText();
+        FormattedCharSequence visual = finalText.getVisualOrderText();
 
         poseStack.pushPose();
         poseStack.translate(attachment.x, attachment.y + 0.44, attachment.z);
         poseStack.rotate(camera.orientation);
         // Clean Lunar-proportioned nametag scale
-        poseStack.scale(0.0205f, -0.0205f, 0.0205f);
+        poseStack.scale(0.0208f, -0.0208f, 0.0208f);
 
-        float ix0 = hasMarker ? (startX - 0.6f) : (startX - 11.4f);
-        float iy0 = startY - 1.1f;
-        float ix1 = hasMarker ? (startX + 9.2f) : (startX - 1.6f);
-        float iy1 = startY + 8.7f;
-
-        float bx0 = (hasMarker ? startX : ix0) - 2.4f;
+        float bx0 = startX - 2.6f;
         float by0 = startY - 1.8f;
-        float fullX1 = startX + totalW + 2.4f;
+        float fullX1 = startX + totalW + 2.6f;
         float by1 = startY + 9.6f;
 
         // Optional badge sits in the trailing "   " slot right beside the player name
@@ -175,17 +183,15 @@ public abstract class NameTagSubmitMixin {
         int iconAlpha = notDiscrete ? 255 : 170;
 
         // NOTE: After camera.orientation rotation, +Z points TOWARDS the camera!
-        // Draw back-to-front using strictly INCREASING positive +Z offsets so Iris Shaders never hide text/icons.
         if (notDiscrete) {
-            // See-through pass when behind walls
             this.submitText(poseStack, startX, startY, visual, false, Font.DisplayMode.SEE_THROUGH, lightCoords, 0x55FFFFFF, 0x26000000, 0);
         }
 
         if ("pill".equalsIgnoreCase(style)) {
-            int splitIdx = raw.indexOf("  ", 4);
+            int splitIdx = raw.indexOf("  ", 2);
             float pillW = splitIdx > 0
-                    ? Math.max(22.0f, font.width(Component.literal(raw.substring(0, splitIdx)).withStyle(Style.EMPTY.withBold(true))))
-                    : Math.min(totalW, font.width(Component.literal("   OBSIDIAN").withStyle(Style.EMPTY.withBold(true))));
+                    ? Math.max(22.0f, font.width(finalText) * 0.45f)
+                    : Math.min(totalW, 56.0f);
             float px1 = startX + pillW + 2.2f;
 
             long now = System.currentTimeMillis();
@@ -199,22 +205,18 @@ public abstract class NameTagSubmitMixin {
                     | (Math.min(255, fillG + 95) << 8)
                     | 0xFF;
 
-            // Layer 0 (z=0.0): subtle backdrop behind name + badge AND purple border behind pill
             float nameX0 = px1 + 2.2f;
             if (fullX1 > nameX0) {
                 this.submitTextBackground(poseStack, nameX0, by0, fullX1, by1, notDiscrete ? 0x58090714 : 0x30090714, Font.DisplayMode.NORMAL, lightCoords);
             }
             this.submitTextBackground(poseStack, bx0 - 0.6f, by0 - 0.6f, px1 + 0.6f, by1 + 0.6f, animatedBorder, Font.DisplayMode.NORMAL, fullBright);
 
-            // Layer 1 (+Z): purple pill fill (in front of border)
             poseStack.translate(0.0f, 0.0f, 0.025f);
             this.submitTextBackground(poseStack, bx0, by0, px1, by1, animatedPurpleFill, Font.DisplayMode.NORMAL, fullBright);
 
-            // Layer 2 (+Z): specular rim sheen inside pill
             poseStack.translate(0.0f, 0.0f, 0.02f);
             this.submitTextBackground(poseStack, bx0 + 0.4f, by0 + 0.3f, px1 - 0.4f, by0 + 1.6f, 0x3CF3E8FF, Font.DisplayMode.NORMAL, fullBright);
         } else {
-            // Minimal Lunar / Clean style: sleek dark purple-tinted vanilla translucent backdrop
             int bgColor = notDiscrete ? 0x620A0716 : 0x360A0716;
             this.submitTextBackground(poseStack, bx0, by0, fullX1, by1, bgColor, Font.DisplayMode.NORMAL, lightCoords);
             if (notDiscrete) {
@@ -224,14 +226,13 @@ public abstract class NameTagSubmitMixin {
             }
         }
 
-        // Layer 3 (+Z): Colored Obsidian Logo icon + optional right-side Pixel Badge
+        // Layer 3 (+Z): Optional right-side Pixel Badge
         poseStack.translate(0.0f, 0.0f, 0.04f);
-        obsidian$submitTextQuad(poseStack, OBSIDIAN_TAG_ICON, ix0, iy0, ix1, iy1, logoRgb, iconAlpha, fullBright);
         if (badgeTex != null) {
             obsidian$submitTextQuad(poseStack, badgeTex, rx0, ry0, rx1, ry1, 0xFFFFFF, iconAlpha, fullBright);
         }
 
-        // Layer 4 (+Z): Crisp foreground text strictly in front of backgrounds & icons
+        // Layer 4 (+Z): Crisp foreground text + native \uE900 Obsidian Logo glyph!
         poseStack.translate(0.0f, 0.0f, 0.04f);
         this.submitText(
                 poseStack,

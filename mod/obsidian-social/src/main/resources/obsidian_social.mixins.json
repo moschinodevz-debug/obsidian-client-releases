@@ -22,7 +22,8 @@
     "PauseScreenMixin",
     "LoadingOverlayMixin",
     "MinecraftTitleMixin",
-    "WindowMixin"
+    "WindowMixin",
+    "LevelRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 0

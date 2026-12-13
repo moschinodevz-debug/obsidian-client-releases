@@ -24,33 +24,68 @@ export interface AnimationPackItem {
   highlights: string[]
 }
 
+export interface TrailCatalogItem {
+  id: string
+  name: string
+  subtitle: string
+  primaryColor: string
+  secondaryColor: string
+  rarity: string
+}
+
+export interface KillEffectCatalogItem {
+  id: string
+  name: string
+  subtitle: string
+  accentColor: string
+  secondaryColor: string
+  rarity: string
+}
+
+export const TRAIL_CATALOG: TrailCatalogItem[] = [
+  { id: 'trail-liquid-obsidian', name: 'Nastro Ossidiana Liquida', subtitle: 'Scia a nastro fluida viola & ametista iridescente', primaryColor: '#9333EA', secondaryColor: '#E879F9', rarity: 'Leggendario' },
+  { id: 'trail-aurora-cyan', name: 'Nastro Aurora Ciano', subtitle: 'Seta luminosa ciano-viola a doppia onda', primaryColor: '#22D3EE', secondaryColor: '#818CF8', rarity: 'Epico' },
+  { id: 'trail-crimson-silk', name: 'Nastro Seta Cremisi', subtitle: 'Flusso scarlatto ad alta scia dinamica', primaryColor: '#F43F5E', secondaryColor: '#FB923C', rarity: 'Epico' },
+  { id: 'trail-golden-solar', name: 'Nastro Oro Solare', subtitle: 'Seta dorata celeste con nucleo brillante', primaryColor: '#F59E0B', secondaryColor: '#FEF08A', rarity: 'Epico' },
+  { id: 'trail-sculk-soul', name: 'Nastro Anima Sculk', subtitle: 'Energia bioluminescente Deep Dark verdeacqua', primaryColor: '#14B8A6', secondaryColor: '#22D3EE', rarity: 'Leggendario' },
+  { id: 'trail-chroma-prism', name: 'Nastro Prisma RGB', subtitle: 'Spettro arcobaleno fluido continuo a 60fps', primaryColor: '#A855F7', secondaryColor: '#06B6D4', rarity: 'Mitico' }
+]
+
+export const KILL_EFFECT_CATALOG: KillEffectCatalogItem[] = [
+  { id: 'kill-obsidian-shatter', name: 'Tempesta Ossidiana', subtitle: 'Schegge 3D di cristallo + onda d urto viola su kill player/mob', accentColor: '#A855F7', secondaryColor: '#E879F9', rarity: 'Leggendario' },
+  { id: 'kill-lightning-strike', name: 'Fulmine Celeste', subtitle: 'Saetta al plasma dal cielo con anello elettrico all impatto', accentColor: '#38BDF8', secondaryColor: '#BAE6FD', rarity: 'Mitico' },
+  { id: 'kill-soul-ascension', name: 'Ascensione Spettrale', subtitle: 'Tre nastri spirituali ad elica che salgono verso il cielo', accentColor: '#2DD4BF', secondaryColor: '#C084FC', rarity: 'Leggendario' },
+  { id: 'kill-crimson-nova', name: 'Supernova Cremisi', subtitle: 'Esplosione di lame rubino & onda radiale infuocata', accentColor: '#F43F5E', secondaryColor: '#FB923C', rarity: 'Epico' },
+  { id: 'kill-sakura-vortex', name: 'Vortice Sakura', subtitle: 'Tornado ascendente di petali e cristalli rosa-viola', accentColor: '#F472B6', secondaryColor: '#FBCFE8', rarity: 'Epico' }
+]
+
 export const DEFAULT_EMOTE_WHEEL: string[] = [
-  'take_the_l',
-  'wave',
-  'griddy',
-  'backflip',
-  'floss',
   'meditate',
-  'victory_dance',
-  'arcane_charge'
+  'wave',
+  'dab',
+  'floss',
+  'bow',
+  'hype_clap',
+  'take_the_l',
+  'breakdance'
 ]
 
 export const EMOTE_CATALOG: EmoteCatalogItem[] = [
+  { id: 'meditate', name: 'Levita Ossidiana', subtitle: 'Fluttuazione zen & cristalli', category: 'chill', accentColor: '#C084FC', looping: true, durationMs: 60000, iconKey: 'levitate' },
   { id: 'take_the_l', name: 'Take the L', subtitle: 'L sulla fronte & calci a ritmo', category: 'fun', accentColor: '#EC4899', looping: true, durationMs: 60000, iconKey: 'takel' },
+  { id: 'floss', name: 'Floss', subtitle: 'Oscillazione fianchi & braccia 4-beat', category: 'danze', accentColor: '#38BDF8', looping: true, durationMs: 60000, iconKey: 'floss' },
   { id: 'wave', name: 'Saluto', subtitle: 'Braccio alzato & cenno amichevole', category: 'stile', accentColor: '#A855F7', looping: false, durationMs: 2600, iconKey: 'wave' },
   { id: 'victory_dance', name: 'Ballo Vittoria', subtitle: 'Groove festoso con braccia su', category: 'danze', accentColor: '#22D3EE', looping: true, durationMs: 60000, iconKey: 'dance' },
   { id: 'backflip', name: 'Salto Indietro', subtitle: 'Capriola aerea 360 gradi', category: 'acrobazie', accentColor: '#F472B6', looping: false, durationMs: 1400, iconKey: 'flip' },
   { id: 'frontflip', name: 'Capriola Avanti', subtitle: 'Rovesciata atletica in avanti', category: 'acrobazie', accentColor: '#FB7185', looping: false, durationMs: 1350, iconKey: 'flip' },
-  { id: 'dab', name: 'Dab', subtitle: 'Posa iconica rapida e pulita', category: 'fun', accentColor: '#FACC15', looping: false, durationMs: 2100, iconKey: 'hype' },
-  { id: 'floss', name: 'Floss', subtitle: 'Oscillazione fianchi & braccia veloci', category: 'danze', accentColor: '#38BDF8', looping: true, durationMs: 60000, iconKey: 'dance' },
+  { id: 'dab', name: 'Dab', subtitle: 'Posa iconica rapida e pulita', category: 'fun', accentColor: '#FACC15', looping: false, durationMs: 2100, iconKey: 'dab' },
   { id: 'griddy', name: 'Griddy', subtitle: 'Passo scivolato con gomiti ritmici', category: 'danze', accentColor: '#A78BFA', looping: true, durationMs: 60000, iconKey: 'sport' },
   { id: 'orange_justice', name: 'Orange Justice', subtitle: 'Braccia incrociate & ginocchia scatenate', category: 'danze', accentColor: '#FB923C', looping: true, durationMs: 60000, iconKey: 'dance' },
   { id: 'default_dance', name: 'Classic Groove', subtitle: 'Battito mani & passo iconico', category: 'danze', accentColor: '#4ADE80', looping: true, durationMs: 60000, iconKey: 'dance' },
   { id: 'moonwalk', name: 'Moonwalk', subtitle: 'Camminata scivolata all indietro', category: 'danze', accentColor: '#60A5FA', looping: true, durationMs: 60000, iconKey: 'sport' },
   { id: 'breakdance', name: 'Windmill', subtitle: 'Rotazione busto & stile b-boy', category: 'acrobazie', accentColor: '#38BDF8', looping: true, durationMs: 60000, iconKey: 'flip' },
-  { id: 'meditate', name: 'Levitazione', subtitle: 'Fluttuazione zen & aura calma', category: 'chill', accentColor: '#C084FC', looping: true, durationMs: 60000, iconKey: 'magic' },
   { id: 'bow', name: 'Inchino Reale', subtitle: 'Saluto nobile con rispetto', category: 'stile', accentColor: '#34D399', looping: false, durationMs: 2400, iconKey: 'bow' },
-  { id: 'hype_clap', name: 'Applauso Hype', subtitle: 'Applausi energici a ritmo', category: 'fun', accentColor: '#FB923C', looping: true, durationMs: 60000, iconKey: 'hype' },
+  { id: 'hype_clap', name: 'Applauso Hype', subtitle: 'Applausi energici a ritmo', category: 'fun', accentColor: '#FB923C', looping: true, durationMs: 60000, iconKey: 'clap' },
   { id: 'salute', name: 'Saluto Militare', subtitle: 'Scatto d attenti & mano alla visiera', category: 'stile', accentColor: '#94A3B8', looping: false, durationMs: 2400, iconKey: 'combat' },
   { id: 'facepalm', name: 'Facepalm', subtitle: 'Mano in fronte incredulo', category: 'fun', accentColor: '#F87171', looping: false, durationMs: 2500, iconKey: 'wave' },
   { id: 'shrug', name: 'Spallucce', subtitle: 'Braccia larghe & testa inclinata', category: 'fun', accentColor: '#CBD5E1', looping: false, durationMs: 2300, iconKey: 'wave' },
@@ -138,24 +173,26 @@ export function applyEmotePoseToSkinViewer(player: PlayerObject, emoteId: string
 
   switch (emoteId) {
     case 'take_the_l': {
-      const step = Math.sin(sec * 7.8)
+      const omega = sec * 8.4
+      const step = Math.sin(omega)
       const bounce = Math.abs(step)
-      const kickR = Math.max(0, step)
-      const kickL = Math.max(0, -step)
-      player.position.y = bounce * 1.4
-      player.rotation.z = -step * 0.11
-      player.rotation.y = step * 0.14
-      s.head.rotation.z = step * 0.16
-      s.head.rotation.x = -0.1 + bounce * 0.1
-      s.rightArm.rotation.x = -2.35
-      s.rightArm.rotation.y = -0.42
-      s.rightArm.rotation.z = -0.18
-      s.leftArm.rotation.x = -0.35
-      s.leftArm.rotation.z = 0.58
-      s.rightLeg.rotation.x = -kickR * 0.92 + kickL * 0.18
-      s.leftLeg.rotation.x = -kickL * 0.92 + kickR * 0.18
-      s.rightLeg.rotation.z = -0.14 - kickR * 0.12
-      s.leftLeg.rotation.z = 0.14 + kickL * 0.12
+      const kickR = Math.pow(Math.max(0, step), 1.3)
+      const kickL = Math.pow(Math.max(0, -step), 1.3)
+      player.position.y = bounce * 1.6
+      player.rotation.z = -step * 0.14
+      player.rotation.y = step * 0.12
+      s.head.rotation.z = step * 0.14
+      s.head.rotation.x = -0.10 + bounce * 0.09
+      s.rightArm.rotation.x = -2.42
+      s.rightArm.rotation.y = -0.58
+      s.rightArm.rotation.z = -0.34
+      s.leftArm.rotation.x = -0.42
+      s.leftArm.rotation.y = 0.38
+      s.leftArm.rotation.z = 0.64
+      s.rightLeg.rotation.x = -kickR * 0.96 + kickL * 0.14
+      s.leftLeg.rotation.x = -kickL * 0.96 + kickR * 0.14
+      s.rightLeg.rotation.z = -0.22 - kickR * 0.36
+      s.leftLeg.rotation.z = 0.22 + kickL * 0.36
       break
     }
     case 'wave': {
@@ -216,13 +253,20 @@ export function applyEmotePoseToSkinViewer(player: PlayerObject, emoteId: string
       break
     }
     case 'floss': {
-      const sw = Math.sin(sec * 9.5)
-      const half = Math.sin(sec * 4.75)
-      player.rotation.z = sw * 0.18
-      s.rightArm.rotation.z = -0.45 - sw * 0.75
-      s.leftArm.rotation.z = 0.45 - sw * 0.75
-      s.rightArm.rotation.x = half > 0 ? 0.52 : -0.52
-      s.leftArm.rotation.x = half > 0 ? 0.52 : -0.52
+      const omega = sec * 9.2
+      const hipSway = Math.sin(omega)
+      const frontBack = Math.sin(omega * 0.5)
+      player.rotation.z = -hipSway * 0.18
+      player.position.y = Math.abs(hipSway) * 0.55
+      s.head.rotation.z = hipSway * 0.08
+      const sweep = -hipSway * 0.92
+      const armDepth = frontBack >= 0 ? -0.36 : 0.40
+      s.rightArm.rotation.x = armDepth
+      s.leftArm.rotation.x = armDepth
+      s.rightArm.rotation.z = -0.18 - sweep
+      s.leftArm.rotation.z = 0.18 - sweep
+      s.rightLeg.rotation.z = -0.14 + hipSway * 0.20
+      s.leftLeg.rotation.z = 0.14 + hipSway * 0.20
       break
     }
     case 'griddy': {

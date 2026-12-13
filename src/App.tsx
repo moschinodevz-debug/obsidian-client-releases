@@ -168,7 +168,11 @@ export const App: React.FC = () => {
           <div className="flex-1 flex min-h-0 overflow-hidden">
             <Sidebar />
 
-            <main className="flex-1 min-w-0 h-full smooth-scroll relative">
+            <main
+              className={`flex-1 min-w-0 h-full relative ${
+                activeView === 'cosmetics' ? 'overflow-hidden' : 'smooth-scroll'
+              }`}
+            >
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={activeView}
@@ -176,7 +180,7 @@ export const App: React.FC = () => {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.13, ease: [0.22, 1, 0.36, 1] }}
-                  className="min-h-full"
+                  className={activeView === 'cosmetics' ? 'h-full overflow-hidden' : 'min-h-full'}
                 >
                   {renderView()}
                 </motion.div>

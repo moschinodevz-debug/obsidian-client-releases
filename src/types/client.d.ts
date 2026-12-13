@@ -93,6 +93,8 @@ export interface CosmeticEquip {
   petId?: string | null
   auraId?: string | null
   backId?: string | null
+  trailId?: string | null
+  killEffectId?: string | null
   emoteWheel?: string[]
   animationPack?: 'default' | 'mage' | 'ninja' | 'knight' | 'cyber' | 'phantom'
   auraColor: string

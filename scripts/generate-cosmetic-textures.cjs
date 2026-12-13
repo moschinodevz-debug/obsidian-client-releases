@@ -454,82 +454,133 @@ function main() {
     return [r, g, b, a * 255]
   }, UI_OUT_DIR)
 
-  // Modern anti-aliased 512x512 Radial Emote Wheel Ring (8 clean glass sectors)
+  // Crisp 64x64 high-contrast isometric Obsidian Cube for nametag bitmap font & hub UI (fills canvas tightly)
+  writePng('logo_nametag.png', 64, 64, (u, v) => {
+    const cx = (u - 0.5) * 2.0
+    const cy = (v - 0.5) * 2.0
+    const hexDist = Math.abs(cx) * 1.15 + Math.abs(cy) * 0.57
+    const maxY = 0.88 - Math.abs(cx) * 0.42
+    if (Math.abs(cx) > 0.86 || Math.abs(cy) > maxY || hexDist > 1.04) {
+      // Soft luminous purple outer rim
+      const outer = Math.max(Math.abs(cx) - 0.86, Math.abs(cy) - maxY, hexDist - 1.04)
+      if (outer < 0.08) {
+        const a = (1.0 - outer / 0.08) * 180
+        return [168, 85, 247, a]
+      }
+      return [0, 0, 0, 0]
+    }
+    // 3 isometric faces: top diamond, left face, right face
+    const topEdge = -0.04 + Math.abs(cx) * 0.44
+    const vein = (u, v) => {
+      const gx = Math.floor(u * 12)
+      const gy = Math.floor(v * 12)
+      return ((gx + gy) % 4 === 0 && hash2(gx * 3, gy * 5) > 0.46) ||
+        (Math.abs(gx - 6) + Math.abs(gy - 6) === 3 && hash2(gx, gy) > 0.35)
+    }
+    const isEdge = Math.abs(Math.abs(cx) - 0.84) < 0.045 || Math.abs(cy - topEdge) < 0.04 || (cy > topEdge && Math.abs(cx) < 0.045)
+    if (isEdge) return [216, 180, 254, 255]
+    if (vein(u, v)) return [232, 121, 249, 255]
+    if (cy < topEdge) return [64, 34, 112, 255]
+    if (cx < 0) return [38, 18, 72, 255]
+    return [24, 11, 48, 255]
+  }, UI_OUT_DIR)
+
+  // Modern segmented 8-petal Radial Emote Wheel Ring (512x512, matching separated glass petals with dark gaps)
   writePng('wheel_ring.png', 512, 512, (u, v) => {
     const dx = u - 0.5
     const dy = v - 0.5
     const rad = Math.hypot(dx, dy)
-    const ang = Math.atan2(dy, dx) + Math.PI / 2.0 // 0 at top
-    const sectorMod = Math.abs((((ang + Math.PI / 8.0) % (Math.PI / 4.0)) + Math.PI / 4.0) % (Math.PI / 4.0) - Math.PI / 8.0)
-    const dividerDist = rad * Math.sin(sectorMod)
+    if (rad < 0.175 || rad > 0.492) return [0, 0, 0, 0]
 
-    const outerCov = 1.0 - smoothstep01(0.468, 0.474, rad)
-    const innerHole = smoothstep01(0.188, 0.194, rad)
-    const glowHalo = (1.0 - smoothstep01(0.47, 0.498, rad)) * 0.28
-    const ringMask = outerCov * innerHole
+    const ang = Math.atan2(dy, dx) + Math.PI / 2.0 // 0 at 12 o'clock
+    const step = Math.PI / 4.0
+    const localAng = ((((ang + step * 0.5) % step) + step) % step) - step * 0.5
+    const halfPetalRad = 0.342 // ~19.6 deg each side (leaving clear ~5.8 deg visual separation!)
 
-    if (ringMask <= 0.004) {
-      return [139, 92, 246, glowHalo * 255]
+    // Distance to rounded petal perimeter
+    const arcDist = Math.abs(localAng) * rad
+    const maxArcAtR = halfPetalRad * rad
+    const dAng = arcDist - maxArcAtR
+    const dR = Math.max(0.206 - rad, rad - 0.468)
+    const cornerR = 0.014
+    const corner = Math.hypot(Math.max(dAng + cornerR, 0), Math.max(dR + cornerR, 0)) + Math.min(Math.max(dAng + cornerR, dR + cornerR), 0) - cornerR
+
+    const glow = (1.0 - smoothstep01(0.0, 0.016, Math.max(0, corner))) * 0.24
+    const cov = 1.0 - smoothstep01(-0.0022, 0.0022, corner)
+    if (cov <= 0.004) {
+      return [147, 51, 234, glow * 255]
     }
 
-    const outerRim = Math.exp(-Math.pow((rad - 0.468) / 0.0042, 2))
-    const innerRim = Math.exp(-Math.pow((rad - 0.192) / 0.0038, 2))
-    const divider = (1.0 - smoothstep01(0.0012, 0.0032, dividerDist)) * 0.45
-    const rim = Math.min(1.0, outerRim * 0.85 + innerRim * 0.72 + divider)
-
-    const radialGrad = (rad - 0.19) / (0.47 - 0.19)
-    const topGloss = Math.max(0, 0.5 - v) * 0.35
-    const baseR = 20 + radialGrad * 18 + topGloss * 90
-    const baseG = 14 + radialGrad * 10 + topGloss * 70
-    const baseB = 42 + radialGrad * 34 + topGloss * 120
-
-    const r = baseR * (1 - rim) + 196 * rim
-    const g = baseG * (1 - rim) + 165 * rim
-    const b = baseB * (1 - rim) + 255 * rim
-    const alpha = Math.min(1.0, (0.80 + rim * 0.16) * ringMask)
+    const borderBand = Math.exp(-Math.pow((corner + 0.0028) / 0.0032, 2))
+    const grad = (rad - 0.206) / (0.468 - 0.206)
+    const sheen = Math.max(0, 0.55 - v) * 0.22
+    const r = (24 + grad * 16 + sheen * 85) * (1 - borderBand) + 178 * borderBand
+    const g = (17 + grad * 11 + sheen * 70) * (1 - borderBand) + 148 * borderBand
+    const b = (46 + grad * 28 + sheen * 110) * (1 - borderBand) + 235 * borderBand
+    const alpha = Math.min(1.0, (0.82 + borderBand * 0.16) * cov)
     return [r, g, b, alpha * 255]
   }, UI_OUT_DIR)
 
-  // Rotatable 45-deg highlighted radial sector wedge (512x512, pointing straight UP at 12 o'clock)
+  // Highlighted single top glass petal (512x512, rotates by sectorIndex * 45deg cleanly)
   writePng('wheel_wedge.png', 512, 512, (u, v) => {
     const dx = u - 0.5
     const dy = v - 0.5
     const rad = Math.hypot(dx, dy)
-    if (rad < 0.190 || rad > 0.476) return [0, 0, 0, 0]
+    if (rad < 0.185 || rad > 0.492) return [0, 0, 0, 0]
+
     let ang = Math.atan2(dy, dx) + Math.PI / 2.0
     while (ang > Math.PI) ang -= Math.PI * 2.0
     while (ang < -Math.PI) ang += Math.PI * 2.0
-    const halfSector = Math.PI / 8.0
-    const angMargin = halfSector - Math.abs(ang)
-    if (angMargin < -0.015) return [0, 0, 0, 0]
+    if (Math.abs(ang) > 0.42) return [0, 0, 0, 0]
 
-    const angCov = smoothstep01(-0.012, 0.014, angMargin)
-    const outerCov = 1.0 - smoothstep01(0.466, 0.474, rad)
-    const innerCov = smoothstep01(0.191, 0.198, rad)
-    const outerArc = Math.exp(-Math.pow((rad - 0.464) / 0.006, 2))
-    const grad = (rad - 0.19) / (0.47 - 0.19)
+    const arcDist = Math.abs(ang) * rad
+    const maxArcAtR = 0.344 * rad
+    const dAng = arcDist - maxArcAtR
+    const dR = Math.max(0.204 - rad, rad - 0.470)
+    const cornerR = 0.015
+    const corner = Math.hypot(Math.max(dAng + cornerR, 0), Math.max(dR + cornerR, 0)) + Math.min(Math.max(dAng + cornerR, dR + cornerR), 0) - cornerR
 
-    const r = (185 + grad * 55) * (1 - outerArc * 0.4) + 255 * outerArc * 0.4
-    const g = (145 + grad * 85) * (1 - outerArc * 0.4) + 255 * outerArc * 0.4
-    const b = 255
-    const a = (0.34 + grad * 0.24 + outerArc * 0.42) * angCov * outerCov * innerCov
-    return [r, g, b, Math.min(255, a * 255)]
+    const outerGlow = (1.0 - smoothstep01(0.0, 0.022, Math.max(0, corner))) * 0.55
+    const cov = 1.0 - smoothstep01(-0.0022, 0.0022, corner)
+    if (cov <= 0.004) {
+      return [192, 132, 252, outerGlow * 255]
+    }
+
+    const border = Math.exp(-Math.pow((corner + 0.003) / 0.0036, 2))
+    // Inner glowing pill arc near bottom of petal (matching mockup)
+    const innerPill = Math.exp(-Math.pow((rad - 0.222) / 0.005, 2)) * smoothstep01(0.24, 0.06, Math.abs(ang))
+    // Subtle celebratory sparkle stars inside highlighted petal
+    const spark1 = Math.max(0, 1.0 - Math.hypot((u - 0.43) * 65, (v - 0.11) * 65))
+    const spark2 = Math.max(0, 1.0 - Math.hypot((u - 0.58) * 65, (v - 0.13) * 65))
+    const spark3 = Math.max(0, 1.0 - Math.hypot((u - 0.50) * 70, (v - 0.075) * 70))
+    const spark = Math.max(spark1, spark2, spark3)
+
+    const grad = (rad - 0.204) / (0.470 - 0.204)
+    let r = 132 + grad * 58
+    let g = 52 + grad * 48
+    let b = 236 + grad * 19
+    r = r * (1 - border) + 245 * border + spark * 90 + innerPill * 80
+    g = g * (1 - border) + 210 * border + spark * 110 + innerPill * 90
+    b = b * (1 - border) + 255 * border
+    const a = Math.min(1.0, (0.76 + border * 0.24 + innerPill * 0.2) * cov)
+    return [r, g, b, a * 255]
   }, UI_OUT_DIR)
 
-  // Modern smooth circular Emote Wheel center hub (256x256)
+  // Modern circular center hub with neon violet ring halo (256x256)
   writePng('wheel_hub.png', 256, 256, (_u, v, x, y) => {
     const rad = Math.hypot(x + 0.5 - 128, y + 0.5 - 128)
-    const d = rad - 114
-    const shadowCov = (1.0 - smoothstep01(0, 10, Math.max(0, d))) * 0.35
+    const d = rad - 102
+    const haloGlow = Math.exp(-Math.pow(Math.max(0, d) / 11.0, 2)) * 0.52
     const bodyCov = 1.0 - smoothstep01(-1.0, 1.0, d)
-    if (bodyCov <= 0.004) return [124, 58, 237, shadowCov * 255]
+    if (bodyCov <= 0.004) return [168, 85, 247, haloGlow * 255]
 
-    const rim = Math.exp(-Math.pow((d + 1.2) / 1.4, 2))
-    const topSheen = Math.max(0, 1.0 - v * 2.3) * 0.22
-    const r = (24 + topSheen * 110) * (1 - rim) + 225 * rim
-    const g = (16 + topSheen * 95) * (1 - rim) + 190 * rim
-    const b = (48 + topSheen * 145) * (1 - rim) + 255 * rim
-    return [r, g, b, Math.min(1, (0.90 + rim * 0.10) * bodyCov) * 255]
+    const rim = Math.exp(-Math.pow((d + 1.5) / 2.2, 2))
+    const innerRing = Math.exp(-Math.pow((rad - 86) / 1.4, 2)) * 0.35
+    const topSheen = Math.max(0, 1.0 - v * 2.2) * 0.18
+    const r = (18 + topSheen * 95) * (1 - rim) + 216 * rim + innerRing * 140
+    const g = (12 + topSheen * 70) * (1 - rim) + 165 * rim + innerRing * 90
+    const b = (36 + topSheen * 130) * (1 - rim) + 255 * rim + innerRing * 200
+    return [r, g, b, Math.min(1, (0.94 + rim * 0.06) * bodyCov) * 255]
   }, UI_OUT_DIR)
 
   // Helper to generate smooth SDF anti-aliased 64x64 UI/Emote glyph icons
@@ -587,12 +638,50 @@ function main() {
     return Math.min(ring, stem)
   })
 
-  // 12 Crisp Emote Icons (64x64 SDF anti-aliased)
+  // 16 Crisp SDF Humanoid Pose Silhouette Emote Icons (64x64 matching radial selector style)
+  writeSdfIcon('emote_levitate.png', (px, py) => {
+    const head = Math.hypot(px - 32, py - 15) - 4.8
+    const torso = sdSegPx(px, py, 32, 21, 32, 36) - 3.0
+    const lArm = sdSegPx(px, py, 32, 23, 20, 31) - 2.3
+    const rArm = sdSegPx(px, py, 32, 23, 44, 31) - 2.3
+    const lLeg = sdSegPx(px, py, 30, 36, 25, 49) - 2.4
+    const rLeg = sdSegPx(px, py, 34, 36, 39, 49) - 2.4
+    const sp1 = Math.min(sdSegPx(px, py, 16, 17, 16, 23), sdSegPx(px, py, 13, 20, 19, 20)) - 1.3
+    const sp2 = Math.min(sdSegPx(px, py, 48, 17, 48, 23), sdSegPx(px, py, 45, 20, 51, 20)) - 1.3
+    return Math.min(head, torso, lArm, rArm, lLeg, rLeg, sp1, sp2)
+  })
+
   writeSdfIcon('emote_takel.png', (px, py) => {
-    const ring = Math.abs(Math.hypot(px - 32, py - 32) - 24) - 2.3
-    const vBar = sdSegPx(px, py, 24, 17, 24, 45) - 3.0
-    const hBar = sdSegPx(px, py, 24, 45, 42, 45) - 3.0
-    return Math.min(ring, vBar, hBar)
+    const head = Math.hypot(px - 32, py - 16) - 4.8
+    const torso = sdSegPx(px, py, 32, 22, 31, 37) - 3.0
+    const armL1 = sdSegPx(px, py, 32, 23, 41, 20) - 2.2
+    const armL2 = sdSegPx(px, py, 41, 20, 36, 12) - 2.2
+    const lHand = sdSegPx(px, py, 31, 24, 23, 33) - 2.2
+    const legStand = sdSegPx(px, py, 31, 37, 27, 52) - 2.5
+    const legKick = sdSegPx(px, py, 33, 37, 47, 44) - 2.5
+    return Math.min(head, torso, armL1, armL2, lHand, legStand, legKick)
+  })
+
+  writeSdfIcon('emote_dab.png', (px, py) => {
+    const head = Math.hypot(px - 28, py - 21) - 4.8
+    const torso = sdSegPx(px, py, 31, 25, 31, 39) - 3.0
+    const highArm = sdSegPx(px, py, 31, 26, 48, 17) - 2.3
+    const bentArm = sdSegPx(px, py, 31, 26, 18, 22) - 2.3
+    const leg1 = sdSegPx(px, py, 30, 39, 25, 52) - 2.4
+    const leg2 = sdSegPx(px, py, 32, 39, 39, 52) - 2.4
+    return Math.min(head, torso, highArm, bentArm, leg1, leg2)
+  })
+
+  writeSdfIcon('emote_floss.png', (px, py) => {
+    const head = Math.hypot(px - 32, py - 15) - 4.8
+    const torso = sdSegPx(px, py, 32, 21, 35, 37) - 3.0
+    const arm1 = sdSegPx(px, py, 32, 24, 18, 35) - 2.3
+    const arm2 = sdSegPx(px, py, 33, 24, 46, 34) - 2.3
+    const leg1 = sdSegPx(px, py, 33, 37, 27, 52) - 2.4
+    const leg2 = sdSegPx(px, py, 36, 37, 41, 52) - 2.4
+    const arc = Math.abs(Math.hypot(px - 20, py - 35) - 6.0) - 1.2
+    const arcClip = px < 20 ? arc : 99
+    return Math.min(head, torso, arm1, arm2, leg1, leg2, arcClip)
   })
 
   writeSdfIcon('emote_dance.png', (px, py) => {
@@ -610,16 +699,19 @@ function main() {
     const f2 = sdSegPx(px, py, 31, 32, 31, 13) - 2.2
     const f3 = sdSegPx(px, py, 37, 33, 40, 16) - 2.2
     const f4 = sdSegPx(px, py, 42, 38, 48, 28) - 2.2
-    return Math.min(palm, f1, f2, f3, f4)
+    const arc = Math.abs(Math.hypot(px - 48, py - 21) - 6.0) - 1.3
+    return Math.min(palm, f1, f2, f3, f4, px > 45 ? arc : 99)
   })
 
   writeSdfIcon('emote_flip.png', (px, py) => {
-    const rad = Math.hypot(px - 32, py - 32)
-    const ang = Math.atan2(py - 32, px - 32)
-    const arc = (ang > -2.3 && ang < 2.2) ? Math.abs(rad - 18) - 2.8 : 99
-    const arr1 = sdSegPx(px, py, 43, 18, 50, 22) - 2.3
-    const arr2 = sdSegPx(px, py, 45, 29, 50, 22) - 2.3
-    return Math.min(arc, arr1, arr2)
+    // Inverted breakdance / handstand pose matching mockup
+    const head = Math.hypot(px - 34, py - 45) - 4.5
+    const torso = sdSegPx(px, py, 33, 41, 29, 25) - 2.9
+    const arm1 = sdSegPx(px, py, 33, 39, 24, 51) - 2.2
+    const arm2 = sdSegPx(px, py, 34, 39, 44, 50) - 2.2
+    const leg1 = sdSegPx(px, py, 29, 25, 19, 15) - 2.4
+    const leg2 = sdSegPx(px, py, 29, 25, 43, 18) - 2.4
+    return Math.min(head, torso, arm1, arm2, leg1, leg2)
   })
 
   writeSdfIcon('emote_magic.png', (px, py) => {
@@ -631,11 +723,23 @@ function main() {
     return Math.min(d1, d2, core, orb1, orb2)
   })
 
+  writeSdfIcon('emote_clap.png', (px, py) => {
+    const hL = sdSegPx(px, py, 27, 46, 21, 23) - 4.0
+    const hR = sdSegPx(px, py, 36, 46, 42, 23) - 4.0
+    const r1 = sdSegPx(px, py, 32, 14, 32, 22) - 1.7
+    const r2 = sdSegPx(px, py, 23, 16, 26, 22) - 1.6
+    const r3 = sdSegPx(px, py, 41, 16, 38, 22) - 1.6
+    return Math.min(hL, hR, r1, r2, r3)
+  })
+
   writeSdfIcon('emote_hype.png', (px, py) => {
-    const d1 = sdSegPx(px, py, 35, 11, 22, 33) - 2.8
-    const d2 = sdSegPx(px, py, 22, 33, 39, 33) - 2.8
-    const d3 = sdSegPx(px, py, 39, 33, 27, 53) - 2.8
-    return Math.min(d1, d2, d3)
+    const head = Math.hypot(px - 32, py - 17) - 4.8
+    const torso = sdSegPx(px, py, 32, 23, 32, 38) - 3.0
+    const armL = sdSegPx(px, py, 32, 25, 19, 13) - 2.3
+    const armR = sdSegPx(px, py, 32, 25, 45, 13) - 2.3
+    const legL = sdSegPx(px, py, 30, 38, 24, 52) - 2.4
+    const legR = sdSegPx(px, py, 34, 38, 40, 52) - 2.4
+    return Math.min(head, torso, armL, armR, legL, legR)
   })
 
   writeSdfIcon('emote_combat.png', (px, py) => {
@@ -653,14 +757,12 @@ function main() {
   })
 
   writeSdfIcon('emote_bow.png', (px, py) => {
-    const crownBase = sdSegPx(px, py, 17, 44, 47, 44) - 2.8
-    const leftRim = sdSegPx(px, py, 17, 44, 15, 22) - 2.5
-    const rightRim = sdSegPx(px, py, 47, 44, 49, 22) - 2.5
-    const lPeak = sdSegPx(px, py, 15, 22, 24, 32) - 2.3
-    const cPeakL = sdSegPx(px, py, 24, 32, 32, 18) - 2.4
-    const cPeakR = sdSegPx(px, py, 32, 18, 40, 32) - 2.4
-    const rPeak = sdSegPx(px, py, 40, 32, 49, 22) - 2.3
-    return Math.min(crownBase, leftRim, rightRim, lPeak, cPeakL, cPeakR, rPeak)
+    const head = Math.hypot(px - 42, py - 24) - 4.6
+    const back = sdSegPx(px, py, 27, 36, 37, 27) - 2.8
+    const waist = sdSegPx(px, py, 27, 36, 27, 52) - 2.6
+    const leg2 = sdSegPx(px, py, 29, 36, 34, 52) - 2.4
+    const arm = sdSegPx(px, py, 34, 30, 33, 41) - 2.1
+    return Math.min(head, back, waist, leg2, arm)
   })
 
   writeSdfIcon('emote_sport.png', (px, py) => {
@@ -689,7 +791,7 @@ function main() {
     return Math.min(s1, s2)
   })
 
-  console.log(`[generate-cosmetic-textures] Generated anti-aliased liquid-glass & 12 emote icons in ${UI_OUT_DIR}`)
+  console.log(`[generate-cosmetic-textures] Generated anti-aliased segmented wheel, nametag logo & 16 pose icons in ${UI_OUT_DIR}`)
 }
 
 main()

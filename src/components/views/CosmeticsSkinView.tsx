@@ -40,6 +40,8 @@ import {
   EMOTE_CATALOG,
   DEFAULT_EMOTE_WHEEL,
   ANIMATION_PACK_CATALOG,
+  TRAIL_CATALOG,
+  KILL_EFFECT_CATALOG,
   applyEmotePoseToSkinViewer,
   applyAnimPackPoseToSkinViewer,
   resetPlayerPoseForPreview,
@@ -168,7 +170,7 @@ export const CosmeticsSkinView: React.FC = () => {
   const [activeWheelSlot, setActiveWheelSlot] = useState<number>(0)
   const [emoteSearch, setEmoteSearch] = useState('')
   const [emoteCategory, setEmoteCategory] = useState<'all' | EmoteCategory>('all')
-  const [cosmeticTab, setCosmeticTab] = useState<'capes' | 'wings' | 'back' | 'halo' | 'pets' | 'aura' | 'bandana' | 'emotes' | 'animpacks' | 'outfits'>('wings')
+  const [cosmeticTab, setCosmeticTab] = useState<'capes' | 'wings' | 'back' | 'halo' | 'pets' | 'aura' | 'trails' | 'bandana' | 'emotes' | 'animpacks' | 'outfits'>('wings')
   const [webglError, setWebglError] = useState(false)
 
   // Initialize smooth 60fps Three.js / skinview3d Canvas
@@ -406,9 +408,9 @@ export const CosmeticsSkinView: React.FC = () => {
   }
 
   return (
-    <div className="p-6 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div className="h-full overflow-hidden p-5 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
       {/* LEFT: 3D INTERACTIVE SKIN & COSMETICS STAGE */}
-      <div className="lg:col-span-5 lunar-card rounded-3xl p-5 flex flex-col items-center justify-between gap-4 relative overflow-hidden">
+      <div className="lg:col-span-5 h-full min-h-0 lunar-card rounded-3xl p-4 flex flex-col items-center justify-between gap-3 relative overflow-hidden">
         <div
           className="absolute inset-0 pointer-events-none opacity-60"
           style={{
@@ -445,7 +447,7 @@ export const CosmeticsSkinView: React.FC = () => {
         </div>
 
         {/* 3D WebGL Canvas */}
-        <div className="relative z-10 flex items-center justify-center w-full min-h-[420px]">
+        <div className="relative z-10 flex items-center justify-center w-full flex-1 min-h-[300px]">
           {previewEmoteId && (() => {
             const em = EMOTE_CATALOG.find((x) => x.id === previewEmoteId)
             return em ? (
@@ -535,8 +537,8 @@ export const CosmeticsSkinView: React.FC = () => {
         </div>
       </div>
 
-      {/* RIGHT: SKIN STEALER / UPLOADER + COSMETICS LOCKER */}
-      <div className="lg:col-span-7 space-y-5">
+      {/* RIGHT: SKIN STEALER / UPLOADER + COSMETICS LOCKER (INDEPENDENT SCROLL) */}
+      <div className="lg:col-span-7 h-full min-h-0 overflow-y-auto smooth-scroll pr-1.5 space-y-4">
         {/* Skin Stealer & PNG Upload Card */}
         <div className="lunar-card rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between">
@@ -667,6 +669,7 @@ export const CosmeticsSkinView: React.FC = () => {
                 { id: 'halo' as const, label: 'Halo & Corna' },
                 { id: 'pets' as const, label: 'Pet 3D' },
                 { id: 'aura' as const, label: 'Aura 3D' },
+                { id: 'trails' as const, label: 'Scie & Kill FX' },
                 { id: 'capes' as const, label: 'Mantelli HD' },
                 { id: 'bandana' as const, label: 'Bandane' },
                 { id: 'emotes' as const, label: 'Emote (30)' },
@@ -1020,37 +1023,119 @@ export const CosmeticsSkinView: React.FC = () => {
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {currentWheel.map((eid, idx) => {
-                      const em = EMOTE_CATALOG.find((x) => x.id === eid)
-                      const isSlotSelected = idx === activeWheelSlot
-                      return (
-                        <button
-                          key={`slot-${idx}`}
-                          type="button"
-                          onClick={() => {
-                            setActiveWheelSlot(idx)
-                            if (em) setPreviewEmoteId(em.id)
-                          }}
-                          className={`p-2 rounded-xl border text-left transition-all flex items-center gap-2 ${
-                            isSlotSelected
-                              ? 'border-purple-400 bg-purple-600/20 shadow-lunar-sm'
-                              : 'border-white/[0.08] bg-white/[0.03] hover:border-white/25'
-                          }`}
-                        >
-                          <span
-                            className="w-5 h-5 rounded-full text-[10px] font-extrabold text-white flex items-center justify-center shrink-0"
-                            style={{ backgroundColor: em?.accentColor ?? '#7C3AED' }}
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                    {/* Interactive 8-petal Radial Wheel SVG Preview */}
+                    <div className="md:col-span-5 flex items-center justify-center">
+                      <svg viewBox="0 0 260 260" className="w-52 h-52 select-none">
+                        <defs>
+                          <radialGradient id="wheelGlow" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stopColor="#A855F7" stopOpacity="0.35" />
+                            <stop offset="100%" stopColor="#090A0F" stopOpacity="0" />
+                          </radialGradient>
+                        </defs>
+                        <circle cx="130" cy="130" r="124" fill="url(#wheelGlow)" />
+                        {currentWheel.map((eid, idx) => {
+                          const em = EMOTE_CATALOG.find((x) => x.id === eid)
+                          const isSelected = idx === activeWheelSlot
+                          const step = (Math.PI * 2) / 8
+                          const start = -Math.PI / 2 - step / 2 + idx * step + 0.035
+                          const end = -Math.PI / 2 - step / 2 + (idx + 1) * step - 0.035
+                          const mid = (start + end) / 2
+                          const rIn = 46
+                          const rOut = 116
+                          const x1 = 130 + Math.cos(start) * rIn
+                          const y1 = 130 + Math.sin(start) * rIn
+                          const x2 = 130 + Math.cos(start) * rOut
+                          const y2 = 130 + Math.sin(start) * rOut
+                          const x3 = 130 + Math.cos(end) * rOut
+                          const y3 = 130 + Math.sin(end) * rOut
+                          const x4 = 130 + Math.cos(end) * rIn
+                          const y4 = 130 + Math.sin(end) * rIn
+                          const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)} A ${rOut} ${rOut} 0 0 1 ${x3.toFixed(1)} ${y3.toFixed(1)} L ${x4.toFixed(1)} ${y4.toFixed(1)} A ${rIn} ${rIn} 0 0 0 ${x1.toFixed(1)} ${y1.toFixed(1)} Z`
+                          const lx = 130 + Math.cos(mid) * 82
+                          const ly = 130 + Math.sin(mid) * 82
+                          const shortName = (em?.name ?? eid).slice(0, 9)
+                          return (
+                            <g
+                              key={`wheel-svg-${idx}`}
+                              onClick={() => {
+                                setActiveWheelSlot(idx)
+                                if (em) setPreviewEmoteId(em.id)
+                              }}
+                              className="cursor-pointer"
+                            >
+                              <path
+                                d={d}
+                                fill={isSelected ? 'rgba(139, 92, 246, 0.42)' : 'rgba(20, 22, 34, 0.88)'}
+                                stroke={isSelected ? (em?.accentColor ?? '#C084FC') : 'rgba(255,255,255,0.12)'}
+                                strokeWidth={isSelected ? 2 : 1}
+                              />
+                              <circle cx={lx} cy={ly - 7} r="6.5" fill={em?.accentColor ?? '#7C3AED'} opacity="0.9" />
+                              <text
+                                x={lx}
+                                y={ly - 4}
+                                textAnchor="middle"
+                                fontSize="8"
+                                fontWeight="800"
+                                fill="#FFFFFF"
+                              >
+                                {idx + 1}
+                              </text>
+                              <text
+                                x={lx}
+                                y={ly + 10}
+                                textAnchor="middle"
+                                fontSize="7.5"
+                                fontWeight="700"
+                                fill={isSelected ? '#FFFFFF' : '#CBD5E1'}
+                              >
+                                {shortName}
+                              </text>
+                            </g>
+                          )
+                        })}
+                        <circle cx="130" cy="130" r="36" fill="#0E0B1A" stroke="#A855F7" strokeWidth="1.8" />
+                        <text x="130" y="128" textAnchor="middle" fontSize="9" fontWeight="900" fill="#E9D5FF">
+                          RUOTA
+                        </text>
+                        <text x="130" y="139" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#94A3B8">
+                          TASTO B
+                        </text>
+                      </svg>
+                    </div>
+
+                    <div className="md:col-span-7 grid grid-cols-2 gap-2">
+                      {currentWheel.map((eid, idx) => {
+                        const em = EMOTE_CATALOG.find((x) => x.id === eid)
+                        const isSlotSelected = idx === activeWheelSlot
+                        return (
+                          <button
+                            key={`slot-${idx}`}
+                            type="button"
+                            onClick={() => {
+                              setActiveWheelSlot(idx)
+                              if (em) setPreviewEmoteId(em.id)
+                            }}
+                            className={`p-2 rounded-xl border text-left transition-all flex items-center gap-2 ${
+                              isSlotSelected
+                                ? 'border-purple-400 bg-purple-600/20 shadow-lunar-sm'
+                                : 'border-white/[0.08] bg-white/[0.03] hover:border-white/25'
+                            }`}
                           >
-                            {idx + 1}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="text-[11px] font-bold text-white truncate">{em?.name ?? eid}</div>
-                            <div className="text-[9px] text-slate-400 truncate">{em?.looping ? 'Loop' : 'Singola'}</div>
-                          </div>
-                        </button>
-                      )
-                    })}
+                            <span
+                              className="w-5 h-5 rounded-full text-[10px] font-extrabold text-white flex items-center justify-center shrink-0"
+                              style={{ backgroundColor: em?.accentColor ?? '#7C3AED' }}
+                            >
+                              {idx + 1}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-bold text-white truncate">{em?.name ?? eid}</div>
+                              <div className="text-[9px] text-slate-400 truncate">{em?.looping ? 'Loop' : 'Singola'}</div>
+                            </div>
+                          </button>
+                        )
+                      })}
+                    </div>
                   </div>
                 </div>
 
@@ -1231,6 +1316,122 @@ export const CosmeticsSkinView: React.FC = () => {
                     </button>
                   )
                 })}
+              </div>
+            </div>
+          )}
+
+          {cosmeticTab === 'trails' && (
+            <div className="space-y-5">
+              {/* Liquid Ribbon Trails */}
+              <div className="space-y-2.5">
+                <div>
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-purple-300">
+                    Scie a Nastro Liquide (Liquid Ribbon Trails)
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Scia 3D fluida e continua dietro il giocatore mentre cammini, scatti o voli, visibile a tutti i client Obsidian.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => updateActiveCosmetics({ trailId: null })}
+                    className={`p-3 rounded-xl border text-left space-y-1.5 transition-all ${
+                      !activeAccount.cosmetics.trailId
+                        ? 'border-cyan-400 bg-cyan-500/10'
+                        : 'border-white/[0.07] bg-white/[0.02] hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    <div className="text-xs font-bold text-slate-200">Disattivata</div>
+                    <div className="text-[10px] text-slate-500">Nessuna scia dietro il personaggio</div>
+                  </button>
+
+                  {TRAIL_CATALOG.map((tr) => {
+                    const equipped = activeAccount.cosmetics.trailId === tr.id
+                    return (
+                      <button
+                        key={tr.id}
+                        type="button"
+                        onClick={() => updateActiveCosmetics({ trailId: tr.id })}
+                        className={`p-3 rounded-xl border text-left space-y-2 transition-all relative ${
+                          equipped
+                            ? 'border-violet-400 bg-violet-500/15 shadow-lunar-sm'
+                            : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                        }`}
+                      >
+                        {equipped && (
+                          <span className="absolute top-2 right-2 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                            <Check className="w-2.5 h-2.5" />
+                          </span>
+                        )}
+                        <div
+                          className="h-3 w-full rounded-full border border-white/15"
+                          style={{
+                            background: `linear-gradient(90deg, ${tr.primaryColor}, ${tr.secondaryColor})`
+                          }}
+                        />
+                        <div className="text-xs font-extrabold text-white">{tr.name}</div>
+                        <div className="text-[10px] text-slate-400 line-clamp-2">{tr.subtitle}</div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Reactive Kill FX (Players & Mobs) */}
+              <div className="space-y-2.5 pt-2 border-t border-white/[0.06]">
+                <div>
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-cyan-300">
+                    Effetti Reattivi Uccisione (Player &amp; Mob Kill FX)
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Esplosione 3D reattiva ogni volta che elimini un giocatore o un mob in PvP o Survival.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => updateActiveCosmetics({ killEffectId: null })}
+                    className={`p-3 rounded-xl border text-left space-y-1.5 transition-all ${
+                      !activeAccount.cosmetics.killEffectId
+                        ? 'border-cyan-400 bg-cyan-500/10'
+                        : 'border-white/[0.07] bg-white/[0.02] hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    <div className="text-xs font-bold text-slate-200">Nessun Effetto</div>
+                    <div className="text-[10px] text-slate-500">Eliminazioni standard</div>
+                  </button>
+
+                  {KILL_EFFECT_CATALOG.map((kf) => {
+                    const equipped = activeAccount.cosmetics.killEffectId === kf.id
+                    return (
+                      <button
+                        key={kf.id}
+                        type="button"
+                        onClick={() => updateActiveCosmetics({ killEffectId: kf.id })}
+                        className={`p-3 rounded-xl border text-left space-y-2 transition-all relative ${
+                          equipped
+                            ? 'border-cyan-400 bg-cyan-500/15 shadow-lunar-sm'
+                            : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                        }`}
+                      >
+                        {equipped && (
+                          <span className="absolute top-2 right-2 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                            <Check className="w-2.5 h-2.5" />
+                          </span>
+                        )}
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="w-3 h-3 rounded-full shrink-0 border border-white/20"
+                            style={{ backgroundColor: kf.accentColor }}
+                          />
+                          <div className="text-xs font-extrabold text-white truncate">{kf.name}</div>
+                        </div>
+                        <div className="text-[10px] text-slate-400 line-clamp-2">{kf.subtitle}</div>
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
             </div>
           )}

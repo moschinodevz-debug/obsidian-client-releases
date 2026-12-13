@@ -1,0 +1,11 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "obsidian_social:ui/logo_nametag.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE900"]
+    }
+  ]
+}

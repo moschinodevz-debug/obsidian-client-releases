@@ -294,6 +294,7 @@ class ProcessRunner {
       }
 
       const activeIrisShaders = hasActiveIrisShaders(profileDir)
+      const shaderPacksInstalled = hasInstalledShaderPacks(profileDir)
 
       // STEP 5: Auto-inject Managed Stack (FPS Boost + HUD/Feature Mods + CustomSkinLoader) from Modrinth API v2
       if (fabricJson) {
@@ -307,7 +308,7 @@ class ProcessRunner {
             fpsStack: profile.autoInjectFpsStack,
             featureMods: profile.autoInjectLunarCore !== false,
             fpsPreset: profile.fpsPreset,
-            hasShaders: activeIrisShaders
+            hasShaders: activeIrisShaders || shaderPacksInstalled
           })
           const syncRes = await fpsBoostDownloader.syncManagedMods({
             profileDir,
@@ -386,6 +387,24 @@ class ProcessRunner {
               makeLog('WARN', 'AutoMod', `Skip build ${recipe.name}: ${err instanceof Error ? err.message : 'errore'}`)
             )
           }
+        }
+
+        // Clean stale legacy AutoMod pack jars (obsidian-auto-obsidian_pack_*.jar)
+        try {
+          const modsFolder = path.join(profileDir, 'mods')
+          if (fs.existsSync(modsFolder)) {
+            for (const fName of fs.readdirSync(modsFolder)) {
+              if (fName.startsWith('obsidian-auto-obsidian_pack_') && fName.endsWith('.jar')) {
+                try {
+                  fs.unlinkSync(path.join(modsFolder, fName))
+                } catch {
+                  // ignore locked file
+                }
+              }
+            }
+          }
+        } catch {
+          // ignore cleanup errors
         }
 
         // Inject Obsidian Social & Skins Fabric mod for Minecraft 26.x
@@ -556,6 +575,11 @@ class ProcessRunner {
         ...process.env,
         OBSIDIAN_BRIDGE_PORT: String(liveBridgeServer.getPort()),
         OBSIDIAN_SKIN_SERVER: `http://127.0.0.1:${skinCapeServer.getPort()}`
+      }
+      if (process.platform === 'win32') {
+        // Avoid NVIDIA threaded optimization stalls & legacy shim overhead on OpenGL/Vulkan under Iris shaders
+        childEnv.__GL_THREADED_OPTIMIZATIONS = '0'
+        childEnv.SHIM_MCCOMPAT = '0x800000001'
       }
       // Strip global Java env overrides that frequently trigger "Error occurred during initialization of VM"
       delete childEnv._JAVA_OPTIONS
