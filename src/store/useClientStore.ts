@@ -301,7 +301,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v3.4.0 inizializzato — Nuova Schermata Principale Liquid Glass, Emote Radial Wheel (tieni B), +70 Nuovi Cosmetici 3D, Boost FPS su tutti i template & Skin Sync Server.'
+            'Obsidian Client v3.5.0 inizializzato — Ruota Emote moderna (30 Emote tra cui Take the L, 8 Slot), 5 Animation Pack, UI anti-aliased Liquid Glass, Texture Warden & Fix Logo Nametag.'
         }
       ],
       crashReport: null,

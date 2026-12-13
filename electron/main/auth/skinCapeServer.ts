@@ -820,6 +820,7 @@ class SkinCapeServer {
               petId: p.petId ?? null,
               auraId: p.auraId ?? null,
               backId: p.backId ?? null,
+              animationPack: p.animationPack ?? 'default',
               emoteId: p.emoteId ?? null,
               emoteStartedAt: p.emoteStartedAt ?? 0,
               skinModel: p.skinModel
@@ -843,6 +844,8 @@ class SkinCapeServer {
                 peers: list,
                 skinPriority: this.skinPriority,
                 autoSyncSkinsRestorer: this.autoSyncSkinsRestorer,
+                localEmoteWheel: this.activeLocalAccount?.cosmetics?.emoteWheel ?? null,
+                localAnimationPack: this.activeLocalAccount?.cosmetics?.animationPack ?? 'default',
                 selfSkinSync: activeSelfSync,
                 updatedAt: Date.now()
               })

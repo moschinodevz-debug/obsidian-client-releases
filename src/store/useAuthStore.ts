@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import type { Account, CosmeticEquip, SavedOutfit, SkinModel } from '@/types/client'
+import { DEFAULT_EMOTE_WHEEL } from '@/utils/emoteCatalog'
 
 export interface NametagLogoColorItem {
   id: 'purple' | 'admin' | 'agent' | 'tester' | 'support' | 'emerald' | 'chroma' | 'none'
@@ -652,6 +653,8 @@ const DEFAULT_ACCOUNT: Account = {
     petId: 'pet-obsidian-dragon',
     auraId: 'aura-obsidian-crystals',
     backId: null,
+    emoteWheel: [...DEFAULT_EMOTE_WHEEL],
+    animationPack: 'default',
     auraColor: '#7C3AED',
     logoColor: 'purple',
     badgeId: 'obsidian_plus',
@@ -676,6 +679,8 @@ interface AuthStoreState {
     skinSourceName?: string
   }) => void
   updateActiveCosmetics: (partial: Partial<CosmeticEquip>) => void
+  setEmoteWheelSlot: (slotIndex: number, emoteId: string) => void
+  resetEmoteWheel: () => void
   setSkinModel: (model: SkinModel) => void
   saveCurrentOutfit: (name: string) => void
   applySavedOutfit: (id: string) => void
@@ -783,6 +788,41 @@ export const useAuthStore = create<AuthStoreState>()(
           const nextAccounts = state.accounts.map((a) =>
             a.id === state.activeAccountId
               ? { ...a, cosmetics: { ...a.cosmetics, ...partial } }
+              : a
+          )
+          const active = nextAccounts.find((a) => a.id === state.activeAccountId)
+          syncActiveAccountEverywhere(active, nextAccounts)
+          return { accounts: nextAccounts }
+        }),
+
+      setEmoteWheelSlot: (slotIndex, emoteId) =>
+        set((state) => {
+          const nextAccounts = state.accounts.map((a) => {
+            if (a.id !== state.activeAccountId) return a
+            const currentWheel = Array.isArray(a.cosmetics.emoteWheel) && a.cosmetics.emoteWheel.length === 8
+              ? [...a.cosmetics.emoteWheel]
+              : [...DEFAULT_EMOTE_WHEEL]
+            const existingIdx = currentWheel.indexOf(emoteId)
+            const idx = Math.max(0, Math.min(7, slotIndex))
+            if (existingIdx >= 0 && existingIdx !== idx) {
+              const prevTarget = currentWheel[idx]
+              currentWheel[idx] = emoteId
+              currentWheel[existingIdx] = prevTarget
+            } else {
+              currentWheel[idx] = emoteId
+            }
+            return { ...a, cosmetics: { ...a.cosmetics, emoteWheel: currentWheel } }
+          })
+          const active = nextAccounts.find((a) => a.id === state.activeAccountId)
+          syncActiveAccountEverywhere(active, nextAccounts)
+          return { accounts: nextAccounts }
+        }),
+
+      resetEmoteWheel: () =>
+        set((state) => {
+          const nextAccounts = state.accounts.map((a) =>
+            a.id === state.activeAccountId
+              ? { ...a, cosmetics: { ...a.cosmetics, emoteWheel: [...DEFAULT_EMOTE_WHEEL] } }
               : a
           )
           const active = nextAccounts.find((a) => a.id === state.activeAccountId)

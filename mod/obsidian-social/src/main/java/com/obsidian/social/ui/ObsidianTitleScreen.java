@@ -270,7 +270,7 @@ public class ObsidianTitleScreen extends Screen {
                     int drawX = x + (w - totalW) / 2;
                     g.blit(GuiPipeline.TEXTURED, ObsidianThemeRenderer.TEX_ICON_PLAY,
                             drawX, y + (h - iconSize) / 2,
-                            0.0f, 0.0f, iconSize, iconSize, 32, 32, 32, 32, 0xFFFFFFFF);
+                            0.0f, 0.0f, iconSize, iconSize, 64, 64, 64, 64, 0xFFFFFFFF);
                     g.text(font, this.line1, drawX + iconSize + 6, y + (h - 8) / 2, textColor, true);
                 } else {
                     g.centeredText(font, this.line1, x + w / 2, y + (h - 8) / 2, textColor);
@@ -314,7 +314,7 @@ public class ObsidianTitleScreen extends Screen {
             int iconSize = 14;
             int ix = this.getX() + (this.getWidth() - iconSize) / 2;
             int iy = this.getY() + (this.getHeight() - iconSize) / 2;
-            g.blit(GuiPipeline.TEXTURED, this.iconTex, ix, iy, 0.0f, 0.0f, iconSize, iconSize, 32, 32, 32, 32,
+            g.blit(GuiPipeline.TEXTURED, this.iconTex, ix, iy, 0.0f, 0.0f, iconSize, iconSize, 64, 64, 64, 64,
                     hovered ? 0xFFFFFFFF : 0xE6E2E8F0);
         }
 

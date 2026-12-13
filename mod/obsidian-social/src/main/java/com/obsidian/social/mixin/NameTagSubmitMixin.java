@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
@@ -78,8 +79,10 @@ public abstract class NameTagSubmitMixin {
         int r = (rgb >> 16) & 0xFF;
         int g = (rgb >> 8) & 0xFF;
         int b = rgb & 0xFF;
-        this.submitCustomGeometry(poseStack, RenderTypes.text(tex), (pose, vc) ->
-                obsidian$emitTextQuad(pose, vc, x0, y0, x1, y1, r, g, b, alpha, light)
+        // EntityTranslucentEmissive uses the full entity vertex pipeline, which reliably renders
+        // textured quads on nametags under Vanilla, Sodium, ImmediatelyFast, and Iris Shaders.
+        this.submitCustomGeometry(poseStack, RenderTypes.entityTranslucentEmissive(tex), (pose, vc) ->
+                obsidian$emitTextQuad(pose, vc, x0, y0, x1, y1, r, g, b, alpha, 0x00F000F0)
         );
     }
 
@@ -97,17 +100,15 @@ public abstract class NameTagSubmitMixin {
             int a,
             int light
     ) {
-        // POSITION_COLOR_TEX_LIGHTMAP format (matches BakedSheetGlyph / RenderTypes.text)
-        vc.addVertex(pose, x0, y0, 0.0f).setColor(r, g, b, a).setUv(0.0f, 0.0f).setLight(light);
-        vc.addVertex(pose, x0, y1, 0.0f).setColor(r, g, b, a).setUv(0.0f, 1.0f).setLight(light);
-        vc.addVertex(pose, x1, y1, 0.0f).setColor(r, g, b, a).setUv(1.0f, 1.0f).setLight(light);
-        vc.addVertex(pose, x1, y0, 0.0f).setColor(r, g, b, a).setUv(1.0f, 0.0f).setLight(light);
+        vc.addVertex(pose, x0, y0, 0.0f).setColor(r, g, b, a).setUv(0.0f, 0.0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0.0f, 0.0f, 1.0f);
+        vc.addVertex(pose, x0, y1, 0.0f).setColor(r, g, b, a).setUv(0.0f, 1.0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0.0f, 0.0f, 1.0f);
+        vc.addVertex(pose, x1, y1, 0.0f).setColor(r, g, b, a).setUv(1.0f, 1.0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0.0f, 0.0f, 1.0f);
+        vc.addVertex(pose, x1, y0, 0.0f).setColor(r, g, b, a).setUv(1.0f, 0.0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0.0f, 0.0f, 1.0f);
 
-        // Back-face in case nametag is inspected from behind or angled view
-        vc.addVertex(pose, x1, y0, 0.0f).setColor(r, g, b, a).setUv(1.0f, 0.0f).setLight(light);
-        vc.addVertex(pose, x1, y1, 0.0f).setColor(r, g, b, a).setUv(1.0f, 1.0f).setLight(light);
-        vc.addVertex(pose, x0, y1, 0.0f).setColor(r, g, b, a).setUv(0.0f, 1.0f).setLight(light);
-        vc.addVertex(pose, x0, y0, 0.0f).setColor(r, g, b, a).setUv(0.0f, 0.0f).setLight(light);
+        vc.addVertex(pose, x1, y0, 0.0f).setColor(r, g, b, a).setUv(1.0f, 0.0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0.0f, 0.0f, -1.0f);
+        vc.addVertex(pose, x1, y1, 0.0f).setColor(r, g, b, a).setUv(1.0f, 1.0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0.0f, 0.0f, -1.0f);
+        vc.addVertex(pose, x0, y1, 0.0f).setColor(r, g, b, a).setUv(0.0f, 1.0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0.0f, 0.0f, -1.0f);
+        vc.addVertex(pose, x0, y0, 0.0f).setColor(r, g, b, a).setUv(0.0f, 0.0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0.0f, 0.0f, -1.0f);
     }
 
     @Inject(method = "submitNameTag", at = @At("HEAD"), cancellable = true, remap = false)
@@ -123,15 +124,20 @@ public abstract class NameTagSubmitMixin {
     ) {
         if (attachment == null || text == null || camera == null) return;
         String raw = text.getString();
-        if (!raw.startsWith("\u200B")) return;
+        boolean hasMarker = raw.contains("\u200B");
+        ObsidianSocialClient.PeerInfo peer = ObsidianSocialClient.findTagPeer(raw);
+        if (peer == null) {
+            peer = ObsidianSocialClient.findPeerInRawNameTag(raw);
+        }
+        if (!hasMarker && peer == null) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.font == null) return;
 
-        ObsidianSocialClient.PeerInfo peer = ObsidianSocialClient.findTagPeer(raw);
         String style = peer != null && peer.nametagStyle != null ? peer.nametagStyle : "minimal";
         String badgeId = (!"clean".equalsIgnoreCase(style) && peer != null) ? peer.badgeId : null;
-        int logoRgb = ObsidianSocialClient.resolveLogoTintRgb(peer != null ? peer.logoColor : "purple");
+        int logoRgb = ObsidianSocialClient.resolveNametagIconRgb(peer != null ? peer.logoColor : "purple");
+        int barRgb = ObsidianSocialClient.resolveLogoTintRgb(peer != null ? peer.logoColor : "purple");
 
         Font font = mc.font;
         int totalW = font.width(text);
@@ -147,16 +153,15 @@ public abstract class NameTagSubmitMixin {
         // Clean Lunar-proportioned nametag scale
         poseStack.scale(0.0205f, -0.0205f, 0.0205f);
 
-        float bx0 = startX - 2.4f;
-        float by0 = startY - 1.6f;
-        float fullX1 = startX + totalW + 2.4f;
-        float by1 = startY + 9.4f;
+        float ix0 = hasMarker ? (startX - 0.6f) : (startX - 11.4f);
+        float iy0 = startY - 1.1f;
+        float ix1 = hasMarker ? (startX + 9.2f) : (startX - 1.6f);
+        float iy1 = startY + 8.7f;
 
-        // Logo sits cleanly in the leading "   " slot (0..9.2)
-        float ix0 = startX - 0.3f;
-        float iy0 = startY - 0.7f;
-        float ix1 = startX + 8.9f;
-        float iy1 = startY + 8.5f;
+        float bx0 = (hasMarker ? startX : ix0) - 2.4f;
+        float by0 = startY - 1.8f;
+        float fullX1 = startX + totalW + 2.4f;
+        float by1 = startY + 9.6f;
 
         // Optional badge sits in the trailing "   " slot right beside the player name
         float rx0 = startX + totalW - 9.1f;
@@ -214,20 +219,20 @@ public abstract class NameTagSubmitMixin {
             this.submitTextBackground(poseStack, bx0, by0, fullX1, by1, bgColor, Font.DisplayMode.NORMAL, lightCoords);
             if (notDiscrete) {
                 poseStack.translate(0.0f, 0.0f, 0.02f);
-                int accentLine = (0xA8 << 24) | logoRgb;
+                int accentLine = (0xA8 << 24) | barRgb;
                 this.submitTextBackground(poseStack, bx0, by0, fullX1, by0 + 0.65f, accentLine, Font.DisplayMode.NORMAL, fullBright);
             }
         }
 
-        // Layer 3 (+Z): Colored Obsidian Logo icon + optional right-side Pixel Badge (RenderTypes.text for full Iris compatibility)
-        poseStack.translate(0.0f, 0.0f, 0.03f);
+        // Layer 3 (+Z): Colored Obsidian Logo icon + optional right-side Pixel Badge
+        poseStack.translate(0.0f, 0.0f, 0.04f);
         obsidian$submitTextQuad(poseStack, OBSIDIAN_TAG_ICON, ix0, iy0, ix1, iy1, logoRgb, iconAlpha, fullBright);
         if (badgeTex != null) {
             obsidian$submitTextQuad(poseStack, badgeTex, rx0, ry0, rx1, ry1, 0xFFFFFF, iconAlpha, fullBright);
         }
 
         // Layer 4 (+Z): Crisp foreground text strictly in front of backgrounds & icons
-        poseStack.translate(0.0f, 0.0f, 0.03f);
+        poseStack.translate(0.0f, 0.0f, 0.04f);
         this.submitText(
                 poseStack,
                 startX,

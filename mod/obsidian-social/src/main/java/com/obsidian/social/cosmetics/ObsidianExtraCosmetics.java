@@ -318,18 +318,66 @@ public final class ObsidianExtraCosmetics {
                 return true;
             }
             case "pet-mini-warden" -> {
-                col.submitCustomGeometry(ps, dark, (pose, vc) -> {
-                    drawTexturedBox(pose, vc, -0.09f, -0.10f, -0.06f, 0.09f, 0.10f, 0.06f, 15, 23, 42, 255, light);
-                    drawTexturedBox(pose, vc, -0.08f, -0.22f, -0.06f, 0.08f, -0.10f, 0.06f, 15, 23, 42, 255, light);
-                    drawTexturedBox(pose, vc, -0.145f, -0.09f, -0.03f, -0.09f, 0.11f, 0.03f, 20, 32, 56, 255, light);
-                    drawTexturedBox(pose, vc, 0.09f, -0.09f, -0.03f, 0.145f, 0.11f, 0.03f, 20, 32, 56, 255, light);
-                });
-                col.submitCustomGeometry(ps, glow, (pose, vc) -> {
-                    drawDiamondCrystal(pose, vc, 0f, 0f, -0.065f, 0.048f, 0.062f, 6, 45, 212, 191, 255, FULL_BRIGHT);
-                    for (int s = -1; s <= 1; s += 2) {
-                        drawSplineTube(pose, vc, new float[][]{{s * 0.07f, -0.20f, 0f, 0.024f}, {s * 0.14f, -0.29f, 0f, 0.010f}}, 5, 45, 212, 191, 245, FULL_BRIGHT);
+                RenderType wardenTex = RenderTypes.entityTranslucent(TEX_PET_WARDEN);
+                float armSwing = (float) Math.sin(t * 2.6) * 14.0f;
+                float antlerTwitch = (float) Math.sin(t * 5.2) * 8.0f;
+                float legWalk = (float) Math.sin(t * 2.6) * 12.0f;
+                float corePulse = 0.85f + (float) Math.sin(t * 5.0) * 0.15f;
+
+                // Broad sculpted sculk torso + pale bone rib ridges + head brow + dark maw
+                col.submitCustomGeometry(ps, wardenTex, (pose, vc) -> {
+                    drawTexturedBox(pose, vc, -0.105f, -0.115f, -0.068f, 0.105f, 0.10f, 0.068f, 255, 255, 255, 255, light);
+                    // Sculpted bone-tan ribcage plates across chest
+                    for (int rb = 0; rb < 3; rb++) {
+                        float ry = -0.08f + rb * 0.055f;
+                        drawTexturedBox(pose, vc, -0.108f, ry, -0.072f, -0.025f, ry + 0.024f, -0.064f, 224, 216, 184, 255, light);
+                        drawTexturedBox(pose, vc, 0.025f, ry, -0.072f, 0.108f, ry + 0.024f, -0.064f, 224, 216, 184, 255, light);
                     }
+                    // Wide Deep Dark head + bone brow ridge
+                    drawTexturedBox(pose, vc, -0.095f, -0.245f, -0.065f, 0.095f, -0.115f, 0.065f, 255, 255, 255, 255, light);
+                    drawTexturedBox(pose, vc, -0.098f, -0.252f, -0.070f, 0.098f, -0.215f, -0.056f, 216, 208, 178, 255, light);
+                    drawTexturedBox(pose, vc, -0.048f, -0.175f, -0.070f, 0.048f, -0.132f, -0.058f, 34, 52, 68, 255, light);
                 });
+
+                // Articulated swinging Warden arms
+                for (int s = -1; s <= 1; s += 2) {
+                    ps.pushPose();
+                    ps.translate(s * 0.135f, -0.085f, 0.0f);
+                    ps.rotate(Axis.XP.rotationDegrees(s * armSwing));
+                    col.submitCustomGeometry(ps, wardenTex, (pose, vc) ->
+                            drawTexturedBox(pose, vc, -0.036f, -0.01f, -0.036f, 0.036f, 0.21f, 0.036f, 245, 248, 255, 255, light)
+                    );
+                    ps.popPose();
+                }
+
+                // Short articulated legs
+                for (int s = -1; s <= 1; s += 2) {
+                    ps.pushPose();
+                    ps.translate(s * 0.052f, 0.10f, 0.0f);
+                    ps.rotate(Axis.XP.rotationDegrees(-s * legWalk));
+                    col.submitCustomGeometry(ps, wardenTex, (pose, vc) ->
+                            drawTexturedBox(pose, vc, -0.038f, 0.0f, -0.042f, 0.038f, 0.10f, 0.042f, 232, 238, 245, 255, light)
+                    );
+                    ps.popPose();
+                }
+
+                // Pulsing bioluminescent cyan Soul Core + twitching sensory sculk antlers
+                col.submitCustomGeometry(ps, glow, (pose, vc) -> {
+                    int glowR = Math.min(255, (int) (36 * corePulse));
+                    int glowG = Math.min(255, (int) (226 * corePulse));
+                    int glowB = Math.min(255, (int) (212 * corePulse));
+                    drawDiamondCrystal(pose, vc, 0f, -0.01f, -0.072f, 0.044f * corePulse, 0.058f * corePulse, 6, glowR, glowG, glowB, 255, FULL_BRIGHT);
+                });
+                for (int s = -1; s <= 1; s += 2) {
+                    final int side = s;
+                    ps.pushPose();
+                    ps.translate(side * 0.09f, -0.20f, 0f);
+                    ps.rotate(Axis.ZP.rotationDegrees(side * antlerTwitch));
+                    col.submitCustomGeometry(ps, glow, (pose, vc) ->
+                            drawSplineTube(pose, vc, new float[][]{{0f, 0f, 0f, 0.025f}, {side * 0.055f, -0.05f, 0.008f, 0.020f}, {side * 0.075f, -0.105f, 0.015f, 0.010f}}, 6, 34, 224, 212, 255, FULL_BRIGHT)
+                    );
+                    ps.popPose();
+                }
                 return true;
             }
             case "pet-crystal-owl" -> {

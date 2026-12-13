@@ -15,7 +15,11 @@ import {
   Bookmark,
   Trash2,
   Server,
-  Copy
+  Copy,
+  Play,
+  Square,
+  RotateCcw,
+  Wand2
 } from 'lucide-react'
 import {
   useAuthStore,
@@ -32,6 +36,16 @@ import {
 } from '@/store/useAuthStore'
 import { useClientStore } from '@/store/useClientStore'
 import { buildCosmetics3DScene, type Cosmetics3DHandle } from '@/utils/cosmeticMeshes3D'
+import {
+  EMOTE_CATALOG,
+  DEFAULT_EMOTE_WHEEL,
+  ANIMATION_PACK_CATALOG,
+  applyEmotePoseToSkinViewer,
+  applyAnimPackPoseToSkinViewer,
+  resetPlayerPoseForPreview,
+  type AnimationPackId,
+  type EmoteCategory
+} from '@/utils/emoteCatalog'
 
 function buildProceduralSkinDataUrl(username: string): string {
   const canvas = document.createElement('canvas')
@@ -127,6 +141,8 @@ export const CosmeticsSkinView: React.FC = () => {
   const activeAccount = useAuthStore((s) => s.getActiveAccount())
   const updateActiveAccountSkin = useAuthStore((s) => s.updateActiveAccountSkin)
   const updateActiveCosmetics = useAuthStore((s) => s.updateActiveCosmetics)
+  const setEmoteWheelSlot = useAuthStore((s) => s.setEmoteWheelSlot)
+  const resetEmoteWheel = useAuthStore((s) => s.resetEmoteWheel)
   const setSkinModel = useAuthStore((s) => s.setSkinModel)
   const savedOutfits = useAuthStore((s) => s.savedOutfits)
   const saveCurrentOutfit = useAuthStore((s) => s.saveCurrentOutfit)
@@ -148,7 +164,11 @@ export const CosmeticsSkinView: React.FC = () => {
   const [copyingSkinCmd, setCopyingSkinCmd] = useState(false)
   const [outfitName, setOutfitName] = useState('')
   const [animMode, setAnimMode] = useState<'walk' | 'run' | 'idle'>('walk')
-  const [cosmeticTab, setCosmeticTab] = useState<'capes' | 'wings' | 'back' | 'halo' | 'pets' | 'aura' | 'bandana' | 'outfits'>('wings')
+  const [previewEmoteId, setPreviewEmoteId] = useState<string | null>(null)
+  const [activeWheelSlot, setActiveWheelSlot] = useState<number>(0)
+  const [emoteSearch, setEmoteSearch] = useState('')
+  const [emoteCategory, setEmoteCategory] = useState<'all' | EmoteCategory>('all')
+  const [cosmeticTab, setCosmeticTab] = useState<'capes' | 'wings' | 'back' | 'halo' | 'pets' | 'aura' | 'bandana' | 'emotes' | 'animpacks' | 'outfits'>('wings')
   const [webglError, setWebglError] = useState(false)
 
   // Initialize smooth 60fps Three.js / skinview3d Canvas
@@ -246,10 +266,28 @@ export const CosmeticsSkinView: React.FC = () => {
     }
   }, [activeAccount, profile.version, profile.gameDirectory])
 
-  // Switch animation smoothly
+  // Switch animation / 3D Emote / Animation Pack preview smoothly
+  const activePack = (activeAccount.cosmetics.animationPack ?? 'default') as AnimationPackId
   useEffect(() => {
     const viewer = viewerRef.current
     if (!viewer) return
+    resetPlayerPoseForPreview(viewer.playerObject)
+
+    if (previewEmoteId) {
+      const emote = previewEmoteId
+      viewer.animation = new skinview3d.FunctionAnimation((player, progress) => {
+        applyEmotePoseToSkinViewer(player, emote, progress)
+      })
+      return
+    }
+
+    if (activePack && activePack !== 'default') {
+      viewer.animation = new skinview3d.FunctionAnimation((player, progress) => {
+        applyAnimPackPoseToSkinViewer(player, activePack, animMode, progress)
+      })
+      return
+    }
+
     if (animMode === 'walk') {
       const anim = new skinview3d.WalkingAnimation()
       anim.speed = 0.9
@@ -261,7 +299,7 @@ export const CosmeticsSkinView: React.FC = () => {
     } else {
       viewer.animation = new skinview3d.IdleAnimation()
     }
-  }, [animMode])
+  }, [animMode, previewEmoteId, activePack])
 
   const handleStealSkin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -408,6 +446,31 @@ export const CosmeticsSkinView: React.FC = () => {
 
         {/* 3D WebGL Canvas */}
         <div className="relative z-10 flex items-center justify-center w-full min-h-[420px]">
+          {previewEmoteId && (() => {
+            const em = EMOTE_CATALOG.find((x) => x.id === previewEmoteId)
+            return em ? (
+              <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#120b24]/90 border border-purple-400/50 backdrop-blur-md shadow-lunar-sm">
+                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: em.accentColor }} />
+                <span className="text-[11px] font-bold text-white whitespace-nowrap">Emote: {em.name}</span>
+                <button
+                  type="button"
+                  onClick={() => setPreviewEmoteId(null)}
+                  className="ml-1 px-2 py-0.5 rounded-full bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 text-[10px] font-bold flex items-center gap-1"
+                >
+                  <Square className="w-2.5 h-2.5" /> Stop
+                </button>
+              </div>
+            ) : null
+          })()}
+          {!previewEmoteId && activePack !== 'default' && (() => {
+            const pk = ANIMATION_PACK_CATALOG.find((x) => x.id === activePack)
+            return pk ? (
+              <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#120b24]/85 border border-cyan-400/35 backdrop-blur-md">
+                <Wand2 className="w-3 h-3 text-cyan-300" />
+                <span className="text-[10px] font-bold text-cyan-100 whitespace-nowrap">Pack: {pk.name}</span>
+              </div>
+            ) : null
+          })()}
           {webglError ? (
             <div className="text-center text-xs text-slate-400 p-8">
               WebGL non disponibile su questa GPU. Le tue skin e i tuoi mantelli verranno comunque iniettati normalmente in-game.
@@ -606,6 +669,8 @@ export const CosmeticsSkinView: React.FC = () => {
                 { id: 'aura' as const, label: 'Aura 3D' },
                 { id: 'capes' as const, label: 'Mantelli HD' },
                 { id: 'bandana' as const, label: 'Bandane' },
+                { id: 'emotes' as const, label: 'Emote (30)' },
+                { id: 'animpacks' as const, label: 'Animazioni (5)' },
                 { id: 'outfits' as const, label: `Outfit (${savedOutfits.length})` }
               ].map((tab) => (
                 <button
@@ -913,6 +978,260 @@ export const CosmeticsSkinView: React.FC = () => {
                   </button>
                 )
               })}
+            </div>
+          )}
+
+          {cosmeticTab === 'emotes' && (() => {
+            const currentWheel =
+              Array.isArray(activeAccount.cosmetics.emoteWheel) && activeAccount.cosmetics.emoteWheel.length === 8
+                ? activeAccount.cosmetics.emoteWheel
+                : DEFAULT_EMOTE_WHEEL
+            const q = emoteSearch.trim().toLowerCase()
+            const filteredEmotes = EMOTE_CATALOG.filter((em) => {
+              const catOk = emoteCategory === 'all' || em.category === emoteCategory
+              const searchOk = !q || em.name.toLowerCase().includes(q) || em.subtitle.toLowerCase().includes(q)
+              return catOk && searchOk
+            })
+            return (
+              <div className="space-y-4">
+                <div className="p-3.5 rounded-2xl bg-[#090A0F]/85 border border-purple-500/25 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-extrabold text-white">
+                        La Tua Ruota Emote (Tasto B) — Seleziona 8 tra {EMOTE_CATALOG.length} Emote
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        Clicca uno slot (#{activeWheelSlot + 1} attivo), poi assegna qualsiasi emote dalla lista sotto e guardala in 3D a sinistra.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetEmoteWheel()
+                        pushToast({
+                          type: 'info',
+                          title: 'Ruota Emote ripristinata',
+                          description: 'Tornata ai 8 preset iniziali incluso Take the L.'
+                        })
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-bold text-slate-200 flex items-center gap-1"
+                    >
+                      <RotateCcw className="w-3 h-3" /> Default
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {currentWheel.map((eid, idx) => {
+                      const em = EMOTE_CATALOG.find((x) => x.id === eid)
+                      const isSlotSelected = idx === activeWheelSlot
+                      return (
+                        <button
+                          key={`slot-${idx}`}
+                          type="button"
+                          onClick={() => {
+                            setActiveWheelSlot(idx)
+                            if (em) setPreviewEmoteId(em.id)
+                          }}
+                          className={`p-2 rounded-xl border text-left transition-all flex items-center gap-2 ${
+                            isSlotSelected
+                              ? 'border-purple-400 bg-purple-600/20 shadow-lunar-sm'
+                              : 'border-white/[0.08] bg-white/[0.03] hover:border-white/25'
+                          }`}
+                        >
+                          <span
+                            className="w-5 h-5 rounded-full text-[10px] font-extrabold text-white flex items-center justify-center shrink-0"
+                            style={{ backgroundColor: em?.accentColor ?? '#7C3AED' }}
+                          >
+                            {idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-bold text-white truncate">{em?.name ?? eid}</div>
+                            <div className="text-[9px] text-slate-400 truncate">{em?.looping ? 'Loop' : 'Singola'}</div>
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="relative flex-1">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={emoteSearch}
+                      onChange={(e) => setEmoteSearch(e.target.value)}
+                      placeholder="Cerca tra 30 emote (es. Take the L, Griddy, Backflip)..."
+                      className="w-full bg-[#090A0F] border border-white/10 focus:border-purple-500 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {[
+                      { id: 'all' as const, label: 'Tutte' },
+                      { id: 'danze' as const, label: 'Danze' },
+                      { id: 'fun' as const, label: 'Fun' },
+                      { id: 'acrobazie' as const, label: 'Acrobazie' },
+                      { id: 'stile' as const, label: 'Stile' },
+                      { id: 'chill' as const, label: 'Chill' }
+                    ].map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setEmoteCategory(cat.id)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                          emoteCategory === cat.id
+                            ? 'bg-purple-600/35 border-purple-400/50 text-white'
+                            : 'bg-[#090A0F]/80 border-white/10 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[380px] overflow-y-auto pr-1">
+                  {filteredEmotes.map((em) => {
+                    const wheelIdx = currentWheel.indexOf(em.id)
+                    const inWheel = wheelIdx >= 0
+                    const isPreview = previewEmoteId === em.id
+                    return (
+                      <div
+                        key={em.id}
+                        onClick={() => setPreviewEmoteId(isPreview ? null : em.id)}
+                        className={`p-3 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
+                          isPreview
+                            ? 'border-cyan-400 bg-cyan-500/10 shadow-lunar-sm'
+                            : inWheel
+                              ? 'border-purple-400/45 bg-purple-500/10'
+                              : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: em.accentColor }}
+                              />
+                              <span className="text-xs font-extrabold text-white truncate">{em.name}</span>
+                            </div>
+                            <p className="text-[10px] text-slate-400 mt-1 line-clamp-2">{em.subtitle}</p>
+                          </div>
+                          {inWheel && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[9px] font-bold shrink-0">
+                              Slot #{wheelIdx + 1}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/[0.05]">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setPreviewEmoteId(isPreview ? null : em.id)
+                            }}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 transition-colors ${
+                              isPreview
+                                ? 'bg-cyan-500/25 text-cyan-200'
+                                : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-200'
+                            }`}
+                          >
+                            {isPreview ? <Square className="w-2.5 h-2.5" /> : <Play className="w-2.5 h-2.5" />}
+                            {isPreview ? 'Stop 3D' : 'Anteprima'}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setEmoteWheelSlot(activeWheelSlot, em.id)
+                              setPreviewEmoteId(em.id)
+                              pushToast({
+                                type: 'success',
+                                title: `${em.name} -> Slot #${activeWheelSlot + 1}`,
+                                description: 'Sincronizzata con la ruota radiale in-game (Tasto B).'
+                              })
+                            }}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-colors ${
+                              wheelIdx === activeWheelSlot
+                                ? 'bg-emerald-500 text-white'
+                                : 'bg-purple-600/40 hover:bg-purple-500 text-white'
+                            }`}
+                          >
+                            {wheelIdx === activeWheelSlot ? 'Assegnata' : `Metti in #${activeWheelSlot + 1}`}
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })()}
+
+          {cosmeticTab === 'animpacks' && (
+            <div className="space-y-3">
+              <div className="p-3 rounded-xl bg-[#090A0F]/80 border border-white/10 text-[11px] text-slate-300 flex items-center justify-between gap-2">
+                <span>
+                  I <strong className="text-white">Pack Animazioni</strong> sostituiscono le animazioni normali di Minecraft (Idle, Camminata, Sprint, Salto e Colpi). Tutti gli utenti Obsidian ti vedranno con questo stile!
+                </span>
+                <span className="text-[10px] font-mono text-purple-300 shrink-0">PREVIEW LIVE 3D</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {ANIMATION_PACK_CATALOG.map((pk) => {
+                  const selected = activePack === pk.id
+                  return (
+                    <button
+                      key={pk.id}
+                      type="button"
+                      onClick={() => {
+                        setPreviewEmoteId(null)
+                        updateActiveCosmetics({ animationPack: pk.id })
+                        pushToast({
+                          type: 'success',
+                          title: `Animation Pack: ${pk.name}`,
+                          description: 'Sostituite le animazioni vanilla su modello 3D e in-game.'
+                        })
+                      }}
+                      className={`p-4 rounded-xl border text-left space-y-2.5 transition-all relative ${
+                        selected
+                          ? 'border-purple-400 bg-purple-500/15 shadow-lunar-sm'
+                          : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                      }`}
+                    >
+                      {selected && (
+                        <span className="absolute top-3 right-3 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                          <Check className="w-3 h-3" />
+                        </span>
+                      )}
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0"
+                          style={{ backgroundColor: pk.accentColor }}
+                        />
+                        <div>
+                          <div className="text-xs font-extrabold text-white">{pk.name}</div>
+                          <div className="text-[10px] font-mono text-purple-300">{pk.tagline}</div>
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-slate-300 leading-relaxed">{pk.description}</p>
+                      <div className="flex flex-wrap gap-1">
+                        {pk.highlights.map((tag) => (
+                          <span
+                            key={tag}
+                            className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.07] text-[9px] font-semibold text-slate-300"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
           )}
 

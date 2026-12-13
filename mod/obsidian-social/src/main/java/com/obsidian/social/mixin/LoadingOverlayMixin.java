@@ -29,36 +29,25 @@ public class LoadingOverlayMixin {
             return;
         }
 
-        int barW = Math.max(20, maxX - minX);
-        int barH = Math.max(6, maxY - minY);
-        int fillW = Math.max(0, Math.min(barW - 2, Math.round((barW - 2) * this.currentProgress)));
+        int barW = Math.max(24, maxX - minX);
+        int barH = Math.max(8, maxY - minY);
+        int fillW = Math.max(0, Math.min(barW - 4, Math.round((barW - 4) * this.currentProgress)));
 
-        // Frosted purple liquid-glass track
-        g.fill(minX + 1, minY, maxX - 1, maxY, ((alpha * 195 / 255) << 24) | 0x110924);
-        g.fill(minX, minY + 1, maxX, maxY - 1, ((alpha * 195 / 255) << 24) | 0x110924);
+        // Anti-aliased liquid-glass capsule track
+        ObsidianThemeRenderer.drawSmoothPill(g, minX - 1, minY - 1, barW + 2, barH + 2, false, (alpha << 24) | 0xD8DCF0);
 
-        int borderCol = (alpha << 24) | 0xA855F7;
-        g.fill(minX + 1, minY, maxX - 1, minY + 1, borderCol);
-        g.fill(minX + 1, maxY - 1, maxX - 1, maxY, borderCol);
-        g.fill(minX, minY + 1, minX + 1, maxY - 1, borderCol);
-        g.fill(maxX - 1, minY + 1, maxX, maxY - 1, borderCol);
-
-        // Smooth royal violet -> lavender liquid-glass progress fill
-        if (fillW > 0) {
-            int split = Math.min(fillW, barW / 2);
-            g.fill(minX + 1, minY + 1, minX + 1 + split, maxY - 1, (alpha << 24) | 0x7C3AED);
-            if (fillW > split) {
-                g.fill(minX + 1 + split, minY + 1, minX + 1 + fillW, maxY - 1, (alpha << 24) | 0xC084FC);
-            }
-            // Top specular highlight inside progress fill
-            g.fill(minX + 1, minY + 1, minX + 1 + fillW, minY + 2, ((alpha * 140 / 255) << 24) | 0xF3E8FF);
+        // Smooth illuminated purple capsule fill
+        if (fillW >= 6) {
+            ObsidianThemeRenderer.drawSmoothPill(g, minX + 1, minY + 1, fillW, barH - 2, true, (alpha << 24) | 0xFFFFFF);
+        } else if (fillW > 0) {
+            g.fill(minX + 2, minY + 2, minX + 2 + fillW, maxY - 2, (alpha << 24) | 0xA855F7);
         }
 
         // Obsidian block emblem + branding text above progress bar (zero emojis)
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.font != null) {
             int pct = Math.min(100, Math.max(0, Math.round(this.currentProgress * 100.0f)));
-            String msg = "OBSIDIAN CLIENT v3.0.0  •  CARICAMENTO ULTRA-FPS (" + pct + "%)";
+            String msg = "OBSIDIAN CLIENT v3.5.0  •  CARICAMENTO ULTRA-FPS (" + pct + "%)";
             int textW = mc.font.width(msg);
             int totalW = 16 + textW;
             int centerX = (minX + maxX) / 2;

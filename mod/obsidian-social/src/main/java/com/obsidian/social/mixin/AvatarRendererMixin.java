@@ -1,6 +1,9 @@
 package com.obsidian.social.mixin;
 
+import com.obsidian.social.ObsidianSocialClient;
 import com.obsidian.social.cosmetics.ObsidianCosmeticsLayer;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
@@ -11,6 +14,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = AvatarRenderer.class, remap = false)
 public abstract class AvatarRendererMixin extends LivingEntityRenderer<Avatar, AvatarRenderState, PlayerModel> {
@@ -22,5 +26,16 @@ public abstract class AvatarRendererMixin extends LivingEntityRenderer<Avatar, A
     @Inject(method = "<init>", at = @At("TAIL"), remap = false)
     private void obsidian$register3DCosmeticsLayer(EntityRendererProvider.Context context, boolean slim, CallbackInfo ci) {
         this.addLayer(new ObsidianCosmeticsLayer(this));
+    }
+
+    @Inject(method = "shouldShowName(Lnet/minecraft/world/entity/Avatar;D)Z", at = @At("RETURN"), cancellable = true, remap = false)
+    private void obsidian$showOwnNameTagInThirdPerson(Avatar entity, double distanceSq, CallbackInfoReturnable<Boolean> cir) {
+        if (cir.getReturnValueZ() || entity == null || entity.isInvisible() || entity.isDiscrete()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.player == null || entity != mc.player) return;
+        if (mc.options == null || mc.options.getCameraType() == CameraType.FIRST_PERSON) return;
+        if (ObsidianSocialClient.getPeer(entity.getScoreboardName()) != null) {
+            cir.setReturnValue(true);
+        }
     }
 }

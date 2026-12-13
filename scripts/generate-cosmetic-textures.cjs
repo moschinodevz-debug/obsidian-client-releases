@@ -346,64 +346,350 @@ function main() {
     return [46 + n, 24 + n, 78 + n, 255]
   })
 
-  console.log(`[generate-cosmetic-textures] Generated 17 HD cosmetic textures in ${OUT_DIR}`)
+  // 18. pet_warden_sculk.png (128x128) — Deep Dark Warden sculk skin with bone rib ridges & glowing cyan flecks
+  writePng('pet_warden_sculk.png', 128, 128, (u, v, x, y) => {
+    const vein1 = Math.sin(u * 18.0 + Math.sin(v * 14.0) * 1.4)
+    const vein2 = Math.cos(v * 20.0 - Math.sin(u * 12.0) * 1.3)
+    const sculkFleck = vein1 * vein2 > 0.56
+    const n = (hash2(Math.floor(x / 2), Math.floor(y / 2)) - 0.5) * 14
+    const ribBand = Math.abs(v - 0.25) < 0.045 || Math.abs(v - 0.50) < 0.045 || Math.abs(v - 0.75) < 0.045
+    const centerSplit = Math.abs(u - 0.5) < 0.075
+    if (ribBand && !centerSplit && u > 0.14 && u < 0.86) {
+      return [205 + n * 0.5, 198 + n * 0.5, 166 + n * 0.5, 255]
+    }
+    if (sculkFleck) {
+      return [26, 206 + Math.max(0, n), 220 + Math.max(0, n), 255]
+    }
+    const tendril = Math.abs(vein1 + vein2) < 0.22
+    if (tendril) {
+      return [10, 32 + n * 0.4, 46 + n * 0.5, 255]
+    }
+    return [14 + n * 0.6, 54 + n * 0.8, 72 + n, 255]
+  })
 
-  // Ensure crisp UI assets exist for the ObsidianTitleScreen remake
+  console.log(`[generate-cosmetic-textures] Generated 18 HD cosmetic textures in ${OUT_DIR}`)
+
+  // Ensure crisp SDF anti-aliased UI assets exist for zero-pixelated liquid-glass UI & Emote Wheel
   fs.mkdirSync(UI_OUT_DIR, { recursive: true })
   if (fs.existsSync(BRAND_BG_PATH)) {
     fs.copyFileSync(BRAND_BG_PATH, path.join(UI_OUT_DIR, 'background_obs.png'))
   }
 
-  // Smooth right-pointing play triangle (32x32)
-  writePng('icon_play.png', 32, 32, (u, v) => {
-    if (u < 0.22 || u > 0.86) return [0, 0, 0, 0]
-    const prog = (u - 0.22) / (0.86 - 0.22)
-    const halfH = (1.0 - prog) * 0.36
-    const dy = Math.abs(v - 0.5)
-    const edge = (dy - halfH) * 32.0
-    if (edge > 1.0) return [0, 0, 0, 0]
-    const alpha = edge > 0 ? Math.max(0, 1.0 - edge) : 1.0
-    return [255, 255, 255, alpha * 255]
+  const sdRoundedBoxPx = (px, py, cx, cy, hw, hh, r) => {
+    const qx = Math.abs(px - cx) - (hw - r)
+    const qy = Math.abs(py - cy) - (hh - r)
+    const ox = Math.max(qx, 0)
+    const oy = Math.max(qy, 0)
+    return Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0) - r
+  }
+  const sdSegPx = (px, py, ax, ay, bx, by) => {
+    const pax = px - ax
+    const pay = py - ay
+    const bax = bx - ax
+    const bay = by - ay
+    const h = Math.max(0, Math.min(1, (pax * bax + pay * bay) / Math.max(1e-6, bax * bax + bay * bay)))
+    return Math.hypot(pax - bax * h, pay - bay * h)
+  }
+  const smoothstep01 = (e0, e1, val) => {
+    const t = Math.max(0, Math.min(1, (val - e0) / (e1 - e0)))
+    return t * t * (3 - 2 * t)
+  }
+
+  // Smooth anti-aliased 9-slice glass card panel (256x256, white-tinted base for flexible color tinting)
+  writePng('panel_glass.png', 256, 256, (_u, v, x, y) => {
+    const d = sdRoundedBoxPx(x + 0.5, y + 0.5, 128, 128, 120, 120, 26)
+    const shadowCov = (1.0 - smoothstep01(0.0, 7.5, Math.max(0, d - 0.5))) * 0.28
+    const bodyCov = 1.0 - smoothstep01(-0.85, 0.85, d)
+    if (bodyCov <= 0.005) {
+      return [10, 6, 22, shadowCov * 255]
+    }
+    const borderBand = Math.exp(-Math.pow((d + 0.9) / 1.15, 2))
+    const sheen = Math.max(0, 1.0 - v * 2.4) * 0.14
+    const grad = 1.0 - v * 0.22
+    const r = (228 * grad + sheen * 40) * (1 - borderBand * 0.55) + 255 * borderBand * 0.55
+    const g = (224 * grad + sheen * 40) * (1 - borderBand * 0.55) + 255 * borderBand * 0.55
+    const b = (242 * grad + sheen * 45) * (1 - borderBand * 0.55) + 255 * borderBand * 0.55
+    const a = Math.min(1.0, (0.78 + borderBand * 0.22) * bodyCov)
+    return [r, g, b, a * 255]
   }, UI_OUT_DIR)
 
-  // Two-person social icon (32x32)
-  writePng('icon_social.png', 32, 32, (u, v) => {
-    const dHead1 = Math.hypot(u - 0.38, v - 0.32)
-    const dBody1 = Math.hypot((u - 0.38) * 0.72, (v - 0.74) * 1.15)
-    const inBody1 = v >= 0.50 && v <= 0.80 && dBody1 <= 0.22
-    const dHead2 = Math.hypot(u - 0.67, v - 0.37)
-    const dBody2 = Math.hypot((u - 0.67) * 0.80, (v - 0.74) * 1.25)
-    const inBody2 = v >= 0.53 && v <= 0.80 && dBody2 <= 0.17
-    if (dHead1 <= 0.13 || inBody1) return [255, 255, 255, 245]
-    if (dHead2 <= 0.105 || inBody2) return [225, 232, 245, 200]
-    return [0, 0, 0, 0]
+  // Smooth anti-aliased 3-slice frosted stadium glass pill (256x64)
+  writePng('pill_glass.png', 256, 64, (_u, v, x, y) => {
+    const d = sdRoundedBoxPx(x + 0.5, y + 0.5, 128, 32, 123, 27, 27)
+    const glowCov = (1.0 - smoothstep01(0.0, 5.0, Math.max(0, d))) * 0.22
+    const bodyCov = 1.0 - smoothstep01(-0.85, 0.85, d)
+    if (bodyCov <= 0.005) {
+      return [16, 10, 32, glowCov * 255]
+    }
+    const borderBand = Math.exp(-Math.pow((d + 0.85) / 1.1, 2))
+    const upperSpec = Math.max(0, 1.0 - v * 2.7) * 0.26
+    const grad = 1.0 - v * 0.35
+    const baseR = 46 * grad + upperSpec * 195
+    const baseG = 32 * grad + upperSpec * 185
+    const baseB = 82 * grad + upperSpec * 235
+    const r = baseR * (1 - borderBand) + 225 * borderBand
+    const g = baseG * (1 - borderBand) + 208 * borderBand
+    const b = baseB * (1 - borderBand) + 255 * borderBand
+    const a = Math.min(1.0, (0.78 + borderBand * 0.22) * bodyCov)
+    return [r, g, b, a * 255]
   }, UI_OUT_DIR)
 
-  // Cogwheel settings icon (32x32)
-  writePng('icon_settings.png', 32, 32, (u, v) => {
+  // Smooth anti-aliased 3-slice glowing purple CTA pill (256x64)
+  writePng('pill_primary.png', 256, 64, (_u, v, x, y) => {
+    const d = sdRoundedBoxPx(x + 0.5, y + 0.5, 128, 32, 122, 26, 26)
+    const glowCov = (1.0 - smoothstep01(0.0, 6.0, Math.max(0, d))) * 0.36
+    const bodyCov = 1.0 - smoothstep01(-0.85, 0.85, d)
+    if (bodyCov <= 0.005) {
+      return [147, 51, 234, glowCov * 255]
+    }
+    const borderBand = Math.exp(-Math.pow((d + 0.85) / 1.1, 2))
+    const upperSpec = Math.max(0, 1.0 - v * 2.5) * 0.28
+    const baseR = 142 - v * 48 + upperSpec * 110
+    const baseG = 70 - v * 36 + upperSpec * 95
+    const baseB = 244 - v * 46 + upperSpec * 12
+    const r = baseR * (1 - borderBand) + 245 * borderBand
+    const g = baseG * (1 - borderBand) + 225 * borderBand
+    const b = baseB * (1 - borderBand) + 255 * borderBand
+    const a = Math.min(1.0, (0.94 + borderBand * 0.06) * bodyCov)
+    return [r, g, b, a * 255]
+  }, UI_OUT_DIR)
+
+  // Modern anti-aliased 512x512 Radial Emote Wheel Ring (8 clean glass sectors)
+  writePng('wheel_ring.png', 512, 512, (u, v) => {
     const dx = u - 0.5
     const dy = v - 0.5
     const rad = Math.hypot(dx, dy)
-    const ang = Math.atan2(dy, dx)
-    const tooth = Math.cos(ang * 8.0) > 0.25 ? 0.42 : 0.33
-    if (rad <= 0.14 || rad > tooth) return [0, 0, 0, 0]
-    const edge = (rad - (tooth - 0.03)) * 32.0
-    const alpha = edge > 0 ? Math.max(0, 1.0 - edge) : 1.0
-    return [245, 245, 255, alpha * 245]
+    const ang = Math.atan2(dy, dx) + Math.PI / 2.0 // 0 at top
+    const sectorMod = Math.abs((((ang + Math.PI / 8.0) % (Math.PI / 4.0)) + Math.PI / 4.0) % (Math.PI / 4.0) - Math.PI / 8.0)
+    const dividerDist = rad * Math.sin(sectorMod)
+
+    const outerCov = 1.0 - smoothstep01(0.468, 0.474, rad)
+    const innerHole = smoothstep01(0.188, 0.194, rad)
+    const glowHalo = (1.0 - smoothstep01(0.47, 0.498, rad)) * 0.28
+    const ringMask = outerCov * innerHole
+
+    if (ringMask <= 0.004) {
+      return [139, 92, 246, glowHalo * 255]
+    }
+
+    const outerRim = Math.exp(-Math.pow((rad - 0.468) / 0.0042, 2))
+    const innerRim = Math.exp(-Math.pow((rad - 0.192) / 0.0038, 2))
+    const divider = (1.0 - smoothstep01(0.0012, 0.0032, dividerDist)) * 0.45
+    const rim = Math.min(1.0, outerRim * 0.85 + innerRim * 0.72 + divider)
+
+    const radialGrad = (rad - 0.19) / (0.47 - 0.19)
+    const topGloss = Math.max(0, 0.5 - v) * 0.35
+    const baseR = 20 + radialGrad * 18 + topGloss * 90
+    const baseG = 14 + radialGrad * 10 + topGloss * 70
+    const baseB = 42 + radialGrad * 34 + topGloss * 120
+
+    const r = baseR * (1 - rim) + 196 * rim
+    const g = baseG * (1 - rim) + 165 * rim
+    const b = baseB * (1 - rim) + 255 * rim
+    const alpha = Math.min(1.0, (0.80 + rim * 0.16) * ringMask)
+    return [r, g, b, alpha * 255]
   }, UI_OUT_DIR)
 
-  // Power button icon (32x32)
-  writePng('icon_power.png', 32, 32, (u, v) => {
+  // Rotatable 45-deg highlighted radial sector wedge (512x512, pointing straight UP at 12 o'clock)
+  writePng('wheel_wedge.png', 512, 512, (u, v) => {
     const dx = u - 0.5
-    const dy = v - 0.54
+    const dy = v - 0.5
+    const rad = Math.hypot(dx, dy)
+    if (rad < 0.190 || rad > 0.476) return [0, 0, 0, 0]
+    let ang = Math.atan2(dy, dx) + Math.PI / 2.0
+    while (ang > Math.PI) ang -= Math.PI * 2.0
+    while (ang < -Math.PI) ang += Math.PI * 2.0
+    const halfSector = Math.PI / 8.0
+    const angMargin = halfSector - Math.abs(ang)
+    if (angMargin < -0.015) return [0, 0, 0, 0]
+
+    const angCov = smoothstep01(-0.012, 0.014, angMargin)
+    const outerCov = 1.0 - smoothstep01(0.466, 0.474, rad)
+    const innerCov = smoothstep01(0.191, 0.198, rad)
+    const outerArc = Math.exp(-Math.pow((rad - 0.464) / 0.006, 2))
+    const grad = (rad - 0.19) / (0.47 - 0.19)
+
+    const r = (185 + grad * 55) * (1 - outerArc * 0.4) + 255 * outerArc * 0.4
+    const g = (145 + grad * 85) * (1 - outerArc * 0.4) + 255 * outerArc * 0.4
+    const b = 255
+    const a = (0.34 + grad * 0.24 + outerArc * 0.42) * angCov * outerCov * innerCov
+    return [r, g, b, Math.min(255, a * 255)]
+  }, UI_OUT_DIR)
+
+  // Modern smooth circular Emote Wheel center hub (256x256)
+  writePng('wheel_hub.png', 256, 256, (_u, v, x, y) => {
+    const rad = Math.hypot(x + 0.5 - 128, y + 0.5 - 128)
+    const d = rad - 114
+    const shadowCov = (1.0 - smoothstep01(0, 10, Math.max(0, d))) * 0.35
+    const bodyCov = 1.0 - smoothstep01(-1.0, 1.0, d)
+    if (bodyCov <= 0.004) return [124, 58, 237, shadowCov * 255]
+
+    const rim = Math.exp(-Math.pow((d + 1.2) / 1.4, 2))
+    const topSheen = Math.max(0, 1.0 - v * 2.3) * 0.22
+    const r = (24 + topSheen * 110) * (1 - rim) + 225 * rim
+    const g = (16 + topSheen * 95) * (1 - rim) + 190 * rim
+    const b = (48 + topSheen * 145) * (1 - rim) + 255 * rim
+    return [r, g, b, Math.min(1, (0.90 + rim * 0.10) * bodyCov) * 255]
+  }, UI_OUT_DIR)
+
+  // Helper to generate smooth SDF anti-aliased 64x64 UI/Emote glyph icons
+  const writeSdfIcon = (fileName, distFn) => {
+    writePng(fileName, 64, 64, (_u, _v, x, y) => {
+      const px = x + 0.5
+      const py = y + 0.5
+      const d = distFn(px, py)
+      const cov = 1.0 - smoothstep01(-0.85, 0.85, d)
+      if (cov <= 0.004) return [0, 0, 0, 0]
+      const rim = smoothstep01(0, -3.5, d)
+      const r = 235 + 20 * rim
+      const g = 238 + 17 * rim
+      const b = 255
+      return [r, g, b, cov * 255]
+    }, UI_OUT_DIR)
+  }
+
+  // Smooth anti-aliased top-right title screen icons & play icon
+  writeSdfIcon('icon_play.png', (px, py) => {
+    const ax = 18, ay = 14, bx = 50, by = 32, cx = 18, cy = 50
+    const d1 = sdSegPx(px, py, ax, ay, bx, by)
+    const d2 = sdSegPx(px, py, bx, by, cx, cy)
+    const d3 = sdSegPx(px, py, cx, cy, ax, ay)
+    const minEdge = Math.min(d1, d2, d3)
+    const inside = px >= ax && py >= ay + (px - ax) * ((by - ay) / (bx - ax)) && py <= cy - (px - ax) * ((cy - by) / (bx - ax))
+    return (inside ? -minEdge : minEdge) - 1.2
+  })
+
+  writeSdfIcon('icon_social.png', (px, py) => {
+    const h1 = Math.hypot(px - 24, py - 21) - 7.0
+    const b1 = sdRoundedBoxPx(px, py, 24, 43, 12, 8.5, 7.5)
+    const h2 = Math.hypot(px - 42, py - 24) - 5.2
+    const b2 = sdRoundedBoxPx(px, py, 43, 44, 9.5, 6.8, 6.2)
+    return Math.min(h1, b1, h2, b2)
+  })
+
+  writeSdfIcon('icon_settings.png', (px, py) => {
+    const dx = px - 32
+    const dy = py - 32
     const rad = Math.hypot(dx, dy)
     const ang = Math.atan2(dy, dx)
-    const topGap = ang > -Math.PI * 0.68 && ang < -Math.PI * 0.32
-    const inRing = !topGap && rad >= 0.24 && rad <= 0.34
-    const inStem = Math.abs(dx) <= 0.05 && v >= 0.14 && v <= 0.48
-    if (inRing || inStem) return [245, 245, 255, 245]
-    return [0, 0, 0, 0]
-  }, UI_OUT_DIR)
+    const outerR = 20.5 + 3.2 * Math.max(-1, Math.min(1, Math.cos(ang * 8.0) * 1.8))
+    return Math.max(rad - outerR, 8.8 - rad)
+  })
+
+  writeSdfIcon('icon_power.png', (px, py) => {
+    const dx = px - 32
+    const dy = py - 34
+    const rad = Math.hypot(dx, dy)
+    const ang = Math.atan2(dy, dx)
+    const topGap = ang > -Math.PI * 0.66 && ang < -Math.PI * 0.34
+    const ring = topGap ? 99 : Math.abs(rad - 17.5) - 2.6
+    const stem = sdSegPx(px, py, 32, 11, 32, 31) - 2.8
+    return Math.min(ring, stem)
+  })
+
+  // 12 Crisp Emote Icons (64x64 SDF anti-aliased)
+  writeSdfIcon('emote_takel.png', (px, py) => {
+    const ring = Math.abs(Math.hypot(px - 32, py - 32) - 24) - 2.3
+    const vBar = sdSegPx(px, py, 24, 17, 24, 45) - 3.0
+    const hBar = sdSegPx(px, py, 24, 45, 42, 45) - 3.0
+    return Math.min(ring, vBar, hBar)
+  })
+
+  writeSdfIcon('emote_dance.png', (px, py) => {
+    const n1 = Math.hypot(px - 22, py - 44) - 6.0
+    const n2 = Math.hypot(px - 42, py - 40) - 6.0
+    const s1 = sdSegPx(px, py, 27, 44, 27, 17) - 2.3
+    const s2 = sdSegPx(px, py, 47, 40, 47, 14) - 2.3
+    const beam = sdSegPx(px, py, 27, 17, 47, 14) - 2.8
+    return Math.min(n1, n2, s1, s2, beam)
+  })
+
+  writeSdfIcon('emote_wave.png', (px, py) => {
+    const palm = sdRoundedBoxPx(px, py, 33, 39, 9.5, 8.5, 5.5)
+    const f1 = sdSegPx(px, py, 25, 34, 22, 16) - 2.2
+    const f2 = sdSegPx(px, py, 31, 32, 31, 13) - 2.2
+    const f3 = sdSegPx(px, py, 37, 33, 40, 16) - 2.2
+    const f4 = sdSegPx(px, py, 42, 38, 48, 28) - 2.2
+    return Math.min(palm, f1, f2, f3, f4)
+  })
+
+  writeSdfIcon('emote_flip.png', (px, py) => {
+    const rad = Math.hypot(px - 32, py - 32)
+    const ang = Math.atan2(py - 32, px - 32)
+    const arc = (ang > -2.3 && ang < 2.2) ? Math.abs(rad - 18) - 2.8 : 99
+    const arr1 = sdSegPx(px, py, 43, 18, 50, 22) - 2.3
+    const arr2 = sdSegPx(px, py, 45, 29, 50, 22) - 2.3
+    return Math.min(arc, arr1, arr2)
+  })
+
+  writeSdfIcon('emote_magic.png', (px, py) => {
+    const d1 = sdSegPx(px, py, 32, 11, 32, 53) - 2.4
+    const d2 = sdSegPx(px, py, 11, 32, 53, 32) - 2.4
+    const core = Math.hypot(px - 32, py - 32) - 7.5
+    const orb1 = Math.hypot(px - 17, py - 18) - 2.5
+    const orb2 = Math.hypot(px - 47, py - 46) - 2.5
+    return Math.min(d1, d2, core, orb1, orb2)
+  })
+
+  writeSdfIcon('emote_hype.png', (px, py) => {
+    const d1 = sdSegPx(px, py, 35, 11, 22, 33) - 2.8
+    const d2 = sdSegPx(px, py, 22, 33, 39, 33) - 2.8
+    const d3 = sdSegPx(px, py, 39, 33, 27, 53) - 2.8
+    return Math.min(d1, d2, d3)
+  })
+
+  writeSdfIcon('emote_combat.png', (px, py) => {
+    const blade = sdSegPx(px, py, 15, 49, 49, 15) - 2.8
+    const guard = sdSegPx(px, py, 18, 35, 29, 46) - 2.5
+    const pommel = Math.hypot(px - 14, py - 50) - 3.5
+    return Math.min(blade, guard, pommel)
+  })
+
+  writeSdfIcon('emote_chill.png', (px, py) => {
+    const moonOuter = Math.hypot(px - 33, py - 32) - 18.0
+    const moonCut = Math.hypot(px - 41, py - 28) - 15.0
+    const star = Math.min(sdSegPx(px, py, 46, 17, 46, 25), sdSegPx(px, py, 42, 21, 50, 21)) - 1.6
+    return Math.min(Math.max(moonOuter, -moonCut), star)
+  })
+
+  writeSdfIcon('emote_bow.png', (px, py) => {
+    const crownBase = sdSegPx(px, py, 17, 44, 47, 44) - 2.8
+    const leftRim = sdSegPx(px, py, 17, 44, 15, 22) - 2.5
+    const rightRim = sdSegPx(px, py, 47, 44, 49, 22) - 2.5
+    const lPeak = sdSegPx(px, py, 15, 22, 24, 32) - 2.3
+    const cPeakL = sdSegPx(px, py, 24, 32, 32, 18) - 2.4
+    const cPeakR = sdSegPx(px, py, 32, 18, 40, 32) - 2.4
+    const rPeak = sdSegPx(px, py, 40, 32, 49, 22) - 2.3
+    return Math.min(crownBase, leftRim, rightRim, lPeak, cPeakL, cPeakR, rPeak)
+  })
+
+  writeSdfIcon('emote_sport.png', (px, py) => {
+    const head = Math.hypot(px - 38, py - 16) - 5.0
+    const torso = sdSegPx(px, py, 35, 22, 29, 36) - 2.8
+    const arm = sdSegPx(px, py, 21, 27, 44, 29) - 2.3
+    const leg1 = sdSegPx(px, py, 29, 36, 43, 50) - 2.5
+    const leg2 = sdSegPx(px, py, 29, 36, 18, 49) - 2.5
+    return Math.min(head, torso, arm, leg1, leg2)
+  })
+
+  writeSdfIcon('emote_star.png', (px, py) => {
+    let minD = 99
+    for (let k = 0; k < 5; k++) {
+      const a0 = -Math.PI / 2 + (k * Math.PI * 2) / 5
+      const a1 = -Math.PI / 2 + (((k + 2) % 5) * Math.PI * 2) / 5
+      const d = sdSegPx(px, py, 32 + Math.cos(a0) * 20, 32 + Math.sin(a0) * 20, 32 + Math.cos(a1) * 20, 32 + Math.sin(a1) * 20) - 2.5
+      if (d < minD) minD = d
+    }
+    return minD
+  })
+
+  writeSdfIcon('emote_stop.png', (px, py) => {
+    const s1 = sdSegPx(px, py, 19, 19, 45, 45) - 3.0
+    const s2 = sdSegPx(px, py, 45, 19, 19, 45) - 3.0
+    return Math.min(s1, s2)
+  })
+
+  console.log(`[generate-cosmetic-textures] Generated anti-aliased liquid-glass & 12 emote icons in ${UI_OUT_DIR}`)
 }
 
 main()

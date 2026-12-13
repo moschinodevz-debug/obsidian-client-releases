@@ -21,11 +21,14 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -59,6 +62,9 @@ public class ObsidianSocialClient implements ClientModInitializer {
     private static volatile String selfSkinHash = null;
     private static volatile String selfSkinCommand = null;
     private static volatile String selfSkinFallbackCommand = null;
+    private static volatile List<String> localEmoteWheel = Collections.emptyList();
+    private static volatile String localAnimationPack = "default";
+    private static final Pattern MC_COLOR_STRIP = Pattern.compile("\u00A7[0-9a-fklmnorA-FKLMNOR]");
 
     private static final Map<String, String> CONFIRMED_SERVER_SKIN_HASH = new ConcurrentHashMap<>();
     private static final Map<String, Integer> SERVER_SKIN_ATTEMPTS = new ConcurrentHashMap<>();
@@ -86,6 +92,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
         public final String petId;
         public final String auraId;
         public final String backId;
+        public final String animationPack;
         public final String emoteId;
         public final long emoteStartedAt;
         public final String skinModel;
@@ -105,6 +112,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
                 String petId,
                 String auraId,
                 String backId,
+                String animationPack,
                 String emoteId,
                 long emoteStartedAt,
                 String skinModel
@@ -123,6 +131,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
             this.petId = petId;
             this.auraId = auraId;
             this.backId = backId;
+            this.animationPack = (animationPack != null && !animationPack.isBlank()) ? animationPack.toLowerCase(Locale.ROOT) : "default";
             this.emoteId = emoteId;
             this.emoteStartedAt = emoteStartedAt;
             this.skinModel = skinModel;
@@ -175,6 +184,51 @@ public class ObsidianSocialClient implements ClientModInitializer {
             }
             default -> 0xA855F7;
         };
+    }
+
+    /**
+     * Keeps logo_block.png bright and unmistakable above player heads (full color by default,
+     * soft pastel mix for rank themes so dark obsidian pixels never vanish).
+     */
+    public static int resolveNametagIconRgb(String logoColor) {
+        if (logoColor == null || logoColor.isBlank()
+                || "purple".equalsIgnoreCase(logoColor)
+                || "none".equalsIgnoreCase(logoColor)) {
+            return 0xFFFFFF;
+        }
+        int base = resolveLogoTintRgb(logoColor);
+        int r = Math.min(255, ((base >> 16) & 0xFF) / 2 + 128);
+        int g = Math.min(255, ((base >> 8) & 0xFF) / 2 + 128);
+        int b = Math.min(255, (base & 0xFF) / 2 + 128);
+        return (r << 16) | (g << 8) | b;
+    }
+
+    public static PeerInfo findPeerInRawNameTag(String rawText) {
+        if (rawText == null || rawText.isBlank() || PEERS.isEmpty()) return null;
+        String clean = MC_COLOR_STRIP.matcher(rawText).replaceAll("").trim().toLowerCase(Locale.ROOT);
+        if (clean.isEmpty()) return null;
+        for (Map.Entry<String, PeerInfo> entry : PEERS.entrySet()) {
+            String uname = entry.getKey();
+            if (clean.equals(uname)) return entry.getValue();
+            int idx = clean.indexOf(uname);
+            if (idx >= 0) {
+                boolean leftOk = idx == 0 || !Character.isLetterOrDigit(clean.charAt(idx - 1));
+                int endIdx = idx + uname.length();
+                boolean rightOk = endIdx >= clean.length() || !Character.isLetterOrDigit(clean.charAt(endIdx));
+                if (leftOk && rightOk) {
+                    return entry.getValue();
+                }
+            }
+        }
+        return null;
+    }
+
+    public static List<String> getLocalEmoteWheel() {
+        return localEmoteWheel;
+    }
+
+    public static String getLocalAnimationPack() {
+        return localAnimationPack;
     }
 
     private static String resolveBaseUrl() {
@@ -288,6 +342,22 @@ public class ObsidianSocialClient implements ClientModInitializer {
         if (root.has("autoSyncSkinsRestorer") && !root.get("autoSyncSkinsRestorer").isJsonNull()) {
             autoSyncSkinsRestorer = root.get("autoSyncSkinsRestorer").getAsBoolean();
         }
+        if (root.has("localAnimationPack") && !root.get("localAnimationPack").isJsonNull()) {
+            String pack = root.get("localAnimationPack").getAsString();
+            localAnimationPack = (pack != null && !pack.isBlank()) ? pack.trim().toLowerCase(Locale.ROOT) : "default";
+        }
+        if (root.has("localEmoteWheel") && root.get("localEmoteWheel").isJsonArray()) {
+            List<String> wheel = new ArrayList<>();
+            for (JsonElement wel : root.getAsJsonArray("localEmoteWheel")) {
+                if (wel != null && !wel.isJsonNull()) {
+                    String eid = wel.getAsString();
+                    if (eid != null && !eid.isBlank()) wheel.add(eid.trim());
+                }
+            }
+            if (!wheel.isEmpty()) {
+                localEmoteWheel = Collections.unmodifiableList(wheel);
+            }
+        }
         if (root.has("selfSkinSync") && root.get("selfSkinSync").isJsonObject()) {
             JsonObject ss = root.getAsJsonObject("selfSkinSync");
             selfSkinUsername = optStr(ss, "username");
@@ -322,6 +392,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
             String petId = optStr(obj, "petId");
             String auraId = optStr(obj, "auraId");
             String backId = optStr(obj, "backId");
+            String animationPack = optStr(obj, "animationPack");
             String emoteId = optStr(obj, "emoteId");
             long emoteStartedAt = (obj.has("emoteStartedAt") && !obj.get("emoteStartedAt").isJsonNull())
                     ? obj.get("emoteStartedAt").getAsLong()
@@ -356,6 +427,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
                             petId,
                             auraId,
                             backId,
+                            animationPack,
                             emoteId,
                             emoteStartedAt,
                             skinModel

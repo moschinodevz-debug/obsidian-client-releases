@@ -21,6 +21,9 @@ public abstract class EntityRendererMixin {
 
         String playerName = player.getScoreboardName();
         ObsidianSocialClient.PeerInfo peer = ObsidianSocialClient.getPeer(playerName);
+        if (peer == null && player.getGameProfile() != null) {
+            peer = ObsidianSocialClient.getPeer(player.getGameProfile().name());
+        }
         if (peer == null) return;
 
         Component original = cir.getReturnValue();
@@ -28,8 +31,8 @@ public abstract class EntityRendererMixin {
         String style = peer.nametagStyle != null ? peer.nametagStyle : "minimal";
         boolean hasBadge = !"clean".equalsIgnoreCase(style) && peer.badgeId != null && !peer.badgeId.isBlank();
 
-        // Leading zero-width marker + 3 spaces reserve room for logo_block.png inside NameTagSubmitMixin
-        MutableComponent formatted = Component.literal("\u200B   ").withStyle(Style.EMPTY.withBold(false));
+        // Leading zero-width marker + 4 spaces reserve generous room for logo_block.png inside NameTagSubmitMixin
+        MutableComponent formatted = Component.literal("\u200B    ").withStyle(Style.EMPTY.withBold(false));
 
         if ("pill".equalsIgnoreCase(style)) {
             formatted.append(Component.literal(peer.badge).withStyle(Style.EMPTY.withColor(0xFFF3E8FF).withBold(true)))

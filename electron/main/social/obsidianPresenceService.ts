@@ -19,6 +19,7 @@ export interface ObsidianPeer {
   petId: string | null
   auraId: string | null
   backId?: string | null
+  animationPack?: string | null
   emoteId?: string | null
   emoteStartedAt?: number
   hasCustomSkin: boolean
@@ -216,6 +217,7 @@ class ObsidianPresenceService {
       petId: account.cosmetics?.petId ?? null,
       auraId: account.cosmetics?.auraId ?? null,
       backId: account.cosmetics?.backId ?? null,
+      animationPack: account.cosmetics?.animationPack ?? 'default',
       emoteId: this.localPeer?.emoteId ?? null,
       emoteStartedAt: this.localPeer?.emoteStartedAt ?? 0,
       hasCustomSkin,

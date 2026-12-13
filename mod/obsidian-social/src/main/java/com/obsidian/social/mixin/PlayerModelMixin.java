@@ -1,5 +1,6 @@
 package com.obsidian.social.mixin;
 
+import com.obsidian.social.emote.ObsidianAnimPackController;
 import com.obsidian.social.emote.ObsidianEmoteController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
@@ -54,6 +55,19 @@ public abstract class PlayerModelMixin extends HumanoidModel<AvatarRenderState> 
 
         Entity ent = mc.level.getEntity(state.id);
         if (!(ent instanceof Player player)) return;
+
+        float emoteWeight = ObsidianEmoteController.getActiveEmoteWeight(player);
+        ObsidianAnimPackController.applyPackToModel(
+                player,
+                state,
+                this.head,
+                this.body,
+                this.rightArm,
+                this.leftArm,
+                this.rightLeg,
+                this.leftLeg,
+                emoteWeight
+        );
 
         ObsidianEmoteController.applyEmoteToModel(
                 player,

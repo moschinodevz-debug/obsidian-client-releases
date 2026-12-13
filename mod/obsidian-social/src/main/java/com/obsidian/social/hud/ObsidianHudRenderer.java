@@ -1,5 +1,6 @@
 package com.obsidian.social.hud;
 
+import com.obsidian.social.ui.ObsidianThemeRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -111,20 +112,12 @@ public final class ObsidianHudRenderer {
     }
 
     private static void drawGlassPanel(GuiGraphicsExtractor g, int w, int h, int bgAlpha, int borderColor, boolean borderEnabled) {
-        if (bgAlpha > 0 && w >= 4 && h >= 4) {
-            int colTop = (bgAlpha << 24) | 0x160C2A;
-            int colBot = (bgAlpha << 24) | 0x0C0719;
-            g.fill(1, 0, w - 1, 1, colTop);
-            g.fillGradient(0, 1, w, h - 1, colTop, colBot);
-            g.fill(1, h - 1, w - 1, h, colBot);
-            g.fill(1, 1, w - 1, 2, 0x1CE9D5FF);
-        }
-        if (borderEnabled && w >= 4 && h >= 4) {
-            g.fill(1, 0, w - 1, 1, borderColor);
-            g.fill(1, h - 1, w - 1, h, (borderColor & 0x00FFFFFF) | 0x44000000);
-            g.fill(0, 1, 1, h - 1, borderColor);
-            g.fill(w - 1, 1, w, h - 1, borderColor);
-        }
+        if (w < 4 || h < 4) return;
+        int alpha = Math.max(0, Math.min(255, bgAlpha));
+        if (alpha <= 4 && !borderEnabled) return;
+        int finalAlpha = Math.max(115, alpha);
+        int tintRgb = borderEnabled ? 0x241642 : 0x18102D;
+        ObsidianThemeRenderer.drawSmoothGlassPanel(g, -1, -1, w + 2, h + 2, (finalAlpha << 24) | tintRgb);
     }
 
     private static void drawPillBox(GuiGraphicsExtractor g, Font font, ObsidianHudConfig.WidgetConfig cfg, String text, int textColor, int w, int h) {

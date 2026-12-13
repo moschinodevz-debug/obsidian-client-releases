@@ -651,21 +651,84 @@ export function buildExtraPets3D(
       tailsG.rotation.y = Math.sin(t * 3.8) * 0.25
     })
   } else if (style === 'warden') {
-    const t = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.2, 1.9), body)
-    const h = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.0, 1.9), body)
-    h.position.set(0, 2.5, 0)
-    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 0), glow)
-    core.position.set(0, 0.2, 0.95)
-    petRoot.add(t, h, core)
+    let wardenMat: THREE.MeshStandardMaterial = body
+    if (typeof document !== 'undefined') {
+      const cv = document.createElement('canvas')
+      cv.width = 64
+      cv.height = 64
+      const ctx = cv.getContext('2d')
+      if (ctx) {
+        ctx.fillStyle = '#0f3c4c'
+        ctx.fillRect(0, 0, 64, 64)
+        ctx.fillStyle = '#092430'
+        for (let i = 0; i < 64; i += 8) {
+          ctx.fillRect(0, i, 64, 2)
+        }
+        ctx.fillStyle = '#cfc8a6'
+        for (const ry of [14, 28, 42]) {
+          ctx.fillRect(8, ry, 18, 4)
+          ctx.fillRect(38, ry, 18, 4)
+        }
+        ctx.fillStyle = '#22d3ee'
+        ctx.fillRect(10, 8, 3, 3)
+        ctx.fillRect(48, 20, 3, 3)
+        ctx.fillRect(18, 52, 4, 3)
+        ctx.fillRect(42, 36, 3, 3)
+        const tex = new THREE.CanvasTexture(cv)
+        tex.needsUpdate = true
+        wardenMat = new THREE.MeshStandardMaterial({
+          map: tex,
+          roughness: 0.48,
+          metalness: 0.18
+        })
+      }
+    }
+    const boneMat = new THREE.MeshStandardMaterial({
+      color: 0xd6cfb0,
+      roughness: 0.52,
+      metalness: 0.1
+    })
+    const t = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.1, 1.9), wardenMat)
+    const h = new THREE.Mesh(new THREE.BoxGeometry(2.45, 1.95, 1.85), wardenMat)
+    h.position.set(0, 2.45, 0)
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.55, 0.35), boneMat)
+    brow.position.set(0, 3.15, 0.88)
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.82, 0), glow)
+    core.position.set(0, 0.15, 0.96)
+    petRoot.add(t, h, brow, core)
+    for (const ry of [0.95, 0.2, -0.55]) {
+      for (const s of [-1, 1]) {
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.34, 0.25), boneMat)
+        rib.position.set(s * 0.85, ry, 0.95)
+        petRoot.add(rib)
+      }
+    }
+    const antlers: THREE.Mesh[] = []
+    const arms: THREE.Mesh[] = []
     for (const s of [-1, 1]) {
-      const antler = new THREE.Mesh(kit.createSplineBoneGeometry([[s * 1.1, 3.0, 0], [s * 2.2, 4.3, 0.2]], 0.42, 0.18), glow)
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.95, 3.2, 0.95), body)
-      arm.position.set(s * 1.95, -0.2, 0.2)
-      petRoot.add(antler, arm)
+      const antler = new THREE.Mesh(
+        kit.createSplineBoneGeometry(
+          [[s * 1.15, 2.85, 0], [s * 2.0, 3.8, 0.15], [s * 2.35, 4.45, 0.2]],
+          0.42,
+          0.16
+        ),
+        glow
+      )
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.95, 3.15, 0.95), wardenMat)
+      arm.position.set(s * 1.92, -0.15, 0.15)
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.98, 1.35, 1.1), wardenMat)
+      leg.position.set(s * 0.72, -2.15, 0)
+      antlers.push(antler)
+      arms.push(arm)
+      petRoot.add(antler, arm, leg)
     }
     updaters.push((time) => {
-      const pulse = 0.85 + Math.sin(time * 5.0) * 0.22
+      const pulse = 0.86 + Math.sin(time * 5.0) * 0.20
       core.scale.set(pulse, pulse, pulse)
+      arms[0].rotation.x = Math.sin(time * 2.6) * 0.24
+      arms[1].rotation.x = -Math.sin(time * 2.6) * 0.24
+      antlers[0].rotation.z = Math.sin(time * 5.2) * 0.08
+      antlers[1].rotation.z = -Math.sin(time * 5.2) * 0.08
     })
   } else if (style === 'owl') {
     const b = new THREE.Mesh(new THREE.SphereGeometry(1.75, 12, 10), body)

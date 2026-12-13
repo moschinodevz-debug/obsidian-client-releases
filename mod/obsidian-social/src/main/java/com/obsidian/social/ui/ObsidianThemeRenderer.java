@@ -22,6 +22,23 @@ public final class ObsidianThemeRenderer {
             Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/icon_settings.png");
     public static final Identifier TEX_ICON_POWER =
             Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/icon_power.png");
+    public static final Identifier TEX_PANEL_GLASS =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/panel_glass.png");
+    public static final Identifier TEX_PILL_GLASS =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/pill_glass.png");
+    public static final Identifier TEX_PILL_PRIMARY =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/pill_primary.png");
+    public static final Identifier TEX_WHEEL_RING =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/wheel_ring.png");
+    public static final Identifier TEX_WHEEL_WEDGE =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/wheel_wedge.png");
+    public static final Identifier TEX_WHEEL_HUB =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/wheel_hub.png");
+
+    public static Identifier emoteIcon(String iconKey) {
+        String clean = (iconKey == null || iconKey.isBlank()) ? "star" : iconKey;
+        return Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/emote_" + clean + ".png");
+    }
 
     private static final int SHARP_W = 1024;
     private static final int SHARP_H = 576;
@@ -71,8 +88,68 @@ public final class ObsidianThemeRenderer {
     }
 
     /**
-     * Draws a true stadium pill / capsule button with vertical gradient, top liquid specular rim,
-     * crisp 1px rounded border, and optional soft outer glow halo.
+     * Smooth SDF anti-aliased 3-slice pill/capsule using TEX_PILL_PRIMARY or TEX_PILL_GLASS (zero pixel stair-steps).
+     */
+    public static void drawSmoothPill(
+            GuiGraphicsExtractor g,
+            int x, int y, int w, int h,
+            boolean primary,
+            int tintArgb
+    ) {
+        if (w < 4 || h < 4) return;
+        Identifier tex = primary ? TEX_PILL_PRIMARY : TEX_PILL_GLASS;
+        int cap = Math.min(w / 2, Math.max(4, Math.round(h * (36.0f / 64.0f))));
+        int midW = w - cap * 2;
+
+        g.blit(GuiPipeline.TEXTURED, tex, x, y, 0.0f, 0.0f, cap, h, 36, 64, 256, 64, tintArgb);
+        if (midW > 0) {
+            g.blit(GuiPipeline.TEXTURED, tex, x + cap, y, 36.0f, 0.0f, midW, h, 184, 64, 256, 64, tintArgb);
+        }
+        g.blit(GuiPipeline.TEXTURED, tex, x + w - cap, y, 220.0f, 0.0f, cap, h, 36, 64, 256, 64, tintArgb);
+    }
+
+    /**
+     * Smooth SDF anti-aliased 9-slice rounded glass card using TEX_PANEL_GLASS (256x256, zero jagged corners).
+     */
+    public static void drawSmoothGlassPanel(
+            GuiGraphicsExtractor g,
+            int x, int y, int w, int h,
+            int tintArgb
+    ) {
+        if (w < 4 || h < 4) return;
+        int capX = Math.min(12, Math.max(3, w / 3));
+        int capY = Math.min(12, Math.max(3, h / 3));
+        int midW = Math.max(0, w - capX * 2);
+        int midH = Math.max(0, h - capY * 2);
+        final int srcCap = 42;
+        final int srcMid = 256 - srcCap * 2;
+
+        // Top row
+        g.blit(GuiPipeline.TEXTURED, TEX_PANEL_GLASS, x, y, 0f, 0f, capX, capY, srcCap, srcCap, 256, 256, tintArgb);
+        if (midW > 0) {
+            g.blit(GuiPipeline.TEXTURED, TEX_PANEL_GLASS, x + capX, y, srcCap, 0f, midW, capY, srcMid, srcCap, 256, 256, tintArgb);
+        }
+        g.blit(GuiPipeline.TEXTURED, TEX_PANEL_GLASS, x + w - capX, y, 256 - srcCap, 0f, capX, capY, srcCap, srcCap, 256, 256, tintArgb);
+
+        // Middle row
+        if (midH > 0) {
+            g.blit(GuiPipeline.TEXTURED, TEX_PANEL_GLASS, x, y + capY, 0f, srcCap, capX, midH, srcCap, srcMid, 256, 256, tintArgb);
+            if (midW > 0) {
+                g.blit(GuiPipeline.TEXTURED, TEX_PANEL_GLASS, x + capX, y + capY, srcCap, srcCap, midW, midH, srcMid, srcMid, 256, 256, tintArgb);
+            }
+            g.blit(GuiPipeline.TEXTURED, TEX_PANEL_GLASS, x + w - capX, y + capY, 256 - srcCap, srcCap, capX, midH, srcCap, srcMid, 256, 256, tintArgb);
+        }
+
+        // Bottom row
+        g.blit(GuiPipeline.TEXTURED, TEX_PANEL_GLASS, x, y + h - capY, 0f, 256 - srcCap, capX, capY, srcCap, srcCap, 256, 256, tintArgb);
+        if (midW > 0) {
+            g.blit(GuiPipeline.TEXTURED, TEX_PANEL_GLASS, x + capX, y + h - capY, srcCap, 256 - srcCap, midW, capY, srcMid, srcCap, 256, 256, tintArgb);
+        }
+        g.blit(GuiPipeline.TEXTURED, TEX_PANEL_GLASS, x + w - capX, y + h - capY, 256 - srcCap, 256 - srcCap, capX, capY, srcCap, srcCap, 256, 256, tintArgb);
+    }
+
+    /**
+     * Draws a true anti-aliased stadium pill / capsule button (smooth SDF texture backed).
      */
     public static void drawStadiumCapsule(
             GuiGraphicsExtractor g,
@@ -81,70 +158,22 @@ public final class ObsidianThemeRenderer {
             int borderArgb, int outerGlowArgb
     ) {
         if (w < 6 || h < 6) return;
-        double r = h / 2.0;
-        double cy = r - 0.5;
-        int flatMargin = (int) Math.ceil(r);
-
-        int tA = (topArgb >>> 24) & 0xFF, tR = (topArgb >>> 16) & 0xFF, tG = (topArgb >>> 8) & 0xFF, tB = topArgb & 0xFF;
-        int bA = (botArgb >>> 24) & 0xFF, bR = (botArgb >>> 16) & 0xFF, bG = (botArgb >>> 8) & 0xFF, bB = botArgb & 0xFF;
-
-        if (outerGlowArgb != 0) {
-            int gA = (outerGlowArgb >>> 24) & 0xFF;
-            int gRgb = outerGlowArgb & 0x00FFFFFF;
-            for (int dy = -2; dy < h + 2; dy++) {
-                double relY = Math.max(0.0, Math.min(h - 1, dy)) - cy;
-                int baseInset = (int) Math.round(r - Math.sqrt(Math.max(0.0, r * r - relY * relY)));
-                int pad = (dy < 0 || dy >= h) ? 1 : -2;
-                int x1 = x + baseInset + pad;
-                int x2 = x + w - baseInset - pad;
-                if (x2 > x1) {
-                    int rowAlpha = (dy == -2 || dy == h + 1) ? (gA / 3) : gA;
-                    g.fill(x1, y + dy, x2, y + dy + 1, (rowAlpha << 24) | gRgb);
-                }
-            }
-        }
-
-        for (int dy = 0; dy < h; dy++) {
-            double distY = dy - cy;
-            int inset = (int) Math.round(r - Math.sqrt(Math.max(0.0, r * r - distY * distY)));
-            int left = x + inset;
-            int right = x + w - inset;
-            if (right <= left) continue;
-
-            float frac = dy / (float) Math.max(1, h - 1);
-            int ca = Math.round(tA + (bA - tA) * frac);
-            int cr = Math.round(tR + (bR - tR) * frac);
-            int cg = Math.round(tG + (bG - tG) * frac);
-            int cb = Math.round(tB + (bB - tB) * frac);
-            int fillCol = (ca << 24) | (cr << 16) | (cg << 8) | cb;
-            g.fill(left, y + dy, right, y + dy + 1, fillCol);
-
-            // Top frosted liquid reflection in upper third
-            if (dy >= 1 && dy <= h / 3) {
-                int sheenAlpha = Math.round(0x28 * (1.0f - dy / (float) Math.max(1, h / 3)));
-                if (sheenAlpha > 2 && right - left > 4) {
-                    g.fill(left + 1, y + dy, right - 1, y + dy + 1, (sheenAlpha << 24) | 0xF5E8FF);
-                }
-            }
-
-            // Crisp border along stadium perimeter
-            if (dy == 0 || dy == h - 1) {
-                g.fill(Math.max(left, x + flatMargin / 2), y + dy, Math.min(right, x + w - flatMargin / 2), y + dy + 1, borderArgb);
-            } else {
-                g.fill(left, y + dy, left + 1, y + dy + 1, borderArgb);
-                g.fill(right - 1, y + dy, right, y + dy + 1, borderArgb);
-            }
-        }
+        int topR = (topArgb >>> 16) & 0xFF;
+        int topB = topArgb & 0xFF;
+        boolean primary = (outerGlowArgb != 0 && topR >= 0x70 && topB >= 0xC0);
+        int alpha = Math.max(165, (topArgb >>> 24) & 0xFF);
+        int tint = primary
+                ? ((alpha << 24) | 0xFFFFFF)
+                : ((alpha << 24) | ((outerGlowArgb != 0) ? 0xF5E8FF : 0xDCE2F2));
+        drawSmoothPill(g, x, y, w, h, primary, tint);
     }
 
     /**
      * Draws a rounded-square translucent glass icon button for top-right title screen utilities.
      */
     public static void drawRoundedGlassSquare(GuiGraphicsExtractor g, int x, int y, int size, boolean hovered) {
-        int topCol = hovered ? 0xCE4A2885 : 0xA81D1633;
-        int botCol = hovered ? 0xCE2F175B : 0xB8110C22;
-        int borderCol = hovered ? 0xEED8B4FE : 0x62CBD5E1;
-        drawStadiumCapsule(g, x, y, size, Math.max(8, size), topCol, botCol, borderCol, hovered ? 0x3A9333EA : 0);
+        int tint = hovered ? 0xFFFFFFFF : 0xD2DDE4F5;
+        drawSmoothGlassPanel(g, x, y, size, Math.max(8, size), tint);
     }
 
     /**
@@ -214,31 +243,16 @@ public final class ObsidianThemeRenderer {
     }
 
     /**
-     * Renders a sleek rounded purple semi-liquid glass panel with subtle drop shadow and specular top highlight.
+     * Renders a sleek SDF anti-aliased rounded purple semi-liquid glass panel with subtle drop shadow.
      */
     public static void renderGlassCard(GuiGraphicsExtractor g, int x, int y, int w, int h, int borderColor) {
         if (w < 6 || h < 6) return;
-
-        // Soft ambient drop shadow
-        g.fill(x + 2, y + 2, x + w - 1, y + h + 1, 0x44030108);
-
-        // Frosted semi-liquid plum glass fill with trimmed rounded corners
-        g.fillGradient(x + 1, y, x + w - 1, y + 1, 0xBB1C1036, 0xBB1C1036);
-        g.fillGradient(x, y + 1, x + w, y + h - 1, 0xC2180E30, 0xCC0D071D);
-        g.fill(x + 1, y + h - 1, x + w - 1, y + h, 0xCC0D071D);
-
-        // Soft upper liquid reflection sheen
-        int glossH = Math.max(4, Math.min(28, h / 3));
-        g.fillGradient(x + 1, y + 1, x + w - 1, y + 1 + glossH, 0x22F3E8FF, 0x00A855F7);
-
-        // Crisp rounded glass border
-        g.fill(x + 1, y, x + w - 1, y + 1, borderColor);
-        g.fill(x + 1, y + h - 1, x + w - 1, y + h, (borderColor & 0x00FFFFFF) | 0x66000000);
-        g.fill(x, y + 1, x + 1, y + h - 1, borderColor);
-        g.fill(x + w - 1, y + 1, x + w, y + h - 1, borderColor);
-
-        // Top specular glass rim line
-        g.fill(x + 2, y + 1, x + w - 2, y + 2, 0x4CE9D5FF);
+        int alpha = Math.max(210, (borderColor >>> 24) & 0xFF);
+        int rgb = 0x241642;
+        if ((borderColor & 0x00FFFFFF) == 0xFFFFFFFF || ((borderColor >>> 16) & 0xFF) >= 0xC0) {
+            rgb = 0x321F5A;
+        }
+        drawSmoothGlassPanel(g, x - 1, y - 1, w + 2, h + 2, (alpha << 24) | rgb);
     }
 
     /**
