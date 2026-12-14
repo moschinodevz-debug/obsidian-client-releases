@@ -27,6 +27,7 @@ export default defineConfig({
   },
   renderer: {
     root: '.',
+    publicDir: false,
     resolve: {
       alias: {
         '@': resolve(__dirname, 'src')

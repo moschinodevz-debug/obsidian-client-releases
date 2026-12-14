@@ -60,6 +60,11 @@
     "appId": "com.obsidian.lunarclient",
     "productName": "Obsidian Client",
     "artifactName": "ObsidianClient-Setup-${version}.${ext}",
+    "compression": "maximum",
+    "electronLanguages": [
+      "it",
+      "en-US"
+    ],
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -73,7 +78,7 @@
         "from": "resources/mods",
         "to": "resources/mods",
         "filter": [
-          "*.jar"
+          "obsidian-social-*.jar"
         ]
       },
       {
