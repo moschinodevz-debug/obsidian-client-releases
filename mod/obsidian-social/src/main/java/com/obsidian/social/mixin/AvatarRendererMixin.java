@@ -1,6 +1,7 @@
 package com.obsidian.social.mixin;
 
 import com.obsidian.social.ObsidianSocialClient;
+import com.obsidian.social.cosmetics.Obsidian3DArmorLayer;
 import com.obsidian.social.cosmetics.ObsidianCosmeticsLayer;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -25,6 +26,7 @@ public abstract class AvatarRendererMixin extends LivingEntityRenderer<Avatar, A
 
     @Inject(method = "<init>", at = @At("TAIL"), remap = false)
     private void obsidian$register3DCosmeticsLayer(EntityRendererProvider.Context context, boolean slim, CallbackInfo ci) {
+        this.addLayer(new Obsidian3DArmorLayer(this));
         this.addLayer(new ObsidianCosmeticsLayer(this));
     }
 

@@ -4,8 +4,11 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.obsidian.social.ObsidianSkinBridge;
 import com.obsidian.social.ObsidianSocialClient;
+import com.obsidian.social.ui.ObsidianDynamicIsland;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import org.spongepowered.asm.mixin.Mixin;
@@ -58,6 +61,15 @@ public abstract class ClientPacketListenerMixin {
     private void obsidian$observeSkinsRestorerChat(ClientboundSystemChatPacket packet, CallbackInfo ci) {
         if (packet != null && packet.content() != null) {
             ObsidianSocialClient.onSystemChatMessage(packet.content().getString());
+        }
+    }
+
+    @Inject(method = "handleEntityEvent", at = @At("TAIL"), remap = false)
+    private void obsidian$detectTotemPop(ClientboundEntityEventPacket packet, CallbackInfo ci) {
+        if (packet == null || packet.getEventId() != 35) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.level != null && mc.player != null && packet.getEntity(mc.level) == mc.player) {
+            ObsidianDynamicIsland.onTotemPop();
         }
     }
 

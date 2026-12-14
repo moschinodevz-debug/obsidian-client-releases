@@ -301,7 +301,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v3.6.0 inizializzato — Selettore Emote Olografico 3D (Take the L & Floss), Scie a Nastro Liquide, Kill FX Player/Mob, Logo Nametag Nativo & Boost FPS Shader Iris.'
+            'Obsidian Client v3.7.0 inizializzato — Auto-Texture Armature 3D & Trim Luminosi, Slash 3D & Aure Reattive, Ali Liquid Obsidian, Dynamic Island, Kawase Blur, Tooltip Olografici, Chat/Tab Liquid Glass & Protezione Account Cracked Obsidian ID.'
         }
       ],
       crashReport: null,

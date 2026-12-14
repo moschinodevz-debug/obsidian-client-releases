@@ -111,6 +111,169 @@ public final class ObsidianExtraCosmetics {
                 }
                 return true;
             }
+            case "wings-liquid-obsidian-glass" -> {
+                RenderType boneType = RenderTypes.entityTranslucent(TEX_HORN_OBSIDIAN);
+                RenderType glassType = RenderTypes.entityTranslucent(TEX_WING_LIQUID_GLASS);
+                RenderType glowType = RenderTypes.entityTranslucentEmissive(TEX_CRYSTAL);
+
+                float elbowX = s * 0.44f;
+                float elbowY = -0.23f;
+                float elbowZ = 0.03f;
+                col.submitCustomGeometry(ps, boneType, (pose, vc) ->
+                        drawSplineTube(pose, vc, new float[][]{
+                                {0f, 0.02f, 0f, 0.036f},
+                                {s * 0.21f, -0.11f, 0.015f, 0.028f},
+                                {elbowX, elbowY, elbowZ, 0.026f}
+                        }, 8, 32, 18, 56, 255, light)
+                );
+                col.submitCustomGeometry(ps, glassType, (pose, vc) ->
+                        drawWingMembraneWeb(
+                                pose, vc,
+                                0f, 0.02f, 0f, 0f, 0.34f, 0.02f,
+                                elbowX, elbowY, elbowZ, s * 0.36f, 0.28f, 0.03f,
+                                billow * 0.75f, 0f, 0.34f, 168, 85, 247, 178, FULL_BRIGHT)
+                );
+
+                ps.pushPose();
+                ps.translate(elbowX, elbowY, elbowZ);
+                ps.rotate(Axis.YP.rotationDegrees(-s * outerFlap));
+                float wristX = s * 0.22f;
+                float wristY = -0.10f;
+                float[][] fingers = {
+                        {s * 0.76f, -0.24f, 0.02f},
+                        {s * 0.68f, 0.04f, 0.03f},
+                        {s * 0.50f, 0.28f, 0.03f},
+                        {s * 0.22f, 0.44f, 0.02f}
+                };
+                col.submitCustomGeometry(ps, boneType, (pose, vc) -> {
+                    drawSplineTube(pose, vc, new float[][]{{0f, 0f, 0f, 0.026f}, {wristX, wristY, 0.01f, 0.022f}}, 8, 38, 22, 64, 255, light);
+                    for (float[] tip : fingers) {
+                        drawSplineTube(pose, vc, new float[][]{
+                                {wristX, wristY, 0.01f, 0.017f},
+                                {(wristX + tip[0]) * 0.52f, (wristY + tip[1]) * 0.48f - 0.03f, 0.025f, 0.011f},
+                                {tip[0], tip[1], tip[2], 0.004f}
+                        }, 7, 46, 28, 82, 255, light);
+                    }
+                });
+                col.submitCustomGeometry(ps, glowType, (pose, vc) -> {
+                    float pulse = (float) (Math.sin(t * 3.0) * 0.018);
+                    drawDiamondCrystal(pose, vc, wristX, wristY + pulse, 0.01f, 0.035f, 0.065f, 6, 233, 213, 255, 235, FULL_BRIGHT);
+                    for (int i = 0; i < fingers.length; i++) {
+                        drawDiamondCrystal(pose, vc, fingers[i][0], fingers[i][1] + pulse, fingers[i][2], 0.020f, 0.042f, 6, 192, 132, 252, 225, FULL_BRIGHT);
+                    }
+                });
+                col.submitCustomGeometry(ps, glassType, (pose, vc) -> {
+                    drawWingMembraneWeb(pose, vc, 0f, 0f, 0f, -s * 0.06f, 0.50f, 0f, wristX, wristY, 0.01f, fingers[3][0], fingers[3][1], fingers[3][2], billow, 0.34f, 0.50f, 192, 132, 252, 175, FULL_BRIGHT);
+                    for (int f = 0; f < 3; f++) {
+                        float uA = 0.50f + f * 0.165f;
+                        drawWingMembraneWeb(pose, vc, wristX, wristY, 0.01f, fingers[f + 1][0], fingers[f + 1][1], fingers[f + 1][2], wristX, wristY, 0.01f, fingers[f][0], fingers[f][1], fingers[f][2], billow * (1.1f - f * 0.15f), uA, uA + 0.165f, 168, 85, 247, 172, FULL_BRIGHT);
+                    }
+                });
+                ps.popPose();
+                return true;
+            }
+            case "wings-nether-portal-abyss" -> {
+                RenderType cryType = RenderTypes.entityTranslucent(TEX_HORN_OBSIDIAN);
+                RenderType portalType = RenderTypes.entityTranslucentEmissive(TEX_WING_NETHER_PORTAL);
+                RenderType runeType = RenderTypes.entityTranslucentEmissive(TEX_CRYSTAL);
+
+                float elbowX = s * 0.40f;
+                float elbowY = -0.25f;
+                float elbowZ = 0.03f;
+                col.submitCustomGeometry(ps, cryType, (pose, vc) ->
+                        drawSplineTube(pose, vc, new float[][]{
+                                {0f, 0.02f, 0f, 0.038f},
+                                {s * 0.20f, -0.13f, 0.015f, 0.031f},
+                                {elbowX, elbowY, elbowZ, 0.028f}
+                        }, 8, 52, 16, 88, 255, light)
+                );
+                col.submitCustomGeometry(ps, portalType, (pose, vc) ->
+                        drawWingMembraneWeb(
+                                pose, vc,
+                                0f, 0.02f, 0f, 0f, 0.33f, 0.02f,
+                                elbowX, elbowY, elbowZ, s * 0.34f, 0.27f, 0.03f,
+                                billow * 0.7f, 0f, 0.34f, 168, 85, 247, 212, FULL_BRIGHT)
+                );
+
+                ps.pushPose();
+                ps.translate(elbowX, elbowY, elbowZ);
+                ps.rotate(Axis.YP.rotationDegrees(-s * outerFlap));
+                float wristX = s * 0.20f;
+                float wristY = -0.09f;
+                float[][] tips = {
+                        {s * 0.70f, -0.24f, 0.02f},
+                        {s * 0.62f, 0.03f, 0.03f},
+                        {s * 0.46f, 0.27f, 0.03f},
+                        {s * 0.20f, 0.42f, 0.02f}
+                };
+                col.submitCustomGeometry(ps, cryType, (pose, vc) -> {
+                    drawSplineTube(pose, vc, new float[][]{{0f, 0f, 0f, 0.026f}, {wristX, wristY, 0.01f, 0.021f}}, 7, 58, 18, 96, 255, light);
+                    for (float[] tip : tips) {
+                        drawSplineTube(pose, vc, new float[][]{{wristX, wristY, 0.01f, 0.016f}, {tip[0], tip[1], tip[2], 0.005f}}, 6, 74, 24, 120, 255, light);
+                    }
+                });
+                col.submitCustomGeometry(ps, portalType, (pose, vc) -> {
+                    drawWingMembraneWeb(pose, vc, 0f, 0f, 0f, -s * 0.05f, 0.46f, 0f, wristX, wristY, 0.01f, tips[3][0], tips[3][1], tips[3][2], billow, 0.33f, 0.50f, 217, 70, 239, 205, FULL_BRIGHT);
+                    for (int f = 0; f < 3; f++) {
+                        float uA = 0.50f + f * 0.165f;
+                        drawWingMembraneWeb(pose, vc, wristX, wristY, 0.01f, tips[f + 1][0], tips[f + 1][1], tips[f + 1][2], wristX, wristY, 0.01f, tips[f][0], tips[f][1], tips[f][2], billow * 0.9f, uA, uA + 0.165f, 192, 38, 211, 205, FULL_BRIGHT);
+                    }
+                });
+                col.submitCustomGeometry(ps, runeType, (pose, vc) -> {
+                    for (int r = 0; r < 3; r++) {
+                        float bob = (float) Math.sin(t * 3.5 + r * 1.6) * 0.025f;
+                        drawDiamondCrystal(pose, vc, s * (0.14f + r * 0.16f), -0.08f + r * 0.12f + bob, 0.055f, 0.026f, 0.052f, 6, 240, 171, 252, 240, FULL_BRIGHT);
+                    }
+                });
+                ps.popPose();
+                return true;
+            }
+            case "wings-crying-obsidian-seraph" -> {
+                RenderType obsidianType = RenderTypes.entityTranslucent(TEX_HORN_OBSIDIAN);
+                RenderType glassFeather = RenderTypes.entityTranslucent(TEX_WING_LIQUID_GLASS);
+                RenderType tearGlow = RenderTypes.entityTranslucentEmissive(TEX_WING_FEATHER);
+
+                col.submitCustomGeometry(ps, obsidianType, (pose, vc) ->
+                        drawSplineTube(pose, vc, new float[][]{
+                                {0f, 0.02f, 0f, 0.032f},
+                                {s * 0.22f, -0.14f, 0.01f, 0.028f},
+                                {s * 0.44f, -0.20f, 0.02f, 0.022f}
+                        }, 8, 62, 24, 108, 255, light)
+                );
+                for (int i = 0; i < 6; i++) {
+                    float frac = i / 5.0f;
+                    ps.pushPose();
+                    ps.translate(s * (0.06f + frac * 0.34f), -0.02f - frac * 0.15f, 0.01f);
+                    ps.rotate(Axis.ZP.rotationDegrees(s * (58.0f - frac * 26.0f + (float) Math.sin(t * 3.0 + i * 0.45) * 2.5f)));
+                    if (s < 0) ps.rotate(Axis.YP.rotationDegrees(180.0f));
+                    RenderType ft = (i % 2 == 0) ? glassFeather : obsidianType;
+                    int r = (i % 2 == 0) ? 168 : 48;
+                    int g = (i % 2 == 0) ? 85 : 22;
+                    int b = (i % 2 == 0) ? 247 : 78;
+                    col.submitCustomGeometry(ps, ft, (pose, vc) ->
+                            drawSculptedFeather(pose, vc, 0.42f, 0.070f, 0.04f, 0.016f, r, g, b, 218, FULL_BRIGHT)
+                    );
+                    ps.popPose();
+                }
+                ps.pushPose();
+                ps.translate(s * 0.44f, -0.20f, 0.02f);
+                ps.rotate(Axis.YP.rotationDegrees(-s * outerFlap));
+                for (int i = 0; i < 8; i++) {
+                    float frac = i / 7.0f;
+                    float fLen = 0.46f + (float) Math.sin(frac * Math.PI * 0.85) * 0.22f;
+                    ps.pushPose();
+                    ps.translate(s * frac * 0.32f, -frac * 0.04f, 0.01f * (i % 2));
+                    ps.rotate(Axis.ZP.rotationDegrees(s * (32.0f - frac * 46.0f)));
+                    if (s < 0) ps.rotate(Axis.YP.rotationDegrees(180.0f));
+                    boolean isTip = i >= 5;
+                    col.submitCustomGeometry(ps, isTip ? tearGlow : glassFeather, (pose, vc) ->
+                            drawSculptedFeather(pose, vc, fLen, 0.066f, 0.042f, 0.016f, isTip ? 216 : 147, isTip ? 180 : 51, 254, isTip ? 235 : 196, FULL_BRIGHT)
+                    );
+                    ps.popPose();
+                }
+                ps.popPose();
+                return true;
+            }
             default -> {
                 return false;
             }

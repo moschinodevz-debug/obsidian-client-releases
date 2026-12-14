@@ -564,10 +564,41 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
   })
 
   // Auth & Skins
-  ipcMain.handle('auth:createCracked', async (_e, username: string, skinSource?: string) => {
-    const acc = await authService.createCracked(username, skinSource)
-    obsidianPresenceService.announceLocalAccount(acc, '26.4')
-    return acc
+  ipcMain.handle(
+    'auth:createCracked',
+    async (
+      _e,
+      username: string,
+      skinSource?: string,
+      options?: { password: string; requirePasswordOnLaunch?: boolean; autoServerLogin?: boolean }
+    ) => {
+      const acc = await authService.createCracked(username, skinSource, options)
+      obsidianPresenceService.announceLocalAccount(acc, '26.4')
+      return acc
+    }
+  )
+
+  ipcMain.handle(
+    'auth:protectCracked',
+    async (
+      _e,
+      account: Account,
+      options: { password: string; requirePasswordOnLaunch?: boolean; autoServerLogin?: boolean }
+    ) => {
+      return authService.protectCracked(account, options)
+    }
+  )
+
+  ipcMain.handle('auth:unlockCracked', async (_e, account: Account, password: string) => {
+    return authService.unlockCracked(account, password)
+  })
+
+  ipcMain.handle('auth:lockCracked', async (_e, username: string) => {
+    return authService.lockCracked(username)
+  })
+
+  ipcMain.handle('auth:checkCrackedStatus', async (_e, account: Account) => {
+    return authService.checkCrackedStatus(account)
   })
 
   ipcMain.handle('auth:fetchSkin', async (_e, username: string) => {

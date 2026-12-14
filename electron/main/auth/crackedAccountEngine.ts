@@ -1,8 +1,162 @@
 import crypto from 'crypto'
+import fs from 'fs'
+import path from 'path'
 import axios from 'axios'
-import type { Account, SkinModel } from '../../../src/types/client'
+import { app, safeStorage } from 'electron'
+import type {
+  Account,
+  CrackedAccountProtectionOptions,
+  SkinModel
+} from '../../../src/types/client'
+import { obsidianPresenceService } from '../social/obsidianPresenceService'
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_]{3,16}$/
+
+export function validateAccountPassword(password: string): { valid: boolean; reason?: string } {
+  if (!password || password.length < 4) {
+    return { valid: false, reason: 'La password deve contenere almeno 4 caratteri.' }
+  }
+  if (password.length > 48) {
+    return { valid: false, reason: 'La password può avere al massimo 48 caratteri.' }
+  }
+  if (/\s/.test(password)) {
+    return {
+      valid: false,
+      reason: 'La password non può contenere spazi (compatibilità comando /login sui server).'
+    }
+  }
+  return { valid: true }
+}
+
+export function hashAccountPassword(
+  password: string,
+  existingSalt?: string
+): { salt: string; hash: string } {
+  const salt = existingSalt || crypto.randomBytes(16).toString('hex')
+  const derived = crypto.scryptSync(password, salt, 32).toString('hex')
+  return { salt, hash: derived }
+}
+
+export function verifyAccountPassword(
+  password: string,
+  salt: string,
+  expectedHash: string
+): boolean {
+  try {
+    const derived = crypto.scryptSync(password, salt, 32)
+    const expected = Buffer.from(expectedHash, 'hex')
+    if (derived.length !== expected.length) return false
+    return crypto.timingSafeEqual(derived, expected)
+  } catch {
+    return false
+  }
+}
+
+interface VaultEntry {
+  mode: 'dpapi' | 'aes'
+  cipher: string
+  iv?: string
+  tag?: string
+  updatedAt: number
+}
+
+function getVaultPath(): string {
+  return path.join(app.getPath('userData'), 'obsidian-auth-vault.json')
+}
+
+function readVault(): Record<string, VaultEntry> {
+  try {
+    const p = getVaultPath()
+    if (!fs.existsSync(p)) return {}
+    return JSON.parse(fs.readFileSync(p, 'utf-8')) as Record<string, VaultEntry>
+  } catch {
+    return {}
+  }
+}
+
+function writeVault(vault: Record<string, VaultEntry>): void {
+  try {
+    const p = getVaultPath()
+    fs.mkdirSync(path.dirname(p), { recursive: true })
+    fs.writeFileSync(p, JSON.stringify(vault, null, 2), 'utf-8')
+  } catch {
+    // ignore
+  }
+}
+
+function deriveLocalVaultKey(): Buffer {
+  return crypto
+    .createHash('sha256')
+    .update(`obsidian-vault-v1:${obsidianPresenceService.getLocalDeviceId()}`)
+    .digest()
+}
+
+export function saveVaultPassword(username: string, password: string): void {
+  const key = username.trim().toLowerCase()
+  if (!key || !password) return
+  const vault = readVault()
+  try {
+    if (safeStorage.isEncryptionAvailable()) {
+      const enc = safeStorage.encryptString(password)
+      vault[key] = { mode: 'dpapi', cipher: enc.toString('base64'), updatedAt: Date.now() }
+      writeVault(vault)
+      return
+    }
+  } catch {
+    // fall through to AES-256-GCM
+  }
+  const iv = crypto.randomBytes(12)
+  const cipher = crypto.createCipheriv('aes-256-gcm', deriveLocalVaultKey(), iv)
+  const enc = Buffer.concat([cipher.update(password, 'utf8'), cipher.final()])
+  const tag = cipher.getAuthTag()
+  vault[key] = {
+    mode: 'aes',
+    cipher: enc.toString('base64'),
+    iv: iv.toString('base64'),
+    tag: tag.toString('base64'),
+    updatedAt: Date.now()
+  }
+  writeVault(vault)
+}
+
+export function getVaultPassword(username: string): string | null {
+  const key = username.trim().toLowerCase()
+  if (!key) return null
+  const entry = readVault()[key]
+  if (!entry) return null
+  try {
+    if (entry.mode === 'dpapi') {
+      if (!safeStorage.isEncryptionAvailable()) return null
+      return safeStorage.decryptString(Buffer.from(entry.cipher, 'base64'))
+    }
+    if (entry.mode === 'aes' && entry.iv && entry.tag) {
+      const decipher = crypto.createDecipheriv(
+        'aes-256-gcm',
+        deriveLocalVaultKey(),
+        Buffer.from(entry.iv, 'base64')
+      )
+      decipher.setAuthTag(Buffer.from(entry.tag, 'base64'))
+      const dec = Buffer.concat([
+        decipher.update(Buffer.from(entry.cipher, 'base64')),
+        decipher.final()
+      ])
+      return dec.toString('utf8')
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
+export function removeVaultPassword(username: string): void {
+  const key = username.trim().toLowerCase()
+  if (!key) return
+  const vault = readVault()
+  if (vault[key]) {
+    delete vault[key]
+    writeVault(vault)
+  }
+}
 
 /**
  * Generates an exact Minecraft Java Edition OfflinePlayer UUID v3:
@@ -96,13 +250,60 @@ export async function fetchSkinByUsername(
   }
 }
 
-export async function createCrackedAccount(username: string, skinSource?: string): Promise<Account> {
+export async function createCrackedAccount(
+  username: string,
+  skinSource?: string,
+  options?: CrackedAccountProtectionOptions
+): Promise<Account> {
   const check = validateCrackedUsername(username)
   if (!check.valid) {
     throw new Error(check.reason ?? 'Nickname non valido')
   }
 
   const trimmed = username.trim()
+  const password = options?.password ?? ''
+  const pwCheck = validateAccountPassword(password)
+  if (!pwCheck.valid) {
+    throw new Error(pwCheck.reason ?? 'Inserisci una password valida per proteggere l’account.')
+  }
+
+  const localDeviceId = obsidianPresenceService.getLocalDeviceId()
+  const existingClaim = obsidianPresenceService.getClaim(trimmed)
+  let passwordSalt: string
+  let passwordHash: string
+  let ownerDeviceId = localDeviceId
+
+  if (existingClaim) {
+    const ok = verifyAccountPassword(password, existingClaim.salt, existingClaim.hash)
+    if (!ok) {
+      throw new Error(
+        `Il nickname "${trimmed}" è protetto con Obsidian ID da un altro utente! Inserisci la password corretta del proprietario oppure scegli un altro nickname.`
+      )
+    }
+    passwordSalt = existingClaim.salt
+    passwordHash = existingClaim.hash
+    ownerDeviceId = existingClaim.ownerDeviceId
+  } else {
+    const hashed = hashAccountPassword(password)
+    passwordSalt = hashed.salt
+    passwordHash = hashed.hash
+    obsidianPresenceService.publishClaim({
+      username: trimmed,
+      salt: passwordSalt,
+      hash: passwordHash,
+      ownerDeviceId: localDeviceId,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    })
+  }
+
+  const autoServerLogin = options?.autoServerLogin !== false
+  if (autoServerLogin) {
+    saveVaultPassword(trimmed, password)
+  } else {
+    removeVaultPassword(trimmed)
+  }
+
   const uuid = generateOfflineUUID(trimmed)
 
   let skinDataUrl: string | null = null
@@ -137,7 +338,75 @@ export async function createCrackedAccount(username: string, skinSource?: string
       bandanaId: null,
       auraColor: '#7C3AED'
     },
+    protected: true,
+    passwordSalt,
+    passwordHash,
+    ownerDeviceId,
+    requirePasswordOnLaunch: Boolean(options?.requirePasswordOnLaunch),
+    autoServerLogin,
     createdAt: Date.now(),
     lastUsedAt: Date.now()
+  }
+}
+
+export function protectExistingCrackedAccount(
+  account: Account,
+  options: CrackedAccountProtectionOptions
+): Account {
+  if (account.type !== 'cracked') {
+    throw new Error('La protezione password Obsidian ID è dedicata agli account Cracked (SP).')
+  }
+  const pwCheck = validateAccountPassword(options.password)
+  if (!pwCheck.valid) {
+    throw new Error(pwCheck.reason ?? 'Password non valida.')
+  }
+
+  const trimmed = account.username.trim()
+  const localDeviceId = obsidianPresenceService.getLocalDeviceId()
+  const existingClaim = obsidianPresenceService.getClaim(trimmed)
+
+  let passwordSalt: string
+  let passwordHash: string
+  let ownerDeviceId = localDeviceId
+
+  if (existingClaim && existingClaim.ownerDeviceId !== localDeviceId) {
+    const ok = verifyAccountPassword(options.password, existingClaim.salt, existingClaim.hash)
+    if (!ok) {
+      throw new Error(
+        `Il nickname "${trimmed}" è già stato rivendicato con Obsidian ID da un altro PC! Inserisci la password del proprietario.`
+      )
+    }
+    passwordSalt = existingClaim.salt
+    passwordHash = existingClaim.hash
+    ownerDeviceId = existingClaim.ownerDeviceId
+  } else {
+    const hashed = hashAccountPassword(options.password)
+    passwordSalt = hashed.salt
+    passwordHash = hashed.hash
+    obsidianPresenceService.publishClaim({
+      username: trimmed,
+      salt: passwordSalt,
+      hash: passwordHash,
+      ownerDeviceId: localDeviceId,
+      createdAt: existingClaim?.createdAt ?? Date.now(),
+      updatedAt: Date.now()
+    })
+  }
+
+  const autoServerLogin = options.autoServerLogin !== false
+  if (autoServerLogin) {
+    saveVaultPassword(trimmed, options.password)
+  } else {
+    removeVaultPassword(trimmed)
+  }
+
+  return {
+    ...account,
+    protected: true,
+    passwordSalt,
+    passwordHash,
+    ownerDeviceId,
+    requirePasswordOnLaunch: Boolean(options.requirePasswordOnLaunch),
+    autoServerLogin
   }
 }

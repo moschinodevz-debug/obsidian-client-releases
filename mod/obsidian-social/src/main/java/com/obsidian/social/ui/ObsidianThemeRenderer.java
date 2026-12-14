@@ -234,11 +234,16 @@ public final class ObsidianThemeRenderer {
     }
 
     /**
-     * Renders translucent purple semi-liquid glass overlay for in-world menus (Pause, Options, etc.).
+     * Renders translucent purple semi-liquid glass overlay for in-world menus (Pause, Inventory, Options).
+     * When Kawase Blur is enabled, keeps alpha airy so the real-time world blur shines cleanly underneath.
      */
     public static void renderInWorldGlassBackdrop(GuiGraphicsExtractor g, int width, int height) {
-        g.fillGradient(0, 0, width, height, 0x9A0A0519, 0xB814092E);
-        g.fillGradient(0, 0, width, Math.min(90, height / 4), 0x249333EA, 0x00100720);
+        boolean blurOn = com.obsidian.social.hud.ObsidianHudConfig.isKawaseBlurEnabled()
+                && com.obsidian.social.hud.ObsidianHudConfig.isKawaseBlurMenus();
+        int topCol = blurOn ? 0x580A0518 : 0x9A0A0519;
+        int botCol = blurOn ? 0x7A13092B : 0xB814092E;
+        g.fillGradient(0, 0, width, height, topCol, botCol);
+        g.fillGradient(0, 0, width, Math.min(90, height / 4), 0x229333EA, 0x00100720);
         g.fill(0, 0, width, 1, 0x88C084FC);
     }
 

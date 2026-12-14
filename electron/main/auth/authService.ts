@@ -1,7 +1,19 @@
 import { BrowserWindow } from 'electron'
 import axios from 'axios'
-import type { Account } from '../../../src/types/client'
-import { createCrackedAccount, fetchSkinByUsername } from './crackedAccountEngine'
+import type {
+  Account,
+  CrackedAccountProtectionOptions,
+  CrackedAccountSecurityStatus
+} from '../../../src/types/client'
+import {
+  createCrackedAccount,
+  fetchSkinByUsername,
+  getVaultPassword,
+  protectExistingCrackedAccount,
+  saveVaultPassword,
+  verifyAccountPassword
+} from './crackedAccountEngine'
+import { obsidianPresenceService } from '../social/obsidianPresenceService'
 
 // Official Minecraft Launcher public OAuth2 client ID for Microsoft Live Auth
 const MS_CLIENT_ID = '00000000402b5328'
@@ -15,8 +27,141 @@ const MS_AUTH_URL =
   `&prompt=select_account`
 
 class AuthService {
-  public async createCracked(username: string, skinSource?: string): Promise<Account> {
-    return createCrackedAccount(username, skinSource)
+  private sessionUnlocked = new Set<string>()
+
+  public async createCracked(
+    username: string,
+    skinSource?: string,
+    options?: CrackedAccountProtectionOptions
+  ): Promise<Account> {
+    const acc = await createCrackedAccount(username, skinSource, options)
+    this.sessionUnlocked.add(acc.username.toLowerCase())
+    return acc
+  }
+
+  public protectCracked(account: Account, options: CrackedAccountProtectionOptions): Account {
+    const updated = protectExistingCrackedAccount(account, options)
+    this.sessionUnlocked.add(updated.username.toLowerCase())
+    return updated
+  }
+
+  public checkCrackedStatus(account: Account): CrackedAccountSecurityStatus {
+    if (!account || account.type !== 'cracked') {
+      return {
+        locked: false,
+        claimedByOther: false,
+        hasGlobalClaim: false,
+        unlockedInSession: true
+      }
+    }
+    const key = account.username.trim().toLowerCase()
+    const globalClaim = obsidianPresenceService.getClaim(account.username)
+    const localDeviceId = obsidianPresenceService.getLocalDeviceId()
+    const unlockedInSession = this.sessionUnlocked.has(key)
+    const claimedByOther = Boolean(globalClaim && globalClaim.ownerDeviceId !== localDeviceId)
+    const foreignLocalOwner = Boolean(
+      account.protected && account.ownerDeviceId && account.ownerDeviceId !== localDeviceId
+    )
+    const requireEveryLaunch = Boolean(account.protected && account.requirePasswordOnLaunch)
+
+    const locked =
+      !unlockedInSession && (claimedByOther || foreignLocalOwner || requireEveryLaunch)
+
+    return {
+      locked,
+      claimedByOther,
+      hasGlobalClaim: Boolean(globalClaim),
+      unlockedInSession
+    }
+  }
+
+  public unlockCracked(
+    account: Account,
+    password: string
+  ): { ok: boolean; error?: string } {
+    if (!account || account.type !== 'cracked') {
+      return { ok: true }
+    }
+    if (!password) {
+      return { ok: false, error: 'Inserisci la password dell’account.' }
+    }
+
+    const globalClaim = obsidianPresenceService.getClaim(account.username)
+    let matched = false
+    if (globalClaim) {
+      matched = verifyAccountPassword(password, globalClaim.salt, globalClaim.hash)
+    } else if (account.passwordSalt && account.passwordHash) {
+      matched = verifyAccountPassword(password, account.passwordSalt, account.passwordHash)
+    } else {
+      return { ok: false, error: 'Account non ancora protetto da password.' }
+    }
+
+    if (!matched) {
+      return {
+        ok: false,
+        error: 'Password errata! Accesso bloccato da Obsidian ID.'
+      }
+    }
+
+    const key = account.username.trim().toLowerCase()
+    this.sessionUnlocked.add(key)
+    if (account.autoServerLogin !== false) {
+      saveVaultPassword(account.username, password)
+    }
+    return { ok: true }
+  }
+
+  public lockCracked(username: string): boolean {
+    const key = username.trim().toLowerCase()
+    if (!key) return false
+    this.sessionUnlocked.delete(key)
+    return true
+  }
+
+  public canLaunchAccount(account: Account): {
+    allowed: boolean
+    reason?: string
+    code?: 'ACCOUNT_LOCKED'
+  } {
+    if (!account || account.type !== 'cracked') {
+      return { allowed: true }
+    }
+    const status = this.checkCrackedStatus(account)
+    if (status.locked) {
+      return {
+        allowed: false,
+        code: 'ACCOUNT_LOCKED',
+        reason: status.claimedByOther
+          ? `Il nickname "${account.username}" è protetto con Obsidian ID da un altro utente. Sbloccalo con la password nel Gestore Account oppure usa un altro nickname.`
+          : `L'account "${account.username}" è bloccato con password Obsidian ID. Sbloccalo nel Gestore Account prima di avviare Minecraft.`
+      }
+    }
+
+    // Re-publish local owner's claim if broker restarted so nickname stays protected globally
+    if (
+      account.protected &&
+      account.passwordSalt &&
+      account.passwordHash &&
+      !obsidianPresenceService.getClaim(account.username)
+    ) {
+      obsidianPresenceService.publishClaim({
+        username: account.username,
+        salt: account.passwordSalt,
+        hash: account.passwordHash,
+        ownerDeviceId: account.ownerDeviceId || obsidianPresenceService.getLocalDeviceId(),
+        createdAt: account.createdAt || Date.now(),
+        updatedAt: Date.now()
+      })
+    }
+
+    return { allowed: true }
+  }
+
+  public getAuthGuardPasswordForActive(account: Account | null): string | null {
+    if (!account || account.type !== 'cracked' || !account.autoServerLogin) return null
+    const status = this.checkCrackedStatus(account)
+    if (status.locked) return null
+    return getVaultPassword(account.username)
   }
 
   public async stealSkin(username: string) {

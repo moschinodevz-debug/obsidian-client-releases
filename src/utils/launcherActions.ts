@@ -57,17 +57,22 @@ export async function triggerMinecraftLaunch(quickJoinServer?: {
     })
 
     if (!result.success && result.error) {
+      const isAuthLocked = result.error.startsWith('[ACCOUNT_LOCKED]')
+      const cleanError = result.error.replace(/^\[ACCOUNT_LOCKED\]\s*/, '')
       client.pushToast({
         type: 'error',
-        title: 'Avvio interrotto',
-        description: result.error
+        title: isAuthLocked ? 'Account Bloccato — Obsidian ID' : 'Avvio interrotto',
+        description: cleanError
       })
       client.setLaunchProgress({
-        stage: 'error',
-        message: 'Errore durante l’avvio',
-        detail: result.error,
+        stage: isAuthLocked ? 'idle' : 'error',
+        message: isAuthLocked ? 'Inserisci la password per sbloccare l’account' : 'Errore durante l’avvio',
+        detail: cleanError,
         percent: 0
       })
+      if (isAuthLocked) {
+        client.setAccountModalOpen(true)
+      }
     } else if (result.success) {
       client.pushToast({
         type: 'success',

@@ -367,7 +367,42 @@ function main() {
     return [14 + n * 0.6, 54 + n * 0.8, 72 + n, 255]
   })
 
-  console.log(`[generate-cosmetic-textures] Generated 18 HD cosmetic textures in ${OUT_DIR}`)
+  // 19. wing_liquid_glass.png (64x64) — Translucent violet-amethyst liquid glass refraction sheet with dark obsidian edge frame
+  writePng('wing_liquid_glass.png', 64, 64, (u, v) => {
+    const edge = u < 0.08 || u > 0.92 || v < 0.08 || v > 0.92
+    if (edge) {
+      return [38, 16, 68, 238]
+    }
+    const diag1 = Math.pow(Math.max(0, Math.sin((u * 3.2 - v * 2.6) * Math.PI)), 6)
+    const diag2 = Math.pow(Math.max(0, Math.cos((u * 4.5 + v * 3.0) * Math.PI)), 8)
+    const spec = Math.min(1, diag1 * 0.65 + diag2 * 0.45)
+    const r = 138 + spec * 105
+    const g = 58 + spec * 155
+    const b = 232 + spec * 23
+    const a = 152 + spec * 72
+    return [r, g, b, a]
+  })
+
+  // 20. wing_nether_portal.png (64x64) — Swirling crying-obsidian & magenta Nether portal vortex with glowing runes
+  writePng('wing_nether_portal.png', 64, 64, (u, v, x, y) => {
+    const cx = u - 0.5
+    const cy = v - 0.5
+    const dist = Math.hypot(cx, cy)
+    const ang = Math.atan2(cy, cx)
+    const swirl = Math.sin(dist * 22.0 - ang * 3.0) * 0.5 + 0.5
+    const vein = Math.pow(Math.max(0, Math.cos(dist * 14.0 + ang * 4.0)), 5)
+    const n = (hash2(Math.floor(x / 2), Math.floor(y / 2)) - 0.5) * 14
+    if (dist > 0.45) {
+      return [28 + n * 0.3, 10, 46 + n * 0.5, 245]
+    }
+    const r = 104 + swirl * 92 + vein * 55
+    const g = 22 + vein * 95
+    const b = 178 + swirl * 68 + vein * 15
+    const a = 188 + vein * 55
+    return [Math.min(255, r), Math.min(255, g), Math.min(255, b), Math.min(255, a)]
+  })
+
+  console.log(`[generate-cosmetic-textures] Generated 20 HD cosmetic textures in ${OUT_DIR}`)
 
   // Ensure crisp SDF anti-aliased UI assets exist for zero-pixelated liquid-glass UI & Emote Wheel
   fs.mkdirSync(UI_OUT_DIR, { recursive: true })

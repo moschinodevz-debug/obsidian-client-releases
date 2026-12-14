@@ -1,6 +1,18 @@
 import WebSocket from 'ws'
 import crypto from 'crypto'
+import fs from 'fs'
+import path from 'path'
+import { app } from 'electron'
 import type { Account, SkinModel } from '../../../src/types/client'
+
+export interface NicknameClaim {
+  username: string
+  salt: string
+  hash: string
+  ownerDeviceId: string
+  createdAt: number
+  updatedAt: number
+}
 
 export interface ObsidianPeer {
   username: string
@@ -26,6 +38,7 @@ export interface ObsidianPeer {
   emoteStartedAt?: number
   hasCustomSkin: boolean
   skinB64?: string
+  hostInvite?: { serverOrPort: string; timestamp: number } | null
   updatedAt: number
 }
 
@@ -34,6 +47,7 @@ const BROKERS = [
   'wss://broker.hivemq.com:8884/mqtt'
 ]
 const TOPIC_PREFIX = 'obsidian-mc-net/v1/peers/'
+const CLAIM_TOPIC_PREFIX = 'obsidian-mc-net/v1/claims/'
 const PRUNE_MS = 90 * 60 * 1000
 
 function encodeMqttString(str: string): Buffer {
@@ -119,7 +133,59 @@ class ObsidianPresenceService {
   private rxBuf: Buffer = Buffer.alloc(0)
   private clientId = `obsidian_${crypto.randomBytes(6).toString('hex')}`
   private peers = new Map<string, ObsidianPeer>()
+  private claims = new Map<string, NicknameClaim>()
+  private pendingClaims = new Map<string, NicknameClaim>()
+  private localDeviceId: string | null = null
   private localPeer: ObsidianPeer | null = null
+
+  public getLocalDeviceId(): string {
+    if (this.localDeviceId) return this.localDeviceId
+    try {
+      const filePath = path.join(app.getPath('userData'), 'obsidian-device-id.json')
+      if (fs.existsSync(filePath)) {
+        const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as { deviceId?: string }
+        if (parsed?.deviceId && typeof parsed.deviceId === 'string' && parsed.deviceId.length >= 16) {
+          this.localDeviceId = parsed.deviceId
+          return this.localDeviceId
+        }
+      }
+      const generated = crypto.randomBytes(16).toString('hex')
+      fs.mkdirSync(path.dirname(filePath), { recursive: true })
+      fs.writeFileSync(filePath, JSON.stringify({ deviceId: generated, createdAt: Date.now() }), 'utf-8')
+      this.localDeviceId = generated
+      return generated
+    } catch {
+      this.localDeviceId = crypto.randomBytes(16).toString('hex')
+      return this.localDeviceId
+    }
+  }
+
+  public getClaim(username: string): NicknameClaim | null {
+    const key = username.trim().toLowerCase()
+    if (!key) return null
+    return this.claims.get(key) ?? null
+  }
+
+  public publishClaim(claim: NicknameClaim): void {
+    const key = claim.username.trim().toLowerCase()
+    if (!key) return
+    const normalized: NicknameClaim = {
+      ...claim,
+      username: claim.username.trim(),
+      updatedAt: Date.now()
+    }
+    this.claims.set(key, normalized)
+    if (this.ws && this.connected) {
+      try {
+        this.ws.send(buildPublishPacket(`${CLAIM_TOPIC_PREFIX}${key}`, JSON.stringify(normalized), true))
+        this.pendingClaims.delete(key)
+      } catch {
+        this.pendingClaims.set(key, normalized)
+      }
+    } else {
+      this.pendingClaims.set(key, normalized)
+    }
+  }
 
   public start(): void {
     if (!this.stopped) return
@@ -263,6 +329,39 @@ class ObsidianPresenceService {
     }
   }
 
+  public triggerHostInvite(serverOrPort: string): void {
+    if (!this.localPeer) return
+    const clean = serverOrPort.trim().slice(0, 80)
+    if (!clean) return
+    this.localPeer = {
+      ...this.localPeer,
+      hostInvite: { serverOrPort: clean, timestamp: Date.now() },
+      updatedAt: Date.now()
+    }
+    this.peers.set(this.localPeer.username.toLowerCase(), this.localPeer)
+    if (this.connected) {
+      this.publishLocalPeer(this.localPeer)
+    }
+  }
+
+  public getRecentInvites(): Array<{ username: string; serverOrPort: string; timestamp: number }> {
+    this.pruneStale()
+    const cutoff = Date.now() - 45_000
+    const localName = this.localPeer?.username.toLowerCase()
+    const out: Array<{ username: string; serverOrPort: string; timestamp: number }> = []
+    for (const p of this.peers.values()) {
+      if (localName && p.username.toLowerCase() === localName) continue
+      if (p.hostInvite && p.hostInvite.serverOrPort && p.hostInvite.timestamp >= cutoff) {
+        out.push({
+          username: p.username,
+          serverOrPort: p.hostInvite.serverOrPort,
+          timestamp: p.hostInvite.timestamp
+        })
+      }
+    }
+    return out
+  }
+
   public getLocalPeer(): ObsidianPeer | null {
     return this.localPeer
   }
@@ -396,11 +495,22 @@ class ObsidianPresenceService {
         this.retryDelayMs = 2000
         try {
           this.ws?.send(buildSubscribePacket(1, `${TOPIC_PREFIX}+`))
+          this.ws?.send(buildSubscribePacket(2, `${CLAIM_TOPIC_PREFIX}+`))
         } catch {
           // ignore
         }
         if (this.localPeer) {
           this.publishLocalPeer(this.localPeer)
+        }
+        if (this.pendingClaims.size > 0) {
+          for (const [ckey, claim] of Array.from(this.pendingClaims.entries())) {
+            try {
+              this.ws?.send(buildPublishPacket(`${CLAIM_TOPIC_PREFIX}${ckey}`, JSON.stringify(claim), true))
+              this.pendingClaims.delete(ckey)
+            } catch {
+              // keep pending
+            }
+          }
         }
         if (this.pingTimer) clearInterval(this.pingTimer)
         this.pingTimer = setInterval(() => {
@@ -431,6 +541,31 @@ class ObsidianPresenceService {
       pos += 2 // skip packet identifier
     }
     if (pos > body.length) return
+
+    if (topic.startsWith(CLAIM_TOPIC_PREFIX)) {
+      const claimKey = topic.slice(CLAIM_TOPIC_PREFIX.length).toLowerCase()
+      if (!claimKey) return
+      const payloadText = body.subarray(pos).toString('utf8').trim()
+      if (!payloadText) {
+        this.claims.delete(claimKey)
+        return
+      }
+      try {
+        const parsed = JSON.parse(payloadText) as NicknameClaim
+        if (
+          parsed &&
+          typeof parsed.username === 'string' &&
+          typeof parsed.salt === 'string' &&
+          typeof parsed.hash === 'string' &&
+          typeof parsed.ownerDeviceId === 'string'
+        ) {
+          this.claims.set(claimKey, parsed)
+        }
+      } catch {
+        // ignore malformed claim JSON
+      }
+      return
+    }
 
     const key = topic.startsWith(TOPIC_PREFIX) ? topic.slice(TOPIC_PREFIX.length).toLowerCase() : ''
     if (!key) return

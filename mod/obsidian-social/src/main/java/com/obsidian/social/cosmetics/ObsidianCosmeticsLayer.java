@@ -42,6 +42,8 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
     static final Identifier TEX_WING_BUTTERFLY = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/wing_butterfly.png");
     static final Identifier TEX_BLADE_AMETHYST = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/blade_amethyst.png");
     static final Identifier TEX_PET_WARDEN = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/pet_warden_sculk.png");
+    static final Identifier TEX_WING_LIQUID_GLASS = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/wing_liquid_glass.png");
+    static final Identifier TEX_WING_NETHER_PORTAL = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/wing_nether_portal.png");
 
     public ObsidianCosmeticsLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
         super(parent);

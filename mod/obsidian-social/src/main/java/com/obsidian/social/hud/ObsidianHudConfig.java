@@ -26,6 +26,39 @@ public final class ObsidianHudConfig {
     private static volatile boolean freelookInvertPitch = false;
     private static volatile boolean freelookThirdPersonBack = true;
 
+    // v3.7.0 Epic 3D Visuals & Liquid Glass UI Toggles (hot-reloaded from lunar-client-config.json)
+    private static volatile boolean epic3dArmorEnabled = true;
+    private static volatile boolean epicArmorSculpted3D = true;
+    private static volatile boolean epicArmorGlowingTrims = true;
+    private static volatile boolean sword3dSlashEnabled = true;
+    private static volatile String swordSlashStyle = "obsidian";
+    private static volatile boolean swordSlashFirstPerson = true;
+    private static volatile boolean enhancedEnchantGlintEnabled = true;
+    private static volatile boolean reactiveAurasEnabled = true;
+    private static volatile boolean reactiveFallAura = true;
+    private static volatile boolean reactiveCombatAura = true;
+    private static volatile boolean reactiveLandingShockwave = true;
+    private static volatile boolean dynamicIslandEnabled = true;
+    private static volatile boolean islandShowMedia = true;
+    private static volatile boolean islandShowFriends = true;
+    private static volatile boolean islandShowAdvancements = true;
+    private static volatile boolean islandShowCooldowns = true;
+    private static volatile boolean kawaseBlurEnabled = true;
+    private static volatile int kawaseBlurRadius = 8;
+    private static volatile boolean kawaseBlurMenus = true;
+    private static volatile boolean kawaseBlurHud = true;
+    private static volatile boolean holographicTooltipsEnabled = true;
+    private static volatile boolean tooltipRarityBorder = true;
+    private static volatile boolean tooltipCursorSheen = true;
+    private static volatile boolean liquidGlassChatEnabled = true;
+    private static volatile boolean chatTimestamps = true;
+    private static volatile boolean chatHighlightMentions = true;
+    private static volatile boolean chatClickToCopy = true;
+    private static volatile boolean chatSlideAnimation = true;
+    private static volatile boolean liquidGlassTabListEnabled = true;
+    private static volatile boolean tabNumericPing = true;
+    private static volatile boolean tabRoundedHeads = true;
+
     public static final class WidgetConfig {
         public final String id;
         public final String label;
@@ -189,6 +222,74 @@ public final class ObsidianHudConfig {
                     }
                 }
             }
+
+            // Parse v3.7.0 Feature & Liquid Glass UI toggles
+            JsonObject mArmor = getModObj(modsObj, "epic-3d-armor");
+            if (mArmor != null) {
+                epic3dArmorEnabled = getBool(mArmor, "enabled", true);
+                JsonObject s = getSettingsObj(mArmor);
+                epicArmorSculpted3D = getBool(s, "sculpted3D", true);
+                epicArmorGlowingTrims = getBool(s, "glowingTrims", true);
+            }
+            JsonObject mSlash = getModObj(modsObj, "sword-3d-slash");
+            if (mSlash != null) {
+                sword3dSlashEnabled = getBool(mSlash, "enabled", true);
+                JsonObject s = getSettingsObj(mSlash);
+                swordSlashStyle = getStr(s, "style", "obsidian");
+                swordSlashFirstPerson = getBool(s, "firstPerson", true);
+            }
+            JsonObject mGlint = getModObj(modsObj, "enhanced-enchant-glint");
+            if (mGlint != null) {
+                enhancedEnchantGlintEnabled = getBool(mGlint, "enabled", true);
+            }
+            JsonObject mAura = getModObj(modsObj, "reactive-auras");
+            if (mAura != null) {
+                reactiveAurasEnabled = getBool(mAura, "enabled", true);
+                JsonObject s = getSettingsObj(mAura);
+                reactiveFallAura = getBool(s, "fallAura", true);
+                reactiveCombatAura = getBool(s, "combatAura", true);
+                reactiveLandingShockwave = getBool(s, "landingShockwave", true);
+            }
+            JsonObject mIsland = getModObj(modsObj, "obsidian-dynamic-island");
+            if (mIsland != null) {
+                dynamicIslandEnabled = getBool(mIsland, "enabled", true);
+                JsonObject s = getSettingsObj(mIsland);
+                islandShowMedia = getBool(s, "showMedia", true);
+                islandShowFriends = getBool(s, "showFriendsAndInvites", true);
+                islandShowAdvancements = getBool(s, "showAdvancements", true);
+                islandShowCooldowns = getBool(s, "showCooldowns", true);
+            }
+            JsonObject mBlur = getModObj(modsObj, "kawase-blur-ui");
+            if (mBlur != null) {
+                kawaseBlurEnabled = getBool(mBlur, "enabled", true);
+                JsonObject s = getSettingsObj(mBlur);
+                kawaseBlurRadius = (int) clamp(getInt(s, "blurRadius", 8), 4, 14);
+                kawaseBlurMenus = getBool(s, "blurMenus", true);
+                kawaseBlurHud = getBool(s, "blurHudPanels", true);
+            }
+            JsonObject mTip = getModObj(modsObj, "holographic-tooltips");
+            if (mTip != null) {
+                holographicTooltipsEnabled = getBool(mTip, "enabled", true);
+                JsonObject s = getSettingsObj(mTip);
+                tooltipRarityBorder = getBool(s, "rarityBorder", true);
+                tooltipCursorSheen = getBool(s, "cursorSheen", true);
+            }
+            JsonObject mChat = getModObj(modsObj, "liquid-glass-chat");
+            if (mChat != null) {
+                liquidGlassChatEnabled = getBool(mChat, "enabled", true);
+                JsonObject s = getSettingsObj(mChat);
+                chatTimestamps = getBool(s, "timestamps", true);
+                chatHighlightMentions = getBool(s, "highlightMentions", true);
+                chatClickToCopy = getBool(s, "clickToCopy", true);
+                chatSlideAnimation = getBool(s, "slideAnimation", true);
+            }
+            JsonObject mTab = getModObj(modsObj, "liquid-glass-tablist");
+            if (mTab != null) {
+                liquidGlassTabListEnabled = getBool(mTab, "enabled", true);
+                JsonObject s = getSettingsObj(mTab);
+                tabNumericPing = getBool(s, "numericPing", true);
+                tabRoundedHeads = getBool(s, "roundedHeads", true);
+            }
             for (WidgetConfig w : WIDGETS.values()) {
                 if (!modsObj.has(w.id) || !modsObj.get(w.id).isJsonObject()) continue;
                 JsonObject m = modsObj.getAsJsonObject(w.id);
@@ -322,6 +423,76 @@ public final class ObsidianHudConfig {
 
     public static boolean isFreelookThirdPersonBack() {
         return freelookThirdPersonBack;
+    }
+
+    public static boolean isEpic3dArmorEnabled() { return epic3dArmorEnabled; }
+    public static boolean isEpicArmorSculpted3D() { return epic3dArmorEnabled && epicArmorSculpted3D; }
+    public static boolean isEpicArmorGlowingTrimsEnabled() { return epic3dArmorEnabled && epicArmorGlowingTrims; }
+    public static boolean isSword3dSlashEnabled() { return sword3dSlashEnabled; }
+    public static String getSwordSlashStyle() { return swordSlashStyle; }
+    public static boolean isSwordSlashFirstPerson() { return swordSlashFirstPerson; }
+    public static boolean isEnhancedEnchantGlintEnabled() { return enhancedEnchantGlintEnabled; }
+    public static boolean isReactiveAurasEnabled() { return reactiveAurasEnabled; }
+    public static boolean isReactiveFallAura() { return reactiveAurasEnabled && reactiveFallAura; }
+    public static boolean isReactiveCombatAura() { return reactiveAurasEnabled && reactiveCombatAura; }
+    public static boolean isReactiveLandingShockwave() { return reactiveAurasEnabled && reactiveLandingShockwave; }
+    public static boolean isDynamicIslandEnabled() { return dynamicIslandEnabled; }
+    public static boolean isIslandShowMedia() { return dynamicIslandEnabled && islandShowMedia; }
+    public static boolean isIslandShowFriends() { return dynamicIslandEnabled && islandShowFriends; }
+    public static boolean isIslandShowAdvancements() { return dynamicIslandEnabled && islandShowAdvancements; }
+    public static boolean isIslandShowCooldowns() { return dynamicIslandEnabled && islandShowCooldowns; }
+    public static boolean isKawaseBlurEnabled() { return kawaseBlurEnabled; }
+    public static int getKawaseBlurRadius() { return kawaseBlurRadius; }
+    public static boolean isKawaseBlurMenus() { return kawaseBlurEnabled && kawaseBlurMenus; }
+    public static boolean isKawaseBlurHud() { return kawaseBlurEnabled && kawaseBlurHud; }
+    public static boolean isHolographicTooltipsEnabled() { return holographicTooltipsEnabled; }
+    public static boolean isTooltipRarityBorder() { return holographicTooltipsEnabled && tooltipRarityBorder; }
+    public static boolean isTooltipCursorSheen() { return holographicTooltipsEnabled && tooltipCursorSheen; }
+    public static boolean isLiquidGlassChatEnabled() { return liquidGlassChatEnabled; }
+    public static boolean isChatTimestamps() { return liquidGlassChatEnabled && chatTimestamps; }
+    public static boolean isChatHighlightMentions() { return liquidGlassChatEnabled && chatHighlightMentions; }
+    public static boolean isChatClickToCopy() { return liquidGlassChatEnabled && chatClickToCopy; }
+    public static boolean isChatSlideAnimation() { return liquidGlassChatEnabled && chatSlideAnimation; }
+    public static boolean isLiquidGlassTabListEnabled() { return liquidGlassTabListEnabled; }
+    public static boolean isTabNumericPing() { return liquidGlassTabListEnabled && tabNumericPing; }
+    public static boolean isTabRoundedHeads() { return liquidGlassTabListEnabled && tabRoundedHeads; }
+
+    private static JsonObject getModObj(JsonObject modsObj, String id) {
+        if (modsObj == null || !modsObj.has(id) || !modsObj.get(id).isJsonObject()) return null;
+        return modsObj.getAsJsonObject(id);
+    }
+
+    private static JsonObject getSettingsObj(JsonObject modObj) {
+        if (modObj == null || !modObj.has("settings") || !modObj.get("settings").isJsonObject()) return null;
+        return modObj.getAsJsonObject("settings");
+    }
+
+    private static boolean getBool(JsonObject obj, String key, boolean fallback) {
+        if (obj != null && obj.has(key) && !obj.get(key).isJsonNull()) {
+            try {
+                return obj.get(key).getAsBoolean();
+            } catch (Exception ignored) {}
+        }
+        return fallback;
+    }
+
+    private static int getInt(JsonObject obj, String key, int fallback) {
+        if (obj != null && obj.has(key) && !obj.get(key).isJsonNull()) {
+            try {
+                return obj.get(key).getAsInt();
+            } catch (Exception ignored) {}
+        }
+        return fallback;
+    }
+
+    private static String getStr(JsonObject obj, String key, String fallback) {
+        if (obj != null && obj.has(key) && !obj.get(key).isJsonNull()) {
+            try {
+                String v = obj.get(key).getAsString();
+                if (v != null && !v.isBlank()) return v;
+            } catch (Exception ignored) {}
+        }
+        return fallback;
     }
 
     private static int parseHexRgb(String hex, int fallback) {

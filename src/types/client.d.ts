@@ -125,8 +125,28 @@ export interface Account {
   skinModel: SkinModel
   skinSourceName?: string
   cosmetics: CosmeticEquip
+  /** Obsidian ID Cracked Account Protection (salted scrypt hash, never plaintext) */
+  protected?: boolean
+  passwordSalt?: string
+  passwordHash?: string
+  ownerDeviceId?: string
+  requirePasswordOnLaunch?: boolean
+  autoServerLogin?: boolean
   createdAt: number
   lastUsedAt: number
+}
+
+export interface CrackedAccountProtectionOptions {
+  password: string
+  requirePasswordOnLaunch?: boolean
+  autoServerLogin?: boolean
+}
+
+export interface CrackedAccountSecurityStatus {
+  locked: boolean
+  claimedByOther: boolean
+  hasGlobalClaim: boolean
+  unlockedInSession: boolean
 }
 
 export interface MinecraftVersionInfo {
@@ -418,7 +438,21 @@ export interface ClientAPI {
   autoFixDependencies: (mcVersion: string, loader: LoaderType) => Promise<{ success: boolean; actions: string[] }>
 
   // Auth & Skins/Cosmetics
-  createCrackedAccount: (username: string, skinSource?: string) => Promise<Account>
+  createCrackedAccount: (
+    username: string,
+    skinSource?: string,
+    options?: CrackedAccountProtectionOptions
+  ) => Promise<Account>
+  protectCrackedAccount: (
+    account: Account,
+    options: CrackedAccountProtectionOptions
+  ) => Promise<Account>
+  unlockCrackedAccount: (
+    account: Account,
+    password: string
+  ) => Promise<{ ok: boolean; error?: string }>
+  lockCrackedAccount: (username: string) => Promise<boolean>
+  checkCrackedAccountStatus: (account: Account) => Promise<CrackedAccountSecurityStatus>
   fetchSkinByUsername: (username: string) => Promise<{ dataUrl: string; model: SkinModel; resolvedName: string } | null>
   startMicrosoftLogin: () => Promise<{ success: boolean; account?: Account; error?: string }>
   syncSkinAndCosmetics: (account: Account, mcVersion: string, gameDirectory: string) => Promise<{ skinUrl: string; capeUrl: string | null }>

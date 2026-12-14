@@ -142,6 +142,9 @@ export interface WingCatalogItem {
     | 'thunder'
     | 'reaper'
     | 'cherub'
+    | 'liquid-glass'
+    | 'nether-portal'
+    | 'crying-seraph'
 }
 
 export interface HaloCatalogItem {
@@ -506,6 +509,9 @@ export const CAPE_CATALOG: CapeCatalogItem[] = [
 ]
 
 export const WINGS_CATALOG: WingCatalogItem[] = [
+  { id: 'wings-liquid-obsidian-glass', name: 'Ali Liquid Glass Ossidiana', color: '#A855F7', glowColor: '#E9D5FF', style: 'liquid-glass' },
+  { id: 'wings-nether-portal-abyss', name: 'Ali Portale del Nether', color: '#7E22CE', glowColor: '#F0ABFC', style: 'nether-portal' },
+  { id: 'wings-crying-obsidian-seraph', name: 'Ali Ossidiana Piangente Reale', color: '#6D28D9', glowColor: '#C084FC', style: 'crying-seraph' },
   { id: 'wings-obsidian-amethyst', name: 'Ali Liquid Amethyst', color: '#9333EA', glowColor: '#E9D5FF', style: 'amethyst' },
   { id: 'wings-obsidian-dragon', name: 'Ali Drago Obsidian', color: '#7C3AED', glowColor: '#06B6D4', style: 'dragon' },
   { id: 'wings-butterfly-monarch', name: 'Ali Farfalla Neon 3D', color: '#C026D3', glowColor: '#FDE047', style: 'butterfly' },
@@ -673,6 +679,7 @@ interface AuthStoreState {
 
   getActiveAccount: () => Account
   addAccount: (account: Account) => void
+  updateAccountById: (id: string, partial: Partial<Account>) => void
   removeAccount: (id: string) => void
   setActiveAccount: (id: string) => void
   updateActiveAccountSkin: (params: {
@@ -741,6 +748,16 @@ export const useAuthStore = create<AuthStoreState>()(
             syncActiveAccountEverywhere(active, nextAccounts)
           }
           return { accounts: nextAccounts, activeAccountId: activeId }
+        }),
+
+      updateAccountById: (id, partial) =>
+        set((state) => {
+          const nextAccounts = state.accounts.map((a) =>
+            a.id === id ? { ...a, ...partial } : a
+          )
+          const active = nextAccounts.find((a) => a.id === state.activeAccountId)
+          syncActiveAccountEverywhere(active, nextAccounts)
+          return { accounts: nextAccounts }
         }),
 
       removeAccount: (id) =>

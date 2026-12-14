@@ -7,6 +7,8 @@ import axios from 'axios'
 import { app } from 'electron'
 import type { Account, SkinModel } from '../../../src/types/client'
 import { obsidianPresenceService } from '../social/obsidianPresenceService'
+import { systemMediaService } from '../media/systemMediaService'
+import { authService } from './authService'
 
 // Minimal CRC32 + PNG generator so capes always have real valid PNG textures on disk
 const CRC_TABLE = (() => {
@@ -919,6 +921,51 @@ class SkinCapeServer {
             }
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
             res.end(JSON.stringify({ ok: true, wheel: parts }))
+            return
+          }
+
+          // Broadcast Host World / LAN World invite to Obsidian peers
+          if (urlPath === '/obsidian/host-invite') {
+            const addr = (parsedUrl.searchParams.get('address') ?? '').trim()
+            if (addr) obsidianPresenceService.triggerHostInvite(addr)
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+            res.end(JSON.stringify({ ok: true, address: addr }))
+            return
+          }
+
+          // Windows SMTC PC Media State + Recent Host World Invites for Dynamic Island
+          if (urlPath === '/obsidian/media.json') {
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+            res.end(
+              JSON.stringify({
+                media: systemMediaService.getCurrentMedia(),
+                invites: obsidianPresenceService.getRecentInvites()
+              })
+            )
+            return
+          }
+
+          // Localhost-only Obsidian AuthGuard endpoint for silent server /login or /register
+          if (urlPath === '/obsidian/authguard-cmd') {
+            const remoteAddr = req.socket?.remoteAddress || ''
+            const isLocal =
+              remoteAddr === '127.0.0.1' ||
+              remoteAddr === '::1' ||
+              remoteAddr === '::ffff:127.0.0.1'
+            if (!isLocal) {
+              res.writeHead(403, { 'Content-Type': 'application/json' })
+              res.end(JSON.stringify({ ok: false }))
+              return
+            }
+            const mode = parsedUrl.searchParams.get('mode') === 'register' ? 'register' : 'login'
+            const pw = authService.getAuthGuardPasswordForActive(this.activeLocalAccount)
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+            if (!pw) {
+              res.end(JSON.stringify({ ok: false, command: null }))
+              return
+            }
+            const command = mode === 'register' ? `register ${pw} ${pw}` : `login ${pw}`
+            res.end(JSON.stringify({ ok: true, command }))
             return
           }
 

@@ -490,7 +490,179 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
         continue
       }
 
-      if (wingSpec.style === 'dragon' || wingSpec.style === 'amethyst') {
+      if (wingSpec.style === 'liquid-glass') {
+        const boneMat = new THREE.MeshStandardMaterial({
+          map: getObsidianHornTexture(),
+          color: new THREE.Color('#1e1038'),
+          roughness: 0.2,
+          metalness: 0.85
+        })
+        const glassMat = new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#c084fc'),
+          emissive: new THREE.Color('#9333ea'),
+          emissiveIntensity: 0.42,
+          transparent: true,
+          opacity: 0.62,
+          roughness: 0.08,
+          metalness: 0.15,
+          side: THREE.DoubleSide
+        })
+        const dropMat = new THREE.MeshStandardMaterial({
+          color: '#f3e8ff',
+          emissive: '#d8b4fe',
+          emissiveIntensity: 1.0,
+          roughness: 0.1
+        })
+
+        const elbow = new THREE.Vector3(s * 7.4, 4.1, -0.5)
+        innerPivot.add(
+          new THREE.Mesh(
+            createSplineBoneGeometry([[0, 0, 0], [s * 3.6, 2.2, -0.25], [elbow.x, elbow.y, elbow.z]], 0.56, 0.38),
+            boneMat
+          )
+        )
+        innerPivot.add(
+          new THREE.Mesh(
+            createWingMembranePanelGeometry(
+              new THREE.Vector3(0, 0, 0),
+              new THREE.Vector3(0, -5.8, -0.35),
+              elbow,
+              new THREE.Vector3(s * 6.2, -4.6, -0.45),
+              0.8
+            ),
+            glassMat
+          )
+        )
+        outerPivot.position.copy(elbow)
+        const wrist = new THREE.Vector3(s * 3.6, 1.5, -0.2)
+        outerPivot.add(
+          new THREE.Mesh(createSplineBoneGeometry([[0, 0, 0], [wrist.x, wrist.y, wrist.z]], 0.38, 0.30), boneMat)
+        )
+        const gDrop = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0), dropMat)
+        gDrop.position.copy(wrist)
+        gDrop.scale.set(0.75, 1.55, 0.75)
+        outerPivot.add(gDrop)
+        const fingers: THREE.Vector3[] = [
+          new THREE.Vector3(s * 12.8, 3.9, -0.4),
+          new THREE.Vector3(s * 11.4, -0.4, -0.5),
+          new THREE.Vector3(s * 8.4, -4.8, -0.4),
+          new THREE.Vector3(s * 3.8, -7.8, -0.3)
+        ]
+        fingers.forEach((tip, idx) => {
+          outerPivot.add(
+            new THREE.Mesh(
+              createSplineBoneGeometry([[wrist.x, wrist.y, wrist.z], [(wrist.x + tip.x) * 0.52, (wrist.y + tip.y) * 0.5 + 0.5, -0.4], [tip.x, tip.y, tip.z]], 0.24, 0.05),
+              boneMat
+            )
+          )
+          const tipDrop = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), dropMat)
+          tipDrop.position.copy(tip)
+          tipDrop.scale.set(0.7, 1.4, 0.7)
+          outerPivot.add(tipDrop)
+          const prevEdge = idx === 3 ? new THREE.Vector3(-s * 1.0, -8.4, -0.1) : fingers[idx + 1]
+          const prevRoot = idx === 3 ? new THREE.Vector3(0, 0, 0) : wrist
+          outerPivot.add(new THREE.Mesh(createWingMembranePanelGeometry(prevRoot, prevEdge, wrist, tip, 0.9), glassMat))
+        })
+      } else if (wingSpec.style === 'nether-portal') {
+        const cryMat = new THREE.MeshStandardMaterial({
+          map: getObsidianHornTexture(),
+          color: '#2e1065',
+          emissive: '#7e22ce',
+          emissiveIntensity: 0.45,
+          roughness: 0.35,
+          metalness: 0.65
+        })
+        const portalMat = new THREE.MeshStandardMaterial({
+          map: getDragonMembraneTexture(),
+          color: '#a855f7',
+          emissive: '#e879f9',
+          emissiveIntensity: 0.85,
+          transparent: true,
+          opacity: 0.72,
+          side: THREE.DoubleSide
+        })
+        const runeMat = new THREE.MeshStandardMaterial({
+          color: '#f5d0fe',
+          emissive: '#d946ef',
+          emissiveIntensity: 1.0
+        })
+        const elbow = new THREE.Vector3(s * 6.8, 4.4, -0.45)
+        innerPivot.add(
+          new THREE.Mesh(createSplineBoneGeometry([[0, 0, 0], [s * 3.4, 2.5, -0.2], [elbow.x, elbow.y, elbow.z]], 0.6, 0.42), cryMat)
+        )
+        innerPivot.add(
+          new THREE.Mesh(createWingMembranePanelGeometry(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -5.4, -0.25), elbow, new THREE.Vector3(s * 5.6, -4.4, -0.35), 0.75), portalMat)
+        )
+        outerPivot.position.copy(elbow)
+        const wrist = new THREE.Vector3(s * 3.4, 1.3, -0.2)
+        outerPivot.add(new THREE.Mesh(createSplineBoneGeometry([[0, 0, 0], [wrist.x, wrist.y, wrist.z]], 0.42, 0.32), cryMat))
+        const portalTips: THREE.Vector3[] = [
+          new THREE.Vector3(s * 11.8, 4.2, -0.4),
+          new THREE.Vector3(s * 10.6, -0.2, -0.5),
+          new THREE.Vector3(s * 7.8, -4.6, -0.4),
+          new THREE.Vector3(s * 3.6, -7.2, -0.3)
+        ]
+        portalTips.forEach((tip, idx) => {
+          outerPivot.add(new THREE.Mesh(createSplineBoneGeometry([[wrist.x, wrist.y, wrist.z], [tip.x, tip.y, tip.z]], 0.25, 0.06), cryMat))
+          const prevEdge = idx === 3 ? new THREE.Vector3(-s * 0.8, -7.8, -0.1) : portalTips[idx + 1]
+          const prevRoot = idx === 3 ? new THREE.Vector3(0, 0, 0) : wrist
+          outerPivot.add(new THREE.Mesh(createWingMembranePanelGeometry(prevRoot, prevEdge, wrist, tip, 0.85), portalMat))
+        })
+        for (let r = 0; r < 3; r++) {
+          const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), runeMat)
+          shard.position.set(s * (2.6 + r * 3.1), 1.8 - r * 2.1, -0.9)
+          outerPivot.add(shard)
+        }
+      } else if (wingSpec.style === 'crying-seraph') {
+        const obsidianBladeMat = new THREE.MeshStandardMaterial({
+          map: getObsidianHornTexture(),
+          color: '#3b0764',
+          emissive: '#6d28d9',
+          emissiveIntensity: 0.35,
+          roughness: 0.22,
+          metalness: 0.8
+        })
+        const glassFeatherMat = new THREE.MeshPhysicalMaterial({
+          map: getFeatherTexture(),
+          color: '#a855f7',
+          emissive: '#9333ea',
+          emissiveIntensity: 0.45,
+          transparent: true,
+          opacity: 0.72,
+          alphaTest: 0.08,
+          side: THREE.DoubleSide,
+          roughness: 0.12
+        })
+        const tearGlowMat = new THREE.MeshStandardMaterial({
+          map: getFeatherTexture(),
+          color: '#f0abfc',
+          emissive: '#c084fc',
+          emissiveIntensity: 0.95,
+          transparent: true,
+          alphaTest: 0.1,
+          side: THREE.DoubleSide
+        })
+        innerPivot.add(
+          new THREE.Mesh(createSplineBoneGeometry([[0, 0, 0], [s * 3.8, 2.6, -0.2], [s * 7.4, 3.6, -0.3]], 0.54, 0.38), obsidianBladeMat)
+        )
+        for (let i = 0; i < 6; i++) {
+          const frac = i / 5
+          const fMesh = new THREE.Mesh(createSculptedFeatherGeometry(7.2, 1.8, s * 0.65, 0.28), i % 2 === 0 ? glassFeatherMat : obsidianBladeMat)
+          fMesh.position.set(s * (1.0 + frac * 5.6), 0.3 + frac * 2.7, -0.25)
+          fMesh.rotation.z = s * (Math.PI - (0.52 + frac * 0.44))
+          innerPivot.add(fMesh)
+        }
+        outerPivot.position.set(s * 7.4, 3.6, -0.3)
+        outerPivot.add(new THREE.Mesh(createSplineBoneGeometry([[0, 0, 0], [s * 4.2, 1.0, -0.15], [s * 7.0, 0.6, 0]], 0.35, 0.08), obsidianBladeMat))
+        for (let i = 0; i < 8; i++) {
+          const frac = i / 7
+          const len = 7.6 + Math.sin(frac * Math.PI * 0.85) * 3.8
+          const pMesh = new THREE.Mesh(createSculptedFeatherGeometry(len, 1.75, s * 0.85, 0.3), i >= 5 ? tearGlowMat : glassFeatherMat)
+          pMesh.position.set(s * (frac * 6.0), frac * 0.65, (i % 2) * -0.14)
+          pMesh.rotation.z = s * (Math.PI - (0.9 + frac * 0.72))
+          outerPivot.add(pMesh)
+        }
+      } else if (wingSpec.style === 'dragon' || wingSpec.style === 'amethyst') {
         const boneMat = new THREE.MeshStandardMaterial({
           map: getObsidianHornTexture(),
           color: new THREE.Color('#4c1d95'),

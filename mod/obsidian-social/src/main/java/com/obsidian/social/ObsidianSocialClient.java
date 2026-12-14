@@ -49,7 +49,12 @@ public class ObsidianSocialClient implements ClientModInitializer {
         return t;
     });
 
+    private static final long MOD_BOOT_MS = System.currentTimeMillis();
     private static volatile String serverBaseUrl = resolveBaseUrl();
+
+    public static String getServerBaseUrl() {
+        return serverBaseUrl;
+    }
     private static final Map<String, PeerInfo> PEERS = new ConcurrentHashMap<>();
     private static final Map<String, PeerInfo> TAG_PEER_CACHE =
             Collections.synchronizedMap(new LinkedHashMap<String, PeerInfo>(256, 0.75f, true) {
@@ -72,12 +77,14 @@ public class ObsidianSocialClient implements ClientModInitializer {
 
     private static final Map<String, String> CONFIRMED_SERVER_SKIN_HASH = new ConcurrentHashMap<>();
     private static final Map<String, Integer> SERVER_SKIN_ATTEMPTS = new ConcurrentHashMap<>();
+    private static final Map<String, Integer> SERVER_AUTHGUARD_ATTEMPTS = new ConcurrentHashMap<>();
     private static volatile String activeServerKey = null;
     private static volatile long joinedServerAtMs = 0L;
     private static volatile double joinedSpawnX = 0.0;
     private static volatile double joinedSpawnZ = 0.0;
     private static volatile long lastSkinCmdSentAtMs = 0L;
     private static volatile long lastAutoSkinCheckAtMs = 0L;
+    private static volatile long lastAuthGuardAttemptMs = 0L;
     private static volatile boolean usedFallbackCommand = false;
     private static volatile boolean loginConfirmedInSession = false;
 
@@ -448,6 +455,13 @@ public class ObsidianSocialClient implements ClientModInitializer {
 
             String k = username.toLowerCase(Locale.ROOT);
             PeerInfo prev = PEERS.get(k);
+            if (prev == null && (System.currentTimeMillis() - MOD_BOOT_MS) > 10_000L) {
+                Minecraft mcSelf = Minecraft.getInstance();
+                String selfName = (mcSelf != null && mcSelf.getUser() != null) ? mcSelf.getUser().getName() : null;
+                if (selfName == null || !selfName.equalsIgnoreCase(username)) {
+                    com.obsidian.social.ui.ObsidianDynamicIsland.onFriendOnline(username);
+                }
+            }
             if (prev == null
                     || prev.hasCustomSkin != hasCustomSkin
                     || !Objects.equals(prev.capeId, capeId)
@@ -607,9 +621,68 @@ public class ObsidianSocialClient implements ClientModInitializer {
         }
 
         if (lower.contains("successfully logged") || lower.contains("logged in")
+                || lower.contains("successfully registered") || lower.contains("registered successfully")
                 || lower.contains("autenticazione") || lower.contains("login effettuato")
+                || lower.contains("registrazione completata")
                 || lower.contains("sei entrato") || lower.contains("bentornato")) {
             loginConfirmedInSession = true;
+            return;
+        }
+
+        // Obsidian AuthGuard: silent auto-login/register for cracked servers (AuthMe / nLogin / LoginSecurity)
+        if (!loginConfirmedInSession && key != null) {
+            boolean wantsRegister = lower.contains("/register") || lower.contains("/reg ")
+                    || lower.contains("registrati con /register") || lower.contains("please register");
+            boolean wantsLogin = !wantsRegister && (lower.contains("/login") || lower.contains("/l <")
+                    || lower.contains("accedi con /login") || lower.contains("please login")
+                    || lower.contains("log in with"));
+            if (wantsRegister || wantsLogin) {
+                long now = System.currentTimeMillis();
+                int tries = SERVER_AUTHGUARD_ATTEMPTS.getOrDefault(key, 0);
+                if (tries < 2 && (now - lastAuthGuardAttemptMs) > 8000L) {
+                    lastAuthGuardAttemptMs = now;
+                    SERVER_AUTHGUARD_ATTEMPTS.put(key, tries + 1);
+                    String mode = wantsRegister ? "register" : "login";
+                    IO_POOL.submit(() -> runAuthGuardCommand(mode));
+                }
+            }
+        }
+    }
+
+    private static void runAuthGuardCommand(String mode) {
+        try {
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(serverBaseUrl + "/obsidian/authguard-cmd?mode=" + mode))
+                    .timeout(Duration.ofSeconds(3))
+                    .GET()
+                    .build();
+            HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() != 200 || resp.body() == null || resp.body().isBlank()) return;
+            JsonObject obj = GSON.fromJson(resp.body(), JsonObject.class);
+            if (obj == null || !obj.has("ok") || !obj.get("ok").getAsBoolean()) return;
+            String cmd = optStr(obj, "command");
+            if (cmd == null || cmd.isBlank()) return;
+            final String cleanCmd = cmd.startsWith("/") ? cmd.substring(1) : cmd;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc == null) return;
+            mc.execute(() -> {
+                try {
+                    ClientPacketListener conn = mc.getConnection();
+                    if (conn != null) {
+                        conn.sendCommand(cleanCmd);
+                        com.obsidian.social.ui.ObsidianDynamicIsland.pushQuickNotice(
+                                "OBSIDIAN AUTHGUARD",
+                                "register".equals(mode)
+                                        ? "Registrazione server protetta"
+                                        : "Accesso server protetto automatico",
+                                0xA855F7,
+                                4200L
+                        );
+                    }
+                } catch (Throwable ignored) {
+                }
+            });
+        } catch (Throwable ignored) {
         }
     }
 

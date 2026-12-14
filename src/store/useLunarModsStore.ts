@@ -1451,6 +1451,175 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
       { key: 'includeModMenu', label: 'Includi ModMenu In-Game', type: 'boolean' },
       { key: 'includeClothConfig', label: 'Includi Cloth Config API', type: 'boolean' }
     ]
+  }),
+  makeMod({
+    id: 'epic-3d-armor',
+    name: 'Armature 3D Epiche & Trim Luminescenti',
+    description: 'Genera automaticamente texture HD corazzate e aggiunge spallacci, creste, tassetti e rifiniture (Trim) luminescenti in 3D sulle armature.',
+    category: 'world',
+    icon: 'Shield',
+    enabled: true,
+    isHud: false,
+    color: '#A855F7',
+    tags: ['armor', '3d', 'trim', 'emissive', 'auto-texture'],
+    badge: '3D + GLOW',
+    settings: { sculpted3D: true, glowingTrims: true, emissiveBoost: 0.9 },
+    schema: [
+      { key: 'sculpted3D', label: 'Modelli 3D Aggiuntivi (Spallacci & Creste)', type: 'boolean' },
+      { key: 'glowingTrims', label: 'Trim Armatura Luminescenti', type: 'boolean' },
+      { key: 'emissiveBoost', label: 'Intensità Bagliore Corazza', type: 'slider', min: 0.2, max: 1.0, step: 0.1 }
+    ]
+  }),
+  makeMod({
+    id: 'sword-3d-slash',
+    name: 'Slash 3D Spada & Scintille',
+    description: 'Genera archi di fendente 3D luminosi a mezza luna con scintille ad ogni attacco con spada o ascia in 1a e 3a persona.',
+    category: 'pvp',
+    icon: 'Swords',
+    enabled: true,
+    isHud: false,
+    color: '#C084FC',
+    tags: ['sword', 'slash', '3d', 'combat', 'pvp'],
+    badge: 'VFX 3D',
+    settings: { style: 'obsidian', firstPerson: true },
+    schema: [
+      {
+        key: 'style',
+        label: 'Stile Fendente',
+        type: 'select',
+        options: [
+          { label: 'Ossidiana Viola', value: 'obsidian' },
+          { label: 'Ciano Cyber', value: 'cyber' },
+          { label: 'Cremisi Sangue', value: 'crimson' }
+        ]
+      },
+      { key: 'firstPerson', label: 'Visibile in Prima Persona', type: 'boolean' }
+    ]
+  }),
+  makeMod({
+    id: 'enhanced-enchant-glint',
+    name: 'Enchant Ultra-Visibili',
+    description: 'Rigenera e potenzia al massimo la brillantezza degli incantamenti su armi, armature e oggetti con doppio riflesso viola-ciano.',
+    category: 'world',
+    icon: 'Sparkles',
+    enabled: true,
+    isHud: false,
+    color: '#22D3EE',
+    tags: ['enchant', 'glint', 'glow', 'auto-texture'],
+    badge: 'ULTRA GLINT',
+    settings: { intensity: 1.0 },
+    schema: [
+      { key: 'intensity', label: 'Visibilità Glint', type: 'slider', min: 0.4, max: 1.0, step: 0.1 }
+    ]
+  }),
+  makeMod({
+    id: 'reactive-auras',
+    name: 'Aure Reattive 3D (Caduta & Combattimento)',
+    description: 'Attiva automaticamente scie e anelli 3D attorno al personaggio in caduta libera, all atterraggio e durante i combattimenti.',
+    category: 'world',
+    icon: 'Flame',
+    enabled: true,
+    isHud: false,
+    color: '#F43F5E',
+    tags: ['aura', 'reactive', 'fall', 'combat', '3d'],
+    badge: 'REATTIVA',
+    settings: { fallAura: true, combatAura: true, landingShockwave: true },
+    schema: [
+      { key: 'fallAura', label: 'Aura Scia di Caduta Libera', type: 'boolean' },
+      { key: 'combatAura', label: 'Aura Runica in Combattimento', type: 'boolean' },
+      { key: 'landingShockwave', label: 'Onda d Urto all Atterraggio', type: 'boolean' }
+    ]
+  }),
+  makeMod({
+    id: 'obsidian-dynamic-island',
+    name: 'Dynamic Island di Obsidian',
+    description: 'Pillola elastica traslucida in alto al centro per musica PC in tempo reale, inviti Host World, amici online, progressi e timer Totem/Perla.',
+    category: 'hud',
+    icon: 'Radio',
+    enabled: true,
+    isHud: false,
+    color: '#A855F7',
+    tags: ['dynamic-island', 'media', 'notifications', 'hud', 'liquid-glass'],
+    badge: 'SMART PILL',
+    settings: { showMedia: true, showFriendsAndInvites: true, showAdvancements: true, showCooldowns: true },
+    schema: [
+      { key: 'showMedia', label: 'Musica PC (Titolo & Copertina)', type: 'boolean' },
+      { key: 'showFriendsAndInvites', label: 'Amici & Inviti Host World', type: 'boolean' },
+      { key: 'showAdvancements', label: 'Progressi Sbloccati', type: 'boolean' },
+      { key: 'showCooldowns', label: 'Timer Ender Pearl & Totem', type: 'boolean' }
+    ]
+  }),
+  makeMod({
+    id: 'kawase-blur-ui',
+    name: 'Sfocatura Reale (Kawase Blur)',
+    description: 'Applica una sfocatura GPU fluida in tempo reale dietro menu di pausa, inventario, Tab List, chat e scoreboard in stile Liquid Glass.',
+    category: 'world',
+    icon: 'Eye',
+    enabled: true,
+    isHud: false,
+    color: '#8B5CF6',
+    tags: ['blur', 'kawase', 'liquid-glass', 'ui'],
+    badge: 'LIQUID GLASS',
+    settings: { blurRadius: 8, blurMenus: true, blurHudPanels: true },
+    schema: [
+      { key: 'blurRadius', label: 'Intensità Sfocatura', type: 'slider', min: 4, max: 14, step: 1 },
+      { key: 'blurMenus', label: 'Sfoca Menu & Inventario', type: 'boolean' },
+      { key: 'blurHudPanels', label: 'Sfoca Chat, Tab & Scoreboard', type: 'boolean' }
+    ]
+  }),
+  makeMod({
+    id: 'holographic-tooltips',
+    name: 'Tooltip Olografici Liquid Glass',
+    description: 'Riquadri descrizione oggetti con vetro scuro sfocato, bordo colorato dinamico per rarità/incantamento e riflesso diagonale al cursore.',
+    category: 'world',
+    icon: 'Layers',
+    enabled: true,
+    isHud: false,
+    color: '#E879F9',
+    tags: ['tooltip', 'holographic', 'rarity', 'liquid-glass'],
+    badge: 'OLOGRAMMA',
+    settings: { rarityBorder: true, cursorSheen: true },
+    schema: [
+      { key: 'rarityBorder', label: 'Bordo Dinamico per Rarità / Enchant', type: 'boolean' },
+      { key: 'cursorSheen', label: 'Riflesso Diagonale sul Cursore', type: 'boolean' }
+    ]
+  }),
+  makeMod({
+    id: 'liquid-glass-chat',
+    name: 'Chat Liquid Glass',
+    description: 'Messaggi dentro card traslucide con ingresso dal basso, orario discreto, menzioni evidenziate in viola e copia rapida al click.',
+    category: 'world',
+    icon: 'MessageSquare',
+    enabled: true,
+    isHud: false,
+    color: '#A855F7',
+    tags: ['chat', 'liquid-glass', 'copy', 'mentions'],
+    badge: 'CARDS UI',
+    settings: { timestamps: true, highlightMentions: true, clickToCopy: true, slideAnimation: true },
+    schema: [
+      { key: 'timestamps', label: 'Mostra Orario (HH:mm)', type: 'boolean' },
+      { key: 'highlightMentions', label: 'Evidenzia Menzioni Nome', type: 'boolean' },
+      { key: 'clickToCopy', label: 'Copia Messaggio al Click', type: 'boolean' },
+      { key: 'slideAnimation', label: 'Animazione Ingresso Morbida', type: 'boolean' }
+    ]
+  }),
+  makeMod({
+    id: 'liquid-glass-tablist',
+    name: 'Tab List Liquid Glass',
+    description: 'Finestra Tab traslucida arrotondata con teste smussate, badge numerico dei ms di ping colorato e icona Obsidian Client sui player.',
+    category: 'hud',
+    icon: 'Users',
+    enabled: true,
+    isHud: false,
+    color: '#06B6D4',
+    tags: ['tab', 'tablist', 'ping', 'liquid-glass', 'obsidian'],
+    badge: 'TAB + PING',
+    settings: { numericPing: true, roundedHeads: true, obsidianBadge: true },
+    schema: [
+      { key: 'numericPing', label: 'Ping Numerico Colorato (ms)', type: 'boolean' },
+      { key: 'roundedHeads', label: 'Teste Player Smussate', type: 'boolean' },
+      { key: 'obsidianBadge', label: 'Icona Obsidian Sui Giocatori', type: 'boolean' }
+    ]
   })
 ]
 
@@ -1549,6 +1718,8 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
           'no-hurt-cam', 'autogg-glhf', 'autotext-macros', 'fullbright', 'time-weather-changer',
           'particle-multiplier', 'block-outline', 'tnt-timer', 'chat-tweaks', 'nametag-tweaks',
           'sound-modifier', 'borderless-fullscreen',
+          'epic-3d-armor', 'sword-3d-slash', 'enhanced-enchant-glint', 'reactive-auras',
+          'obsidian-dynamic-island', 'kawase-blur-ui', 'holographic-tooltips', 'liquid-glass-chat', 'liquid-glass-tablist',
           'perf-sodium', 'perf-lithium', 'perf-ferritecore', 'perf-entityculling',
           'perf-immediatelyfast', 'perf-dynamicfps', 'perf-badoptimizations',
           'perf-sodium-extra', 'perf-moreculling', 'perf-krypton', 'perf-fabric-core'
@@ -1558,7 +1729,9 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
           'ping-display', 'clock-session-timer', 'togglesprint-sneak', 'freelook-360', 'smooth-zoom',
           'scrollable-tooltips', 'inventory-hud', 'fullbright', 'waypoints-manager',
           'clear-glass-water', 'chat-tweaks', 'screenshot-manager',
-          'borderless-fullscreen', 'perf-sodium', 'perf-lithium', 'perf-ferritecore',
+          'borderless-fullscreen', 'epic-3d-armor', 'sword-3d-slash', 'enhanced-enchant-glint', 'reactive-auras',
+          'obsidian-dynamic-island', 'kawase-blur-ui', 'holographic-tooltips', 'liquid-glass-chat', 'liquid-glass-tablist',
+          'perf-sodium', 'perf-lithium', 'perf-ferritecore',
           'perf-entityculling', 'perf-immediatelyfast', 'perf-dynamicfps',
           'perf-badoptimizations', 'perf-sodium-extra', 'perf-moreculling', 'perf-krypton',
           'perf-iris', 'perf-continuity', 'perf-fabric-core'

@@ -3,15 +3,20 @@ package com.obsidian.social.cosmetics;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.obsidian.social.ObsidianSocialClient;
+import com.obsidian.social.hud.ObsidianHudConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -66,6 +71,40 @@ public final class ObsidianWorldFxRenderer {
     private static final Map<Integer, Long> ENGAGED_TARGETS = new ConcurrentHashMap<>();
     private static final List<KillBurst> ACTIVE_KILLS = new ArrayList<>();
 
+    private static final long SLASH_DURATION_MS = 310L;
+    private static final long SHOCKWAVE_DURATION_MS = 650L;
+
+    private static final class SwordSlashArc {
+        final double x, y, z;
+        final float yaw, pitch, roll;
+        final String style;
+        final long startMs;
+
+        SwordSlashArc(double x, double y, double z, float yaw, float pitch, float roll, String style, long startMs) {
+            this.x = x; this.y = y; this.z = z;
+            this.yaw = yaw; this.pitch = pitch; this.roll = roll;
+            this.style = style; this.startMs = startMs;
+        }
+    }
+
+    private static final class LandingShockwave {
+        final double x, y, z;
+        final float intensity;
+        final long startMs;
+
+        LandingShockwave(double x, double y, double z, float intensity, long startMs) {
+            this.x = x; this.y = y; this.z = z;
+            this.intensity = intensity; this.startMs = startMs;
+        }
+    }
+
+    private static final List<SwordSlashArc> ACTIVE_SLASHES = new ArrayList<>();
+    private static final List<LandingShockwave> ACTIVE_SHOCKWAVES = new ArrayList<>();
+    private static final Map<Integer, Boolean> PREV_SWINGING = new ConcurrentHashMap<>();
+    private static final Map<Integer, Integer> SLASH_SEQUENCE = new ConcurrentHashMap<>();
+    private static final Map<Integer, Double> PREV_FALL_DIST = new ConcurrentHashMap<>();
+    private static final Map<Integer, Long> LAST_COMBAT_MS = new ConcurrentHashMap<>();
+
     private ObsidianWorldFxRenderer() {}
 
     public static void tick() {
@@ -73,13 +112,71 @@ public final class ObsidianWorldFxRenderer {
         if (mc == null || mc.level == null || mc.player == null) {
             TRAILS.clear();
             ENGAGED_TARGETS.clear();
-            synchronized (ACTIVE_KILLS) {
-                ACTIVE_KILLS.clear();
-            }
+            PREV_SWINGING.clear();
+            PREV_FALL_DIST.clear();
+            LAST_COMBAT_MS.clear();
+            synchronized (ACTIVE_KILLS) { ACTIVE_KILLS.clear(); }
+            synchronized (ACTIVE_SLASHES) { ACTIVE_SLASHES.clear(); }
+            synchronized (ACTIVE_SHOCKWAVES) { ACTIVE_SHOCKWAVES.clear(); }
             return;
         }
 
         long now = System.currentTimeMillis();
+
+        // Track 3D Sword Slashes & Reactive Fall/Combat states for all players
+        for (Player p : mc.level.players()) {
+            if (p == null || p.isSpectator()) continue;
+            int id = p.getId();
+
+            // 1a. Detect melee weapon swing start for 3D Sword Slash
+            if (ObsidianHudConfig.isSword3dSlashEnabled()) {
+                boolean nowSwinging = p.isSwinging();
+                boolean prevSw = Boolean.TRUE.equals(PREV_SWINGING.get(id));
+                if (nowSwinging && !prevSw && isSlashWeapon(p.getMainHandItem())) {
+                    boolean firstPersonSelf = (p == mc.player && mc.options != null && mc.options.getCameraType().isFirstPerson());
+                    if (!firstPersonSelf || ObsidianHudConfig.isSwordSlashFirstPerson()) {
+                        Vec3 look = p.getLookAngle();
+                        double fwd = firstPersonSelf ? 1.05 : 0.82;
+                        double sx = p.getX() + look.x * fwd;
+                        double sy = p.getEyeY() - 0.16 + look.y * fwd * 0.72;
+                        double sz = p.getZ() + look.z * fwd;
+                        int seq = SLASH_SEQUENCE.merge(id, 1, Integer::sum);
+                        float[] rolls = { 34.0f, -36.0f, 12.0f };
+                        float roll = rolls[seq % rolls.length];
+                        synchronized (ACTIVE_SLASHES) {
+                            if (ACTIVE_SLASHES.size() >= 10) ACTIVE_SLASHES.remove(0);
+                            ACTIVE_SLASHES.add(new SwordSlashArc(
+                                    sx, sy, sz, p.getYRot(), p.getXRot(), roll,
+                                    ObsidianHudConfig.getSwordSlashStyle(), now
+                            ));
+                        }
+                    }
+                }
+                PREV_SWINGING.put(id, nowSwinging);
+            }
+
+            // 1b. Track Fall Aura & Landing Shockwave
+            if (ObsidianHudConfig.isReactiveAurasEnabled()) {
+                double prevFall = PREV_FALL_DIST.getOrDefault(id, 0.0);
+                double curFall = p.fallDistance;
+                if (p.onGround()) {
+                    if (prevFall > 3.2 && ObsidianHudConfig.isReactiveLandingShockwave()) {
+                        float scale = (float) Math.min(2.2, 0.8 + (prevFall - 3.0) * 0.14);
+                        synchronized (ACTIVE_SHOCKWAVES) {
+                            if (ACTIVE_SHOCKWAVES.size() >= 6) ACTIVE_SHOCKWAVES.remove(0);
+                            ACTIVE_SHOCKWAVES.add(new LandingShockwave(p.getX(), p.getY() + 0.04, p.getZ(), scale, now));
+                        }
+                    }
+                    PREV_FALL_DIST.put(id, 0.0);
+                } else {
+                    PREV_FALL_DIST.put(id, Math.max(prevFall, curFall));
+                }
+
+                if (p.hurtTime > 0 || (p == mc.player && p.isSwinging() && mc.hitResult instanceof EntityHitResult)) {
+                    LAST_COMBAT_MS.put(id, now);
+                }
+            }
+        }
 
         // 1. Sample Liquid Ribbon Trail points for every player equipping a trail
         for (Player p : mc.level.players()) {
@@ -239,20 +336,215 @@ public final class ObsidianWorldFxRenderer {
         final List<KillBurst> bursts;
         synchronized (ACTIVE_KILLS) {
             ACTIVE_KILLS.removeIf(b -> now - b.startMs >= KILL_DURATION_MS);
-            if (ACTIVE_KILLS.isEmpty()) return;
-            bursts = new ArrayList<>(ACTIVE_KILLS);
+            bursts = ACTIVE_KILLS.isEmpty() ? null : new ArrayList<>(ACTIVE_KILLS);
         }
 
         RenderType crystalType = RenderTypes.entityTranslucentEmissive(TEX_CRYSTAL);
-        for (KillBurst kb : bursts) {
-            float p = Math.max(0.0f, Math.min(1.0f, (now - kb.startMs) / (float) KILL_DURATION_MS));
-            float ease = 1.0f - (float) Math.pow(1.0f - p, 3.0);
-            int alpha = Math.round((1.0f - p * p) * 255);
-            if (alpha <= 6) continue;
+        if (bursts != null) {
+            for (KillBurst kb : bursts) {
+                float p = Math.max(0.0f, Math.min(1.0f, (now - kb.startMs) / (float) KILL_DURATION_MS));
+                float ease = 1.0f - (float) Math.pow(1.0f - p, 3.0);
+                int alpha = Math.round((1.0f - p * p) * 255);
+                if (alpha <= 6) continue;
+
+                ps.pushPose();
+                ps.translate((float) (kb.x - cam.x), (float) (kb.y - cam.y), (float) (kb.z - cam.z));
+                renderKillBurstGeometry(ps, col, crystalType, ribbonType, kb.styleId, p, ease, alpha);
+                ps.popPose();
+            }
+        }
+
+        // 3. Render 3D Sword Slashes & Sparks
+        renderSwordSlashes(ps, col, cam, ribbonType, crystalType, now);
+
+        // 4. Render Reactive Auras (Free-Fall Slipstream, Combat Runes & Landing Shockwaves)
+        renderReactiveAurasAndShockwaves(ps, col, mc, cam, ribbonType, crystalType, now);
+    }
+
+    private static boolean isSlashWeapon(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        if (stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES) || stack.is(Items.TRIDENT) || stack.is(Items.MACE)) {
+            return true;
+        }
+        String p = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        return p.contains("sword") || p.contains("axe") || p.contains("blade") || p.contains("katana");
+    }
+
+    private static void renderSwordSlashes(
+            PoseStack ps, SubmitNodeCollector col, Vec3 cam,
+            RenderType ribbonType, RenderType crystalType, long now
+    ) {
+        if (!ObsidianHudConfig.isSword3dSlashEnabled()) return;
+        List<SwordSlashArc> slashes;
+        synchronized (ACTIVE_SLASHES) {
+            ACTIVE_SLASHES.removeIf(s -> now - s.startMs >= SLASH_DURATION_MS);
+            if (ACTIVE_SLASHES.isEmpty()) return;
+            slashes = new ArrayList<>(ACTIVE_SLASHES);
+        }
+
+        for (SwordSlashArc arc : slashes) {
+            float t = Math.max(0f, Math.min(1f, (now - arc.startMs) / (float) SLASH_DURATION_MS));
+            int alpha = Math.round((1.0f - t * t) * 245);
+            if (alpha <= 8) continue;
+
+            int[] cols = resolveSlashPalette(arc.style);
+            ps.pushPose();
+            ps.translate((float) (arc.x - cam.x), (float) (arc.y - cam.y), (float) (arc.z - cam.z));
+            ps.rotate(Axis.YP.rotationDegrees(-arc.yaw));
+            ps.rotate(Axis.XP.rotationDegrees(arc.pitch));
+            ps.rotate(Axis.ZP.rotationDegrees(arc.roll));
+
+            col.submitCustomGeometry(ps, ribbonType, (pose, vc) -> {
+                int segs = 16;
+                float radius = 0.72f + t * 0.24f;
+                float sweep = (float) Math.toRadians(135.0);
+                float maxHead = Math.min(1.0f, t * 2.4f);
+                for (int i = 0; i < segs; i++) {
+                    float f0 = i / (float) segs;
+                    float f1 = (i + 1) / (float) segs;
+                    if (f0 > maxHead) break;
+                    f1 = Math.min(f1, maxHead);
+
+                    float a0 = -sweep * 0.5f + f0 * sweep;
+                    float a1 = -sweep * 0.5f + f1 * sweep;
+                    float w0 = (float) Math.sin(f0 * Math.PI) * 0.22f * (1f - t * 0.35f);
+                    float w1 = (float) Math.sin(f1 * Math.PI) * 0.22f * (1f - t * 0.35f);
+
+                    float c0 = (float) Math.sin(a0), s0 = (float) Math.cos(a0);
+                    float c1 = (float) Math.sin(a1), s1 = (float) Math.cos(a1);
+
+                    // Outer luminous crescent ribbon
+                    quadDoubleSided(pose, vc,
+                            c0 * (radius - w0), 0f, s0 * (radius - w0), f0, 0f,
+                            c0 * (radius + w0 * 0.6f), 0f, s0 * (radius + w0 * 0.6f), f0, 1f,
+                            c1 * (radius + w1 * 0.6f), 0f, s1 * (radius + w1 * 0.6f), f1, 1f,
+                            c1 * (radius - w1), 0f, s1 * (radius - w1), f1, 0f,
+                            cols[0], cols[1], cols[2], alpha, FULL_BRIGHT);
+                    // Hot white-violet inner core streak
+                    quadDoubleSided(pose, vc,
+                            c0 * (radius - w0 * 0.35f), 0.01f, s0 * (radius - w0 * 0.35f), f0, 0f,
+                            c0 * (radius + w0 * 0.15f), 0.01f, s0 * (radius + w0 * 0.15f), f0, 1f,
+                            c1 * (radius + w1 * 0.15f), 0.01f, s1 * (radius + w1 * 0.15f), f1, 1f,
+                            c1 * (radius - w1 * 0.35f), 0.01f, s1 * (radius - w1 * 0.35f), f1, 0f,
+                            cols[3], cols[4], cols[5], Math.min(255, alpha + 20), FULL_BRIGHT);
+                }
+            });
+
+            // 5 flying diamond sparks outward along the slash
+            col.submitCustomGeometry(ps, crystalType, (pose, vc) -> {
+                for (int sp = 0; sp < 5; sp++) {
+                    double ang = Math.toRadians(-52.0 + sp * 26.0);
+                    float rad = 0.78f + t * (0.45f + (sp % 2) * 0.25f);
+                    float sy = (sp % 2 == 0 ? 0.06f : -0.05f) * (1f + t);
+                    drawDiamondCrystal(pose, vc,
+                            (float) Math.sin(ang) * rad, sy, (float) Math.cos(ang) * rad,
+                            0.032f, 0.075f, 4, cols[3], cols[4], cols[5], alpha, FULL_BRIGHT);
+                }
+            });
+            ps.popPose();
+        }
+    }
+
+    private static int[] resolveSlashPalette(String style) {
+        if ("cyber".equals(style)) return new int[]{6, 182, 212, 224, 242, 254};
+        if ("crimson".equals(style)) return new int[]{225, 29, 72, 253, 186, 116};
+        return new int[]{147, 51, 234, 233, 213, 255};
+    }
+
+    private static void renderReactiveAurasAndShockwaves(
+            PoseStack ps, SubmitNodeCollector col, Minecraft mc, Vec3 cam,
+            RenderType ribbonType, RenderType crystalType, long now
+    ) {
+        if (!ObsidianHudConfig.isReactiveAurasEnabled()) return;
+
+        // 4a. Per-player active reactive Fall & Combat Auras
+        for (Player p : mc.level.players()) {
+            if (p == null || p.isInvisible() || p.isSpectator()) continue;
+            if (mc.player == p && mc.options != null && mc.options.getCameraType().isFirstPerson()) continue;
+            if (p.distanceToSqr(cam.x, cam.y, cam.z) > 40.0 * 40.0) continue;
+
+            boolean isFalling = ObsidianHudConfig.isReactiveFallAura()
+                    && !p.onGround()
+                    && (p.fallDistance > 2.6f || p.getDeltaMovement().y < -0.55);
+            long lastCombat = LAST_COMBAT_MS.getOrDefault(p.getId(), 0L);
+            boolean inCombat = ObsidianHudConfig.isReactiveCombatAura() && (now - lastCombat) < 4200L;
+
+            if (!isFalling && !inCombat) continue;
 
             ps.pushPose();
-            ps.translate((float) (kb.x - cam.x), (float) (kb.y - cam.y), (float) (kb.z - cam.z));
-            renderKillBurstGeometry(ps, col, crystalType, ribbonType, kb.styleId, p, ease, alpha);
+            ps.translate((float) (p.getX() - cam.x), (float) (p.getY() - cam.y), (float) (p.getZ() - cam.z));
+
+            if (isFalling) {
+                col.submitCustomGeometry(ps, ribbonType, (pose, vc) -> {
+                    for (int k = 0; k < 3; k++) {
+                        float[][] helix = new float[8][4];
+                        double baseA = k * (Math.PI * 2.0 / 3.0) + (now * 0.009);
+                        for (int i = 0; i < 8; i++) {
+                            float f = i / 7.0f;
+                            double ang = baseA + f * 3.4;
+                            float r = 0.72f - f * 0.14f;
+                            helix[i][0] = (float) Math.cos(ang) * r;
+                            helix[i][1] = f * 2.15f;
+                            helix[i][2] = (float) Math.sin(ang) * r;
+                            helix[i][3] = 0.036f * (1f - f * 0.45f);
+                        }
+                        drawSplineTube(pose, vc, helix, 5, 56, 189, 248, 210, FULL_BRIGHT);
+                    }
+                    drawSmoothTorus(pose, vc, 0.76f, 0.035f, 20, 6, 165, 243, 252, 185, FULL_BRIGHT);
+                });
+            }
+
+            if (inCombat) {
+                float fade = Math.max(0f, Math.min(1f, 1.0f - (now - lastCombat) / 4200.0f));
+                int alpha = Math.round(fade * 215);
+                if (alpha > 12) {
+                    ps.pushPose();
+                    ps.translate(0f, 0.08f, 0f);
+                    ps.rotate(Axis.YP.rotationDegrees((now % 3600L) * 0.12f));
+                    col.submitCustomGeometry(ps, crystalType, (pose, vc) -> {
+                        drawSmoothTorus(pose, vc, 0.85f, 0.028f, 24, 6, 192, 38, 211, alpha, FULL_BRIGHT);
+                        for (int b = 0; b < 4; b++) {
+                            double a = b * (Math.PI * 0.5);
+                            drawDiamondCrystal(pose, vc,
+                                    (float) Math.cos(a) * 0.85f, 0.45f + (float) Math.sin(now * 0.007 + b) * 0.16f, (float) Math.sin(a) * 0.85f,
+                                    0.055f, 0.14f, 5, 244, 63, 94, alpha, FULL_BRIGHT);
+                        }
+                    });
+                    ps.popPose();
+                }
+            }
+            ps.popPose();
+        }
+
+        // 4b. Landing Shockwaves
+        List<LandingShockwave> waves;
+        synchronized (ACTIVE_SHOCKWAVES) {
+            ACTIVE_SHOCKWAVES.removeIf(w -> now - w.startMs >= SHOCKWAVE_DURATION_MS);
+            if (ACTIVE_SHOCKWAVES.isEmpty()) return;
+            waves = new ArrayList<>(ACTIVE_SHOCKWAVES);
+        }
+        for (LandingShockwave w : waves) {
+            float p = Math.max(0f, Math.min(1f, (now - w.startMs) / (float) SHOCKWAVE_DURATION_MS));
+            float ease = 1.0f - (float) Math.pow(1.0f - p, 2.5);
+            int alpha = Math.round((1.0f - p) * 230);
+            if (alpha <= 8) continue;
+
+            ps.pushPose();
+            ps.translate((float) (w.x - cam.x), (float) (w.y - cam.y), (float) (w.z - cam.z));
+            ps.pushPose();
+            ps.scale(0.35f + ease * 1.9f * w.intensity, 0.22f, 0.35f + ease * 1.9f * w.intensity);
+            col.submitCustomGeometry(ps, crystalType, (pose, vc) ->
+                    drawSmoothTorus(pose, vc, 0.9f, 0.06f, 24, 6, 168, 85, 247, alpha, FULL_BRIGHT)
+            );
+            ps.popPose();
+            col.submitCustomGeometry(ps, crystalType, (pose, vc) -> {
+                for (int i = 0; i < 8; i++) {
+                    double a = i * (Math.PI * 2.0 / 8.0);
+                    float r = 0.25f + ease * 1.65f * w.intensity;
+                    drawDiamondCrystal(pose, vc, (float) Math.cos(a) * r, (1f - p) * 0.18f, (float) Math.sin(a) * r,
+                            0.065f, 0.14f, 5, 192, 132, 252, alpha, FULL_BRIGHT);
+                }
+            });
             ps.popPose();
         }
     }

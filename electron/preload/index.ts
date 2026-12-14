@@ -48,8 +48,14 @@ const clientAPI: ClientAPI = {
     ipcRenderer.invoke('system:autoFix', mcVersion, loader),
 
   // Auth & Skins/Cosmetics
-  createCrackedAccount: (username, skinSource) =>
-    ipcRenderer.invoke('auth:createCracked', username, skinSource),
+  createCrackedAccount: (username, skinSource, options) =>
+    ipcRenderer.invoke('auth:createCracked', username, skinSource, options),
+  protectCrackedAccount: (account, options) =>
+    ipcRenderer.invoke('auth:protectCracked', account, options),
+  unlockCrackedAccount: (account, password) =>
+    ipcRenderer.invoke('auth:unlockCracked', account, password),
+  lockCrackedAccount: (username) => ipcRenderer.invoke('auth:lockCracked', username),
+  checkCrackedAccountStatus: (account) => ipcRenderer.invoke('auth:checkCrackedStatus', account),
   fetchSkinByUsername: (username) => ipcRenderer.invoke('auth:fetchSkin', username),
   startMicrosoftLogin: () => ipcRenderer.invoke('auth:microsoftLogin'),
   syncSkinAndCosmetics: (account: Account, mcVersion: string, gameDirectory: string) =>

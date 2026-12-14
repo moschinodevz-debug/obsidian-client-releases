@@ -12,6 +12,7 @@ import type {
   AutoModRecipe
 } from '../../../src/types/client'
 import { configManager } from '../store/configManager'
+import { authService } from '../auth/authService'
 import { skinCapeServer } from '../auth/skinCapeServer'
 import { javaManager, inferRequiredJavaMajor } from './javaManager'
 import { assetDownloader, evaluateMojangRules, type MojangVersionJson } from './assetDownloader'
@@ -27,6 +28,7 @@ import {
   hasInstalledShaderPacks,
   type JvmOptimizationPlan
 } from './jvmOptimizer'
+import { syncAutoTexturePack } from './autoTexturePackBuilder'
 import { lunarCoreBuilder } from '../automod/lunarCoreBuilder'
 import { proceduralModBuilder } from '../automod/proceduralModBuilder'
 import { liveBridgeServer } from '../automod/liveBridgeServer'
@@ -204,6 +206,16 @@ class ProcessRunner {
     }
 
     const { profile, account, mods, autoMods, quickJoinServer, hooks } = params
+
+    // Obsidian ID Launch Gate: block launching locked or foreign-claimed cracked accounts
+    const authCheck = authService.canLaunchAccount(account)
+    if (!authCheck.allowed) {
+      const reason =
+        authCheck.reason || 'Account Cracked bloccato da password Obsidian ID.'
+      hooks.onLog(makeLog('WARN', 'ObsidianID', reason))
+      return { success: false, error: `[ACCOUNT_LOCKED] ${reason}` }
+    }
+
     const mcVersion = profile.version
     const gameDir = configManager.resolveGameDirectory(profile.gameDirectory)
     const profileDir = configManager.getProfileDirectory(gameDir, mcVersion)
@@ -438,6 +450,7 @@ class ProcessRunner {
 
       // Apply fluid options.txt tuning & FPS mod configurations (Sodium, Sodium Extra, EntityCulling, ImmediatelyFast, MoreCulling)
       applyFluidOptionsTxt(profileDir, profile)
+      syncAutoTexturePack(profileDir, mods)
       writeFpsModConfigs(profileDir, profile)
       if (profile.fpsPreset === 'balanced-shaders' || activeIrisShaders) {
         hooks.onLog(

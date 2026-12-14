@@ -23,7 +23,16 @@
     "LoadingOverlayMixin",
     "MinecraftTitleMixin",
     "WindowMixin",
-    "LevelRendererMixin"
+    "LevelRendererMixin",
+    "EquipmentLayerRendererMixin",
+    "GameRendererMixin",
+    "OptionsMixin",
+    "AdvancementToastAccessor",
+    "ToastManagerMixin",
+    "GuiGraphicsTooltipMixin",
+    "TooltipRenderUtilMixin",
+    "ChatComponentMixin",
+    "ChatScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 0
