@@ -69,25 +69,31 @@ export const HomeView: React.FC = () => {
   )
   const activeStageIndex = stageToIndex(launchProgress.stage)
 
-  const isVulkan = profile.graphicsEngine === 'vulkan'
-  const isVulkanNativeVersion = /^(26\.1(\.\d+)?|1\.21(\.1|\.9|\.10|\.11)?|1\.20(\.1|\.4)?)$/.test(profile.version)
+  const isVulkan = profile.graphicsEngine !== 'opengl-sodium'
+  const isNativeVulkan264 = /^(26\.[4-9]|2[7-9]\.|[3-9]\d\.)/.test(profile.version)
+  const isVulkanModVersion = /^(26\.1(\.\d+)?|1\.21(\.1|\.9|\.10|\.11)?|1\.20(\.1|\.4)?)$/.test(profile.version)
+  const isVulkanNativeVersion = isNativeVulkan264 || isVulkanModVersion
 
   const handleToggleGraphicsEngine = (engine: 'opengl-sodium' | 'vulkan') => {
     setGraphicsEngine(engine)
-    updateMod('perf-vulkanmod', { enabled: engine === 'vulkan' })
+    updateMod('perf-vulkanmod', { enabled: engine === 'vulkan' && !isNativeVulkan264 })
     if (engine === 'vulkan') {
       pushToast({
         type: 'success',
-        title: 'Motore Grafico VULKAN attivato!',
-        description: isVulkanNativeVersion
-          ? `VulkanMod + C2ME + Krypton pronti per MC ${profile.version} (mod OpenGL disattivate automaticamente).`
-          : `Su MC ${profile.version} VulkanMod non è ancora uscito: clicca "Usa 26.1.2 Vulkan" per Vulkan nativo, oppure resta su ${profile.version} con Sodium + C2ME Ultra-FPS.`
+        title: isNativeVulkan264
+          ? 'VULKAN NATIVO 26.4 attivato!'
+          : 'Motore Grafico VULKAN attivato!',
+        description: isNativeVulkan264
+          ? `RenderPearl Vulkan Nativo + Sodium 0.9.4 VK + Iris 1.12.4 VK + C2ME + GPU Dedicata attivati su MC ${profile.version}!`
+          : isVulkanModVersion
+            ? `VulkanMod + C2ME + Krypton pronti per MC ${profile.version} (mod OpenGL disattivate automaticamente).`
+            : `Su MC ${profile.version} passa a 26.4 (Vulkan Nativo + Shader) oppure 26.1.2 (VulkanMod).`
       })
     } else {
       pushToast({
         type: 'info',
         title: 'Motore Grafico OpenGL (Sodium + Iris) attivo',
-        description: 'Sodium + C2ME + Krypton + MoreCulling + supporto Shader Iris.'
+        description: 'OpenGL classico + Sodium + C2ME + Krypton + MoreCulling + supporto Shader Iris.'
       })
     }
   }
@@ -178,7 +184,7 @@ export const HomeView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-purple-500/25 text-purple-100 border border-purple-300/40 backdrop-blur-md">
                 <Sparkles className="w-3.5 h-3.5 text-purple-200" />
-                OBSIDIAN v3.8.0 • MC {profile.version}
+                OBSIDIAN v4.0.0 • MC {profile.version}
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold backdrop-blur-md border ${
@@ -188,7 +194,7 @@ export const HomeView: React.FC = () => {
                 }`}
               >
                 <Zap className="w-3 h-3" />
-                {isVulkan ? 'VULKAN API' : 'OpenGL + C2ME'} • Java {selectedVersionInfo?.javaMajor ?? 25}
+                {isVulkan ? (isNativeVulkan264 ? 'VULKAN NATIVO + VK IRIS' : 'VULKAN API') : 'OpenGL + C2ME'} • Java {selectedVersionInfo?.javaMajor ?? 25}
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-purple-950/65 text-purple-200 border border-purple-300/25 backdrop-blur-md">
                 {activeAccount.type === 'microsoft' ? 'Account Premium' : 'Cracked SP + Skin HD'}
@@ -332,17 +338,17 @@ export const HomeView: React.FC = () => {
             {isVulkan && !isVulkanNativeVersion && (
               <button
                 onClick={() => {
-                  setVersion('26.1.2')
+                  setVersion('26.4')
                   pushToast({
                     type: 'success',
-                    title: 'Versione impostata su MC 26.1.2 (Vulkan Ready)',
-                    description: 'VulkanMod 0.6.8 + C2ME + Krypton verranno iniettati al lancio.'
+                    title: 'Versione impostata su MC 26.4 (Vulkan Nativo)',
+                    description: 'RenderPearl Vulkan + Sodium 0.9.4 VK + Iris 1.12.4 VK + C2ME attivi!'
                   })
                 }}
                 disabled={isLaunching || isGameRunning}
                 className="w-full py-1.5 px-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-[10px] font-bold text-rose-100 text-center transition-colors"
               >
-                MC {profile.version} non ha ancora VulkanMod — Clicca per passare a 26.1.2 (Vulkan Nativo)
+                MC {profile.version} non supporta Vulkan — Clicca per passare a 26.4 (Vulkan Nativo)
               </button>
             )}
 

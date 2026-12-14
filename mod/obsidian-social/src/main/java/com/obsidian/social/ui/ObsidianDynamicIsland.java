@@ -43,8 +43,43 @@ public final class ObsidianDynamicIsland {
             .build();
     private static final Identifier COVER_TEX_ID =
             Identifier.fromNamespaceAndPath("obsidian_social", "dynamic/media_cover");
-    private static final ItemStack PEARL_STACK = new ItemStack(Items.ENDER_PEARL);
-    private static final ItemStack TOTEM_STACK = new ItemStack(Items.TOTEM_OF_UNDYING);
+    // Lazily created AFTER Minecraft binds item DataComponent holders (never in <clinit>!)
+    private static ItemStack pearlStackCache = null;
+    private static ItemStack totemStackCache = null;
+    private static ItemStack starStackCache = null;
+
+    private static ItemStack getPearlStack() {
+        if (pearlStackCache == null) {
+            try {
+                pearlStackCache = new ItemStack(Items.ENDER_PEARL);
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+        return pearlStackCache;
+    }
+
+    private static ItemStack getTotemStack() {
+        if (totemStackCache == null) {
+            try {
+                totemStackCache = new ItemStack(Items.TOTEM_OF_UNDYING);
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+        return totemStackCache;
+    }
+
+    private static ItemStack getStarStack() {
+        if (starStackCache == null) {
+            try {
+                starStackCache = new ItemStack(Items.NETHER_STAR);
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+        return starStackCache;
+    }
 
     private enum Mode { IDLE, MEDIA, FRIEND, INVITE, ADVANCEMENT, TOTEM, PEARL, NOTICE }
 
@@ -117,7 +152,7 @@ public final class ObsidianDynamicIsland {
                 "TOTEM ATTIVATO",
                 "Protezione & Rigenerazione attiva",
                 0xFACC15,
-                TOTEM_STACK,
+                getTotemStack(),
                 false,
                 4500L
         );
@@ -131,7 +166,7 @@ public final class ObsidianDynamicIsland {
                 "PROGRESSO SBLOCCATO",
                 clean,
                 0xE879F9,
-                icon != null && !icon.isEmpty() ? icon : new ItemStack(Items.NETHER_STAR),
+                icon != null && !icon.isEmpty() ? icon : getStarStack(),
                 false,
                 5000L
         );
@@ -182,9 +217,10 @@ public final class ObsidianDynamicIsland {
 
         // Check Ender Pearl cooldown when no higher-priority banner is active
         float pearlPct = 0.0f;
-        if (ObsidianHudConfig.isIslandShowCooldowns()) {
+        ItemStack pearlStack = getPearlStack();
+        if (ObsidianHudConfig.isIslandShowCooldowns() && pearlStack != null) {
             try {
-                pearlPct = mc.player.getCooldowns().getCooldownPercent(PEARL_STACK, 0.0f);
+                pearlPct = mc.player.getCooldowns().getCooldownPercent(pearlStack, 0.0f);
             } catch (Throwable ignored) {}
             if (pearlPct > 0.01f) {
                 if (!pearlWasActive) {
@@ -290,7 +326,9 @@ public final class ObsidianDynamicIsland {
                     g.fill(px + 9, py + ph - 3, px + 9 + barW, py + ph - 1, 0xDD000000 | accentRgb);
                 }
             } else if (showPearl && ph >= 24) {
-                g.fakeItem(PEARL_STACK, px + 7, py + (ph - 16) / 2);
+                if (pearlStack != null && !pearlStack.isEmpty()) {
+                    g.fakeItem(pearlStack, px + 7, py + (ph - 16) / 2);
+                }
                 float remSec = Math.max(0.1f, pearlPct * pearlMaxObservedSec);
                 String label = String.format(Locale.ROOT, "Ender Pearl  •  %.1fs", remSec);
                 g.text(font, label, px + 27, py + 7, 0xFFE9D5FF, true);

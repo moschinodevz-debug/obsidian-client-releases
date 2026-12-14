@@ -7,6 +7,7 @@ import com.obsidian.social.hud.ObsidianHudConfig;
 import com.obsidian.social.hud.ObsidianHudRenderer;
 import com.obsidian.social.ui.ObsidianBlurController;
 import com.obsidian.social.ui.ObsidianDynamicIsland;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
@@ -99,12 +100,20 @@ public abstract class HudMixin {
 
     @Inject(method = "extractDebugOverlay", at = @At("RETURN"), remap = false)
     private void obsidian$renderLunarHud(GuiGraphicsExtractor graphics, CallbackInfo ci) {
-        ObsidianHudRenderer.renderHud(graphics);
-        if (!this.isHidden) {
-            ObsidianDynamicIsland.render(graphics);
-        }
-        ObsidianSocialClient.tickAutoSkinsRestorer();
-        ObsidianEmoteController.tick();
-        ObsidianWorldFxRenderer.tick();
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.level == null || mc.player == null) return;
+        try {
+            ObsidianHudRenderer.renderHud(graphics);
+        } catch (Throwable ignored) {}
+        try {
+            if (!this.isHidden) {
+                ObsidianDynamicIsland.render(graphics);
+            }
+        } catch (Throwable ignored) {}
+        try {
+            ObsidianSocialClient.tickAutoSkinsRestorer();
+            ObsidianEmoteController.tick();
+            ObsidianWorldFxRenderer.tick();
+        } catch (Throwable ignored) {}
     }
 }

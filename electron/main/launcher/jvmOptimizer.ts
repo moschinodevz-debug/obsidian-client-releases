@@ -10,6 +10,18 @@ export interface JvmOptimizationPlan {
 }
 
 /**
+ * Returns true for Minecraft 26.4+ which ships Mojang's native RenderPearl Vulkan backend
+ * (supported directly by Sodium 0.9.4 VKIndirectDrawBatch & Iris 1.12.4 VulkanRenderBackend).
+ */
+export function isNativeVulkanMcVersion(mcVersion: string): boolean {
+  const m = /^(\d+)\.(\d+)/.exec(mcVersion.trim())
+  if (!m) return false
+  const major = parseInt(m[1], 10)
+  const minor = parseInt(m[2], 10)
+  return major > 26 || (major === 26 && minor >= 4)
+}
+
+/**
  * Detects low-spec / potato hardware (<= 4 logical CPU cores or <= 8 GB system RAM)
  * so Obsidian automatically unlocks extra FPS optimizations without crashing or stuttering.
  */
@@ -368,6 +380,22 @@ export function applyFluidOptionsTxt(
     map.delete('fullscreenResolution')
   }
 
+  // Native Vulkan vs OpenGL backend selector for Minecraft 26.4+ (RenderPearl + Sodium VK + Iris VK)
+  if (isNativeVulkanMcVersion(profile.version)) {
+    const backend = profile.graphicsEngine === 'opengl-sodium' ? '"opengl"' : '"vulkan"'
+    map.set('preferredGraphicsBackend', backend)
+  }
+
+  // Sanitize enum strings so MC 26.4 / Sodium ConfigManager never encounters an unrecognized/null enum value
+  const validGraphicsPresets = new Set(['"fast"', '"fancy"', '"fabulous"', '"custom"'])
+  if (map.has('graphicsPreset') && !validGraphicsPresets.has(map.get('graphicsPreset')!)) {
+    map.set('graphicsPreset', '"fancy"')
+  }
+  const validClouds = new Set(['"true"', '"fast"', '"false"'])
+  if (map.has('renderClouds') && !validClouds.has(map.get('renderClouds')!)) {
+    map.set('renderClouds', '"false"')
+  }
+
   for (const [k, v] of Object.entries(extraOverrides)) {
     map.set(k, v)
   }
@@ -407,32 +435,25 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       }
     }
 
-    // 1. Sodium 0.9+ (MC 26.4 exact schema)
+    // 1. Sodium 0.9.4+ (MC 26.4 exact schema — strictly sanitize ALL enum values so EnumOption.isValueAllowed NEVER sees null)
     const sodiumPath = path.join(configDir, 'sodium-options.json')
     const existingSodium = readJsonObject(sodiumPath)
     const existingQuality = (existingSodium.quality as Record<string, unknown> | undefined) ?? {}
-    const existingAdvanced = (existingSodium.advanced as Record<string, unknown> | undefined) ?? {}
-    const existingPerf = (existingSodium.performance as Record<string, unknown> | undefined) ?? {}
+    const existingNotifications = (existingSodium.notifications as Record<string, unknown> | undefined) ?? {}
+    const existingDebug = (existingSodium.debug as Record<string, unknown> | undefined) ?? {}
     const validPixelFilter =
       existingQuality.pixel_filtering_mode === 'LINEAR' ? 'LINEAR' : 'NEAREST'
 
     const sodiumOptions = {
-      ...existingSodium,
       quality: {
         hidden_fluid_culling: true,
         improved_fluid_shaping: shadersActive,
         use_closest_point_entity_sort: Boolean(existingQuality.use_closest_point_entity_sort ?? false),
         pixel_filtering_mode: validPixelFilter
       },
-      advanced: {
-        ...existingAdvanced,
-        enable_memory_tracing: false,
-        cpu_render_ahead_limit: 3
-      },
       performance: {
-        ...existingPerf,
         chunk_builder_threads: 0,
-        // Sodium 0.9+ DeferMode only supports ALWAYS | ONE_FRAME | ZERO_FRAMES
+        // Sodium 0.9.4 DeferMode ONLY accepts ALWAYS | ONE_FRAME | ZERO_FRAMES
         chunk_build_defer_mode: shadersPresent ? 'ONE_FRAME' : 'ALWAYS',
         animate_only_visible_textures: true,
         use_entity_culling: true,
@@ -440,26 +461,46 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         use_spherical_render_fog: false,
         use_block_face_culling: true,
         use_no_error_g_l_context: true,
+        // Sodium 0.9.4 QuadSplittingMode ONLY accepts OFF | SAFE | UNLIMITED
         quad_splitting_mode: 'SAFE'
+      },
+      advanced: {
+        enable_memory_tracing: false
+      },
+      debug: {
+        terrain_sorting_enabled: existingDebug.terrain_sorting_enabled !== false
+      },
+      notifications: {
+        has_cleared_donation_button: Boolean(existingNotifications.has_cleared_donation_button ?? false),
+        has_seen_donation_prompt: true,
+        has_edited_fullscreen_option: true
       }
     }
     fs.writeFileSync(sodiumPath, JSON.stringify(sodiumOptions, null, 2), 'utf-8')
 
-    // 2. Sodium Extra 0.9.9+mc26.4 exact schema (avoids .corrupt rejection & keeps visuals intact)
+    // 2. Sodium Extra 0.9.9+mc26.4 exact schema (strict enum sanitization, zero invalid fields)
     const sodiumExtraPath = path.join(configDir, 'sodium-extra-options.json')
     const existingExtra = readJsonObject(sodiumExtraPath)
     const existingParticles = (existingExtra.particle_settings as Record<string, unknown> | undefined) ?? {}
     const existingRender = (existingExtra.render_settings as Record<string, unknown> | undefined) ?? {}
-    const existingFog = (existingRender.fog_settings as Record<string, unknown> | undefined) ?? {
-      advanced: false,
-      multi_dimension_fog_control: false,
+    const existingExtraSettings = (existingExtra.extra_settings as Record<string, unknown> | undefined) ?? {}
+    const rawFog = (existingRender.fog_settings as Record<string, unknown> | undefined) ?? {}
+    const rawAtmo = (rawFog.atmospheric as Record<string, unknown> | undefined) ?? {}
+    const validFogShape =
+      rawAtmo.shape_mode === 'SPHERE' || rawAtmo.shape_mode === 'CYLINDER' ? rawAtmo.shape_mode : 'VANILLA'
+    const existingFog = {
+      advanced: Boolean(rawFog.advanced ?? false),
+      multi_dimension_fog_control: Boolean(rawFog.multi_dimension_fog_control ?? false),
       atmospheric: {
-        distance_chunks: 0,
-        start_percent: 100,
-        shape_mode: 'VANILLA',
-        cloud_fog_percent: 100
+        distance_chunks: Number(rawAtmo.distance_chunks ?? 0) || 0,
+        start_percent: Number(rawAtmo.start_percent ?? 100) || 100,
+        shape_mode: validFogShape,
+        cloud_fog_percent: Number(rawAtmo.cloud_fog_percent ?? 100) || 100
       },
-      dimension_overrides: {},
+      dimension_overrides:
+        rawFog.dimension_overrides && typeof rawFog.dimension_overrides === 'object' && !Array.isArray(rawFog.dimension_overrides)
+          ? rawFog.dimension_overrides
+          : {},
       protected_gameplay: {
         enabled_when_allowed: false,
         blindness_distance_blocks: 0,
@@ -469,6 +510,17 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         water_distance_blocks: 0
       }
     }
+
+    const validOverlayCorners = new Set(['TOP_LEFT', 'TOP_RIGHT', 'BOTTOM_LEFT', 'BOTTOM_RIGHT'])
+    const validTextContrasts = new Set(['NONE', 'BACKGROUND', 'SHADOW'])
+    const safeCorner =
+      typeof existingExtraSettings.overlay_corner === 'string' && validOverlayCorners.has(existingExtraSettings.overlay_corner)
+        ? existingExtraSettings.overlay_corner
+        : 'TOP_LEFT'
+    const safeContrast =
+      typeof existingExtraSettings.text_contrast === 'string' && validTextContrasts.has(existingExtraSettings.text_contrast)
+        ? existingExtraSettings.text_contrast
+        : 'NONE'
 
     const sodiumExtraOptions = {
       animation_settings: {
@@ -513,13 +565,14 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         player_name_tag: true
       },
       extra_settings: {
-        overlay_corner: 'TOP_LEFT',
-        text_contrast: 'NONE',
+        overlay_corner: safeCorner,
+        text_contrast: safeContrast,
         show_fps: false,
         show_f_p_s_extended: false,
         show_coords: false,
         reduce_resolution_on_mac: true,
         use_adaptive_sync: false,
+        cloud_height_override: false,
         cloud_height: 192,
         toasts: true,
         advancement_toast: true,
@@ -527,7 +580,10 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         system_toast: true,
         tutorial_toast: false,
         instant_sneak: false,
-        show_tooltip: true,
+        prevent_shaders: false,
+        panini_projection: false,
+        panini_projection_strength: 25,
+        panini_projection_quality: 150,
         steady_debug_hud: true,
         steady_debug_hud_refresh_interval: 1
       }
@@ -607,23 +663,30 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       'utf-8'
     )
 
-    // 5. MoreCulling TOML configuration
+    // 5. MoreCulling 1.10.0 exact TOML schema
     const moreCullingPath = path.join(configDir, 'moreculling.toml')
     const toml = [
+      'version = 1',
       'enableSodiumMenu = true',
-      `cloudCulling = ${!shadersActive}`,
+      'dontCull = []',
       'signTextCulling = true',
       'rainCulling = true',
-      'beaconBeamCulling = true',
-      'leavesCullingMode = "DEPTH"',
-      `leavesCullingAmount = ${aggressive ? 2 : 3}`,
-      'includeMangroveRoots = true',
-      'endGatewayCulling = true',
       'useBlockStateCulling = true',
       'useCustomItemFrameRenderer = true',
       'itemFrameMapCulling = true',
       'useItemFrameLOD = true',
-      'useItemFrame3FaceCulling = true'
+      'itemFrameLODRange = 11',
+      'useItemFrame3FaceCulling = true',
+      'itemFrame3FaceCullingRange = 2.0',
+      'paintingCulling = true',
+      'leavesCullingMode = "DEPTH"',
+      `leavesCullingAmount = ${aggressive ? 2 : 3}`,
+      'includeMangroveRoots = true',
+      'endGatewayCulling = true',
+      'useOnModdedBlocksByDefault = true',
+      '',
+      '[modCompatibility]',
+      'minecraft = true'
     ].join('\n')
     fs.writeFileSync(moreCullingPath, toml, 'utf-8')
 

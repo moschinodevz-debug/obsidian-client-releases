@@ -14,6 +14,7 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.SharedConstants;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.HttpUtil;
 
@@ -121,11 +122,19 @@ public class ObsidianFriendsScreen extends Screen {
         final int finalPort = port;
         ObsidianDynamicIsland.pushQuickNotice("AVVIO HOST WORLD", "Creazione tunnel Obsidian per " + finalWorld + "...", 0xA855F7, 3500L);
 
+        String mcVer = "26.4";
+        try {
+            if (SharedConstants.getCurrentVersion() != null && SharedConstants.getCurrentVersion().name() != null) {
+                mcVer = SharedConstants.getCurrentVersion().name();
+            }
+        } catch (Throwable ignored) {}
+        final String finalMcVer = mcVer;
+
         ObsidianSocialClient.IO_POOL.execute(() -> {
             try {
                 String q = "port=" + finalPort
                         + "&world=" + URLEncoder.encode(finalWorld, StandardCharsets.UTF_8)
-                        + "&visibility=friends&version=26.4";
+                        + "&visibility=friends&version=" + URLEncoder.encode(finalMcVer, StandardCharsets.UTF_8);
                 HttpRequest req = HttpRequest.newBuilder()
                         .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/host/start?" + q))
                         .timeout(Duration.ofSeconds(10))

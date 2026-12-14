@@ -1,7 +1,7 @@
 import path from 'path'
 import fs from 'fs'
 import { app, screen } from 'electron'
-import { spawn, type ChildProcess } from 'child_process'
+import { spawn, execFile, type ChildProcess } from 'child_process'
 import type {
   Account,
   ClientProfile,
@@ -26,6 +26,7 @@ import {
   writeFpsModConfigs,
   hasActiveIrisShaders,
   hasInstalledShaderPacks,
+  isNativeVulkanMcVersion,
   type JvmOptimizationPlan
 } from './jvmOptimizer'
 import { syncAutoTexturePack } from './autoTexturePackBuilder'
@@ -34,6 +35,39 @@ import { proceduralModBuilder } from '../automod/proceduralModBuilder'
 import { liveBridgeServer } from '../automod/liveBridgeServer'
 import { rpcManager } from '../discord/rpcManager'
 import { obsidianPresenceService } from '../social/obsidianPresenceService'
+import { worldHostService } from '../social/worldHostService'
+
+/**
+ * Registers the portable Java executable in Windows DirectX/Vulkan UserGpuPreferences
+ * with GpuPreference=2 (High Performance Dedicated GPU — NVIDIA RTX / AMD Radeon)
+ * so laptops never accidentally run Minecraft on slow integrated graphics.
+ */
+function enforceHighPerformanceGpuWindows(javaExePath: string): void {
+  if (process.platform !== 'win32' || !javaExePath) return
+  try {
+    const normalized = path.win32.normalize(javaExePath)
+    execFile(
+      'reg.exe',
+      [
+        'add',
+        'HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences',
+        '/v',
+        normalized,
+        '/t',
+        'REG_SZ',
+        '/d',
+        'GpuPreference=2;',
+        '/f'
+      ],
+      { windowsHide: true },
+      () => {
+        // non-fatal best effort
+      }
+    )
+  } catch {
+    // ignore
+  }
+}
 
 export interface LaunchHooks {
   onProgress: (payload: LaunchProgressPayload) => void
@@ -102,6 +136,20 @@ function analyzeCrashLogs(exitCode: number, tailLogs: string[], mcVersion: strin
         'Abbassa la RAM allocata nelle Impostazioni (es. 2048–4096 MB) o usa G1GC. Il launcher tenta automaticamente il riavvio in Modalità Sicura.',
       canAutoFix: true,
       fixAction: 'lower-ram',
+      rawSnippet: tailLogs.slice(-12).join('\n')
+    }
+  }
+
+  if (/Failed to build config options|EnumOption\.isValueAllowed/i.test(joined)) {
+    return {
+      exitCode,
+      summary: 'Configurazione Sodium obsoleta o incompatibile rilevata',
+      probableCause:
+        'Un vecchio file sodium-options.json o sodium-extra-options.json conteneva un valore enum non valido per Sodium 0.9.4.',
+      suggestedFix:
+        'Obsidian v4.0 ripulisce automaticamente le config di Sodium al prossimo avvio. Riprova a cliccare AVVIA.',
+      canAutoFix: true,
+      fixAction: 'clean-natives',
       rawSnippet: tailLogs.slice(-12).join('\n')
     }
   }
@@ -256,6 +304,7 @@ class ProcessRunner {
         })
       })
       hooks.onLog(makeLog('SUCCESS', 'JavaManager', `Runtime Java ${requiredJavaMajor} pronto: ${javaExePath}`))
+      enforceHighPerformanceGpuWindows(javaExePath)
 
       // STEP 3: Download client.jar, libraries, natives & assets in parallel
       const vanillaAssets = await assetDownloader.downloadAll(gameDir, mcVersion, (dp) => {
@@ -316,10 +365,21 @@ class ProcessRunner {
           percent: 72
         })
         try {
-          let effectiveEngine: 'opengl-sodium' | 'vulkan' =
-            profile.graphicsEngine === 'vulkan' ? 'vulkan' : 'opengl-sodium'
+          const wantsVulkan = profile.graphicsEngine !== 'opengl-sodium'
+          const nativeVulkan264 = isNativeVulkanMcVersion(mcVersion)
+          let effectiveEngine: 'opengl-sodium' | 'vulkan' = 'opengl-sodium'
 
-          if (effectiveEngine === 'vulkan') {
+          if (wantsVulkan && nativeVulkan264) {
+            // Minecraft 26.4+ has native RenderPearl Vulkan + Sodium 0.9.4 VKIndirectDrawBatch + Iris 1.12.4 VulkanRenderBackend!
+            effectiveEngine = 'opengl-sodium'
+            hooks.onLog(
+              makeLog(
+                'SUCCESS',
+                'VulkanEngine',
+                `Motore VULKAN NATIVO attivo su Minecraft ${mcVersion}: RenderPearl Vulkan + Sodium VK + Iris VK + C2ME + Krypton + GPU Dedicata (High Performance).`
+              )
+            )
+          } else if (wantsVulkan) {
             const vkCheck = await fpsBoostDownloader.fetchCompatibleVersion('vulkanmod', mcVersion, 'mod')
             if (!vkCheck) {
               effectiveEngine = 'opengl-sodium'
@@ -327,10 +387,11 @@ class ProcessRunner {
                 makeLog(
                   'WARN',
                   'VulkanEngine',
-                  `VulkanMod non ha ancora una build Modrinth per Minecraft ${mcVersion} (disponibile su 26.1.2 / 1.21.11 / 1.21.1): fallback automatico sicuro su OpenGL Ultra-FPS (Sodium + C2ME + Krypton).`
+                  `VulkanMod non ha una build Modrinth per ${mcVersion} (usa 26.4 per Vulkan Nativo oppure 26.1.2/1.21.11 per VulkanMod): fallback sicuro su OpenGL Ultra-FPS.`
                 )
               )
             } else {
+              effectiveEngine = 'vulkan'
               hooks.onLog(
                 makeLog(
                   'SUCCESS',
@@ -733,6 +794,9 @@ class ProcessRunner {
               `Processo Minecraft terminato (exit code: ${code ?? 'null'}, signal: ${signal ?? 'none'}).`
             )
           )
+
+          worldHostService.stopHosting()
+          obsidianPresenceService.setLocalActivity('Nel Launcher', null)
 
           rpcManager
             .updatePresence('Nel Menu Principale', 'Obsidian Client — Pronto al lancio', mcVersion)

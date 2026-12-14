@@ -12,16 +12,16 @@ import net.minecraft.world.item.Rarity;
  * - Diagonal holographic specular reflection ("sheen") tracking the live mouse cursor
  */
 public final class ObsidianTooltipRenderer {
-    private static ItemStack hoveredStack = ItemStack.EMPTY;
+    private static ItemStack hoveredStack = null;
 
     private ObsidianTooltipRenderer() {}
 
     public static void setHoveredStack(ItemStack stack) {
-        hoveredStack = (stack != null) ? stack : ItemStack.EMPTY;
+        hoveredStack = (stack != null && !stack.isEmpty()) ? stack : null;
     }
 
     public static void clearHoveredStack() {
-        hoveredStack = ItemStack.EMPTY;
+        hoveredStack = null;
     }
 
     public static void renderHolographicTooltip(GuiGraphicsExtractor g, int x, int y, int width, int height) {

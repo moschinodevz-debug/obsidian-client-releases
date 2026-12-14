@@ -205,6 +205,8 @@ const DEFAULT_PROFILE: ClientProfile = {
   name: 'Obsidian Ultra Fluid',
   version: '26.4',
   loader: 'fabric',
+  graphicsEngine: 'vulkan',
+  enableWorldHost: true,
   ramMB: 4096,
   gcPreset: 'zgc-ultra',
   fpsPreset: 'ultra-smooth',
@@ -313,7 +315,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v3.8.0 inizializzato — Motore Grafico Vulkan (VulkanMod) + C2ME/Krypton Ultra-FPS, Self-Host World 1-Click, Sistema Amici Completo, Dynamic Island & Protezione Obsidian ID.'
+            'Obsidian Client v4.0.0 inizializzato — Vulkan Nativo 26.4 (RenderPearl + Sodium VK + Iris VK) + GPU Dedicata, C2ME/Krypton Ultra-FPS, Self-Host World 1-Click, Sistema Amici Completo, Dynamic Island & Protezione Obsidian ID.'
         }
       ],
       crashReport: null,
