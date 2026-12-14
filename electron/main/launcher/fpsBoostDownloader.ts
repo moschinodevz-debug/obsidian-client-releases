@@ -2,7 +2,13 @@ import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
 import axios from 'axios'
-import type { FpsPreset, InstalledAddon, ModConfig, ModrinthSearchResult } from '../../../src/types/client'
+import type {
+  FpsPreset,
+  GraphicsEngine,
+  InstalledAddon,
+  ModConfig,
+  ModrinthSearchResult
+} from '../../../src/types/client'
 
 const MODRINTH_API = 'https://api.modrinth.com/v2'
 const HEADERS = { 'User-Agent': 'ObsidianClient/2.7.3 (obsidian-minecraft-launcher)' }
@@ -46,6 +52,8 @@ const FPS_STACK_SLUGS: { modId: string; slugs: string[] }[] = [
   { modId: 'perf-sodium-extra', slugs: ['sodium-extra', 'reeses-sodium-options'] },
   { modId: 'perf-moreculling', slugs: ['moreculling'] },
   { modId: 'perf-krypton', slugs: ['krypton'] },
+  { modId: 'perf-c2me', slugs: ['c2me-fabric'] },
+  { modId: 'perf-noisium', slugs: ['noisium'] },
   { modId: 'perf-iris', slugs: ['iris'] },
   { modId: 'perf-continuity', slugs: ['continuity'] }
 ]
@@ -55,17 +63,39 @@ export const FEATURE_MOD_SLUGS: { modIds: string[]; slugs: string[] }[] = [
 ]
 
 const POTATO_HEAVY_SLUGS = new Set(['iris', 'continuity', '3dskinlayers'])
+export const VULKAN_INCOMPATIBLE_SLUGS = new Set([
+  'sodium',
+  'sodium-extra',
+  'reeses-sodium-options',
+  'iris',
+  'immediatelyfast',
+  'moreculling',
+  'continuity',
+  'indium',
+  '3dskinlayers'
+])
 
 export function computeManagedRootSlugs(
   mods: ModConfig[],
-  opts: { fpsStack: boolean; featureMods: boolean; fpsPreset?: FpsPreset; hasShaders?: boolean }
+  opts: {
+    fpsStack: boolean
+    featureMods: boolean
+    fpsPreset?: FpsPreset
+    hasShaders?: boolean
+    graphicsEngine?: GraphicsEngine
+    enableWorldHost?: boolean
+  }
 ): string[] {
   const enabledMap = new Map(mods.map((m) => [m.id, m.enabled]))
   const roots: string[] = []
+  const isVulkan = opts.graphicsEngine === 'vulkan'
   const isPotatoPreset = opts.fpsPreset === 'low-end-max'
-  const shadersMode = opts.fpsPreset === 'balanced-shaders'
+  const shadersMode = !isVulkan && opts.fpsPreset === 'balanced-shaders'
 
   if (opts.fpsStack) {
+    if (isVulkan) {
+      roots.push('vulkanmod')
+    }
     for (const item of FPS_STACK_SLUGS) {
       if ((item.modId === 'perf-iris' || item.modId === 'perf-continuity') && !shadersMode && !opts.hasShaders) {
         continue
@@ -75,6 +105,7 @@ export function computeManagedRootSlugs(
         : (enabledMap.get(item.modId) ?? true)
       if (enabled) {
         for (const slug of item.slugs) {
+          if (isVulkan && VULKAN_INCOMPATIBLE_SLUGS.has(slug)) continue
           if (isPotatoPreset && POTATO_HEAVY_SLUGS.has(slug) && !(slug === 'iris' && opts.hasShaders)) continue
           roots.push(slug)
         }
@@ -86,6 +117,7 @@ export function computeManagedRootSlugs(
     for (const item of FEATURE_MOD_SLUGS) {
       if (item.modIds.some((id) => enabledMap.get(id) === true)) {
         for (const slug of item.slugs) {
+          if (isVulkan && VULKAN_INCOMPATIBLE_SLUGS.has(slug)) continue
           if (slug === '3dskinlayers' && (isPotatoPreset || shadersMode || opts.hasShaders)) continue
           if (isPotatoPreset && POTATO_HEAVY_SLUGS.has(slug)) continue
           roots.push(slug)
@@ -94,9 +126,13 @@ export function computeManagedRootSlugs(
     }
   }
 
-  if (shadersMode || opts.hasShaders) {
+  if (!isVulkan && (shadersMode || opts.hasShaders)) {
     if (!roots.includes('iris')) roots.push('iris')
     if (shadersMode && !roots.includes('continuity')) roots.push('continuity')
+  }
+
+  if (opts.enableWorldHost !== false) {
+    roots.push('e4mc')
   }
 
   roots.push('customskinloader')

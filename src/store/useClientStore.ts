@@ -5,6 +5,7 @@ import type {
   ConsoleLogEntry,
   CrashAnalysis,
   FpsPreset,
+  GraphicsEngine,
   JvmGcPreset,
   LaunchProgressPayload,
   LoaderType,
@@ -26,7 +27,17 @@ export const DEFAULT_VERSIONS: MinecraftVersionInfo[] = [
     fabricSupported: true,
     recommended: true,
     badge: 'ULTIMA • JAVA 25',
-    description: 'Ultima release 2026 con Java 25, Generational ZGC ultra-fluido, Fabric 0.20+ e Sodium 0.9.4.'
+    description: 'Ultima release 2026 con Java 25, Generational ZGC, Sodium + C2ME + Krypton + MoreCulling + Self-Host World.'
+  },
+  {
+    id: '26.1.2',
+    label: '26.1.2 — Vulkan Ultra-FPS',
+    type: 'release',
+    releaseTime: '2026-04-20T12:00:00Z',
+    javaMajor: 25,
+    fabricSupported: true,
+    badge: 'VULKAN READY',
+    description: 'Release 26.1.2 con supporto nativo VulkanMod 0.6.8 + C2ME + Krypton + e4mc per massimi FPS.'
   },
   {
     id: '26.3',
@@ -260,6 +271,7 @@ interface ClientStoreState {
   updateProfile: (partial: Partial<ClientProfile>) => void
   setVersion: (version: string) => void
   setLoader: (loader: LoaderType) => void
+  setGraphicsEngine: (engine: GraphicsEngine) => void
   setRamMB: (ramMB: number) => void
   setGcPreset: (preset: JvmGcPreset) => void
   setFpsPreset: (preset: FpsPreset) => void
@@ -301,7 +313,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v3.7.0 inizializzato — Auto-Texture Armature 3D & Trim Luminosi, Slash 3D & Aure Reattive, Ali Liquid Obsidian, Dynamic Island, Kawase Blur, Tooltip Olografici, Chat/Tab Liquid Glass & Protezione Account Cracked Obsidian ID.'
+            'Obsidian Client v3.8.0 inizializzato — Motore Grafico Vulkan (VulkanMod) + C2ME/Krypton Ultra-FPS, Self-Host World 1-Click, Sistema Amici Completo, Dynamic Island & Protezione Obsidian ID.'
         }
       ],
       crashReport: null,
@@ -349,6 +361,7 @@ export const useClientStore = create<ClientStoreState>()(
         }),
 
       setLoader: (loader) => get().updateProfile({ loader }),
+      setGraphicsEngine: (graphicsEngine) => get().updateProfile({ graphicsEngine }),
       setRamMB: (ramMB) => get().updateProfile({ ramMB }),
       setGcPreset: (gcPreset) => get().updateProfile({ gcPreset }),
       setFpsPreset: (fpsPreset) => {

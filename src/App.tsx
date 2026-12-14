@@ -13,6 +13,7 @@ import { AutoModFactoryView } from '@/components/views/AutoModFactoryView'
 import { CosmeticsSkinView } from '@/components/views/CosmeticsSkinView'
 import { ModrinthBrowserView } from '@/components/views/ModrinthBrowserView'
 import { ServersView } from '@/components/views/ServersView'
+import { FriendsHostView } from '@/components/views/FriendsHostView'
 import { ConsoleLogsView } from '@/components/views/ConsoleLogsView'
 import { SettingsView } from '@/components/views/SettingsView'
 import { ModSettingsModal } from '@/components/modals/ModSettingsModal'
@@ -133,6 +134,8 @@ export const App: React.FC = () => {
         return <ModrinthBrowserView />
       case 'servers':
         return <ServersView />
+      case 'social':
+        return <FriendsHostView />
       case 'console':
         return <ConsoleLogsView />
       case 'settings':

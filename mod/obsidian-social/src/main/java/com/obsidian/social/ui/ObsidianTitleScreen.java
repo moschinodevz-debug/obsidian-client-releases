@@ -46,8 +46,8 @@ public class ObsidianTitleScreen extends Screen {
 
         this.addRenderableWidget(new GlassIconButton(
                 right - iconSize * 3 - iconGap * 2, topY, iconSize,
-                ObsidianThemeRenderer.TEX_ICON_SOCIAL, Component.literal("Multiplayer & Social"),
-                () -> mc.gui.setScreen(new JoinMultiplayerScreen(this))
+                ObsidianThemeRenderer.TEX_ICON_SOCIAL, Component.literal("Amici & Host World"),
+                () -> mc.gui.setScreen(new ObsidianFriendsScreen(this))
         ));
         this.addRenderableWidget(new GlassIconButton(
                 right - iconSize * 2 - iconGap, topY, iconSize,

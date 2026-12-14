@@ -77,6 +77,24 @@ public final class ObsidianDynamicIsland {
     private static volatile boolean hasMediaCover = false;
     private static volatile boolean wasLanPublished = false;
     private static final Set<String> SEEN_INVITES = new HashSet<>();
+    private static volatile String pendingInviteRoomCode = null;
+    private static volatile String pendingInviteDirect = null;
+    private static volatile String pendingInviteWorld = null;
+    private static volatile long pendingInviteExpiresMs = 0L;
+    private static volatile long lastActivityReportMs = 0L;
+
+    public static boolean tryAcceptPendingInvite(Minecraft mc) {
+        String code = pendingInviteRoomCode;
+        if (code == null || code.isBlank() || System.currentTimeMillis() > pendingInviteExpiresMs) {
+            return false;
+        }
+        String direct = pendingInviteDirect;
+        String world = pendingInviteWorld;
+        pendingInviteRoomCode = null;
+        pendingInviteExpiresMs = 0L;
+        ObsidianFriendsScreen.joinHostedWorldAsync(mc, code, direct, world);
+        return true;
+    }
 
     // Ender Pearl live cooldown tracking
     private static float pearlMaxObservedSec = 1.0f;
@@ -327,8 +345,43 @@ public final class ObsidianDynamicIsland {
         lastPollMs = now;
         pollInFlight = true;
 
+        // Periodically report live activity to Obsidian Friends Network (every 5s)
+        final boolean shouldReportActivity = (now - lastActivityReportMs) > 5000L;
+        String activityLabel = "In Gioco";
+        String serverAddr = "";
+        if (srv != null) {
+            String wName = "Singleplayer";
+            try {
+                if (srv.getWorldData() != null && srv.getWorldData().getLevelName() != null) {
+                    wName = srv.getWorldData().getLevelName();
+                }
+            } catch (Throwable ignored) {}
+            activityLabel = (ObsidianFriendsScreen.getActiveRoomCode() != null)
+                    ? ("Hostando " + wName)
+                    : ("Singleplayer: " + wName);
+        } else if (mc.getConnection() != null && mc.getConnection().getServerData() != null
+                && mc.getConnection().getServerData().ip != null) {
+            serverAddr = mc.getConnection().getServerData().ip;
+            activityLabel = "Su " + serverAddr;
+        }
+        final String finalActivity = activityLabel;
+        final String finalServer = serverAddr;
+        if (shouldReportActivity) lastActivityReportMs = now;
+
         ObsidianSocialClient.IO_POOL.execute(() -> {
             try {
+                if (shouldReportActivity) {
+                    try {
+                        String aq = "state=" + URLEncoder.encode(finalActivity, StandardCharsets.UTF_8)
+                                + "&server=" + URLEncoder.encode(finalServer, StandardCharsets.UTF_8);
+                        HttpRequest actReq = HttpRequest.newBuilder()
+                                .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/activity?" + aq))
+                                .timeout(Duration.ofSeconds(2))
+                                .GET()
+                                .build();
+                        HTTP.send(actReq, HttpResponse.BodyHandlers.discarding());
+                    } catch (Throwable ignored) {}
+                }
                 HttpRequest req = HttpRequest.newBuilder()
                         .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/media.json"))
                         .timeout(Duration.ofSeconds(2))
@@ -400,6 +453,32 @@ public final class ObsidianDynamicIsland {
                                     false,
                                     5500L
                             );
+                        }
+                    }
+                }
+                // 3. Social Events from FriendsService (World Host Invites [J], Friend Requests, DMs)
+                if (ObsidianHudConfig.isIslandShowFriends() && root.has("socialEvents") && root.get("socialEvents").isJsonArray()) {
+                    JsonArray evs = root.getAsJsonArray("socialEvents");
+                    for (JsonElement el : evs) {
+                        if (!el.isJsonObject()) continue;
+                        JsonObject ev = el.getAsJsonObject();
+                        String kind = ev.has("kind") && !ev.get("kind").isJsonNull() ? ev.get("kind").getAsString() : "";
+                        String title = ev.has("title") && !ev.get("title").isJsonNull() ? ev.get("title").getAsString() : "";
+                        String sub = ev.has("subtitle") && !ev.get("subtitle").isJsonNull() ? ev.get("subtitle").getAsString() : "";
+                        if ("invite".equals(kind)) {
+                            String code = ev.has("roomCode") && !ev.get("roomCode").isJsonNull() ? ev.get("roomCode").getAsString() : "";
+                            String direct = ev.has("directAddress") && !ev.get("directAddress").isJsonNull() ? ev.get("directAddress").getAsString() : null;
+                            if (!code.isBlank()) {
+                                pendingInviteRoomCode = code;
+                                pendingInviteDirect = direct;
+                                pendingInviteWorld = sub;
+                                pendingInviteExpiresMs = System.currentTimeMillis() + 45_000L;
+                            }
+                            activeEvent = new BannerEvent(Mode.INVITE, title, sub, 0x10B981, null, false, 7000L);
+                        } else if ("friend_request".equals(kind) || "friend_accept".equals(kind)) {
+                            activeEvent = new BannerEvent(Mode.FRIEND, title, sub, 0xE879F9, null, false, 5000L);
+                        } else if ("dm".equals(kind)) {
+                            activeEvent = new BannerEvent(Mode.NOTICE, title, sub, 0x22D3EE, null, false, 5200L);
                         }
                     }
                 }

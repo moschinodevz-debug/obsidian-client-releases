@@ -322,6 +322,30 @@ export function validateModsFolder(modsDir: string): { disabled: string[]; messa
     }
 
     const breaksDisable: { meta: FabricModMeta; reason: string }[] = []
+
+    // Explicit VulkanMod safety: never let OpenGL-only render mods crash Fabric when VulkanMod is loaded
+    if (activeById.has('vulkanmod')) {
+      const vulkanConflicts = new Set([
+        'sodium',
+        'sodium-extra',
+        'reeses-sodium-options',
+        'iris',
+        'immediatelyfast',
+        'continuity',
+        'indium',
+        'moreculling',
+        'skinlayers3d'
+      ])
+      for (const m of activeByFile.values()) {
+        if (vulkanConflicts.has(m.id)) {
+          breaksDisable.push({
+            meta: m,
+            reason: `Modalità Vulkan attiva: disattivato ${m.file} (${m.id} è solo OpenGL e incompatibile con VulkanMod)`
+          })
+        }
+      }
+    }
+
     for (const modA of activeByFile.values()) {
       for (const [brkId, pred] of Object.entries(modA.breaks)) {
         if (SKIP_BUILTIN_DEPS.has(brkId)) continue

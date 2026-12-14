@@ -423,7 +423,11 @@ export const SettingsView: React.FC = () => {
           {[
             {
               key: 'autoInjectFpsStack' as const,
-              label: 'Auto-Scarica & Aggiorna Stack FPS Modrinth al Lancio'
+              label: 'Auto-Scarica & Aggiorna Stack FPS Modrinth (Sodium/Vulkan + C2ME + Krypton)'
+            },
+            {
+              key: 'enableWorldHost' as const,
+              label: 'Obsidian World Host + e4mc (Condivisione Mondi Singleplayer 1-Click)'
             },
             {
               key: 'autoInjectLunarCore' as const,

@@ -51,6 +51,7 @@ export const HomeView: React.FC = () => {
   const servers = useClientStore((s) => s.servers)
   const setVersion = useClientStore((s) => s.setVersion)
   const setLoader = useClientStore((s) => s.setLoader)
+  const setGraphicsEngine = useClientStore((s) => s.setGraphicsEngine)
   const setFpsPreset = useClientStore((s) => s.setFpsPreset)
   const setActiveView = useClientStore((s) => s.setActiveView)
   const pushToast = useClientStore((s) => s.pushToast)
@@ -68,11 +69,34 @@ export const HomeView: React.FC = () => {
   )
   const activeStageIndex = stageToIndex(launchProgress.stage)
 
+  const isVulkan = profile.graphicsEngine === 'vulkan'
+  const isVulkanNativeVersion = /^(26\.1(\.\d+)?|1\.21(\.1|\.9|\.10|\.11)?|1\.20(\.1|\.4)?)$/.test(profile.version)
+
+  const handleToggleGraphicsEngine = (engine: 'opengl-sodium' | 'vulkan') => {
+    setGraphicsEngine(engine)
+    updateMod('perf-vulkanmod', { enabled: engine === 'vulkan' })
+    if (engine === 'vulkan') {
+      pushToast({
+        type: 'success',
+        title: 'Motore Grafico VULKAN attivato!',
+        description: isVulkanNativeVersion
+          ? `VulkanMod + C2ME + Krypton pronti per MC ${profile.version} (mod OpenGL disattivate automaticamente).`
+          : `Su MC ${profile.version} VulkanMod non è ancora uscito: clicca "Usa 26.1.2 Vulkan" per Vulkan nativo, oppure resta su ${profile.version} con Sodium + C2ME Ultra-FPS.`
+      })
+    } else {
+      pushToast({
+        type: 'info',
+        title: 'Motore Grafico OpenGL (Sodium + Iris) attivo',
+        description: 'Sodium + C2ME + Krypton + MoreCulling + supporto Shader Iris.'
+      })
+    }
+  }
+
   const fpsPresets: { id: FpsPreset; title: string; subtitle: string; tag: string }[] = [
-    { id: 'ultra-smooth', title: 'Ultra Fluido', subtitle: 'Java 25 ZGC/G1GC + Sodium + MoreCulling', tag: 'CONSIGLIATO' },
+    { id: 'ultra-smooth', title: 'Ultra Fluido', subtitle: 'Java 25 ZGC + C2ME + Krypton + Sodium/Vulkan', tag: 'CONSIGLIATO' },
     { id: 'competitive-pvp', title: 'PvP Competitivo', subtitle: 'Input lag minimo + G1GC 35ms + 8 Chunk', tag: 'ESPORTS' },
     { id: 'balanced-shaders', title: 'Shader & Qualità', subtitle: 'Iris Shaders + Texture HD 4x + Animazioni Fancy', tag: 'VISUAL' },
-    { id: 'low-end-max', title: 'Potato PC Turbo (+300% FPS)', subtitle: 'Sodium + BadOptimizations + MoreCulling + Zero-Lag', tag: 'POTATO BOOST' }
+    { id: 'low-end-max', title: 'Potato PC Turbo (+300% FPS)', subtitle: 'Vulkan/Sodium + BadOptimizations + C2ME + Zero-Lag', tag: 'POTATO BOOST' }
   ]
 
   const handleSelectFpsPreset = (presetId: FpsPreset) => {
@@ -109,12 +133,20 @@ export const HomeView: React.FC = () => {
             Bentornato, <strong className="text-white">{activeAccount.username}</strong>
           </span>
         </div>
-        <button
-          onClick={() => setActiveView('cosmetics')}
-          className="text-xs font-bold text-purple-200 hover:text-white px-3 py-1 rounded-full bg-purple-500/15 hover:bg-purple-500/25 border border-purple-300/25 transition-all"
-        >
-          Personalizza Skin &amp; Cosmetici 3D
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setActiveView('social')}
+            className="text-xs font-bold text-emerald-200 hover:text-white px-3 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 transition-all"
+          >
+            Amici &amp; Host World Gratis
+          </button>
+          <button
+            onClick={() => setActiveView('cosmetics')}
+            className="text-xs font-bold text-purple-200 hover:text-white px-3 py-1 rounded-full bg-purple-500/15 hover:bg-purple-500/25 border border-purple-300/25 transition-all"
+          >
+            Personalizza Skin &amp; Cosmetici 3D
+          </button>
+        </div>
       </div>
 
       {/* LUNAR-STYLE FULL-BLEED PURPLE LIQUID GLASS HERO BANNER */}
@@ -146,11 +178,17 @@ export const HomeView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-purple-500/25 text-purple-100 border border-purple-300/40 backdrop-blur-md">
                 <Sparkles className="w-3.5 h-3.5 text-purple-200" />
-                OBSIDIAN v3.0.0 • MC {profile.version}
+                OBSIDIAN v3.8.0 • MC {profile.version}
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/35 backdrop-blur-md">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold backdrop-blur-md border ${
+                  isVulkan
+                    ? 'bg-rose-500/20 text-rose-200 border-rose-400/40'
+                    : 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
+                }`}
+              >
                 <Zap className="w-3 h-3" />
-                Java {selectedVersionInfo?.javaMajor ?? 25}
+                {isVulkan ? 'VULKAN API' : 'OpenGL + C2ME'} • Java {selectedVersionInfo?.javaMajor ?? 25}
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-purple-950/65 text-purple-200 border border-purple-300/25 backdrop-blur-md">
                 {activeAccount.type === 'microsoft' ? 'Account Premium' : 'Cracked SP + Skin HD'}
@@ -263,10 +301,55 @@ export const HomeView: React.FC = () => {
               </div>
             </div>
 
+            <div className="flex items-center justify-between gap-2 bg-[#090514]/75 border border-purple-300/20 rounded-xl px-2.5 py-1.5">
+              <span className="text-[10px] font-bold uppercase text-purple-300/75 pl-1">Motore GPU</span>
+              <div className="flex items-center p-0.5 rounded-lg bg-purple-950/60 border border-purple-300/15">
+                <button
+                  onClick={() => handleToggleGraphicsEngine('opengl-sodium')}
+                  disabled={isLaunching || isGameRunning}
+                  className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all ${
+                    !isVulkan
+                      ? 'bg-purple-600 text-white shadow-lunar-sm'
+                      : 'text-purple-200/60 hover:text-white'
+                  }`}
+                >
+                  OpenGL + Iris
+                </button>
+                <button
+                  onClick={() => handleToggleGraphicsEngine('vulkan')}
+                  disabled={isLaunching || isGameRunning}
+                  className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all ${
+                    isVulkan
+                      ? 'bg-gradient-to-r from-rose-600 to-purple-600 text-white shadow-lunar-sm'
+                      : 'text-purple-200/60 hover:text-white'
+                  }`}
+                >
+                  Vulkan Ultra-FPS
+                </button>
+              </div>
+            </div>
+
+            {isVulkan && !isVulkanNativeVersion && (
+              <button
+                onClick={() => {
+                  setVersion('26.1.2')
+                  pushToast({
+                    type: 'success',
+                    title: 'Versione impostata su MC 26.1.2 (Vulkan Ready)',
+                    description: 'VulkanMod 0.6.8 + C2ME + Krypton verranno iniettati al lancio.'
+                  })
+                }}
+                disabled={isLaunching || isGameRunning}
+                className="w-full py-1.5 px-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-[10px] font-bold text-rose-100 text-center transition-colors"
+              >
+                MC {profile.version} non ha ancora VulkanMod — Clicca per passare a 26.1.2 (Vulkan Nativo)
+              </button>
+            )}
+
             <div className="flex items-center justify-between px-1 text-[10px] font-mono text-purple-200/65">
               <span>RAM: {profile.ramMB} MB</span>
               <span>Auto-Mod: {autoMods.filter((r) => r.enabled).length}</span>
-              <span className="text-emerald-300">Anti-Lag ON</span>
+              <span className="text-emerald-300">{isVulkan ? 'Vulkan ON' : 'C2ME + Anti-Lag'}</span>
             </div>
           </div>
         </div>

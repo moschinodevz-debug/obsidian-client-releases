@@ -28,6 +28,8 @@ import { autoModFactory, type AutoPackPresetId } from './automod/autoModFactory'
 import { liveBridgeServer } from './automod/liveBridgeServer'
 import { rpcManager } from './discord/rpcManager'
 import { obsidianPresenceService } from './social/obsidianPresenceService'
+import { friendsService } from './social/friendsService'
+import { worldHostService } from './social/worldHostService'
 
 // ============================================================================
 // REAL MINECRAFT SERVER LIST PING (TCP / SLP PROTOCOL — MODERN 1.7+ .. 26.3)
@@ -830,4 +832,60 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
   ipcMain.handle('discord:update', async (_e, state: string, details: string, version?: string) => {
     return rpcManager.updatePresence(state, details, version)
   })
+
+  // Social, Friends & Self-Host World
+  ipcMain.handle('social:getSnapshot', () => friendsService.getSnapshot())
+  ipcMain.handle('social:sendFriendRequest', (_e, username: string) =>
+    friendsService.sendFriendRequest(username)
+  )
+  ipcMain.handle('social:acceptFriendRequest', (_e, username: string) =>
+    friendsService.acceptFriendRequest(username)
+  )
+  ipcMain.handle('social:declineFriendRequest', (_e, username: string) =>
+    friendsService.declineFriendRequest(username)
+  )
+  ipcMain.handle('social:removeFriend', (_e, username: string) =>
+    friendsService.removeFriend(username)
+  )
+  ipcMain.handle('social:sendDM', (_e, toUsername: string, text: string) =>
+    friendsService.sendDirectMessage(toUsername, text)
+  )
+  ipcMain.handle('social:sendWorldInvite', (_e, toUsername?: string) =>
+    friendsService.sendWorldInvite(toUsername)
+  )
+  ipcMain.handle(
+    'worldHost:start',
+    async (
+      _e,
+      params: {
+        lanPort: number
+        worldName: string
+        visibility: 'friends' | 'public'
+        mcVersion: string
+      }
+    ) => {
+      const hostUser = obsidianPresenceService.getLocalPeer()?.username || 'ObsidianPlayer'
+      const res = await worldHostService.startHosting({
+        lanPort: params.lanPort,
+        worldName: params.worldName,
+        visibility: params.visibility,
+        hostUsername: hostUser,
+        mcVersion: params.mcVersion
+      })
+      if (res.ok && res.host) {
+        friendsService.sendWorldInvite()
+      }
+      return res
+    }
+  )
+  ipcMain.handle('worldHost:stop', () => {
+    worldHostService.stopHosting()
+    return { ok: true }
+  })
+  ipcMain.handle(
+    'worldHost:prepareJoin',
+    async (_e, params: { roomCode: string; directAddress?: string | null }) => {
+      return worldHostService.prepareJoinRoom(params)
+    }
+  )
 }

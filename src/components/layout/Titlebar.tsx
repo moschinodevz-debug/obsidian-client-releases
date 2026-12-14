@@ -27,6 +27,7 @@ const VIEW_LABELS: Record<ViewId, string> = {
   cosmetics: 'Cosmetici 3D & Skin',
   modrinth: 'Modrinth Store',
   servers: 'Server Multiplayer',
+  social: 'Amici & Host World',
   console: 'Console Live',
   settings: 'Impostazioni'
 }

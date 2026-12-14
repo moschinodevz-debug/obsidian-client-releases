@@ -7,6 +7,8 @@ import axios from 'axios'
 import { app } from 'electron'
 import type { Account, SkinModel } from '../../../src/types/client'
 import { obsidianPresenceService } from '../social/obsidianPresenceService'
+import { friendsService } from '../social/friendsService'
+import { worldHostService } from '../social/worldHostService'
 import { systemMediaService } from '../media/systemMediaService'
 import { authService } from './authService'
 
@@ -933,15 +935,92 @@ class SkinCapeServer {
             return
           }
 
-          // Windows SMTC PC Media State + Recent Host World Invites for Dynamic Island
+          // Windows SMTC PC Media State + Recent Host World Invites + In-Game Social Events for Dynamic Island
           if (urlPath === '/obsidian/media.json') {
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
             res.end(
               JSON.stringify({
                 media: systemMediaService.getCurrentMedia(),
-                invites: obsidianPresenceService.getRecentInvites()
+                invites: obsidianPresenceService.getRecentInvites(),
+                socialEvents: friendsService.drainInGameEvents()
               })
             )
+            return
+          }
+
+          // Full Obsidian Friends & World Host snapshot for in-game Friends overlay & Pause Menu
+          if (urlPath === '/obsidian/social/state') {
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+            res.end(JSON.stringify(friendsService.getSnapshot()))
+            return
+          }
+
+          // Update live in-game activity (Nel Menu / Singleplayer / Server IP)
+          if (urlPath === '/obsidian/activity') {
+            const act = (parsedUrl.searchParams.get('state') ?? '').trim()
+            const srv = (parsedUrl.searchParams.get('server') ?? '').trim()
+            if (act) {
+              obsidianPresenceService.setLocalActivity(act, srv || null)
+            }
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+            res.end(JSON.stringify({ ok: true }))
+            return
+          }
+
+          // Start Obsidian Self-Host World tunnel from in-game Pause Menu (1-click LAN + public relay)
+          if (urlPath === '/obsidian/host/start') {
+            const port = parseInt(parsedUrl.searchParams.get('port') ?? '0', 10)
+            const worldName = (parsedUrl.searchParams.get('world') ?? 'Mondo Singleplayer').trim()
+            const vis = parsedUrl.searchParams.get('visibility') === 'public' ? 'public' : 'friends'
+            const mcVer = (parsedUrl.searchParams.get('version') ?? '26.4').trim()
+            const hostUser =
+              obsidianPresenceService.getLocalPeer()?.username ??
+              this.activeLocalAccount?.username ??
+              'ObsidianPlayer'
+            const started = await worldHostService.startHosting({
+              lanPort: port,
+              worldName,
+              visibility: vis,
+              hostUsername: hostUser,
+              mcVersion: mcVer
+            })
+            if (started.ok && started.host) {
+              friendsService.sendWorldInvite()
+            }
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+            res.end(JSON.stringify(started))
+            return
+          }
+
+          // Stop active Obsidian Self-Host World tunnel
+          if (urlPath === '/obsidian/host/stop') {
+            worldHostService.stopHosting()
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+            res.end(JSON.stringify({ ok: true }))
+            return
+          }
+
+          // Prepare local TCP relay or direct address to join a friend's hosted world
+          if (urlPath === '/obsidian/host/join') {
+            const roomCode = (parsedUrl.searchParams.get('room') ?? '').trim()
+            const direct = (parsedUrl.searchParams.get('direct') ?? '').trim() || null
+            const joined = await worldHostService.prepareJoinRoom({ roomCode, directAddress: direct })
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+            res.end(JSON.stringify(joined))
+            return
+          }
+
+          // In-game Friend actions (accept, decline, invite, add)
+          if (urlPath === '/obsidian/friends/action') {
+            const op = (parsedUrl.searchParams.get('op') ?? '').trim()
+            const user = (parsedUrl.searchParams.get('user') ?? '').trim()
+            let out: unknown = { ok: false }
+            if (op === 'accept' && user) out = friendsService.acceptFriendRequest(user)
+            else if (op === 'decline' && user) out = friendsService.declineFriendRequest(user)
+            else if (op === 'add' && user) out = friendsService.sendFriendRequest(user)
+            else if (op === 'invite') out = friendsService.sendWorldInvite(user || undefined)
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+            res.end(JSON.stringify(out))
             return
           }
 

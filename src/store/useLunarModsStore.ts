@@ -1250,6 +1250,40 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
   // 4. STACK PERFORMANCE & FPS BOOST — AUTO-DOWNLOAD MODRINTH (9 MODS)
   // =========================================================================
   makeMod({
+    id: 'perf-c2me',
+    name: 'C2ME (Multi-Core Chunks)',
+    description: 'Generazione e caricamento chunk parallelo su tutti i core CPU: elimina gli scatti quando esplori il mondo o voli con l’Elytra.',
+    category: 'performance',
+    icon: 'Cpu',
+    enabled: true,
+    isHud: false,
+    color: '#A855F7',
+    tags: ['c2me', 'chunks', 'multicore', 'fps', 'modrinth'],
+    badge: 'ULTRA-FPS',
+    settings: { modrinthSlug: 'c2me-fabric', asyncIO: true, threadedWorldGen: true },
+    schema: [
+      { key: 'asyncIO', label: 'Chunk I/O Asincrono Multi-Thread', type: 'boolean' },
+      { key: 'threadedWorldGen', label: 'Generazione Mondo Parallela', type: 'boolean' }
+    ]
+  }),
+  makeMod({
+    id: 'perf-vulkanmod',
+    name: 'VulkanMod Renderer (Native Vulkan)',
+    description: 'Sostituisce OpenGL con la pipeline nativa Vulkan per FPS estremi (seleziona Motore Grafico Vulkan in Home/Impostazioni; auto-gestisce conflitti con Sodium/Iris).',
+    category: 'performance',
+    icon: 'Flame',
+    enabled: false,
+    isHud: false,
+    color: '#F43F5E',
+    tags: ['vulkan', 'vulkanmod', 'fps', 'gpu', 'oneclient'],
+    badge: 'VULKAN API',
+    settings: { modrinthSlug: 'vulkanmod', uniqueOpaque: true, entityCulling: true },
+    schema: [
+      { key: 'uniqueOpaque', label: 'Ottimizzazione Unique Opaque', type: 'boolean' },
+      { key: 'entityCulling', label: 'Culling Entità GPU Vulkan', type: 'boolean' }
+    ]
+  }),
+  makeMod({
     id: 'perf-sodium',
     name: 'Sodium Engine',
     description: 'Motore di rendering OpenGL moderno sostitutivo: fino a +300% FPS e zero micro-stutter sui chunk.',

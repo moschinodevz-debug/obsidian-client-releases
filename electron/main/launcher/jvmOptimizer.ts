@@ -627,7 +627,60 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     ].join('\n')
     fs.writeFileSync(moreCullingPath, toml, 'utf-8')
 
-    // 6. Tune or restore Xaero's Minimap lighting/depth depending on mode
+    // 6. C2ME (Multi-Core Chunk Engine) tuning
+    const c2mePath = path.join(configDir, 'c2me.toml')
+    if (!fs.existsSync(c2mePath)) {
+      const c2meToml = [
+        'version = 3',
+        '[ioSystem]',
+        'async = true',
+        'chunkStreamVersion = -1',
+        '[threadedWorldGen]',
+        'enabled = true',
+        'allowThreadedFeatures = true',
+        'reduceLockRadius = true',
+        '[generalOptimizations]',
+        'optimizeAsyncChunkRequest = true'
+      ].join('\n')
+      fs.writeFileSync(c2mePath, c2meToml, 'utf-8')
+    }
+
+    // 7. BadOptimizations ultra-FPS lightmap/sky/entity caching
+    const badOptPath = path.join(configDir, 'badoptimizations.txt')
+    const badOptTxt = [
+      'config_version: 4',
+      'enable_lightmap_caching: true',
+      'enable_sky_color_caching: true',
+      'enable_entity_renderer_caching: true',
+      'enable_block_entity_renderer_caching: true',
+      'enable_particle_manager_optimization: true',
+      'enable_toast_optimizations: true',
+      'enable_sky_angle_caching_in_worldrenderer: true',
+      'enable_debug_renderer_disable_if_not_needed: true',
+      'enable_remove_redundant_fov_calculations: true',
+      'enable_remove_tutorial_if_not_demo: true'
+    ].join('\n')
+    fs.writeFileSync(badOptPath, badOptTxt, 'utf-8')
+
+    // 8. VulkanMod native Vulkan pipeline tuning (when Vulkan engine is active)
+    if (profile.graphicsEngine === 'vulkan') {
+      const vkPath = path.join(configDir, 'vulkanmod_settings.json')
+      const existingVk = readJsonObject(vkPath)
+      const vkConfig = {
+        ...existingVk,
+        frameQueueSize: 2,
+        uniqueOpaqueLayer: true,
+        entityCulling: true,
+        indirectDraw: true,
+        backfaceCulling: true,
+        animations: true,
+        renderSky: true,
+        renderFog: !aggressive
+      }
+      fs.writeFileSync(vkPath, JSON.stringify(vkConfig, null, 2), 'utf-8')
+    }
+
+    // 9. Tune or restore Xaero's Minimap lighting/depth depending on mode
     const xaeroPath = path.join(configDir, 'xaerominimap.txt')
     if (fs.existsSync(xaeroPath)) {
       let xaero = fs.readFileSync(xaeroPath, 'utf-8')

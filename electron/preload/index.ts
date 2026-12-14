@@ -94,6 +94,19 @@ const clientAPI: ClientAPI = {
   updateDiscordPresence: (state, details, version) =>
     ipcRenderer.invoke('discord:update', state, details, version),
 
+  // Social, Friends & Self-Host World
+  socialGetSnapshot: () => ipcRenderer.invoke('social:getSnapshot'),
+  socialSendFriendRequest: (username) => ipcRenderer.invoke('social:sendFriendRequest', username),
+  socialAcceptFriendRequest: (username) => ipcRenderer.invoke('social:acceptFriendRequest', username),
+  socialDeclineFriendRequest: (username) =>
+    ipcRenderer.invoke('social:declineFriendRequest', username),
+  socialRemoveFriend: (username) => ipcRenderer.invoke('social:removeFriend', username),
+  socialSendDM: (toUsername, text) => ipcRenderer.invoke('social:sendDM', toUsername, text),
+  socialSendWorldInvite: (toUsername) => ipcRenderer.invoke('social:sendWorldInvite', toUsername),
+  worldHostStart: (params) => ipcRenderer.invoke('worldHost:start', params),
+  worldHostStop: () => ipcRenderer.invoke('worldHost:stop'),
+  worldHostPrepareJoin: (params) => ipcRenderer.invoke('worldHost:prepareJoin', params),
+
   // Real-time Event Listeners
   onLaunchProgress: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, payload: LaunchProgressPayload) =>

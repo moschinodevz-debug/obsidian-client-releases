@@ -5,6 +5,8 @@ import com.obsidian.social.emote.ObsidianEmoteWheelScreen;
 import com.obsidian.social.hud.ObsidianHudConfig;
 import com.obsidian.social.hud.ObsidianHudEditorScreen;
 import com.obsidian.social.hud.ObsidianInputTracker;
+import com.obsidian.social.ui.ObsidianDynamicIsland;
+import com.obsidian.social.ui.ObsidianFriendsScreen;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.KeyEvent;
@@ -36,6 +38,23 @@ public abstract class KeyboardHandlerMixin {
                 }
             });
             return;
+        }
+
+        // Key O opens Obsidian Friends & Host World Hub
+        if (keyEvent.key() == InputConstants.KEY_O && mc.gui.screen() == null) {
+            mc.execute(() -> {
+                if (mc.gui.screen() == null) {
+                    mc.gui.setScreen(new ObsidianFriendsScreen(null));
+                }
+            });
+            return;
+        }
+
+        // Key J accepts a pending Host World Invite shown on the Dynamic Island
+        if (keyEvent.key() == InputConstants.KEY_J && mc.gui.screen() == null) {
+            if (ObsidianDynamicIsland.tryAcceptPendingInvite(mc)) {
+                return;
+            }
         }
 
         // ToggleSprint hotkey tracking

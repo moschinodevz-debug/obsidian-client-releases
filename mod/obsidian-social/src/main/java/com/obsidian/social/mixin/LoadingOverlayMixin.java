@@ -47,7 +47,7 @@ public class LoadingOverlayMixin {
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.font != null) {
             int pct = Math.min(100, Math.max(0, Math.round(this.currentProgress * 100.0f)));
-            String msg = "OBSIDIAN CLIENT v3.7.0  •  CARICAMENTO ULTRA-FPS (" + pct + "%)";
+            String msg = "OBSIDIAN CLIENT v3.8.0  •  VULKAN & ULTRA-FPS (" + pct + "%)";
             int textW = mc.font.width(msg);
             int totalW = 16 + textW;
             int centerX = (minX + maxX) / 2;

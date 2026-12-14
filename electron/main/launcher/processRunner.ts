@@ -316,11 +316,38 @@ class ProcessRunner {
           percent: 72
         })
         try {
+          let effectiveEngine: 'opengl-sodium' | 'vulkan' =
+            profile.graphicsEngine === 'vulkan' ? 'vulkan' : 'opengl-sodium'
+
+          if (effectiveEngine === 'vulkan') {
+            const vkCheck = await fpsBoostDownloader.fetchCompatibleVersion('vulkanmod', mcVersion, 'mod')
+            if (!vkCheck) {
+              effectiveEngine = 'opengl-sodium'
+              hooks.onLog(
+                makeLog(
+                  'WARN',
+                  'VulkanEngine',
+                  `VulkanMod non ha ancora una build Modrinth per Minecraft ${mcVersion} (disponibile su 26.1.2 / 1.21.11 / 1.21.1): fallback automatico sicuro su OpenGL Ultra-FPS (Sodium + C2ME + Krypton).`
+                )
+              )
+            } else {
+              hooks.onLog(
+                makeLog(
+                  'SUCCESS',
+                  'VulkanEngine',
+                  `Motore Grafico VULKAN attivo: VulkanMod ${vkCheck.version_number} + C2ME + Krypton + Lithium (mod OpenGL incompatibili escluse automaticamente).`
+                )
+              )
+            }
+          }
+
           const rootSlugs = computeManagedRootSlugs(mods, {
             fpsStack: profile.autoInjectFpsStack,
             featureMods: profile.autoInjectLunarCore !== false,
             fpsPreset: profile.fpsPreset,
-            hasShaders: activeIrisShaders || shaderPacksInstalled
+            hasShaders: effectiveEngine !== 'vulkan' && (activeIrisShaders || shaderPacksInstalled),
+            graphicsEngine: effectiveEngine,
+            enableWorldHost: profile.enableWorldHost !== false
           })
           const syncRes = await fpsBoostDownloader.syncManagedMods({
             profileDir,

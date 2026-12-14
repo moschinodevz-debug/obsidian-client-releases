@@ -8,6 +8,7 @@ export type ViewId =
   | 'cosmetics'
   | 'modrinth'
   | 'servers'
+  | 'social'
   | 'console'
   | 'settings'
 
@@ -164,12 +165,15 @@ export interface MinecraftVersionInfo {
 export type JvmGcPreset = 'zgc-ultra' | 'g1gc-lunar' | 'shenandoah' | 'balanced'
 export type FpsPreset = 'ultra-smooth' | 'competitive-pvp' | 'balanced-shaders' | 'low-end-max'
 export type LoaderType = 'fabric' | 'vanilla'
+export type GraphicsEngine = 'opengl-sodium' | 'vulkan'
 
 export interface ClientProfile {
   id: string
   name: string
   version: string
   loader: LoaderType
+  graphicsEngine?: GraphicsEngine
+  enableWorldHost?: boolean
   ramMB: number
   gcPreset: JvmGcPreset
   fpsPreset: FpsPreset
@@ -187,6 +191,67 @@ export interface ClientProfile {
   christmasEffects?: boolean
   skinPriority?: 'server' | 'obsidian'
   autoSyncSkinsRestorer?: boolean
+}
+
+export interface HostedWorldInfo {
+  roomCode: string
+  worldName: string
+  hostUsername: string
+  mcVersion: string
+  directAddress: string | null
+  visibility: 'friends' | 'public'
+  lanPort?: number
+  connectedPeers?: number
+  startedAt: number
+}
+
+export interface FriendEntry {
+  username: string
+  online: boolean
+  activity: string
+  mcVersion?: string
+  currentServer?: string | null
+  hostingWorld?: HostedWorldInfo | null
+  skinB64?: string | null
+  logoColor?: string
+  addedAt: number
+}
+
+export interface FriendRequestEntry {
+  username: string
+  direction: 'incoming' | 'outgoing'
+  createdAt: number
+}
+
+export interface DirectMessageEntry {
+  id: string
+  from: string
+  to: string
+  text: string
+  timestamp: number
+}
+
+export interface WorldInviteEntry {
+  id: string
+  from: string
+  worldName: string
+  roomCode: string
+  directAddress: string | null
+  mcVersion: string
+  timestamp: number
+}
+
+export interface SocialSnapshot {
+  selfUsername: string
+  mqttConnected: boolean
+  onlineTotal: number
+  friends: FriendEntry[]
+  incomingRequests: FriendRequestEntry[]
+  outgoingRequests: FriendRequestEntry[]
+  hostedWorlds: HostedWorldInfo[]
+  recentInvites: WorldInviteEntry[]
+  messagesByFriend: Record<string, DirectMessageEntry[]>
+  activeHost: HostedWorldInfo | null
 }
 
 export type LaunchStage =
@@ -502,6 +567,26 @@ export interface ClientAPI {
 
   // Discord RPC
   updateDiscordPresence: (state: string, details: string, version?: string) => Promise<boolean>
+
+  // Social, Friends & Self-Host World
+  socialGetSnapshot: () => Promise<SocialSnapshot>
+  socialSendFriendRequest: (username: string) => Promise<{ ok: boolean; error?: string }>
+  socialAcceptFriendRequest: (username: string) => Promise<{ ok: boolean }>
+  socialDeclineFriendRequest: (username: string) => Promise<{ ok: boolean }>
+  socialRemoveFriend: (username: string) => Promise<{ ok: boolean }>
+  socialSendDM: (toUsername: string, text: string) => Promise<{ ok: boolean; error?: string }>
+  socialSendWorldInvite: (toUsername?: string) => Promise<{ ok: boolean; sentCount: number; error?: string }>
+  worldHostStart: (params: {
+    lanPort: number
+    worldName: string
+    visibility: 'friends' | 'public'
+    mcVersion: string
+  }) => Promise<{ ok: boolean; host?: HostedWorldInfo; error?: string }>
+  worldHostStop: () => Promise<{ ok: boolean }>
+  worldHostPrepareJoin: (params: {
+    roomCode: string
+    directAddress?: string | null
+  }) => Promise<{ ok: boolean; connectAddress?: string; mode?: 'direct' | 'obsidian-relay'; error?: string }>
 
   // Real-time Event Listeners (Main -> Renderer)
   onLaunchProgress: (callback: (payload: LaunchProgressPayload) => void) => () => void

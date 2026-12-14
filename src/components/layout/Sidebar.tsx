@@ -8,6 +8,7 @@ import {
   Shirt,
   Compass,
   Server,
+  Users,
   Terminal,
   Settings,
   Zap,
@@ -46,6 +47,7 @@ export const Sidebar: React.FC = () => {
     { id: 'cosmetics', label: 'Cosmetici 3D & Skin', icon: Shirt },
     { id: 'modrinth', label: 'Modrinth Store', icon: Compass },
     { id: 'servers', label: 'Server Multiplayer', icon: Server },
+    { id: 'social', label: 'Amici & Host World', icon: Users, badge: 'HOST', accent: 'text-emerald-300' },
     { id: 'console', label: 'Console Live', icon: Terminal, badge: isGameRunning ? 'LIVE' : undefined },
     { id: 'settings', label: 'Impostazioni', icon: Settings }
   ]
@@ -66,7 +68,7 @@ export const Sidebar: React.FC = () => {
         >
           {!collapsed && (
             <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-purple-200/45 truncate">
-              Obsidian v3.0
+              Obsidian v3.8
             </span>
           )}
           <button

@@ -1,6 +1,7 @@
 package com.obsidian.social.mixin;
 
 import com.obsidian.social.hud.ObsidianHudEditorScreen;
+import com.obsidian.social.ui.ObsidianFriendsScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -20,16 +21,69 @@ public abstract class PauseScreenMixin extends Screen {
 
     @Inject(method = "init", at = @At("TAIL"), remap = false)
     private void obsidian$addHudButtonToPauseMenu(CallbackInfo ci) {
-        int btnW = 204;
-        int btnX = (this.width - btnW) / 2;
-        int btnY = 14;
-        this.addRenderableWidget(
-                Button.builder(
-                                Component.literal("OBSIDIAN HUD & MINIMAPPA (Right Shift)").withColor(0xF3E8FF),
-                                btn -> Minecraft.getInstance().gui.setScreen(new ObsidianHudEditorScreen((Screen) (Object) this))
-                        )
-                        .bounds(btnX, btnY, btnW, 20)
-                        .build()
-        );
+        Minecraft mc = Minecraft.getInstance();
+        boolean inSingleplayer = mc != null && mc.getSingleplayerServer() != null;
+        String activeCode = ObsidianFriendsScreen.getActiveRoomCode();
+        boolean hosting = activeCode != null && !activeCode.isBlank();
+
+        if (inSingleplayer) {
+            int totalW = 342;
+            int startX = (this.width - totalW) / 2;
+            int btnY = 12;
+
+            this.addRenderableWidget(
+                    Button.builder(
+                                    Component.literal("HUD (RShift)").withColor(0xF3E8FF),
+                                    btn -> mc.gui.setScreen(new ObsidianHudEditorScreen((Screen) (Object) this))
+                            )
+                            .bounds(startX, btnY, 96, 20)
+                            .build()
+            );
+
+            this.addRenderableWidget(
+                    Button.builder(
+                                    Component.literal(hosting ? "STOP HOST (" + activeCode + ")" : "HOST MONDO GRATIS")
+                                            .withColor(hosting ? 0xFDA4AF : 0x6EE7B7),
+                                    btn -> ObsidianFriendsScreen.startOrStopWorldHost(mc, () -> {
+                                        if (mc.gui.screen() == (Screen) (Object) this) {
+                                            mc.gui.setScreen(new PauseScreen(true));
+                                        }
+                                    })
+                            )
+                            .bounds(startX + 102, btnY, 138, 20)
+                            .build()
+            );
+
+            this.addRenderableWidget(
+                    Button.builder(
+                                    Component.literal("AMICI (O)").withColor(0xE9D5FF),
+                                    btn -> mc.gui.setScreen(new ObsidianFriendsScreen((Screen) (Object) this))
+                            )
+                            .bounds(startX + 246, btnY, 96, 20)
+                            .build()
+            );
+        } else {
+            int totalW = 286;
+            int startX = (this.width - totalW) / 2;
+            int btnY = 12;
+
+            this.addRenderableWidget(
+                    Button.builder(
+                                    Component.literal("OBSIDIAN HUD (RShift)").withColor(0xF3E8FF),
+                                    btn -> mc.gui.setScreen(new ObsidianHudEditorScreen((Screen) (Object) this))
+                            )
+                            .bounds(startX, btnY, 174, 20)
+                            .build()
+            );
+
+            this.addRenderableWidget(
+                    Button.builder(
+                                    Component.literal("AMICI & MONDI (O)").withColor(0xE9D5FF),
+                                    btn -> mc.gui.setScreen(new ObsidianFriendsScreen((Screen) (Object) this))
+                            )
+                            .bounds(startX + 180, btnY, 106, 20)
+                            .build()
+            );
+        }
     }
 }

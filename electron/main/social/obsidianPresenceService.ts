@@ -3,7 +3,7 @@ import crypto from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { app } from 'electron'
-import type { Account, SkinModel } from '../../../src/types/client'
+import type { Account, HostedWorldInfo, SkinModel } from '../../../src/types/client'
 
 export interface NicknameClaim {
   username: string
@@ -38,6 +38,9 @@ export interface ObsidianPeer {
   emoteStartedAt?: number
   hasCustomSkin: boolean
   skinB64?: string
+  activity?: string
+  currentServer?: string | null
+  hostingWorld?: HostedWorldInfo | null
   hostInvite?: { serverOrPort: string; timestamp: number } | null
   updatedAt: number
 }
@@ -48,6 +51,8 @@ const BROKERS = [
 ]
 const TOPIC_PREFIX = 'obsidian-mc-net/v1/peers/'
 const CLAIM_TOPIC_PREFIX = 'obsidian-mc-net/v1/claims/'
+const INBOX_TOPIC_PREFIX = 'obsidian-mc-net/v1/inbox/'
+const REQ_TOPIC_PREFIX = 'obsidian-mc-net/v1/req/'
 const PRUNE_MS = 90 * 60 * 1000
 
 function encodeMqttString(str: string): Buffer {
@@ -137,6 +142,40 @@ class ObsidianPresenceService {
   private pendingClaims = new Map<string, NicknameClaim>()
   private localDeviceId: string | null = null
   private localPeer: ObsidianPeer | null = null
+  private subscribedInboxUser: string | null = null
+  private packetCounter = 10
+  private socialListeners: Array<(topic: string, payload: string) => void> = []
+
+  public onSocialTopicMessage(listener: (topic: string, payload: string) => void): () => void {
+    this.socialListeners.push(listener)
+    return () => {
+      this.socialListeners = this.socialListeners.filter((l) => l !== listener)
+    }
+  }
+
+  public publishRaw(topic: string, payload: string, retain = false): boolean {
+    if (!this.ws || !this.connected) return false
+    try {
+      this.ws.send(buildPublishPacket(topic, payload, retain))
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  private ensureInboxSubscribed(username: string): void {
+    const clean = username.trim().toLowerCase()
+    if (!clean) return
+    this.subscribedInboxUser = clean
+    if (this.ws && this.connected) {
+      try {
+        this.ws.send(buildSubscribePacket(this.packetCounter++, `${INBOX_TOPIC_PREFIX}${clean}`))
+        this.ws.send(buildSubscribePacket(this.packetCounter++, `${REQ_TOPIC_PREFIX}${clean}/+`))
+      } catch {
+        // ignore
+      }
+    }
+  }
 
   public getLocalDeviceId(): string {
     if (this.localDeviceId) return this.localDeviceId
@@ -292,6 +331,9 @@ class ObsidianPresenceService {
       emoteStartedAt: this.localPeer?.emoteStartedAt ?? 0,
       hasCustomSkin,
       skinB64,
+      activity: this.localPeer?.activity ?? 'Nel Launcher',
+      currentServer: this.localPeer?.currentServer ?? null,
+      hostingWorld: this.localPeer?.hostingWorld ?? null,
       updatedAt: Date.now()
     }
 
@@ -308,9 +350,41 @@ class ObsidianPresenceService {
 
     this.localPeer = peer
     this.peers.set(nextName, peer)
+    this.ensureInboxSubscribed(nextName)
 
     if (this.connected) {
       this.publishLocalPeer(peer)
+    }
+  }
+
+  public setLocalActivity(activity: string, currentServer: string | null = null): void {
+    if (!this.localPeer) return
+    const cleanAct = activity.trim().slice(0, 64) || 'Nel Launcher'
+    const cleanSrv = currentServer ? currentServer.trim().slice(0, 80) : null
+    if (this.localPeer.activity === cleanAct && this.localPeer.currentServer === cleanSrv) return
+    this.localPeer = {
+      ...this.localPeer,
+      activity: cleanAct,
+      currentServer: cleanSrv,
+      updatedAt: Date.now()
+    }
+    this.peers.set(this.localPeer.username.toLowerCase(), this.localPeer)
+    if (this.connected) {
+      this.publishLocalPeer(this.localPeer)
+    }
+  }
+
+  public setLocalHostingWorld(host: HostedWorldInfo | null): void {
+    if (!this.localPeer) return
+    this.localPeer = {
+      ...this.localPeer,
+      hostingWorld: host,
+      activity: host ? `Hostando ${host.worldName}` : 'Nel Menu',
+      updatedAt: Date.now()
+    }
+    this.peers.set(this.localPeer.username.toLowerCase(), this.localPeer)
+    if (this.connected) {
+      this.publishLocalPeer(this.localPeer)
     }
   }
 
@@ -496,6 +570,10 @@ class ObsidianPresenceService {
         try {
           this.ws?.send(buildSubscribePacket(1, `${TOPIC_PREFIX}+`))
           this.ws?.send(buildSubscribePacket(2, `${CLAIM_TOPIC_PREFIX}+`))
+          if (this.subscribedInboxUser) {
+            this.ws?.send(buildSubscribePacket(this.packetCounter++, `${INBOX_TOPIC_PREFIX}${this.subscribedInboxUser}`))
+            this.ws?.send(buildSubscribePacket(this.packetCounter++, `${REQ_TOPIC_PREFIX}${this.subscribedInboxUser}/+`))
+          }
         } catch {
           // ignore
         }
@@ -541,6 +619,18 @@ class ObsidianPresenceService {
       pos += 2 // skip packet identifier
     }
     if (pos > body.length) return
+
+    if (topic.startsWith(INBOX_TOPIC_PREFIX) || topic.startsWith(REQ_TOPIC_PREFIX)) {
+      const payloadText = body.subarray(pos).toString('utf8').trim()
+      for (const listener of this.socialListeners) {
+        try {
+          listener(topic, payloadText)
+        } catch {
+          // ignore
+        }
+      }
+      return
+    }
 
     if (topic.startsWith(CLAIM_TOPIC_PREFIX)) {
       const claimKey = topic.slice(CLAIM_TOPIC_PREFIX.length).toLowerCase()

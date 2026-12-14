@@ -6,6 +6,7 @@ import { skinCapeServer, createProceduralPng } from './auth/skinCapeServer'
 import { liveBridgeServer } from './automod/liveBridgeServer'
 import { rpcManager } from './discord/rpcManager'
 import { obsidianPresenceService } from './social/obsidianPresenceService'
+import { friendsService } from './social/friendsService'
 import { systemMediaService } from './media/systemMediaService'
 import { registerIpcHandlers } from './ipcHandlers'
 import { initAutoUpdater } from './updater'
@@ -141,6 +142,7 @@ if (!gotSingleLock) {
     await skinCapeServer.start(25586)
     liveBridgeServer.start(25585)
     obsidianPresenceService.start()
+    friendsService.start()
     systemMediaService.start()
     rpcManager.connect().catch(() => {})
     registerIpcHandlers(() => mainWindow)
@@ -162,6 +164,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  friendsService.stop()
   systemMediaService.stop()
   obsidianPresenceService.stop()
   liveBridgeServer.stop()
