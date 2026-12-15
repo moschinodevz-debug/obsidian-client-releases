@@ -1,6 +1,7 @@
 package com.obsidian.social.mixin;
 
 import com.obsidian.social.hud.ObsidianHudEditorScreen;
+import com.obsidian.social.hud.ObsidianOptionsScreen;
 import com.obsidian.social.ui.ObsidianFriendsScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
@@ -27,16 +28,25 @@ public abstract class PauseScreenMixin extends Screen {
         boolean hosting = activeCode != null && !activeCode.isBlank();
 
         if (inSingleplayer) {
-            int totalW = 342;
+            int totalW = 444;
             int startX = (this.width - totalW) / 2;
             int btnY = 12;
+
+            this.addRenderableWidget(
+                    Button.builder(
+                                    Component.literal("OBSIDIAN OPTIONS").withColor(0xC084FC),
+                                    btn -> mc.gui.setScreen(new ObsidianOptionsScreen((Screen) (Object) this))
+                            )
+                            .bounds(startX, btnY, 96, 20)
+                            .build()
+            );
 
             this.addRenderableWidget(
                     Button.builder(
                                     Component.literal("HUD (RShift)").withColor(0xF3E8FF),
                                     btn -> mc.gui.setScreen(new ObsidianHudEditorScreen((Screen) (Object) this))
                             )
-                            .bounds(startX, btnY, 96, 20)
+                            .bounds(startX + 102, btnY, 96, 20)
                             .build()
             );
 
@@ -50,7 +60,7 @@ public abstract class PauseScreenMixin extends Screen {
                                         }
                                     })
                             )
-                            .bounds(startX + 102, btnY, 138, 20)
+                            .bounds(startX + 204, btnY, 138, 20)
                             .build()
             );
 
@@ -59,20 +69,29 @@ public abstract class PauseScreenMixin extends Screen {
                                     Component.literal("AMICI (O)").withColor(0xE9D5FF),
                                     btn -> mc.gui.setScreen(new ObsidianFriendsScreen((Screen) (Object) this))
                             )
-                            .bounds(startX + 246, btnY, 96, 20)
+                            .bounds(startX + 348, btnY, 96, 20)
                             .build()
             );
         } else {
-            int totalW = 286;
+            int totalW = 402;
             int startX = (this.width - totalW) / 2;
             int btnY = 12;
+
+            this.addRenderableWidget(
+                    Button.builder(
+                                    Component.literal("OBSIDIAN OPTIONS").withColor(0xC084FC),
+                                    btn -> mc.gui.setScreen(new ObsidianOptionsScreen((Screen) (Object) this))
+                            )
+                            .bounds(startX, btnY, 110, 20)
+                            .build()
+            );
 
             this.addRenderableWidget(
                     Button.builder(
                                     Component.literal("OBSIDIAN HUD (RShift)").withColor(0xF3E8FF),
                                     btn -> mc.gui.setScreen(new ObsidianHudEditorScreen((Screen) (Object) this))
                             )
-                            .bounds(startX, btnY, 174, 20)
+                            .bounds(startX + 116, btnY, 174, 20)
                             .build()
             );
 
@@ -81,7 +100,7 @@ public abstract class PauseScreenMixin extends Screen {
                                     Component.literal("AMICI & MONDI (O)").withColor(0xE9D5FF),
                                     btn -> mc.gui.setScreen(new ObsidianFriendsScreen((Screen) (Object) this))
                             )
-                            .bounds(startX + 180, btnY, 106, 20)
+                            .bounds(startX + 296, btnY, 106, 20)
                             .build()
             );
         }

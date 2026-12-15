@@ -403,11 +403,10 @@ class ProcessRunner {
             }
           }
 
-          const forceNoShadersForTurbo =
-            profile.fpsPreset === 'low-end-max' || profile.fpsPreset === 'competitive-pvp'
+          // Respect the player's Iris choice: never drop the shader mod just because
+          // an FPS preset is selected. Vulkan still excludes Iris (incompatible backend).
           const keepIrisLoaded =
             effectiveEngine !== 'vulkan' &&
-            !forceNoShadersForTurbo &&
             (profile.fpsPreset === 'balanced-shaders' ||
               (activeIrisShaders && shaderPacksInstalled))
 

@@ -166,6 +166,53 @@ public final class ObsidianHudConfig {
         }
     }
 
+    /**
+     * Writes a mod toggle (or one of its boolean settings) to lunar-client-config.json
+     * and hot-reloads it immediately. Used by the in-game Obsidian Options screen.
+     */
+    public static synchronized void setModValue(String modId, String settingKey, boolean value) {
+        try {
+            Path path = getConfigPath();
+            Files.createDirectories(path.getParent());
+
+            JsonObject root;
+            if (Files.exists(path)) {
+                root = GSON.fromJson(Files.readString(path, StandardCharsets.UTF_8), JsonObject.class);
+                if (root == null) root = new JsonObject();
+            } else {
+                root = new JsonObject();
+                root.addProperty("schemaVersion", 2);
+                root.addProperty("client", "Obsidian Client");
+            }
+
+            JsonObject modsObj = root.has("mods") && root.get("mods").isJsonObject()
+                    ? root.getAsJsonObject("mods")
+                    : new JsonObject();
+            JsonObject mod = modsObj.has(modId) && modsObj.get(modId).isJsonObject()
+                    ? modsObj.getAsJsonObject(modId)
+                    : new JsonObject();
+
+            if (settingKey == null || settingKey.isBlank()) {
+                mod.addProperty("enabled", value);
+            } else {
+                JsonObject settings = mod.has("settings") && mod.get("settings").isJsonObject()
+                        ? mod.getAsJsonObject("settings")
+                        : new JsonObject();
+                settings.addProperty(settingKey, value);
+                mod.add("settings", settings);
+            }
+
+            modsObj.add(modId, mod);
+            root.add("mods", modsObj);
+            root.addProperty("updatedAt", System.currentTimeMillis());
+            Files.writeString(path, GSON.toJson(root), StandardCharsets.UTF_8);
+
+            lastFileModifiedMs = -1L;
+            reloadIfChanged(true);
+        } catch (Exception ignored) {
+        }
+    }
+
     public static synchronized void resetToDefaults() {
         for (WidgetConfig def : createDefaultList()) {
             WidgetConfig cur = WIDGETS.get(def.id);
@@ -433,7 +480,9 @@ public final class ObsidianHudConfig {
 
     public static boolean isEpic3dArmorEnabled() { return epic3dArmorEnabled; }
     public static boolean isEpicArmorSculpted3D() { return epic3dArmorEnabled && epicArmorSculpted3D; }
+    public static boolean isEpicArmorSculpted3DRaw() { return epicArmorSculpted3D; }
     public static boolean isEpicArmorGlowingTrimsEnabled() { return epic3dArmorEnabled && epicArmorGlowingTrims; }
+    public static boolean isEpicArmorGlowingTrimsRaw() { return epicArmorGlowingTrims; }
     public static double getEpicArmorEmissiveBoost() { return epicArmorEmissiveBoost; }
     public static boolean isSword3dSlashEnabled() { return sword3dSlashEnabled; }
     public static String getSwordSlashStyle() { return swordSlashStyle; }
@@ -461,6 +510,7 @@ public final class ObsidianHudConfig {
     public static boolean isChatClickToCopy() { return liquidGlassChatEnabled && chatClickToCopy; }
     public static boolean isChatSlideAnimation() { return liquidGlassChatEnabled && chatSlideAnimation; }
     public static boolean isChatCompact() { return liquidGlassChatEnabled && chatCompact; }
+    public static boolean isChatCompactRaw() { return chatCompact; }
     public static boolean isLiquidGlassTabListEnabled() { return liquidGlassTabListEnabled; }
     public static boolean isTabNumericPing() { return liquidGlassTabListEnabled && tabNumericPing; }
     public static boolean isTabRoundedHeads() { return liquidGlassTabListEnabled && tabRoundedHeads; }

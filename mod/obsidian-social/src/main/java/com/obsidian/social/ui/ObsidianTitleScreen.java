@@ -99,7 +99,7 @@ public class ObsidianTitleScreen extends Screen {
         this.addRenderableWidget(new StadiumCapsuleButton(
                 leftX + halfW + gapX, y3, halfW, rowH,
                 "OBSIDIAN", "OPTIONS", false, false,
-                () -> mc.gui.setScreen(new ObsidianHudEditorScreen(this))
+                () -> mc.gui.setScreen(new com.obsidian.social.hud.ObsidianOptionsScreen(this))
         ));
 
         // Row 4: Split "OPTIONS" | "QUIT"

@@ -28,7 +28,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Bezel-Merged iPhone / MacBook-Notch Dynamic Island (v4.1.0):
+ * Bezel-Merged iPhone / MacBook-Notch Dynamic Island (v4.1.1):
  * - Flush at y = 0 against the top edge of the PC monitor with C1 concave bezel fillet ears
  *   so it conjugates organically into the top screen border.
  * - Pure solid OLED pitch-black (#000000) 16x-supersampled SDF notch (NO Liquid Glass, NO blur, NO FPS).

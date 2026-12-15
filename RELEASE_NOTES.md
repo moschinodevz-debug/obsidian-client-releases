@@ -1,24 +1,25 @@
-## Obsidian Client v4.1.0
+## Obsidian Client v4.1.1
+
+### Obsidian Options in-game
+- Nuovo pannello **Obsidian Options**: si apre dal menu iniziale e dal menu di pausa (`Esc`).
+- Configura dal vivo ogni mod Obsidian: Dynamic Island, Chat Compatta, Tab List, Armature 3D, piastre scultoree, trim luminescenti, blur, tooltip olografici, sword slash, glint, aure, freelook e smooth zoom.
+- Le modifiche vengono scritte subito in `config/obsidian/lunar-client-config.json` e restano sincronizzate con il launcher.
+- Pulsante **HUD Editor** integrato per trascinare i widget.
+
+### Fix
+- **BadOptimizations**: il launcher ora genera il file completo con `config_version: 6` e tutte le chiavi richieste; niente più messaggio "Your badoptimizations.txt has errors".
+- **Shaders**: il launcher non forza più `enableShaders=false` sui preset FPS — rispetta il toggle di Iris e limita solo la distanza delle ombre.
 
 ### Dynamic Island Tab List
-- Premendo `Tab` la Dynamic Island si **espande** direttamente nella lista player completa e, al rilascio, si ritrae nel notch.
+- `Tab` espande la Dynamic Island nella lista player completa e la ritrae nel notch al rilascio.
 - Righe slim in vetro, teste smussate, ping numerico colorato, badge Obsidian e colonne adattive.
-- Sfocatura progressiva solo a pannello aperto, con fallback sicuro su Vulkan/shader pack.
 
 ### Armature 3D Epiche — Model Foundry
-- Nuova geometria a piastre stratificate: elmi con creste e corna, spallacci a 3 strati, corazze segmentate, tassetti, ginocchiere e sabaton.
-- Materiali dedicati per **Netherite, Diamante, Oro, Ferro, Rame, Chainmail, Cuoio e Turtle**, ognuno con palette e dettagli propri.
-- Trim e gemme luminescenti con intensità configurabile (`emissiveBoost`).
-- Toggle per disattivare la geometria 3D e tornare all'armatura vanilla.
+- Piastre stratificate per Netherite, Diamante, Oro, Ferro, Rame, Chainmail, Cuoio e Turtle.
+- Trim e gemme luminescenti con intensità configurabile e toggle per tornare alla vanilla.
 
 ### Chat Compatta Minimal
-- Eliminate le card giganti e la sfocatura permanente: la chat chiusa è completamente trasparente.
-- Un solo pannello discreto appare mentre scrivi, con righe compatte.
-- Menzioni evidenziate con una sottile barra viola, orario discreto e copia rapida al click.
-
-### Altro
-- Icona installer personalizzata, ottimizzazioni launcher e fix di stabilità.
-- Aggiornamento automatico incluso: le installazioni precedenti riceveranno la v4.1.0.
+- Trasparente da chiusa, pannello sottile solo mentre scrivi, menzioni con barra viola, orario e copia al click.
 
 ### Download
-`ObsidianClient-Setup-4.1.0.exe` (Windows x64)
+`ObsidianClient-Setup-4.1.1.exe` (Windows x64)

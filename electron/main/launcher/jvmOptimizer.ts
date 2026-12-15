@@ -244,11 +244,9 @@ export function applyFluidOptionsTxt(
   }
 
   const isPotatoPc = detectPotatoPc()
-  const forceNoShaders =
-    profile.fpsPreset === 'low-end-max' || profile.fpsPreset === 'competitive-pvp'
-  const shadersActive =
-    !forceNoShaders &&
-    (profile.fpsPreset === 'balanced-shaders' || hasActiveIrisShaders(profileDir))
+  // Respect the shader pack / enable toggle the player configured in Iris.
+  // We only cap shadow distance below; we never force shaders off (or on).
+  const shadersActive = hasActiveIrisShaders(profileDir)
 
   let presetEnforced: Record<string, string>
   if (shadersActive) {
@@ -430,11 +428,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
   fs.mkdirSync(configDir, { recursive: true })
 
   const isPotato = detectPotatoPc()
-  const forceNoShaders =
-    profile.fpsPreset === 'low-end-max' || profile.fpsPreset === 'competitive-pvp'
-  const shadersActive =
-    !forceNoShaders &&
-    (profile.fpsPreset === 'balanced-shaders' || hasActiveIrisShaders(profileDir))
+  const shadersActive = hasActiveIrisShaders(profileDir)
   const shadersPresent = shadersActive
   const aggressive = !shadersActive && (profile.fpsPreset === 'low-end-max' || profile.fpsPreset === 'competitive-pvp' || isPotato)
 
@@ -655,19 +649,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       } else if (parseInt(mShadow[1], 10) > shadowCap) {
         irisTxt = irisTxt.replace(/^maxShadowRenderDistance=.*$/m, `maxShadowRenderDistance=${shadowCap}`)
       }
-      if (forceNoShaders) {
-        if (/^enableShaders=/m.test(irisTxt)) {
-          irisTxt = irisTxt.replace(/^enableShaders=.*$/m, 'enableShaders=false')
-        } else {
-          irisTxt = `${irisTxt.trimEnd()}\nenableShaders=false\n`
-        }
-      } else if (profile.fpsPreset === 'balanced-shaders' && hasInstalledShaderPacks(profileDir)) {
-        if (/^enableShaders=/m.test(irisTxt)) {
-          irisTxt = irisTxt.replace(/^enableShaders=.*$/m, 'enableShaders=true')
-        } else {
-          irisTxt = `${irisTxt.trimEnd()}\nenableShaders=true\n`
-        }
-      }
+      // Never flip enableShaders here: Iris' own toggle is the source of truth.
       fs.writeFileSync(irisPath, irisTxt, 'utf-8')
     } else if (shadersPresent) {
       fs.writeFileSync(irisPath, `maxShadowRenderDistance=${shadowCap}\n`, 'utf-8')
@@ -785,19 +767,29 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     }
 
     // 7. BadOptimizations ultra-FPS lightmap/sky/entity caching
+    // Full config_version 6 schema (BadOptimizations 3.x): a partial/older config
+    // makes the mod print "Your badoptimizations.txt has errors" and skip tuning.
     const badOptPath = path.join(configDir, 'badoptimizations.txt')
     const badOptTxt = [
-      'config_version: 4',
+      '# BadOptimizations configuration (managed by Obsidian Client)',
       'enable_lightmap_caching: true',
+      'lightmap_time_change_needed_for_update: 80',
       'enable_sky_color_caching: true',
-      'enable_entity_renderer_caching: true',
-      'enable_block_entity_renderer_caching: true',
+      'skycolor_time_change_needed_for_update: 3',
+      'enable_debug_renderer_disable_if_not_needed: true',
       'enable_particle_manager_optimization: true',
       'enable_toast_optimizations: true',
       'enable_sky_angle_caching_in_worldrenderer: true',
-      'enable_debug_renderer_disable_if_not_needed: true',
+      'enable_entity_renderer_caching: true',
+      'enable_block_entity_renderer_caching: true',
+      'enable_entity_flag_caching: true',
       'enable_remove_redundant_fov_calculations: true',
-      'enable_remove_tutorial_if_not_demo: true'
+      'enable_remove_tutorial_if_not_demo: true',
+      'show_f3_text: true',
+      'ignore_mod_incompatibilities: false',
+      'ignore_mod_cache_hooks: false',
+      'log_config: true',
+      'config_version: 6'
     ].join('\n')
     fs.writeFileSync(badOptPath, badOptTxt, 'utf-8')
 
