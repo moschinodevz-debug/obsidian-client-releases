@@ -204,6 +204,28 @@ public final class ObsidianHudConfig {
 
             modsObj.add(modId, mod);
             root.add("mods", modsObj);
+
+            // Mirror the choice into the persistent "ingameOverrides" block. The
+            // launcher preserves that block when it rewrites the file at boot, so
+            // options set from the pause menu survive a restart.
+            JsonObject overrides = root.has("ingameOverrides") && root.get("ingameOverrides").isJsonObject()
+                    ? root.getAsJsonObject("ingameOverrides")
+                    : new JsonObject();
+            JsonObject omod = overrides.has(modId) && overrides.get(modId).isJsonObject()
+                    ? overrides.getAsJsonObject(modId)
+                    : new JsonObject();
+            if (settingKey == null || settingKey.isBlank()) {
+                omod.addProperty("enabled", value);
+            } else {
+                JsonObject os = omod.has("settings") && omod.get("settings").isJsonObject()
+                        ? omod.getAsJsonObject("settings")
+                        : new JsonObject();
+                os.addProperty(settingKey, value);
+                omod.add("settings", os);
+            }
+            overrides.add(modId, omod);
+            root.add("ingameOverrides", overrides);
+
             root.addProperty("updatedAt", System.currentTimeMillis());
             Files.writeString(path, GSON.toJson(root), StandardCharsets.UTF_8);
 
@@ -251,6 +273,7 @@ public final class ObsidianHudConfig {
             if (root == null || !root.has("mods") || !root.get("mods").isJsonObject()) return;
 
             JsonObject modsObj = root.getAsJsonObject("mods");
+            applyIngameOverrides(root, modsObj);
             if (modsObj.has("smooth-zoom") && modsObj.get("smooth-zoom").isJsonObject()) {
                 JsonObject sz = modsObj.getAsJsonObject("smooth-zoom");
                 if (sz.has("enabled") && !sz.get("enabled").isJsonNull()) {
@@ -515,6 +538,39 @@ public final class ObsidianHudConfig {
     public static boolean isTabNumericPing() { return liquidGlassTabListEnabled && tabNumericPing; }
     public static boolean isTabRoundedHeads() { return liquidGlassTabListEnabled && tabRoundedHeads; }
     public static boolean isTabObsidianBadge() { return liquidGlassTabListEnabled && tabObsidianBadge; }
+
+    /**
+     * Applies the "ingameOverrides" block written by the Obsidian Options screen
+     * on top of the launcher-synchronized mod entries.
+     */
+    private static void applyIngameOverrides(JsonObject root, JsonObject modsObj) {
+        if (root == null || modsObj == null) return;
+        if (!root.has("ingameOverrides") || !root.get("ingameOverrides").isJsonObject()) return;
+
+        JsonObject overrides = root.getAsJsonObject("ingameOverrides");
+        for (Map.Entry<String, JsonElement> entry : overrides.entrySet()) {
+            if (entry.getValue() == null || !entry.getValue().isJsonObject()) continue;
+            String modId = entry.getKey();
+            JsonObject src = entry.getValue().getAsJsonObject();
+            JsonObject target = modsObj.has(modId) && modsObj.get(modId).isJsonObject()
+                    ? modsObj.getAsJsonObject(modId)
+                    : new JsonObject();
+
+            if (src.has("enabled") && !src.get("enabled").isJsonNull()) {
+                target.addProperty("enabled", src.get("enabled").getAsBoolean());
+            }
+            if (src.has("settings") && src.get("settings").isJsonObject()) {
+                JsonObject targetSettings = target.has("settings") && target.get("settings").isJsonObject()
+                        ? target.getAsJsonObject("settings")
+                        : new JsonObject();
+                for (Map.Entry<String, JsonElement> setting : src.getAsJsonObject("settings").entrySet()) {
+                    targetSettings.add(setting.getKey(), setting.getValue());
+                }
+                target.add("settings", targetSettings);
+            }
+            modsObj.add(modId, target);
+        }
+    }
 
     private static JsonObject getModObj(JsonObject modsObj, String id) {
         if (modsObj == null || !modsObj.has(id) || !modsObj.get(id).isJsonObject()) return null;

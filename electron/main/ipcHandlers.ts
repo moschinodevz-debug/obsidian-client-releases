@@ -737,7 +737,9 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     (_e, mods: ModConfig[], mcVersion: string, gameDirectory: string) => {
       try {
         const profileDir = configManager.getProfileDirectory(gameDirectory, mcVersion)
-        lunarCoreBuilder.writeConfigOnly(profileDir, mcVersion, mods)
+        // Saving from the launcher Mods page makes the launcher authoritative:
+        // discard in-game overrides so the two never disagree.
+        lunarCoreBuilder.writeConfigOnly(profileDir, mcVersion, mods, true)
         liveBridgeServer.broadcast('SYNC_FULL_STATE', { mcVersion, mods })
         return true
       } catch {

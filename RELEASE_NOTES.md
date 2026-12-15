@@ -3,7 +3,7 @@
 ### Obsidian Options in-game
 - Nuovo pannello **Obsidian Options**: si apre dal menu iniziale e dal menu di pausa (`Esc`).
 - Configura dal vivo ogni mod Obsidian: Dynamic Island, Chat Compatta, Tab List, Armature 3D, piastre scultoree, trim luminescenti, blur, tooltip olografici, sword slash, glint, aure, freelook e smooth zoom.
-- Le modifiche vengono scritte subito in `config/obsidian/lunar-client-config.json` e restano sincronizzate con il launcher.
+- Le modifiche vengono scritte subito in `config/obsidian/lunar-client-config.json` e restano salvate anche dopo il riavvio; se cambi le mod dal launcher, il launcher torna ad avere la precedenza.
 - Pulsante **HUD Editor** integrato per trascinare i widget.
 
 ### Fix

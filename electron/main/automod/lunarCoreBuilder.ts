@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+import crypto from 'crypto'
 import type { ModConfig } from '../../../src/types/client'
 import { packageFabricModJar } from './bytecodePackager'
 
@@ -7,18 +8,61 @@ class LunarCoreBuilder {
   /**
    * Writes the synchronized lunar-client-config.json into the profile's config/obsidian/ directory.
    */
-  public writeConfigOnly(profileDir: string, mcVersion: string, mods: ModConfig[]): string {
+  public writeConfigOnly(
+    profileDir: string,
+    mcVersion: string,
+    mods: ModConfig[],
+    dropIngameOverrides = false
+  ): string {
     const configDir = path.join(profileDir, 'config', 'obsidian')
     fs.mkdirSync(configDir, { recursive: true })
 
     const configPath = path.join(configDir, 'lunar-client-config.json')
+
+    // Hash of the launcher-side mod state. In-game overrides are only valid while
+    // this hash matches: changing a mod in the launcher Mods page invalidates
+    // them so the launcher UI stays authoritative.
+    const launcherHash = crypto
+      .createHash('sha1')
+      .update(
+        JSON.stringify(
+          mods
+            .map((m) => ({ id: m.id, enabled: m.enabled, settings: m.settings ?? null }))
+            .sort((a, b) => a.id.localeCompare(b.id))
+        )
+      )
+      .digest('hex')
+      .slice(0, 16)
+
+    // Keep the in-game Obsidian Options choices written by the mod.
+    let ingameOverrides: Record<string, unknown> | undefined
+    if (!dropIngameOverrides && fs.existsSync(configPath)) {
+      try {
+        const existing = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as {
+          launcherHash?: string
+          ingameOverrides?: Record<string, unknown>
+        }
+        if (
+          existing.launcherHash === launcherHash &&
+          existing.ingameOverrides &&
+          typeof existing.ingameOverrides === 'object'
+        ) {
+          ingameOverrides = existing.ingameOverrides
+        }
+      } catch {
+        // corrupt file: it will be replaced below
+      }
+    }
+
     const serialized = {
       schemaVersion: 2,
       client: 'Obsidian Client',
       mcVersion,
       bridgeWebSocket: 'ws://127.0.0.1:25585',
       updatedAt: Date.now(),
+      launcherHash,
       enabledCount: mods.filter((m) => m.enabled).length,
+      ...(ingameOverrides && Object.keys(ingameOverrides).length > 0 ? { ingameOverrides } : {}),
       mods: mods.reduce<Record<string, unknown>>((acc, m) => {
         acc[m.id] = {
           name: m.name,
