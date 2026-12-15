@@ -1566,8 +1566,8 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
   }),
   makeMod({
     id: 'obsidian-dynamic-island',
-    name: 'Dynamic Island di Obsidian',
-    description: 'Pillola elastica traslucida in alto al centro per musica PC in tempo reale, inviti Host World, amici online, progressi e timer Totem/Perla.',
+    name: 'Dynamic Island (Stile iPhone)',
+    description: 'Pillola OLED nera pura stile iPhone in alto al centro (senza blur/liquid glass, senza FPS, nascosta su ESC) per musica PC, inviti Host World, amici, progressi e cooldown.',
     category: 'hud',
     icon: 'Radio',
     enabled: true,
