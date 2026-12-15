@@ -242,6 +242,50 @@ function main() {
     return [52 + brush, 64 + brush, 92 + brush, 255]
   })
 
+  // 10b. armor_plate.png (64x64) — Neutral HD brushed steel, tint-ready for every armor material
+  writePng('armor_plate.png', 64, 64, (u, v, x, y) => {
+    const edge = Math.min(Math.min(u, 1.0 - u), Math.min(v, 1.0 - v))
+    const seamV = Math.abs(((v * 2.0) % 1.0) - 0.5) < 0.028
+    const seamU = Math.abs(((u * 2.0) % 1.0) - 0.5) < 0.020
+    const stud =
+      Math.hypot(u - 0.16, v - 0.18) < 0.045 ||
+      Math.hypot(u - 0.84, v - 0.18) < 0.045 ||
+      Math.hypot(u - 0.16, v - 0.82) < 0.045 ||
+      Math.hypot(u - 0.84, v - 0.82) < 0.045
+    const brush = Math.sin(u * Math.PI * 2.0) * 5 + (hash2(x, 1) - 0.5) * 7
+    let val = 247 + brush
+    if (edge < 0.045) val -= 36
+    else if (edge < 0.085) val += 8
+    if (seamV) val -= 26
+    if (seamU) val -= 14
+    if (stud) val -= 30
+    return [val, val, val, 255]
+  })
+
+  // 10c. armor_chain.png (64x64) — Neutral interlocking chainmail rings
+  writePng('armor_chain.png', 64, 64, (u, v, x, y) => {
+    const sx = u * 10.0 + (Math.floor(v * 10.0) % 2) * 0.5
+    const sy = v * 10.0
+    const d = Math.hypot((sx % 1.0) - 0.5, (sy % 1.0) - 0.5)
+    const ring = d > 0.30 && d < 0.45
+    const shade = (Math.floor(sy) % 2 === 0 ? 1.06 : 1.0)
+    const val = (ring ? 252 : 150) * shade + (hash2(x, y) - 0.5) * 6
+    return [val, val, val, 255]
+  })
+
+  // 10d. armor_leather.png (64x64) — Neutral stitched leather grain
+  writePng('armor_leather.png', 64, 64, (u, v, x, y) => {
+    const grain = Math.sin(u * Math.PI * 10.0 + v * 3.0) * 3 + (hash2(x * 2, y * 2) - 0.5) * 8
+    const stitchRow =
+      (Math.abs(v - 0.08) < 0.02 || Math.abs(v - 0.92) < 0.02) && Math.floor(u * 32.0) % 3 === 0
+    const stitchCol =
+      (Math.abs(u - 0.08) < 0.025 || Math.abs(u - 0.92) < 0.025) && Math.floor(v * 32.0) % 3 === 0
+    let val = 242 + grain
+    if (stitchRow || stitchCol) val -= 55
+    else if (Math.min(Math.min(u, 1.0 - u), Math.min(v, 1.0 - v)) < 0.035) val -= 18
+    return [val, val, val, 255]
+  })
+
   // 11. pet_bee_fur.png (64x64) — Fluffy striped golden-honey & dark-velvet bee fur
   writePng('pet_bee_fur.png', 64, 64, (u, v, x, y) => {
     // v maps along body length: alternating golden honey & dark espresso stripes with fuzzy border
@@ -487,6 +531,68 @@ function main() {
     const b = baseB * (1 - borderBand) + 255 * borderBand
     const a = Math.min(1.0, (0.94 + borderBand * 0.06) * bodyCov)
     return [r, g, b, a * 255]
+  }, UI_OUT_DIR)
+
+  // Pure OLED pitch-black (#000000) 16x-supersampled Bezel-Merged Dynamic Island Notch (256x64, 3-slice: 0..64, 64..192, 192..256)
+  // Top edge (y=0) merges seamlessly into the PC monitor bezel via C1 concave fillet ears (earR=22, xWall=24, botY=58, botR=26).
+  const notchLeftEdgeAtY = (py, botY) => {
+    const earR = 22.0
+    const xWall = 24.0
+    const botR = 26.0
+    if (py <= 0) return xWall - earR
+    if (py < earR) {
+      const dy = earR - py
+      return (xWall - earR) + Math.sqrt(Math.max(0, earR * earR - dy * dy))
+    }
+    if (py <= botY - botR) return xWall
+    if (py <= botY) {
+      const dy = py - (botY - botR)
+      return (xWall + botR) - Math.sqrt(Math.max(0, botR * botR - dy * dy))
+    }
+    return 9999.0
+  }
+
+  writePng('dynamic_notch_black.png', 256, 64, (_u, _v, x, y) => {
+    const bodyBotY = 58.0
+    let insideHits = 0
+    let rimHits = 0
+    for (let sy = 0; sy < 4; sy++) {
+      const py = y + (sy + 0.5) * 0.25
+      if (py <= bodyBotY) {
+        const lx = notchLeftEdgeAtY(py, bodyBotY)
+        const rx = 256.0 - lx
+        const lxInner = notchLeftEdgeAtY(py, bodyBotY - 1.1) + 1.1
+        const rxInner = 256.0 - lxInner
+        for (let sx = 0; sx < 4; sx++) {
+          const px = x + (sx + 0.5) * 0.25
+          if (px >= lx && px <= rx) {
+            insideHits++
+            if (py > 1.0 && (px < lxInner || px > rxInner || py > bodyBotY - 1.1)) {
+              rimHits++
+            }
+          }
+        }
+      }
+    }
+    if (insideHits > 0) {
+      const cov = insideHits / 16.0
+      // Ultra-subtle dark graphite rim (max RGB=18) so pure OLED black stays distinct even on pitch-black night skies
+      const rim = (rimHits / insideHits) * 16.0
+      return [rim, rim, Math.min(22, rim * 1.15), cov * 255.0]
+    }
+    // Soft ambient shadow strictly below the bottom curve (zero glass/glow)
+    const pyMid = y + 0.5
+    if (pyMid > bodyBotY - 26.0 && pyMid < 63.5) {
+      const clampedY = Math.min(bodyBotY - 0.5, pyMid - 3.5)
+      const lx = notchLeftEdgeAtY(Math.max(22.0, clampedY), bodyBotY)
+      const rx = 256.0 - lx
+      const pxMid = x + 0.5
+      if (pxMid >= lx + 2.0 && pxMid <= rx - 2.0 && pyMid >= bodyBotY) {
+        const fadeY = 1.0 - smoothstep01(bodyBotY, 63.5, pyMid)
+        return [0, 0, 0, fadeY * 44.0]
+      }
+    }
+    return [0, 0, 0, 0]
   }, UI_OUT_DIR)
 
   // Crisp 64x64 high-contrast isometric Obsidian Cube for nametag bitmap font & hub UI (fills canvas tightly)

@@ -22,6 +22,17 @@ import java.util.List;
 
 public final class ObsidianHudRenderer {
     private static final DateTimeFormatter CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm");
+    private static String[] cachedCoordLines = new String[]{"X: 0  Y: 64  Z: 0 (N)", "Bioma: plains"};
+    private static int lastCoordX = Integer.MIN_VALUE;
+    private static int lastCoordY = Integer.MIN_VALUE;
+    private static int lastCoordZ = Integer.MIN_VALUE;
+    private static int lastCoordOctant = -1;
+    private static long lastBiomeQueryMs = 0L;
+    private static String cachedBiomeName = "overworld";
+    private static long lastAuxMetricsMs = 0L;
+    private static int cachedPingMs = 0;
+    private static int cachedMemPct = 25;
+    private static String cachedClockStr = "";
 
     public static final class WidgetBounds {
         public final ObsidianHudConfig.WidgetConfig config;
@@ -155,7 +166,7 @@ public final class ObsidianHudRenderer {
                 return new int[]{Math.max(82, font.width(txt) + 10), 19};
             }
             case "clock-session-timer": {
-                String txt = "[" + LocalTime.now().format(CLOCK_FMT) + " • " + ObsidianInputTracker.getSessionDurationFormatted() + "]";
+                String txt = getCachedClockTimerText();
                 return new int[]{font.width(txt) + 10, 16};
             }
             case "server-ip-display": {
@@ -229,8 +240,7 @@ public final class ObsidianHudRenderer {
                 break;
             }
             case "clock-session-timer": {
-                String txt = "[" + LocalTime.now().format(CLOCK_FMT) + " • " + ObsidianInputTracker.getSessionDurationFormatted() + "]";
-                drawPillBox(g, font, cfg, txt, resolveAccentColor(cfg), w, h);
+                drawPillBox(g, font, cfg, getCachedClockTimerText(), resolveAccentColor(cfg), w, h);
                 break;
             }
             case "server-ip-display": {
@@ -344,26 +354,36 @@ public final class ObsidianHudRenderer {
 
     private static String[] buildCoordLines(Minecraft mc) {
         if (mc.player == null) {
-            return new String[]{"X: 0  Y: 64  Z: 0 (N)", "Bioma: plains"};
+            return cachedCoordLines;
         }
         int x = (int) Math.floor(mc.player.getX());
         int y = (int) Math.floor(mc.player.getY());
         int z = (int) Math.floor(mc.player.getZ());
-        String dir = getCardinalDirection(mc.player.getYRot());
-        String biome = "overworld";
-        if (mc.level != null) {
+        float norm = ((mc.player.getYRot() % 360.0f) + 360.0f) % 360.0f;
+        int octant = Math.round(norm / 45.0f) % 8;
+        long now = System.currentTimeMillis();
+        if (x == lastCoordX && y == lastCoordY && z == lastCoordZ && octant == lastCoordOctant && (now - lastBiomeQueryMs) < 1000L) {
+            return cachedCoordLines;
+        }
+        if ((x != lastCoordX || z != lastCoordZ || (now - lastBiomeQueryMs) >= 1000L) && mc.level != null) {
+            lastBiomeQueryMs = now;
             try {
-                BlockPos pos = mc.player.blockPosition();
-                String reg = mc.level.getBiome(pos.getX(), pos.getY(), pos.getZ()).getRegisteredName();
+                String reg = mc.level.getBiome(x, y, z).getRegisteredName();
                 int colon = reg.indexOf(':');
-                biome = colon >= 0 ? reg.substring(colon + 1).replace('_', ' ') : reg;
+                cachedBiomeName = colon >= 0 ? reg.substring(colon + 1).replace('_', ' ') : reg;
             } catch (Exception ignored) {
             }
         }
-        return new String[]{
-                String.format("X: %d  Y: %d  Z: %d (%s)", x, y, z, dir),
-                "Bioma: " + biome
+        lastCoordX = x;
+        lastCoordY = y;
+        lastCoordZ = z;
+        lastCoordOctant = octant;
+        String[] dirs = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
+        cachedCoordLines = new String[]{
+                "X: " + x + "  Y: " + y + "  Z: " + z + " (" + dirs[octant] + ")",
+                "Bioma: " + cachedBiomeName
         };
+        return cachedCoordLines;
     }
 
     private static List<String> buildPotionLines(Minecraft mc, boolean preview) {
@@ -391,18 +411,38 @@ public final class ObsidianHudRenderer {
         return dirs[idx];
     }
 
-    private static int getPingMs(Minecraft mc) {
-        if (mc.player == null) return 0;
-        ClientPacketListener conn = mc.getConnection();
-        if (conn == null) return 0;
-        PlayerInfo info = conn.getPlayerInfo(mc.player.getUUID());
-        return info != null ? Math.max(0, info.getLatency()) : 0;
-    }
-
-    private static int getUsedMemoryPct() {
+    private static void refreshAuxMetricsIfNeeded(Minecraft mc) {
+        long now = System.currentTimeMillis();
+        if (now - lastAuxMetricsMs < 350L && !cachedClockStr.isEmpty()) return;
+        lastAuxMetricsMs = now;
+        cachedClockStr = "[" + LocalTime.now().format(CLOCK_FMT) + " • " + ObsidianInputTracker.getSessionDurationFormatted() + "]";
+        if (mc != null && mc.player != null) {
+            ClientPacketListener conn = mc.getConnection();
+            if (conn != null) {
+                PlayerInfo info = conn.getPlayerInfo(mc.player.getUUID());
+                cachedPingMs = info != null ? Math.max(0, info.getLatency()) : 0;
+            } else {
+                cachedPingMs = 0;
+            }
+        }
         Runtime rt = Runtime.getRuntime();
         long max = Math.max(1L, rt.maxMemory());
         long used = rt.totalMemory() - rt.freeMemory();
-        return (int) Math.max(1, Math.min(100, Math.round((used * 100.0) / max)));
+        cachedMemPct = (int) Math.max(1, Math.min(100, Math.round((used * 100.0) / max)));
+    }
+
+    private static String getCachedClockTimerText() {
+        refreshAuxMetricsIfNeeded(Minecraft.getInstance());
+        return cachedClockStr;
+    }
+
+    private static int getPingMs(Minecraft mc) {
+        refreshAuxMetricsIfNeeded(mc);
+        return cachedPingMs;
+    }
+
+    private static int getUsedMemoryPct() {
+        refreshAuxMetricsIfNeeded(null);
+        return cachedMemPct;
     }
 }

@@ -3,6 +3,7 @@ package com.obsidian.social.cosmetics;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.obsidian.social.ObsidianSocialClient;
+import com.obsidian.social.ui.IrisBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -28,6 +29,9 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
     static final Identifier TEX_WING_FEATHER = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/wing_feather.png");
     static final Identifier TEX_WING_CYBER = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/wing_cyber.png");
     static final Identifier TEX_METAL_GOLD = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/metal_gold.png");
+    static final Identifier TEX_ARMOR_PLATE = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/armor_plate.png");
+    static final Identifier TEX_ARMOR_CHAIN = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/armor_chain.png");
+    static final Identifier TEX_ARMOR_LEATHER = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/armor_leather.png");
     static final Identifier TEX_HORN_OBSIDIAN = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/horn_obsidian.png");
     static final Identifier TEX_HALO_RUNE = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/halo_rune.png");
     static final Identifier TEX_CRYSTAL = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/crystal_facet.png");
@@ -60,6 +64,7 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
     ) {
         if (state == null || state.isSpectator || state.isInvisible) return;
         if (state.distanceToCameraSq > 48.0 * 48.0) return;
+        if (IrisBridge.isRenderingShadowPass()) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.level == null) return;

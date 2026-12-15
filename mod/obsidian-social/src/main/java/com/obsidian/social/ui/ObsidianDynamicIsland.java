@@ -28,14 +28,12 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Authentic iPhone-style Dynamic Island:
- * - Pure solid OLED pitch-black (#000000) pill with mathematically anti-aliased stadium/squircle corners
- *   (NO Liquid Glass, NO blur, NO FPS counter).
- * - Automatically hides completely whenever ESC / Pause Menu / Inventory / any Screen is open.
- * - Idle: compact black iPhone pill with subtle TrueDepth camera lens detail on the right.
- * - Live Music Compact: mini album cover left + animated iOS audio waveform right while PC music plays.
- * - Expanded spring morph: PC track change (cover + title + artist + waveform), Host World invites [J],
- *   Friend online / requests / DMs, Advancements, Ender Pearl cooldown, and Totem activation.
+ * Bezel-Merged iPhone / MacBook-Notch Dynamic Island (v4.1.0):
+ * - Flush at y = 0 against the top edge of the PC monitor with C1 concave bezel fillet ears
+ *   so it conjugates organically into the top screen border.
+ * - Pure solid OLED pitch-black (#000000) 16x-supersampled SDF notch (NO Liquid Glass, NO blur, NO FPS).
+ * - Automatically hides completely whenever ESC / Pause Menu / Inventory / Chat / any Screen is open.
+ * - Sleek, compact dimensions & sub-pixel floating-point Matrix3x2fStack spring morphs for 144/240Hz fluidity.
  */
 public final class ObsidianDynamicIsland {
     private static final Gson GSON = new Gson();
@@ -44,6 +42,8 @@ public final class ObsidianDynamicIsland {
             .build();
     private static final Identifier COVER_TEX_ID =
             Identifier.fromNamespaceAndPath("obsidian_social", "dynamic/media_cover");
+    private static final Identifier NOTCH_TEX_ID =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/dynamic_notch_black.png");
 
     // Lazily created AFTER Minecraft binds item DataComponent holders (never in <clinit>)
     private static ItemStack pearlStackCache = null;
@@ -139,14 +139,82 @@ public final class ObsidianDynamicIsland {
     private static long pearlStartMs = 0L;
     private static boolean pearlWasActive = false;
 
-    // iOS-style harmonic spring physics for width & height
-    private static float curW = 78.0f;
+    // Sub-pixel harmonic spring physics (critically damped smooth glide, zero pixel stair-stepping)
+    private static float curW = 54.0f;
     private static float velW = 0.0f;
-    private static float curH = 18.0f;
+    private static float curH = 10.5f;
     private static float velH = 0.0f;
+    private static float contentAlpha = 1.0f;
+    private static int lastRenderStateKey = 0;
     private static long lastFrameNs = 0L;
 
+    // Tab List -> Dynamic Island morph hand-off (the tab renderer owns the expanded panel).
+    private static volatile long tabPanelSeenMs = 0L;
+    private static volatile boolean tabPanelWasVisible = false;
+    private static volatile int tabPanelX = 0;
+    private static volatile int tabPanelY = 0;
+    private static volatile int tabPanelW = 0;
+    private static volatile int tabPanelH = 0;
+
     private ObsidianDynamicIsland() {}
+
+    /** Live notch width (GUI pixels) so the Tab List can morph out of the exact island silhouette. */
+    public static float getIslandWidth() {
+        return curW;
+    }
+
+    /** Live notch height (GUI pixels). */
+    public static float getIslandHeight() {
+        return curH;
+    }
+
+    /**
+     * Called every frame by the Tab List renderer while the Tab overlay is open.
+     * Suppresses the island (the Tab panel itself is the visual continuation) and
+     * remembers the last expanded panel so it can retract into the notch on close.
+     */
+    public static void captureTabPanel(int x, int y, int w, int h) {
+        tabPanelX = x;
+        tabPanelY = y;
+        tabPanelW = w;
+        tabPanelH = h;
+        tabPanelSeenMs = System.currentTimeMillis();
+        tabPanelWasVisible = true;
+    }
+
+    /** Draws the pitch-black notch silhouette (used behind the expanding Tab List panel). */
+    public static void renderNotchSilhouette(GuiGraphicsExtractor g) {
+        if (g == null) return;
+        if (!ObsidianHudConfig.isDynamicIslandEnabled()) return;
+        float bodyLeftX = g.guiWidth() * 0.5f - curW * 0.5f;
+        drawBezelMergedNotchSubpixel(g, bodyLeftX, curW, curH);
+    }
+
+    private static void drawTabCollapse(GuiGraphicsExtractor g, long sinceMs) {
+        if (tabPanelW < 6 || tabPanelH < 6) return;
+        // Keep the notch present underneath, so the panel visibly retracts into it.
+        renderNotchSilhouette(g);
+        float p = Math.max(0.0f, Math.min(1.0f, (sinceMs - 90.0f) / 250.0f));
+        float ease = 1.0f - (float) Math.pow(1.0f - p, 3.0);
+        float targetW = 54.0f;
+        float targetH = 10.5f;
+        float startCx = tabPanelX + tabPanelW * 0.5f;
+        float endCx = g.guiWidth() * 0.5f;
+        float cx = startCx + (endCx - startCx) * ease;
+        float w = tabPanelW + (targetW - tabPanelW) * ease;
+        float h = tabPanelH + (targetH - tabPanelH) * ease;
+        float y = tabPanelY * (1.0f - ease);
+        int alpha = Math.max(0, Math.min(255, Math.round((1.0f - p) * 205.0f)));
+        if (alpha <= 3 || w < 4.0f || h < 4.0f) return;
+        int x = Math.round(cx - w * 0.5f);
+        int iy = Math.round(y);
+        int iw = Math.max(4, Math.round(w));
+        int ih = Math.max(4, Math.round(h));
+        ObsidianThemeRenderer.drawSmoothGlassPanel(g, x, iy, iw, ih, (alpha << 24) | 0x0B071A);
+        if (iw > 20) {
+            g.fill(x + 8, iy, x + iw - 8, iy + 1, (Math.min(255, alpha + 25) << 24) | 0xA855F7);
+        }
+    }
 
     public static void onTotemPop() {
         if (!ObsidianHudConfig.isIslandShowCooldowns()) return;
@@ -157,7 +225,7 @@ public final class ObsidianDynamicIsland {
                 0xFFD60A,
                 getTotemStack(),
                 false,
-                4200L
+                4000L
         );
     }
 
@@ -171,7 +239,7 @@ public final class ObsidianDynamicIsland {
                 0xFFD60A,
                 icon != null && !icon.isEmpty() ? icon : getStarStack(),
                 false,
-                4800L
+                4500L
         );
     }
 
@@ -185,7 +253,7 @@ public final class ObsidianDynamicIsland {
                 0x30D158,
                 null,
                 false,
-                4000L
+                3800L
         );
     }
 
@@ -215,6 +283,23 @@ public final class ObsidianDynamicIsland {
         }
 
         long now = System.currentTimeMillis();
+
+        // Tab List hand-off: while Tab is held the expanded glass panel replaces the island.
+        // When it closes, retract the panel back into the notch silhouette.
+        if (tabPanelWasVisible) {
+            long since = now - tabPanelSeenMs;
+            if (since < 90L) {
+                lastFrameNs = 0L;
+                return;
+            }
+            if (since < 340L) {
+                lastFrameNs = 0L;
+                drawTabCollapse(g, since);
+                return;
+            }
+            tabPanelWasVisible = false;
+        }
+
         tickAsyncPollAndLan(mc, now);
 
         // Expire finished banner event
@@ -254,187 +339,205 @@ public final class ObsidianDynamicIsland {
         boolean showCompactMusic = (ev == null && !showPearl && mediaPlayingNow && ObsidianHudConfig.isIslandShowMedia());
         Font font = mc.font;
 
-        // Target iPhone Dynamic Island dimensions
+        // Sleek, unobtrusive bezel-merged target dimensions (flush at y = 0)
         float targetW;
         float targetH;
+        int stateKey;
         if (ev != null) {
-            int titleW = font.width(truncate(font, ev.title, 180));
-            int subW = font.width(truncate(font, ev.subtitle, 180));
+            final float textScale = 0.80f;
+            int titleW = Math.round(font.width(truncate(font, ev.title, 180)) * textScale);
+            int subW = Math.round(font.width(truncate(font, ev.subtitle, 180)) * textScale);
             int contentW = Math.max(titleW, subW);
-            targetW = Math.max(196.0f, Math.min(268.0f, contentW + (ev.mode == Mode.MEDIA ? 82.0f : 60.0f)));
-            targetH = 40.0f;
+            targetW = Math.max(154.0f, Math.min(218.0f, contentW + (ev.mode == Mode.MEDIA ? 62.0f : 44.0f)));
+            targetH = 27.0f;
+            stateKey = 100 + ev.mode.ordinal() + (ev.title.hashCode() & 0xFF);
         } else if (showPearl) {
-            targetW = 178.0f;
-            targetH = 26.0f;
+            targetW = 138.0f;
+            targetH = 19.5f;
+            stateKey = 3;
         } else if (showCompactMusic) {
-            targetW = 112.0f;
-            targetH = 20.0f;
+            targetW = 86.0f;
+            targetH = 14.5f;
+            stateKey = 2;
         } else {
-            // Classic minimal iPhone 15/16 Pro Dynamic Island resting pill (NO FPS, NO text)
-            targetW = 78.0f;
-            targetH = 18.0f;
+            // Minimal bezel-merged camera notch resting at top edge (NO FPS, NO text)
+            targetW = 54.0f;
+            targetH = 10.5f;
+            stateKey = 1;
         }
 
-        // Authentic iOS spring physics (stiffness=290, damping=23 -> snappy elastic morph)
+        if (stateKey != lastRenderStateKey) {
+            lastRenderStateKey = stateKey;
+            contentAlpha = 0.15f;
+        }
+
+        // 4x sub-stepped critically-damped smooth spring (stiffness=340, damping=35 -> fluid glide, zero jitter)
         long nowNs = System.nanoTime();
-        float dt = lastFrameNs == 0L ? 0.016f : Math.max(0.001f, Math.min(0.05f, (nowNs - lastFrameNs) / 1_000_000_000.0f));
+        float dt = lastFrameNs == 0L
+                ? 0.016f
+                : Math.max(0.0005f, Math.min(0.05f, (nowNs - lastFrameNs) / 1_000_000_000.0f));
         lastFrameNs = nowNs;
 
-        float accW = 290.0f * (targetW - curW) - 23.0f * velW;
-        velW += accW * dt;
-        curW += velW * dt;
+        float subDt = dt * 0.25f;
+        for (int step = 0; step < 4; step++) {
+            float accW = 340.0f * (targetW - curW) - 35.0f * velW;
+            velW += accW * subDt;
+            curW += velW * subDt;
 
-        float accH = 290.0f * (targetH - curH) - 23.0f * velH;
-        velH += accH * dt;
-        curH += velH * dt;
+            float accH = 340.0f * (targetH - curH) - 35.0f * velH;
+            velH += accH * subDt;
+            curH += velH * subDt;
+        }
+        curW = Math.max(46.0f, curW);
+        curH = Math.max(9.5f, curH);
+        contentAlpha = Math.min(1.0f, contentAlpha + dt * 6.5f);
 
-        int pw = Math.max(66, Math.round(curW));
-        int ph = Math.max(16, Math.round(curH));
-        int px = (g.guiWidth() - pw) / 2;
-        int py = 6;
+        float screenCenterX = g.guiWidth() * 0.5f;
+        float bodyLeftX = screenCenterX - curW * 0.5f;
 
-        // Pure OLED Pitch-Black iPhone Dynamic Island (NO blur, NO liquid glass, NO purple tint)
-        drawIphoneDynamicPill(g, px, py, pw, ph);
+        // Draw pure OLED #000000 Bezel-Merged Notch flush at y = 0 using sub-pixel floating-point matrix transforms
+        drawBezelMergedNotchSubpixel(g, bodyLeftX, curW, curH);
 
-        g.enableScissor(px + 3, py + 2, px + pw - 3, py + ph - 2);
+        int scLeft = Math.max(0, (int) Math.floor(bodyLeftX + 3.0f));
+        int scRight = Math.min(g.guiWidth(), (int) Math.ceil(bodyLeftX + curW - 3.0f));
+        int scBot = Math.max(2, (int) Math.floor(curH - 1.5f));
+        if (scRight <= scLeft) return;
+
+        int alphaByte = Math.max(24, Math.min(255, Math.round(contentAlpha * 255.0f)));
+        int whiteCol = (alphaByte << 24) | 0xFFFFFF;
+        int grayCol = (alphaByte << 24) | 0x8E8E93;
+
+        g.enableScissor(scLeft, 0, scRight, scBot);
+        g.pose().pushMatrix();
+        g.pose().translate(bodyLeftX, 0.0f);
         try {
-            if (ev != null && ph >= 30) {
-                int iconSize = 24;
-                int iconLeft = px + 10;
-                int iconTop = py + (ph - iconSize) / 2;
+            if (ev != null && curH >= 21.5f) {
+                int iconSize = 17;
+                float iconLeft = 7.5f;
+                float iconTop = (curH - iconSize) * 0.5f - 0.5f;
 
                 if (ev.useMediaCover && hasMediaCover) {
-                    g.blit(GuiPipeline.TEXTURED, COVER_TEX_ID, iconLeft, iconTop, 0f, 0f, iconSize, iconSize, iconSize, iconSize, iconSize, iconSize, 0xFFFFFFFF);
-                    // Round the 4 corners of the album art into pure OLED black like iOS rounded square artwork
-                    maskRoundedCornersBlack(g, iconLeft, iconTop, iconSize, iconSize);
+                    g.pose().pushMatrix();
+                    g.pose().translate(iconLeft, iconTop);
+                    g.blit(GuiPipeline.TEXTURED, COVER_TEX_ID, 0, 0, 0f, 0f, iconSize, iconSize, iconSize, iconSize, iconSize, iconSize, whiteCol);
+                    maskRoundedCornersBlack(g, 0, 0, iconSize, iconSize);
+                    g.pose().popMatrix();
                 } else if (ev.itemIcon != null && !ev.itemIcon.isEmpty()) {
-                    g.fakeItem(ev.itemIcon, iconLeft + 4, py + (ph - 16) / 2);
+                    g.pose().pushMatrix();
+                    g.pose().translate(iconLeft, (curH - 13.5f) * 0.5f - 0.5f);
+                    g.pose().scale(0.84f, 0.84f);
+                    g.fakeItem(ev.itemIcon, 0, 0);
+                    g.pose().popMatrix();
                 } else {
-                    // Clean iOS circular status dot badge on left
-                    drawFilledCircle(g, iconLeft + 11, py + ph / 2, 6, 0x33000000 | ev.accentRgb);
-                    drawFilledCircle(g, iconLeft + 11, py + ph / 2, 3, 0xFF000000 | ev.accentRgb);
+                    int dotCx = Math.round(iconLeft + 7.5f);
+                    int dotCy = Math.round(curH * 0.5f - 0.5f);
+                    drawFilledCircle(g, dotCx, dotCy, 5, (Math.min(72, alphaByte / 3) << 24) | (ev.accentRgb & 0xFFFFFF));
+                    drawFilledCircle(g, dotCx, dotCy, 2, (alphaByte << 24) | (ev.accentRgb & 0xFFFFFF));
                 }
 
-                int textX = iconLeft + iconSize + 7;
-                int rightReserve = (ev.mode == Mode.MEDIA) ? 34 : 14;
-                int maxTextW = Math.max(40, (px + pw - rightReserve) - textX);
+                float textX = (ev.itemIcon == null && !(ev.useMediaCover && hasMediaCover)) ? 23.0f : (iconLeft + iconSize + 5.5f);
+                float rightReserve = (ev.mode == Mode.MEDIA) ? 25.0f : 9.0f;
+                float textScale = 0.80f;
+                int maxUnscaledW = Math.max(36, Math.round(((curW - rightReserve) - textX) / textScale));
 
-                // Clean iOS typography: crisp white headline + muted iOS gray (#8E8E93) subtitle
-                g.text(font, truncate(font, ev.title, maxTextW), textX, py + 9, 0xFFFFFFFF, false);
-                g.text(font, truncate(font, ev.subtitle, maxTextW), textX, py + 21, 0xFF8E8E93, false);
+                g.pose().pushMatrix();
+                g.pose().translate(textX, (curH - 15.5f) * 0.5f - 0.5f);
+                g.pose().scale(textScale, textScale);
+                g.text(font, truncate(font, ev.title, maxUnscaledW), 0, 0, whiteCol, false);
+                g.text(font, truncate(font, ev.subtitle, maxUnscaledW), 0, 11, grayCol, false);
+                g.pose().popMatrix();
 
-                // Animated 5-bar iOS waveform on right for Music
                 if (ev.mode == Mode.MEDIA) {
-                    drawIosWaveform(g, px + pw - 26, py + ph / 2, 5, 13, now, 0xFFFA2D48, 0xFFFFFFFF);
+                    drawIosWaveform(g, Math.round(curW - 20.0f), Math.round(curH * 0.5f - 0.5f), 4, 10, now,
+                            (alphaByte << 24) | 0xFA2D48, whiteCol);
                 }
-            } else if (showPearl && ph >= 22) {
+            } else if (showPearl && curH >= 16.0f) {
                 if (pearlStack != null && !pearlStack.isEmpty()) {
-                    g.fakeItem(pearlStack, px + 8, py + (ph - 16) / 2);
+                    g.pose().pushMatrix();
+                    g.pose().translate(6.0f, (curH - 12.5f) * 0.5f - 0.5f);
+                    g.pose().scale(0.76f, 0.76f);
+                    g.fakeItem(pearlStack, 0, 0);
+                    g.pose().popMatrix();
                 }
                 float remSec = Math.max(0.1f, pearlPct * pearlMaxObservedSec);
                 String leftLbl = "Ender Pearl";
                 String rightLbl = String.format(Locale.ROOT, "%.1fs", remSec);
-                g.text(font, leftLbl, px + 28, py + 6, 0xFFFFFFFF, false);
-                int rw = font.width(rightLbl);
-                g.text(font, rightLbl, px + pw - 10 - rw, py + 6, 0xFFAEAEB2, false);
 
-                int trackX = px + 28;
-                int trackW = Math.max(20, pw - 38);
+                g.pose().pushMatrix();
+                g.pose().translate(21.5f, 3.5f);
+                g.pose().scale(0.76f, 0.76f);
+                g.text(font, leftLbl, 0, 0, whiteCol, false);
+                int rw = font.width(rightLbl);
+                int scaledSpan = Math.round((curW - 29.0f) / 0.76f);
+                g.text(font, rightLbl, Math.max(48, scaledSpan - rw), 0, grayCol, false);
+                g.pose().popMatrix();
+
+                int trackX = 22;
+                int trackW = Math.max(20, Math.round(curW) - 30);
                 int fillW = Math.max(1, Math.round(trackW * pearlPct));
-                g.fill(trackX, py + ph - 6, trackX + trackW, py + ph - 4, 0xFF2C2C2E);
-                g.fill(trackX, py + ph - 6, trackX + fillW, py + ph - 4, 0xFF30D158);
-            } else if (showCompactMusic && ph >= 18) {
-                // Iconic iPhone Compact Live Activity Music Pill: mini cover left + animated waveform right
-                int mini = 12;
-                int mLeft = px + 7;
-                int mTop = py + (ph - mini) / 2;
+                int barY = Math.round(curH) - 5;
+                g.fill(trackX, barY, trackX + trackW, barY + 2, (alphaByte << 24) | 0x2C2C2E);
+                g.fill(trackX, barY, trackX + fillW, barY + 2, (alphaByte << 24) | 0x30D158);
+            } else if (showCompactMusic && curH >= 12.5f) {
+                int mini = 10;
+                int mLeft = 6;
+                int mTop = Math.max(1, Math.round((curH - mini) * 0.5f - 0.3f));
                 if (hasMediaCover) {
-                    g.blit(GuiPipeline.TEXTURED, COVER_TEX_ID, mLeft, mTop, 0f, 0f, mini, mini, mini, mini, mini, mini, 0xFFFFFFFF);
+                    g.blit(GuiPipeline.TEXTURED, COVER_TEX_ID, mLeft, mTop, 0f, 0f, mini, mini, mini, mini, mini, mini, whiteCol);
                     maskRoundedCornersBlack(g, mLeft, mTop, mini, mini);
                 } else {
-                    drawFilledCircle(g, mLeft + 6, py + ph / 2, 4, 0xFFFA2D48);
+                    drawFilledCircle(g, mLeft + 5, Math.round(curH * 0.5f), 3, (alphaByte << 24) | 0xFA2D48);
                 }
-                drawIosWaveform(g, px + pw - 24, py + ph / 2, 5, 9, now, 0xFFFA2D48, 0xFF30D158);
+                drawIosWaveform(g, Math.round(curW - 18.0f), Math.round(curH * 0.5f - 0.3f), 4, 7, now,
+                        (alphaByte << 24) | 0xFA2D48, (alphaByte << 24) | 0x30D158);
             } else {
-                // Authentic iPhone idle Dynamic Island: solid OLED black with subtle TrueDepth camera lens on right
-                int camCx = px + pw - 13;
-                int camCy = py + ph / 2;
-                drawFilledCircle(g, camCx, camCy, 4, 0xFF0C0E14);
-                drawFilledCircle(g, camCx, camCy, 2, 0xFF152038);
-                // Tiny sapphire optical lens glint
-                g.fill(camCx - 1, camCy - 1, camCx, camCy, 0x667CA4FF);
+                // Sleek idle bezel-merged notch: discrete TrueDepth optical lens on right
+                int camCx = Math.round(curW - 10.0f);
+                int camCy = Math.max(4, Math.round(curH * 0.5f - 0.4f));
+                drawFilledCircle(g, camCx, camCy, 2, 0xFF0E1320);
+                g.fill(camCx - 1, camCy - 1, camCx + 1, camCy + 1, 0xFF162442);
+                g.fill(camCx - 1, camCy - 1, camCx, camCy, 0x727CA4FF);
             }
         } finally {
+            g.pose().popMatrix();
             g.disableScissor();
         }
     }
 
     /**
-     * Draws an authentic solid pitch-black (#000000) iPhone Dynamic Island pill using exact
-     * circular rounded-end math with 1px anti-aliased fringes and a subtle dark-bezel hairline.
+     * Renders the 16x-supersampled pure-OLED #000000 Bezel-Merged Notch flush at y = 0
+     * using exact floating-point Matrix3x2fStack translation & scale (zero pixel stair-stepping).
+     * Texture layout (256x64): body spans y=0..58, outward bezel ear spans x=0..24 and x=232..256.
      */
-    private static void drawIphoneDynamicPill(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        float r = Math.min(h / 2.0f, 16.0f);
+    private static void drawBezelMergedNotchSubpixel(GuiGraphicsExtractor g, float bodyLeftX, float bodyW, float bodyH) {
+        float capScale = bodyH / 58.0f;
+        float earOutW = 24.0f * capScale;
+        float capBodyW = 40.0f * capScale;
+        float midW = Math.max(0.5f, bodyW - capBodyW * 2.0f);
 
-        // Soft ambient iOS shadow beneath the pill
-        for (int row = 0; row < h; row++) {
-            float inset = computeRoundedInset(row, h, r);
-            int ix = (int) Math.floor(inset);
-            int sx0 = x + ix;
-            int sx1 = x + w - ix;
-            if (sx1 > sx0) {
-                g.fill(sx0, y + row + 2, sx1, y + row + 3, 0x26000000);
-            }
-        }
+        // 1. Left Cap + Top-Left Concave Bezel Fillet Ear
+        g.pose().pushMatrix();
+        g.pose().translate(bodyLeftX - earOutW, 0.0f);
+        g.pose().scale(capScale, capScale);
+        g.blit(GuiPipeline.TEXTURED, NOTCH_TEX_ID, 0, 0, 0.0f, 0.0f, 64, 64, 64, 64, 256, 64, 0xFFFFFFFF);
+        g.pose().popMatrix();
 
-        // Solid OLED black body + sub-pixel anti-aliased outer edge + subtle dark titanium rim
-        for (int row = 0; row < h; row++) {
-            float inset = computeRoundedInset(row, h, r);
-            int floorInset = (int) Math.floor(inset);
-            float frac = inset - floorInset;
-            int aaAlpha = Math.max(0, Math.min(255, Math.round((1.0f - frac) * 255.0f)));
+        // 2. Center Solid #000000 Bezel Span (0.2px seam overlap avoids sub-pixel fractional gap)
+        g.pose().pushMatrix();
+        g.pose().translate(bodyLeftX + capBodyW - 0.2f, 0.0f);
+        g.pose().scale((midW + 0.4f) / 128.0f, capScale);
+        g.blit(GuiPipeline.TEXTURED, NOTCH_TEX_ID, 0, 0, 64.0f, 0.0f, 128, 64, 128, 64, 256, 64, 0xFFFFFFFF);
+        g.pose().popMatrix();
 
-            int leftCore = x + floorInset + 1;
-            int rightCore = x + w - floorInset - 1;
-            if (rightCore > leftCore) {
-                g.fill(leftCore, y + row, rightCore, y + row + 1, 0xFF000000);
-            }
-            // Anti-aliased left & right curved boundary pixels
-            if (aaAlpha > 12) {
-                int edgeCol = (aaAlpha << 24);
-                g.fill(x + floorInset, y + row, x + floorInset + 1, y + row + 1, edgeCol);
-                g.fill(x + w - floorInset - 1, y + row, x + w - floorInset, y + row + 1, edgeCol);
-            }
-
-            // Ultra-subtle iOS bezel separation hairline (visible against pitch-black night skies)
-            if (row == 0 || row == h - 1) {
-                int rimX0 = x + floorInset + 2;
-                int rimX1 = x + w - floorInset - 2;
-                if (rimX1 > rimX0) {
-                    g.fill(rimX0, y + row, rimX1, y + row + 1, row == 0 ? 0x26FFFFFF : 0x18FFFFFF);
-                }
-            } else {
-                g.fill(x + floorInset + 1, y + row, x + floorInset + 2, y + row + 1, 0x18FFFFFF);
-                g.fill(x + w - floorInset - 2, y + row, x + w - floorInset - 1, y + row + 1, 0x18FFFFFF);
-            }
-        }
-    }
-
-    private static float computeRoundedInset(int row, int h, float r) {
-        float cy = row + 0.5f;
-        if (cy < r) {
-            float dy = r - cy;
-            return (float) (r - Math.sqrt(Math.max(0.0, r * r - dy * dy)));
-        }
-        if (cy > h - r) {
-            float dy = cy - (h - r);
-            return (float) (r - Math.sqrt(Math.max(0.0, r * r - dy * dy)));
-        }
-        return 0.0f;
+        // 3. Right Cap + Top-Right Concave Bezel Fillet Ear
+        g.pose().pushMatrix();
+        g.pose().translate(bodyLeftX + capBodyW + midW, 0.0f);
+        g.pose().scale(capScale, capScale);
+        g.blit(GuiPipeline.TEXTURED, NOTCH_TEX_ID, 0, 0, 192.0f, 0.0f, 64, 64, 64, 64, 256, 64, 0xFFFFFFFF);
+        g.pose().popMatrix();
     }
 
     private static void maskRoundedCornersBlack(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        // Masks the 4 sharp 2px corners into OLED black for authentic iOS rounded album cover art
         int black = 0xFF000000;
         g.fill(x, y, x + 2, y + 1, black);
         g.fill(x, y + 1, x + 1, y + 2, black);
@@ -457,7 +560,7 @@ public final class ObsidianDynamicIsland {
         double t = nowMs / 135.0;
         for (int i = 0; i < bars; i++) {
             double wave = 0.25 + 0.75 * Math.abs(Math.sin(t + i * 1.15));
-            int bh = Math.max(3, (int) Math.round(wave * maxH));
+            int bh = Math.max(2, (int) Math.round(wave * maxH));
             int half = bh / 2;
             int bx = startX + i * 3;
             int col = (i % 2 == 0) ? colorA : colorB;
@@ -470,30 +573,12 @@ public final class ObsidianDynamicIsland {
         boolean published = srv != null && srv.isPublished();
         if (published && !wasLanPublished) {
             wasLanPublished = true;
-            int port = srv.getPort();
-            if (ObsidianHudConfig.isIslandShowFriends()) {
-                activeEvent = new BannerEvent(
-                        Mode.INVITE,
-                        "Host World Attivo",
-                        "Mondo aperto su porta " + port,
-                        0x30D158,
-                        null,
-                        false,
-                        4800L
-                );
-            }
-            ObsidianSocialClient.IO_POOL.execute(() -> {
-                try {
-                    String enc = URLEncoder.encode("LAN:" + port, StandardCharsets.UTF_8);
-                    HttpRequest req = HttpRequest.newBuilder()
-                            .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/host-invite?address=" + enc))
-                            .timeout(Duration.ofSeconds(2))
-                            .GET()
-                            .build();
-                    HTTP.send(req, HttpResponse.BodyHandlers.discarding());
-                } catch (Exception ignored) {}
-            });
+            // Automatically provision an Obsidian Room Code and write it in chat even for vanilla "Open to LAN"
+            ObsidianFriendsScreen.ensureAutoHostForPublishedLan(mc, srv);
         } else if (!published) {
+            if (wasLanPublished) {
+                ObsidianFriendsScreen.clearChatAnnouncedCode();
+            }
             wasLanPublished = false;
         }
 
@@ -547,6 +632,18 @@ public final class ObsidianDynamicIsland {
                 JsonObject root = GSON.fromJson(resp.body(), JsonObject.class);
                 if (root == null) return;
 
+                // 0. If World Host was started from the Launcher window while in-game, announce Room Code in chat too!
+                if (root.has("activeHost") && root.get("activeHost").isJsonObject()) {
+                    JsonObject ah = root.getAsJsonObject("activeHost");
+                    String hCode = ah.has("roomCode") && !ah.get("roomCode").isJsonNull() ? ah.get("roomCode").getAsString() : "";
+                    String hWorld = ah.has("worldName") && !ah.get("worldName").isJsonNull() ? ah.get("worldName").getAsString() : "Mondo Singleplayer";
+                    if (!hCode.isBlank()) {
+                        ObsidianFriendsScreen.announceHostRoomCodeInChat(mc, hCode, hWorld);
+                    }
+                } else {
+                    ObsidianFriendsScreen.clearChatAnnouncedCode();
+                }
+
                 // 1. PC Media state & track change check (Windows SMTC)
                 if (ObsidianHudConfig.isIslandShowMedia() && root.has("media") && root.get("media").isJsonObject()) {
                     JsonObject m = root.getAsJsonObject("media");
@@ -583,7 +680,7 @@ public final class ObsidianDynamicIsland {
                                     0xFA2D48,
                                     null,
                                     true,
-                                    5500L
+                                    5000L
                             );
                         }
                     }
@@ -609,7 +706,7 @@ public final class ObsidianDynamicIsland {
                                     0x30D158,
                                     null,
                                     false,
-                                    5500L
+                                    5000L
                             );
                         }
                     }
@@ -633,11 +730,11 @@ public final class ObsidianDynamicIsland {
                                 pendingInviteWorld = sub;
                                 pendingInviteExpiresMs = System.currentTimeMillis() + 45_000L;
                             }
-                            activeEvent = new BannerEvent(Mode.INVITE, title, sub, 0x30D158, null, false, 7000L);
+                            activeEvent = new BannerEvent(Mode.INVITE, title, sub, 0x30D158, null, false, 6500L);
                         } else if ("friend_request".equals(kind) || "friend_accept".equals(kind)) {
-                            activeEvent = new BannerEvent(Mode.FRIEND, title, sub, 0x0A84FF, null, false, 5000L);
+                            activeEvent = new BannerEvent(Mode.FRIEND, title, sub, 0x0A84FF, null, false, 4800L);
                         } else if ("dm".equals(kind)) {
-                            activeEvent = new BannerEvent(Mode.NOTICE, title, sub, 0x0A84FF, null, false, 5200L);
+                            activeEvent = new BannerEvent(Mode.NOTICE, title, sub, 0x0A84FF, null, false, 5000L);
                         }
                     }
                 }

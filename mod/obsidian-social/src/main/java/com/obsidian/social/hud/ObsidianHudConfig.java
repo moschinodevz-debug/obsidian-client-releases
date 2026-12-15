@@ -30,6 +30,7 @@ public final class ObsidianHudConfig {
     private static volatile boolean epic3dArmorEnabled = true;
     private static volatile boolean epicArmorSculpted3D = true;
     private static volatile boolean epicArmorGlowingTrims = true;
+    private static volatile double epicArmorEmissiveBoost = 0.9;
     private static volatile boolean sword3dSlashEnabled = true;
     private static volatile String swordSlashStyle = "obsidian";
     private static volatile boolean swordSlashFirstPerson = true;
@@ -55,9 +56,11 @@ public final class ObsidianHudConfig {
     private static volatile boolean chatHighlightMentions = true;
     private static volatile boolean chatClickToCopy = true;
     private static volatile boolean chatSlideAnimation = true;
+    private static volatile boolean chatCompact = true;
     private static volatile boolean liquidGlassTabListEnabled = true;
     private static volatile boolean tabNumericPing = true;
     private static volatile boolean tabRoundedHeads = true;
+    private static volatile boolean tabObsidianBadge = true;
 
     public static final class WidgetConfig {
         public final String id;
@@ -230,6 +233,7 @@ public final class ObsidianHudConfig {
                 JsonObject s = getSettingsObj(mArmor);
                 epicArmorSculpted3D = getBool(s, "sculpted3D", true);
                 epicArmorGlowingTrims = getBool(s, "glowingTrims", true);
+                epicArmorEmissiveBoost = clamp(getDouble(s, "emissiveBoost", 0.9), 0.2, 1.0);
             }
             JsonObject mSlash = getModObj(modsObj, "sword-3d-slash");
             if (mSlash != null) {
@@ -282,6 +286,7 @@ public final class ObsidianHudConfig {
                 chatHighlightMentions = getBool(s, "highlightMentions", true);
                 chatClickToCopy = getBool(s, "clickToCopy", true);
                 chatSlideAnimation = getBool(s, "slideAnimation", true);
+                chatCompact = getBool(s, "compact", true);
             }
             JsonObject mTab = getModObj(modsObj, "liquid-glass-tablist");
             if (mTab != null) {
@@ -289,6 +294,7 @@ public final class ObsidianHudConfig {
                 JsonObject s = getSettingsObj(mTab);
                 tabNumericPing = getBool(s, "numericPing", true);
                 tabRoundedHeads = getBool(s, "roundedHeads", true);
+                tabObsidianBadge = getBool(s, "obsidianBadge", true);
             }
             for (WidgetConfig w : WIDGETS.values()) {
                 if (!modsObj.has(w.id) || !modsObj.get(w.id).isJsonObject()) continue;
@@ -428,6 +434,7 @@ public final class ObsidianHudConfig {
     public static boolean isEpic3dArmorEnabled() { return epic3dArmorEnabled; }
     public static boolean isEpicArmorSculpted3D() { return epic3dArmorEnabled && epicArmorSculpted3D; }
     public static boolean isEpicArmorGlowingTrimsEnabled() { return epic3dArmorEnabled && epicArmorGlowingTrims; }
+    public static double getEpicArmorEmissiveBoost() { return epicArmorEmissiveBoost; }
     public static boolean isSword3dSlashEnabled() { return sword3dSlashEnabled; }
     public static String getSwordSlashStyle() { return swordSlashStyle; }
     public static boolean isSwordSlashFirstPerson() { return swordSlashFirstPerson; }
@@ -453,9 +460,11 @@ public final class ObsidianHudConfig {
     public static boolean isChatHighlightMentions() { return liquidGlassChatEnabled && chatHighlightMentions; }
     public static boolean isChatClickToCopy() { return liquidGlassChatEnabled && chatClickToCopy; }
     public static boolean isChatSlideAnimation() { return liquidGlassChatEnabled && chatSlideAnimation; }
+    public static boolean isChatCompact() { return liquidGlassChatEnabled && chatCompact; }
     public static boolean isLiquidGlassTabListEnabled() { return liquidGlassTabListEnabled; }
     public static boolean isTabNumericPing() { return liquidGlassTabListEnabled && tabNumericPing; }
     public static boolean isTabRoundedHeads() { return liquidGlassTabListEnabled && tabRoundedHeads; }
+    public static boolean isTabObsidianBadge() { return liquidGlassTabListEnabled && tabObsidianBadge; }
 
     private static JsonObject getModObj(JsonObject modsObj, String id) {
         if (modsObj == null || !modsObj.has(id) || !modsObj.get(id).isJsonObject()) return null;
@@ -480,6 +489,15 @@ public final class ObsidianHudConfig {
         if (obj != null && obj.has(key) && !obj.get(key).isJsonNull()) {
             try {
                 return obj.get(key).getAsInt();
+            } catch (Exception ignored) {}
+        }
+        return fallback;
+    }
+
+    private static double getDouble(JsonObject obj, String key, double fallback) {
+        if (obj != null && obj.has(key) && !obj.get(key).isJsonNull()) {
+            try {
+                return obj.get(key).getAsDouble();
             } catch (Exception ignored) {}
         }
         return fallback;

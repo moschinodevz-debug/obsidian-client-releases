@@ -35,6 +35,30 @@ public final class ObsidianBlurController {
     private static int targetW = 0;
     private static int targetH = 0;
 
+    private static long lastBackendCheckMs = 0L;
+    private static boolean cachedFastPathSkipHudCopy = VULKAN_LOADED;
+
+    private static boolean shouldSkipHudFramebufferCopy() {
+        if (VULKAN_LOADED || blurCaptureDisabledDueToError) return true;
+        if (IrisBridge.isShaderPackInUse()) return true;
+        long now = System.currentTimeMillis();
+        if (now - lastBackendCheckMs > 1500L) {
+            lastBackendCheckMs = now;
+            boolean nativeVk = false;
+            try {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc != null && mc.options != null && mc.options.preferredGraphicsBackend() != null) {
+                    Object val = mc.options.preferredGraphicsBackend().get();
+                    if (val != null && val.toString().toLowerCase().contains("vulkan")) {
+                        nativeVk = true;
+                    }
+                }
+            } catch (Throwable ignored) {}
+            cachedFastPathSkipHudCopy = nativeVk;
+        }
+        return cachedFastPathSkipHudCopy;
+    }
+
     private ObsidianBlurController() {}
 
     public static void onHudFrameStart() {
@@ -72,7 +96,7 @@ public final class ObsidianBlurController {
     ) {
         if (g == null || w <= 2 || h <= 2) return;
 
-        if (!VULKAN_LOADED
+        if (!shouldSkipHudFramebufferCopy()
                 && ObsidianHudConfig.isKawaseBlurEnabled()
                 && ObsidianHudConfig.isKawaseBlurHud()
                 && !fullScreenBlurIssuedThisFrame
@@ -114,7 +138,8 @@ public final class ObsidianBlurController {
             RenderTarget mainTarget,
             CrossFrameResourcePool pool
     ) {
-        if (VULKAN_LOADED || blurCaptureDisabledDueToError || mc == null || mainTarget == null || pool == null) {
+        if (shouldSkipHudFramebufferCopy() || mc == null || mainTarget == null || pool == null) {
+            hasValidBlurFrame = false;
             return;
         }
         if (!ObsidianHudConfig.isKawaseBlurEnabled() || !ObsidianHudConfig.isKawaseBlurHud()) {

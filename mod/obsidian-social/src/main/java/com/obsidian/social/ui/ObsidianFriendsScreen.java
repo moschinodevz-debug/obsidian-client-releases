@@ -13,7 +13,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.HttpUtil;
@@ -39,6 +41,8 @@ public class ObsidianFriendsScreen extends Screen {
 
     private static volatile String activeRoomCode = null;
     private static volatile String activeWorldLabel = null;
+    private static volatile String lastChatAnnouncedCode = null;
+    private static volatile boolean autoHostInFlight = false;
 
     private final Screen parent;
     private volatile String statusBanner = "Caricamento amici e mondi Obsidian...";
@@ -64,6 +68,118 @@ public class ObsidianFriendsScreen extends Screen {
     }
 
     /**
+     * Writes the active Obsidian Host World Room Code directly into Minecraft's in-game chat
+     * with 1-click CopyToClipboard and hover tooltip (deduplicated per active session).
+     */
+    public static void announceHostRoomCodeInChat(Minecraft mc, String roomCode, String worldName) {
+        if (mc == null || roomCode == null || roomCode.isBlank()) return;
+        final String cleanCode = roomCode.trim().toUpperCase();
+        if (cleanCode.equals(lastChatAnnouncedCode)) return;
+        lastChatAnnouncedCode = cleanCode;
+        activeRoomCode = cleanCode;
+        if (worldName != null && !worldName.isBlank()) {
+            activeWorldLabel = worldName;
+        }
+        final String label = (worldName != null && !worldName.isBlank()) ? worldName : "Mondo Singleplayer";
+        mc.execute(() -> {
+            try {
+                if (mc.gui == null || mc.gui.hud == null || mc.gui.hud.getChat() == null) return;
+                Component copyClick = Component.literal(cleanCode)
+                        .withStyle(s -> s
+                                .withColor(0xE879F9)
+                                .withBold(true)
+                                .withClickEvent(new ClickEvent.CopyToClipboard(cleanCode))
+                                .withHoverEvent(new HoverEvent.ShowText(
+                                        Component.literal("Clicca per copiare il Codice Stanza: " + cleanCode).withColor(0xE9D5FF)
+                                )));
+                Component copyBadge = Component.literal(" [COPIA]")
+                        .withStyle(s -> s
+                                .withColor(0x34D399)
+                                .withBold(true)
+                                .withClickEvent(new ClickEvent.CopyToClipboard(cleanCode))
+                                .withHoverEvent(new HoverEvent.ShowText(
+                                        Component.literal("Copia " + cleanCode + " negli appunti").withColor(0x6EE7B7)
+                                )));
+                Component line = Component.empty()
+                        .append(Component.literal("[Obsidian Host] ").withStyle(s -> s.withColor(0xA855F7).withBold(true)))
+                        .append(Component.literal("Mondo \"" + label + "\" condiviso! Codice Stanza: ").withColor(0xF1F5F9))
+                        .append(copyClick)
+                        .append(copyBadge);
+                mc.gui.hud.getChat().addClientSystemMessage(line);
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    public static void clearChatAnnouncedCode() {
+        lastChatAnnouncedCode = null;
+    }
+
+    /**
+     * Automatically provisions an Obsidian Room Code and announces it in chat when the user
+     * publishes a Singleplayer world via vanilla "Apri alla LAN" without opening Obsidian Friends first.
+     */
+    public static void ensureAutoHostForPublishedLan(Minecraft mc, IntegratedServer srv) {
+        if (mc == null || srv == null || !srv.isPublished() || srv.getPort() <= 0) return;
+        if (activeRoomCode != null || autoHostInFlight) return;
+        autoHostInFlight = true;
+        final int port = srv.getPort();
+        String wName = "Mondo Singleplayer";
+        try {
+            if (srv.getWorldData() != null && srv.getWorldData().getLevelName() != null) {
+                wName = srv.getWorldData().getLevelName();
+            }
+        } catch (Throwable ignored) {}
+        final String finalWorld = wName;
+        String mcVer = "26.4";
+        try {
+            if (SharedConstants.getCurrentVersion() != null && SharedConstants.getCurrentVersion().name() != null) {
+                mcVer = SharedConstants.getCurrentVersion().name();
+            }
+        } catch (Throwable ignored) {}
+        final String finalMcVer = mcVer;
+
+        ObsidianSocialClient.IO_POOL.execute(() -> {
+            try {
+                String q = "port=" + port
+                        + "&world=" + URLEncoder.encode(finalWorld, StandardCharsets.UTF_8)
+                        + "&visibility=friends&version=" + URLEncoder.encode(finalMcVer, StandardCharsets.UTF_8);
+                HttpRequest req = HttpRequest.newBuilder()
+                        .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/host/start?" + q))
+                        .timeout(Duration.ofSeconds(10))
+                        .GET()
+                        .build();
+                HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+                if (resp.statusCode() == 200 && resp.body() != null) {
+                    JsonObject obj = GSON.fromJson(resp.body(), JsonObject.class);
+                    if (obj != null && obj.has("ok") && obj.get("ok").getAsBoolean() && obj.has("host")) {
+                        JsonObject h = obj.getAsJsonObject("host");
+                        String code = h.has("roomCode") ? h.get("roomCode").getAsString() : "";
+                        if (!code.isBlank()) {
+                            activeRoomCode = code;
+                            activeWorldLabel = finalWorld;
+                            announceHostRoomCodeInChat(mc, code, finalWorld);
+                            mc.execute(() -> {
+                                try {
+                                    mc.keyboardHandler.setClipboard(code);
+                                } catch (Throwable ignored) {}
+                                ObsidianDynamicIsland.pushQuickNotice(
+                                        "Host Attivo • " + code,
+                                        "Codice stanza copiato e scritto in chat",
+                                        0x30D158,
+                                        5200L
+                                );
+                            });
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                autoHostInFlight = false;
+            }
+        });
+    }
+
+    /**
      * 1-click Singleplayer World Host: opens MC LAN port + launches Obsidian World Host tunnel + notifies friends.
      */
     public static void startOrStopWorldHost(Minecraft mc, Runnable onDone) {
@@ -78,6 +194,7 @@ public class ObsidianFriendsScreen extends Screen {
         if (activeRoomCode != null) {
             activeRoomCode = null;
             activeWorldLabel = null;
+            clearChatAnnouncedCode();
             try {
                 srv.unpublishServer();
             } catch (Throwable ignored) {}
@@ -148,15 +265,16 @@ public class ObsidianFriendsScreen extends Screen {
                         String code = h.has("roomCode") ? h.get("roomCode").getAsString() : "";
                         activeRoomCode = code;
                         activeWorldLabel = finalWorld;
+                        announceHostRoomCodeInChat(mc, code, finalWorld);
                         mc.execute(() -> {
                             try {
                                 mc.keyboardHandler.setClipboard(code);
                             } catch (Throwable ignored) {}
                             ObsidianDynamicIsland.pushQuickNotice(
-                                    "HOST ATTIVO • " + code,
-                                    "Codice copiato! Amici invitati automaticamente",
-                                    0x10B981,
-                                    6000L
+                                    "Host Attivo • " + code,
+                                    "Codice copiato e scritto in chat",
+                                    0x30D158,
+                                    5500L
                             );
                             if (onDone != null) onDone.run();
                         });

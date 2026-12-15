@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.obsidian.social.ObsidianSocialClient;
 import com.obsidian.social.hud.ObsidianHudConfig;
+import com.obsidian.social.ui.IrisBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -104,10 +105,14 @@ public final class ObsidianWorldFxRenderer {
     private static final Map<Integer, Integer> SLASH_SEQUENCE = new ConcurrentHashMap<>();
     private static final Map<Integer, Double> PREV_FALL_DIST = new ConcurrentHashMap<>();
     private static final Map<Integer, Long> LAST_COMBAT_MS = new ConcurrentHashMap<>();
+    private static volatile long lastWorldFxTickMs = 0L;
 
     private ObsidianWorldFxRenderer() {}
 
     public static void tick() {
+        long nowCheck = System.currentTimeMillis();
+        if (nowCheck - lastWorldFxTickMs < 40L) return;
+        lastWorldFxTickMs = nowCheck;
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.level == null || mc.player == null) {
             TRAILS.clear();
@@ -266,6 +271,7 @@ public final class ObsidianWorldFxRenderer {
 
     public static void renderWorldFx(PoseStack ps, LevelRenderState levelState, SubmitNodeCollector col) {
         if (ps == null || levelState == null || levelState.cameraRenderState == null || col == null) return;
+        if (IrisBridge.isRenderingShadowPass()) return;
         Vec3 cam = levelState.cameraRenderState.pos;
         if (cam == null) return;
 

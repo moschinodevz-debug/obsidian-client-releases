@@ -935,14 +935,15 @@ class SkinCapeServer {
             return
           }
 
-          // Windows SMTC PC Media State + Recent Host World Invites + In-Game Social Events for Dynamic Island
+          // Windows SMTC PC Media State + Recent Host World Invites + In-Game Social Events + Active Host for Dynamic Island & Chat
           if (urlPath === '/obsidian/media.json') {
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
             res.end(
               JSON.stringify({
                 media: systemMediaService.getCurrentMedia(),
                 invites: obsidianPresenceService.getRecentInvites(),
-                socialEvents: friendsService.drainInGameEvents()
+                socialEvents: friendsService.drainInGameEvents(),
+                activeHost: worldHostService.getActiveHost()
               })
             )
             return

@@ -1,5 +1,6 @@
 import path from 'path'
 import fs from 'fs'
+import os from 'os'
 import { app, screen } from 'electron'
 import { spawn, execFile, type ChildProcess } from 'child_process'
 import type {
@@ -402,11 +403,19 @@ class ProcessRunner {
             }
           }
 
+          const forceNoShadersForTurbo =
+            profile.fpsPreset === 'low-end-max' || profile.fpsPreset === 'competitive-pvp'
+          const keepIrisLoaded =
+            effectiveEngine !== 'vulkan' &&
+            !forceNoShadersForTurbo &&
+            (profile.fpsPreset === 'balanced-shaders' ||
+              (activeIrisShaders && shaderPacksInstalled))
+
           const rootSlugs = computeManagedRootSlugs(mods, {
             fpsStack: profile.autoInjectFpsStack,
             featureMods: profile.autoInjectLunarCore !== false,
             fpsPreset: profile.fpsPreset,
-            hasShaders: effectiveEngine !== 'vulkan' && (activeIrisShaders || shaderPacksInstalled),
+            hasShaders: keepIrisLoaded,
             graphicsEngine: effectiveEngine,
             enableWorldHost: profile.enableWorldHost !== false
           })
@@ -707,6 +716,15 @@ class ProcessRunner {
 
         this.child = child
         this.activePid = child.pid ?? null
+
+        // Pin Minecraft's Render & Vulkan submission threads onto High-Frequency P-Cores on Windows 11 (Intel Alder Lake / AMD)
+        if (this.activePid) {
+          try {
+            os.setPriority(this.activePid, os.constants.priority.PRIORITY_ABOVE_NORMAL)
+          } catch {
+            // non-fatal if OS denies priority boost
+          }
+        }
 
         hooks.onProgress({
           stage: 'running',

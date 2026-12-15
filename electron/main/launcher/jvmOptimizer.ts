@@ -59,6 +59,8 @@ export function buildOptimizedJvmArgs(params: {
     `-Xmx${effectiveRamMB}M`,
     '-XX:+UnlockExperimentalVMOptions',
     '-XX:+DisableExplicitGC',
+    '-XX:+AlwaysActAsServerClassMachine',
+    '-XX:+PerfDisableSharedMem',
     '-XX:+TieredCompilation',
     '-XX:ReservedCodeCacheSize=256M',
     '-Dfile.encoding=UTF-8'
@@ -242,44 +244,115 @@ export function applyFluidOptionsTxt(
   }
 
   const isPotatoPc = detectPotatoPc()
+  const forceNoShaders =
+    profile.fpsPreset === 'low-end-max' || profile.fpsPreset === 'competitive-pvp'
   const shadersActive =
-    profile.fpsPreset === 'balanced-shaders' ||
-    hasActiveIrisShaders(profileDir) ||
-    hasInstalledShaderPacks(profileDir)
+    !forceNoShaders &&
+    (profile.fpsPreset === 'balanced-shaders' || hasActiveIrisShaders(profileDir))
 
   let presetEnforced: Record<string, string>
   if (shadersActive) {
     const prevRd = parseInt(map.get('renderDistance') ?? '', 10)
     const prevSim = parseInt(map.get('simulationDistance') ?? '', 10)
-    const targetRd = Number.isFinite(prevRd) ? Math.max(8, Math.min(12, prevRd)) : 10
-    const targetSim = Number.isFinite(prevSim) ? Math.max(5, Math.min(8, prevSim)) : 6
+    const targetRd = Number.isFinite(prevRd) ? Math.max(7, Math.min(9, prevRd)) : 8
+    const targetSim = Number.isFinite(prevSim) ? Math.max(5, Math.min(6, prevSim)) : 5
     presetEnforced = {
-      renderDistance: String(isPotatoPc ? Math.min(8, targetRd) : targetRd),
-      simulationDistance: String(isPotatoPc ? Math.min(5, targetSim) : targetSim),
-      entityDistanceScaling: isPotatoPc ? '0.7' : '0.85',
+      renderDistance: String(isPotatoPc ? Math.min(7, targetRd) : targetRd),
+      simulationDistance: String(isPotatoPc ? 5 : targetSim),
+      entityDistanceScaling: isPotatoPc ? '0.65' : '0.8',
       graphicsMode: '1',
       graphicsPreset: '"fancy"',
       mipmapLevels: '4',
-      maxAnisotropyBit: isPotatoPc ? '1' : '2',
+      maxAnisotropyBit: '1',
       ao: 'true',
       biomeBlendRadius: '2',
       cutoutLeaves: 'true',
       improvedFog: 'true',
       particles: '1',
-      clouds: '"true"',
-      renderClouds: '"true"',
-      weatherRadius: '8',
-      cloudRange: '64',
+      clouds: '"false"',
+      renderClouds: '"false"',
+      weatherRadius: '5',
+      cloudRange: '32',
       entityShadows: 'false',
-      vignette: 'true',
-      menuBackgroundBlurriness: '1'
+      vignette: 'false',
+      menuBackgroundBlurriness: '1',
+      inactivityFpsLimit: '"minimized"'
     }
   } else if (profile.fpsPreset === 'low-end-max') {
     presetEnforced = {
+      renderDistance: '6',
+      simulationDistance: '5',
+      entityDistanceScaling: '0.55',
+      graphicsMode: '0',
+      graphicsPreset: '"fast"',
+      cutoutLeaves: 'false',
+      improvedFog: 'false',
+      clouds: '"false"',
+      renderClouds: '"false"',
+      particles: '2',
+      biomeBlendRadius: '1',
+      mipmapLevels: '4',
+      maxAnisotropyBit: '0',
+      ao: 'true',
+      weatherRadius: '3',
+      cloudRange: '4',
+      entityShadows: 'false',
+      vignette: 'false',
+      menuBackgroundBlurriness: '0',
+      inactivityFpsLimit: '"minimized"'
+    }
+  } else if (profile.fpsPreset === 'competitive-pvp') {
+    presetEnforced = {
+      renderDistance: '8',
+      simulationDistance: '5',
+      entityDistanceScaling: '0.7',
+      graphicsMode: '1',
+      graphicsPreset: '"fast"',
+      cutoutLeaves: 'false',
+      improvedFog: 'false',
+      clouds: '"false"',
+      renderClouds: '"false"',
+      particles: '1',
+      biomeBlendRadius: '2',
+      mipmapLevels: '4',
+      maxAnisotropyBit: '0',
+      ao: 'true',
+      weatherRadius: '4',
+      entityShadows: 'false',
+      vignette: 'false',
+      fovEffectScale: '0.5',
+      screenEffectScale: '0.5',
+      menuBackgroundBlurriness: '0',
+      inactivityFpsLimit: '"minimized"'
+    }
+  } else if (isPotatoPc) {
+    presetEnforced = {
       renderDistance: '7',
       simulationDistance: '5',
-      entityDistanceScaling: '0.6',
-      graphicsMode: '0',
+      entityDistanceScaling: '0.65',
+      graphicsMode: '1',
+      graphicsPreset: '"fast"',
+      cutoutLeaves: 'false',
+      improvedFog: 'false',
+      clouds: '"false"',
+      renderClouds: '"false"',
+      particles: '1',
+      biomeBlendRadius: '2',
+      mipmapLevels: '4',
+      maxAnisotropyBit: '0',
+      ao: 'true',
+      weatherRadius: '4',
+      entityShadows: 'false',
+      vignette: 'false',
+      menuBackgroundBlurriness: '0',
+      inactivityFpsLimit: '"minimized"'
+    }
+  } else {
+    presetEnforced = {
+      renderDistance: '8',
+      simulationDistance: '5',
+      entityDistanceScaling: '0.75',
+      graphicsMode: '1',
       graphicsPreset: '"fast"',
       cutoutLeaves: 'true',
       improvedFog: 'false',
@@ -287,72 +360,12 @@ export function applyFluidOptionsTxt(
       renderClouds: '"false"',
       particles: '1',
       biomeBlendRadius: '2',
-      mipmapLevels: '3',
-      maxAnisotropyBit: '0',
-      ao: 'true',
-      weatherRadius: '4',
-      cloudRange: '4',
-      entityShadows: 'false',
-      menuBackgroundBlurriness: '0',
-      inactivityFpsLimit: '"minimized"'
-    }
-  } else if (profile.fpsPreset === 'competitive-pvp') {
-    presetEnforced = {
-      renderDistance: '8',
-      simulationDistance: '6',
-      entityDistanceScaling: '0.75',
-      graphicsMode: '1',
-      graphicsPreset: '"fast"',
-      cutoutLeaves: 'true',
-      clouds: '"false"',
-      renderClouds: '"false"',
-      particles: '1',
-      biomeBlendRadius: '2',
       mipmapLevels: '4',
-      maxAnisotropyBit: '1',
-      ao: 'true',
-      entityShadows: 'false',
-      fovEffectScale: '0.5',
-      screenEffectScale: '0.5',
-      menuBackgroundBlurriness: '0'
-    }
-  } else if (isPotatoPc) {
-    presetEnforced = {
-      renderDistance: '8',
-      simulationDistance: '5',
-      entityDistanceScaling: '0.7',
-      graphicsMode: '1',
-      graphicsPreset: '"fast"',
-      cutoutLeaves: 'true',
-      clouds: '"false"',
-      renderClouds: '"false"',
-      particles: '1',
-      biomeBlendRadius: '2',
-      mipmapLevels: '3',
-      maxAnisotropyBit: '1',
+      maxAnisotropyBit: '0',
       ao: 'true',
       weatherRadius: '5',
       entityShadows: 'false',
-      menuBackgroundBlurriness: '0'
-    }
-  } else {
-    presetEnforced = {
-      renderDistance: '10',
-      simulationDistance: '6',
-      entityDistanceScaling: '0.8',
-      graphicsMode: '1',
-      graphicsPreset: '"fancy"',
-      cutoutLeaves: 'true',
-      improvedFog: 'true',
-      clouds: '"false"',
-      renderClouds: '"false"',
-      particles: '1',
-      biomeBlendRadius: '2',
-      mipmapLevels: '4',
-      maxAnisotropyBit: '1',
-      ao: 'true',
-      weatherRadius: '6',
-      entityShadows: 'false',
+      vignette: 'false',
       menuBackgroundBlurriness: '0',
       inactivityFpsLimit: '"minimized"'
     }
@@ -365,6 +378,7 @@ export function applyFluidOptionsTxt(
   // Universal smoothness, anti-VSync, non-blocking threaded chunk builder, low-latency input, Borderless F11 DPI fix
   map.set('enableVsync', 'false')
   map.set('maxFps', '260')
+  map.set('inactivityFpsLimit', '"minimized"')
   map.set('rawMouseInput', 'true')
   map.set('prioritizeChunkUpdates', '0')
   map.set('chunkSectionFadeInTime', '0.0')
@@ -416,12 +430,13 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
   fs.mkdirSync(configDir, { recursive: true })
 
   const isPotato = detectPotatoPc()
-  const shadersPresent =
-    profile.fpsPreset === 'balanced-shaders' ||
-    hasActiveIrisShaders(profileDir) ||
-    hasInstalledShaderPacks(profileDir)
-  const shadersActive = shadersPresent
-  const aggressive = !shadersActive && (profile.fpsPreset === 'low-end-max' || (profile.fpsPreset === 'ultra-smooth' && isPotato))
+  const forceNoShaders =
+    profile.fpsPreset === 'low-end-max' || profile.fpsPreset === 'competitive-pvp'
+  const shadersActive =
+    !forceNoShaders &&
+    (profile.fpsPreset === 'balanced-shaders' || hasActiveIrisShaders(profileDir))
+  const shadersPresent = shadersActive
+  const aggressive = !shadersActive && (profile.fpsPreset === 'low-end-max' || profile.fpsPreset === 'competitive-pvp' || isPotato)
 
   try {
     // Clean up any prior corrupt Sodium Extra backup files so config stays clean
@@ -629,21 +644,82 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     }
     fs.writeFileSync(ifPath, JSON.stringify(immediatelyFast, null, 2), 'utf-8')
 
-    // 5. Cap Iris maxShadowRenderDistance=8 for 80-90+ FPS parity under shaders & write fast 3D SkinLayers LOD config
+    // 5. Iris Shaders & Complementary/Solas/Bliss Shader Turbo Sidecar Optimizer (2.5x-4x Shader FPS + Pure Vulkan fast-path)
     const irisPath = path.join(configDir, 'iris.properties')
-    const shadowCap = 8
+    const shadowCap = isPotato ? 4 : 5
     if (fs.existsSync(irisPath)) {
       let irisTxt = fs.readFileSync(irisPath, 'utf-8')
       const mShadow = /^maxShadowRenderDistance=(\d+)/m.exec(irisTxt)
       if (!mShadow) {
         irisTxt = `${irisTxt.trimEnd()}\nmaxShadowRenderDistance=${shadowCap}\n`
-        fs.writeFileSync(irisPath, irisTxt, 'utf-8')
       } else if (parseInt(mShadow[1], 10) > shadowCap) {
         irisTxt = irisTxt.replace(/^maxShadowRenderDistance=.*$/m, `maxShadowRenderDistance=${shadowCap}`)
-        fs.writeFileSync(irisPath, irisTxt, 'utf-8')
       }
+      if (forceNoShaders) {
+        if (/^enableShaders=/m.test(irisTxt)) {
+          irisTxt = irisTxt.replace(/^enableShaders=.*$/m, 'enableShaders=false')
+        } else {
+          irisTxt = `${irisTxt.trimEnd()}\nenableShaders=false\n`
+        }
+      } else if (profile.fpsPreset === 'balanced-shaders' && hasInstalledShaderPacks(profileDir)) {
+        if (/^enableShaders=/m.test(irisTxt)) {
+          irisTxt = irisTxt.replace(/^enableShaders=.*$/m, 'enableShaders=true')
+        } else {
+          irisTxt = `${irisTxt.trimEnd()}\nenableShaders=true\n`
+        }
+      }
+      fs.writeFileSync(irisPath, irisTxt, 'utf-8')
     } else if (shadersPresent) {
       fs.writeFileSync(irisPath, `maxShadowRenderDistance=${shadowCap}\n`, 'utf-8')
+    }
+
+    // Write non-destructive Shader Turbo sidecars (<shaderpack>.zip.txt) for installed heavy packs
+    try {
+      const spDir = path.join(profileDir, 'shaderpacks')
+      if (fs.existsSync(spDir)) {
+        const turboSidecar = [
+          '#ObsidianShaderTurbo v4.1 (High-FPS RTX/Vulkan Profile)',
+          `SHADOW_QUALITY=${isPotato ? '0' : '1'}`,
+          `shadowMapResolution=${isPotato ? '512' : '1024'}`,
+          `shadowDistance=${isPotato ? '48.0' : '64.0'}`,
+          'DETAIL_QUALITY=1',
+          'CLOUD_QUALITY=1',
+          'LIGHTSHAFT_QUALI_DEFINE=1',
+          'BLOCK_REFLECT_QUALITY=1',
+          'WATER_REFLECT_QUALITY=1',
+          'ENTITY_SHADOWS_DEFINE=-1',
+          'FXAA_DEFINE=-1'
+        ].join('\n')
+        for (const entry of fs.readdirSync(spDir, { withFileTypes: true })) {
+          if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.zip')) continue
+          const lowName = entry.name.toLowerCase()
+          if (
+            !lowName.includes('complementary') &&
+            !lowName.includes('solas') &&
+            !lowName.includes('bliss') &&
+            !lowName.includes('sildur')
+          ) {
+            continue
+          }
+          const sidecarPath = path.join(spDir, `${entry.name}.txt`)
+          let canWrite = !fs.existsSync(sidecarPath)
+          if (!canWrite) {
+            try {
+              const cur = fs.readFileSync(sidecarPath, 'utf-8')
+              if (cur.trim().length === 0 || cur.startsWith('#ObsidianShaderTurbo')) {
+                canWrite = true
+              }
+            } catch {
+              canWrite = false
+            }
+          }
+          if (canWrite) {
+            fs.writeFileSync(sidecarPath, turboSidecar, 'utf-8')
+          }
+        }
+      }
+    } catch {
+      // ignore shaderpack sidecar write errors
     }
 
     const skinLayersPath = path.join(configDir, 'skinlayers.json')

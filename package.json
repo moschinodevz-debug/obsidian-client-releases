@@ -1,6 +1,6 @@
 {
   "name": "obsidian-lunar-client",
-  "version": "4.0.1",
+  "version": "4.1.0",
   "description": "Obsidian Client - Next-Gen Minecraft Client & Launcher (Lunar Parity, Cracked/Premium, Minecraft 26.3 & Autonomous Mod Engine)",
   "main": "./out/main/index.js",
   "author": "moschinodevz-debug",
@@ -47,6 +47,7 @@
     "postcss": "^8.4.49",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "resedit": "^3.1.1",
     "skinview3d": "^3.4.1",
     "tailwind-merge": "^2.6.0",
     "tailwindcss": "^3.4.17",
@@ -60,6 +61,7 @@
     "appId": "com.obsidian.lunarclient",
     "productName": "Obsidian Client",
     "artifactName": "ObsidianClient-Setup-${version}.${ext}",
+    "afterPack": "scripts/embed-win-icon.cjs",
     "compression": "maximum",
     "electronLanguages": [
       "it",
@@ -108,6 +110,9 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Obsidian Client",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
       "deleteAppDataOnUninstall": false
     },
     "publish": [

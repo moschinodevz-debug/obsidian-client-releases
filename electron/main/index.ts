@@ -11,6 +11,11 @@ import { systemMediaService } from './media/systemMediaService'
 import { registerIpcHandlers } from './ipcHandlers'
 import { initAutoUpdater } from './updater'
 
+// Ensure Windows 10/11 Taskbar, Start Menu & Desktop shortcuts always bind to Obsidian Client's icon
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.obsidian.lunarclient')
+}
+
 // Hardware acceleration & smooth high-refresh-rate compositor flags
 app.commandLine.appendSwitch('enable-gpu-rasterization')
 app.commandLine.appendSwitch('enable-zero-copy')
@@ -22,10 +27,22 @@ let tray: Tray | null = null
 function createObsidianIcon() {
   const candidates = app.isPackaged
     ? [
+        ...(process.platform === 'win32'
+          ? [
+              path.join(process.resourcesPath, 'resources', 'icons', 'icon.ico'),
+              path.join(process.resourcesPath, 'icon.ico')
+            ]
+          : []),
         path.join(process.resourcesPath, 'resources', 'icons', 'icon.png'),
         path.join(process.resourcesPath, 'icon.png')
       ]
     : [
+        ...(process.platform === 'win32'
+          ? [
+              path.join(__dirname, '../../build/icon.ico'),
+              path.join(__dirname, '../../resources/icons/icon.ico')
+            ]
+          : []),
         path.join(__dirname, '../../resources/icons/icon.png'),
         path.join(__dirname, '../../build/icon.png')
       ]

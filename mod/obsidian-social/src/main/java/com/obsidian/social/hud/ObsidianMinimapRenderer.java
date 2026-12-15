@@ -21,10 +21,16 @@ public final class ObsidianMinimapRenderer {
     public static final int MAP_SIZE = GRID_SIZE * PIXEL_STEP; // 112px
 
     private static final int[] COLOR_GRID = new int[GRID_SIZE * GRID_SIZE];
+    private static final int[] HEIGHTS_BUF = new int[GRID_SIZE * GRID_SIZE];
+    private static final int[] BASE_COLORS_BUF = new int[GRID_SIZE * GRID_SIZE];
+    private static final BlockPos.MutableBlockPos MUT_POS = new BlockPos.MutableBlockPos();
     private static volatile long lastScanMs = 0L;
     private static volatile int centerBlockX = 0;
     private static volatile int centerBlockZ = 0;
     private static volatile int blocksPerCell = 1;
+    private static int scanSliceCursor = GRID_SIZE;
+    private static boolean cachedUnderground = false;
+    private static int cachedScanPlayerY = 64;
 
     private ObsidianMinimapRenderer() {}
 
@@ -53,10 +59,13 @@ public final class ObsidianMinimapRenderer {
             int bx = (int) Math.floor(player.getX());
             int bz = (int) Math.floor(player.getZ());
             boolean movedBlock = bx != centerBlockX || bz != centerBlockZ;
-            long interval = movedBlock ? 250L : 600L;
-            if (now - lastScanMs > interval) {
+            long interval = movedBlock ? 280L : 750L;
+            if (scanSliceCursor >= GRID_SIZE && now - lastScanMs > interval) {
                 lastScanMs = now;
-                scanTerrain(level, player, cfg.minimapCaveMode, blocksPerCell);
+                beginIncrementalScan(level, player, cfg.minimapCaveMode);
+            }
+            if (scanSliceCursor < GRID_SIZE) {
+                stepIncrementalScan(level, blocksPerCell, 14);
             }
 
             // Draw terrain grid using horizontal run-length merging (cuts GPU fill calls ~80%)
@@ -151,23 +160,29 @@ public final class ObsidianMinimapRenderer {
         }
     }
 
-    private static void scanTerrain(ClientLevel level, LocalPlayer player, boolean caveMode, int step) {
+    private static void beginIncrementalScan(ClientLevel level, LocalPlayer player, boolean caveMode) {
         centerBlockX = (int) Math.floor(player.getX());
         centerBlockZ = (int) Math.floor(player.getZ());
-        int half = GRID_SIZE / 2;
-
-        boolean underground = false;
+        cachedScanPlayerY = (int) Math.floor(player.getY());
+        cachedUnderground = false;
         if (caveMode) {
             BlockPos pPos = player.blockPosition();
-            underground = !level.canSeeSky(pPos) && player.getY() < level.getHeight(Heightmap.Types.WORLD_SURFACE, pPos.getX(), pPos.getZ()) - 4;
+            cachedUnderground = !level.canSeeSky(pPos)
+                    && player.getY() < level.getHeight(Heightmap.Types.WORLD_SURFACE, pPos.getX(), pPos.getZ()) - 4;
         }
-        int playerY = (int) Math.floor(player.getY());
+        scanSliceCursor = 0;
+    }
 
-        int[] heights = new int[GRID_SIZE * GRID_SIZE];
-        int[] baseColors = new int[GRID_SIZE * GRID_SIZE];
-        BlockPos.MutableBlockPos mPos = new BlockPos.MutableBlockPos();
+    /**
+     * Scans only `rowsPerFrame` rows per frame (zero GC array allocations, zero 3,136-block single-frame spikes).
+     */
+    private static void stepIncrementalScan(ClientLevel level, int step, int rowsPerFrame) {
+        int half = GRID_SIZE / 2;
+        int endRow = Math.min(GRID_SIZE, scanSliceCursor + rowsPerFrame);
+        boolean underground = cachedUnderground;
+        int playerY = cachedScanPlayerY;
 
-        for (int gz = 0; gz < GRID_SIZE; gz++) {
+        for (int gz = scanSliceCursor; gz < endRow; gz++) {
             int wz = centerBlockZ + (gz - half) * step;
             for (int gx = 0; gx < GRID_SIZE; gx++) {
                 int wx = centerBlockX + (gx - half) * step;
@@ -178,13 +193,12 @@ public final class ObsidianMinimapRenderer {
                 if (underground) {
                     topY = playerY;
                     boolean foundSolid = false;
-                    for (int dy = 2; dy >= -14; dy--) {
-                        mPos.set(wx, playerY + dy, wz);
-                        BlockState candidate = level.getBlockState(mPos);
+                    for (int dy = 2; dy >= -12; dy--) {
+                        MUT_POS.set(wx, playerY + dy, wz);
+                        BlockState candidate = level.getBlockState(MUT_POS);
                         if (!candidate.isAir()) {
-                            // Prefer surface below an air gap
-                            mPos.set(wx, playerY + dy + 1, wz);
-                            if (level.getBlockState(mPos).isAir() || dy == 2) {
+                            MUT_POS.set(wx, playerY + dy + 1, wz);
+                            if (level.getBlockState(MUT_POS).isAir() || dy == 2) {
                                 state = candidate;
                                 topY = playerY + dy;
                                 foundSolid = true;
@@ -193,52 +207,54 @@ public final class ObsidianMinimapRenderer {
                         }
                     }
                     if (!foundSolid) {
-                        mPos.set(wx, playerY - 1, wz);
-                        state = level.getBlockState(mPos);
+                        MUT_POS.set(wx, playerY - 1, wz);
+                        state = level.getBlockState(MUT_POS);
                     }
                 } else {
                     int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE, wx, wz) - 1;
                     topY = surfaceY;
-                    mPos.set(wx, surfaceY, wz);
-                    state = level.getBlockState(mPos);
+                    MUT_POS.set(wx, surfaceY, wz);
+                    state = level.getBlockState(MUT_POS);
                     if (state.isAir() && surfaceY > level.getMinY()) {
-                        mPos.set(wx, surfaceY - 1, wz);
-                        state = level.getBlockState(mPos);
+                        MUT_POS.set(wx, surfaceY - 1, wz);
+                        state = level.getBlockState(MUT_POS);
                         topY = surfaceY - 1;
                     }
                 }
 
-                heights[idx] = topY;
+                HEIGHTS_BUF[idx] = topY;
                 int rgb = 0x1E293B;
                 if (state != null && !state.isAir()) {
-                    mPos.set(wx, topY, wz);
-                    MapColor mcColor = state.getMapColor(level, mPos);
+                    MUT_POS.set(wx, topY, wz);
+                    MapColor mcColor = state.getMapColor(level, MUT_POS);
                     if (mcColor != null && mcColor.col != 0) {
                         rgb = mcColor.col;
                     }
                 }
-                baseColors[idx] = rgb;
+                BASE_COLORS_BUF[idx] = rgb;
             }
         }
 
-        // Apply Xaero-style 3D north/west elevation relief shading
-        for (int gz = 0; gz < GRID_SIZE; gz++) {
-            for (int gx = 0; gx < GRID_SIZE; gx++) {
-                int idx = gz * GRID_SIZE + gx;
-                int rgb = baseColors[idx];
-                int h = heights[idx];
-                int hNorth = gz > 0 ? heights[(gz - 1) * GRID_SIZE + gx] : h;
-                int hWest = gx > 0 ? heights[gz * GRID_SIZE + (gx - 1)] : h;
-                int slope = (h - hNorth) + (h - hWest);
+        scanSliceCursor = endRow;
+        if (scanSliceCursor >= GRID_SIZE) {
+            for (int gz = 0; gz < GRID_SIZE; gz++) {
+                for (int gx = 0; gx < GRID_SIZE; gx++) {
+                    int idx = gz * GRID_SIZE + gx;
+                    int rgb = BASE_COLORS_BUF[idx];
+                    int h = HEIGHTS_BUF[idx];
+                    int hNorth = gz > 0 ? HEIGHTS_BUF[(gz - 1) * GRID_SIZE + gx] : h;
+                    int hWest = gx > 0 ? HEIGHTS_BUF[gz * GRID_SIZE + (gx - 1)] : h;
+                    int slope = (h - hNorth) + (h - hWest);
 
-                float shade = 1.0f;
-                if (slope > 0) shade = Math.min(1.22f, 1.0f + slope * 0.08f);
-                else if (slope < 0) shade = Math.max(0.72f, 1.0f + slope * 0.08f);
+                    float shade = 1.0f;
+                    if (slope > 0) shade = Math.min(1.22f, 1.0f + slope * 0.08f);
+                    else if (slope < 0) shade = Math.max(0.72f, 1.0f + slope * 0.08f);
 
-                int r = Math.min(255, Math.max(0, Math.round(((rgb >> 16) & 0xFF) * shade)));
-                int gr = Math.min(255, Math.max(0, Math.round(((rgb >> 8) & 0xFF) * shade)));
-                int b = Math.min(255, Math.max(0, Math.round((rgb & 0xFF) * shade)));
-                COLOR_GRID[idx] = 0xFF000000 | (r << 16) | (gr << 8) | b;
+                    int r = Math.min(255, Math.max(0, Math.round(((rgb >> 16) & 0xFF) * shade)));
+                    int gr = Math.min(255, Math.max(0, Math.round(((rgb >> 8) & 0xFF) * shade)));
+                    int b = Math.min(255, Math.max(0, Math.round((rgb & 0xFF) * shade)));
+                    COLOR_GRID[idx] = 0xFF000000 | (r << 16) | (gr << 8) | b;
+                }
             }
         }
     }

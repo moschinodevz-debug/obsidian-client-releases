@@ -1489,18 +1489,19 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
   makeMod({
     id: 'epic-3d-armor',
     name: 'Armature 3D Epiche & Trim Luminescenti',
-    description: 'Genera automaticamente texture HD corazzate e aggiunge spallacci, creste, tassetti e rifiniture (Trim) luminescenti in 3D sulle armature.',
+    description:
+      'Piastre stratificate HD in stile Model Foundry: corazze, spallacci a 3 strati, creste, tassetti e sabaton per Netherite, Diamante, Oro, Ferro, Rame, Chainmail e Cuoio, con Trim luminescenti.',
     category: 'world',
     icon: 'Shield',
     enabled: true,
     isHud: false,
     color: '#A855F7',
-    tags: ['armor', '3d', 'trim', 'emissive', 'auto-texture'],
+    tags: ['armor', '3d', 'trim', 'emissive', 'auto-texture', 'netherite', 'copper', 'chainmail'],
     badge: '3D + GLOW',
     settings: { sculpted3D: true, glowingTrims: true, emissiveBoost: 0.9 },
     schema: [
-      { key: 'sculpted3D', label: 'Modelli 3D Aggiuntivi (Spallacci & Creste)', type: 'boolean' },
-      { key: 'glowingTrims', label: 'Trim Armatura Luminescenti', type: 'boolean' },
+      { key: 'sculpted3D', label: 'Armatura 3D Scultorea (disattiva per la vanilla)', type: 'boolean' },
+      { key: 'glowingTrims', label: 'Trim & Gemme Luminescenti', type: 'boolean' },
       { key: 'emissiveBoost', label: 'Intensità Bagliore Corazza', type: 'slider', min: 0.2, max: 1.0, step: 0.1 }
     ]
   }),
@@ -1620,17 +1621,19 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
   }),
   makeMod({
     id: 'liquid-glass-chat',
-    name: 'Chat Liquid Glass',
-    description: 'Messaggi dentro card traslucide con ingresso dal basso, orario discreto, menzioni evidenziate in viola e copia rapida al click.',
+    name: 'Chat Compatta Minimal',
+    description:
+      'Chat sottile e non invasiva: niente card giganti né sfocatura a schermo, un solo pannello discreto quando scrivi, orario, menzioni con barra viola e copia rapida al click.',
     category: 'world',
     icon: 'MessageSquare',
     enabled: true,
     isHud: false,
     color: '#A855F7',
-    tags: ['chat', 'liquid-glass', 'copy', 'mentions'],
-    badge: 'CARDS UI',
-    settings: { timestamps: true, highlightMentions: true, clickToCopy: true, slideAnimation: true },
+    tags: ['chat', 'compact', 'minimal', 'copy', 'mentions'],
+    badge: 'SLIM UI',
+    settings: { compact: true, timestamps: true, highlightMentions: true, clickToCopy: true, slideAnimation: true },
     schema: [
+      { key: 'compact', label: 'Modalità Compatta (testo su una riga, zero card)', type: 'boolean' },
       { key: 'timestamps', label: 'Mostra Orario (HH:mm)', type: 'boolean' },
       { key: 'highlightMentions', label: 'Evidenzia Menzioni Nome', type: 'boolean' },
       { key: 'clickToCopy', label: 'Copia Messaggio al Click', type: 'boolean' },
@@ -1640,14 +1643,15 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
   makeMod({
     id: 'liquid-glass-tablist',
     name: 'Tab List Liquid Glass',
-    description: 'Finestra Tab traslucida arrotondata con teste smussate, badge numerico dei ms di ping colorato e icona Obsidian Client sui player.',
+    description:
+      'La lista player si espande direttamente dalla Dynamic Island con una morfosi fluida, righe slim, teste smussate, ping colorato e badge Obsidian.',
     category: 'hud',
     icon: 'Users',
     enabled: true,
     isHud: false,
     color: '#06B6D4',
-    tags: ['tab', 'tablist', 'ping', 'liquid-glass', 'obsidian'],
-    badge: 'TAB + PING',
+    tags: ['tab', 'tablist', 'ping', 'liquid-glass', 'obsidian', 'dynamic-island'],
+    badge: 'ISLAND MORPH',
     settings: { numericPing: true, roundedHeads: true, obsidianBadge: true },
     schema: [
       { key: 'numericPing', label: 'Ping Numerico Colorato (ms)', type: 'boolean' },
