@@ -403,12 +403,14 @@ class ProcessRunner {
             }
           }
 
-          // Respect the player's Iris choice: never drop the shader mod just because
-          // an FPS preset is selected. Vulkan still excludes Iris (incompatible backend).
+          // Respect the player's Iris choice: keep Iris loaded whenever shaders are active,
+          // shaderpacks exist, or perf-iris is enabled outside Potato PC Turbo (never on VulkanMod).
           const keepIrisLoaded =
             effectiveEngine !== 'vulkan' &&
             (profile.fpsPreset === 'balanced-shaders' ||
-              (activeIrisShaders && shaderPacksInstalled))
+              shaderPacksInstalled ||
+              activeIrisShaders ||
+              (profile.fpsPreset !== 'low-end-max' && mods.some((m) => m.id === 'perf-iris' && m.enabled)))
 
           const rootSlugs = computeManagedRootSlugs(mods, {
             fpsStack: profile.autoInjectFpsStack,
@@ -548,22 +550,23 @@ class ProcessRunner {
       applyFluidOptionsTxt(profileDir, profile)
       syncAutoTexturePack(profileDir, mods)
       writeFpsModConfigs(profileDir, profile)
-      if (profile.fpsPreset === 'balanced-shaders' || activeIrisShaders) {
+      if (profile.fpsPreset === 'low-end-max') {
+        hooks.onLog(
+          makeLog(
+            'INFO',
+            'FPSOptimizer',
+            'Modalità Potato PC Turbo attiva: applicata riduzione grafica massima per FPS estremi.'
+          )
+        )
+      } else {
         hooks.onLog(
           makeLog(
             'SUCCESS',
             'FPSOptimizer',
-            'Modalità Shader rilevata: texture HD, mipmap 4x, animazioni e illuminazione Fancy ripristinate.'
+            'Boost FPS Zero-Compromessi attivo: ombre, shader, nuvole e impostazioni video intatte (Sodium, Lithium, C2ME, EntityCulling, ImmediatelyFast, BadOptimizations).'
           )
         )
       }
-      hooks.onLog(
-        makeLog(
-          'SUCCESS',
-          'FPSOptimizer',
-          'Configurazioni Ultra-FPS applicate (options.txt, Sodium, Sodium Extra, EntityCulling, ImmediatelyFast, MoreCulling).'
-        )
-      )
 
       // STEP 7: Build JVM & Game Arguments and spawn Minecraft!
       hooks.onProgress({

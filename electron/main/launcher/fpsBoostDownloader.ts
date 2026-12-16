@@ -97,7 +97,12 @@ export function computeManagedRootSlugs(
       roots.push('vulkanmod')
     }
     for (const item of FPS_STACK_SLUGS) {
-      if ((item.modId === 'perf-iris' || item.modId === 'perf-continuity') && !shadersMode && !opts.hasShaders) {
+      if (
+        (item.modId === 'perf-iris' || item.modId === 'perf-continuity') &&
+        !shadersMode &&
+        !opts.hasShaders &&
+        (isPotatoPreset || enabledMap.get(item.modId) !== true)
+      ) {
         continue
       }
       const enabled = shadersMode && (item.modId === 'perf-iris' || item.modId === 'perf-continuity')

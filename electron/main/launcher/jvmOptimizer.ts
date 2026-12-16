@@ -216,9 +216,37 @@ function readJsonObject(filePath: string): Record<string, unknown> {
   }
 }
 
+interface GraphicsPresetState {
+  lastPreset?: string
+  restoredHighQualityV414?: boolean
+}
+
+function readGraphicsPresetState(profileDir: string): GraphicsPresetState {
+  try {
+    const p = path.join(profileDir, 'config', 'obsidian', 'graphics-preset-state.json')
+    if (!fs.existsSync(p)) return {}
+    const parsed = JSON.parse(fs.readFileSync(p, 'utf-8'))
+    return parsed && typeof parsed === 'object' ? (parsed as GraphicsPresetState) : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeGraphicsPresetState(profileDir: string, state: GraphicsPresetState): void {
+  try {
+    const p = path.join(profileDir, 'config', 'obsidian', 'graphics-preset-state.json')
+    fs.mkdirSync(path.dirname(p), { recursive: true })
+    fs.writeFileSync(p, JSON.stringify(state, null, 2), 'utf-8')
+  } catch {
+    // Non-fatal
+  }
+}
+
 /**
- * Optimizes Minecraft's options.txt inside the version profile for silky-smooth framerate & responsive input,
- * restoring full HD textures & Fancy lighting whenever Shaders / Iris are active, and preventing F11 DPI zoom.
+ * Optimizes Minecraft's options.txt inside the version profile for silky-smooth framerate & responsive input.
+ * Outside the explicit Potato PC Turbo (`low-end-max`) preset, visual settings and shaders are NEVER degraded:
+ * existing profiles downgraded by earlier versions (or leaving Potato PC mode) are automatically healed once
+ * back to full Fancy quality, and subsequent launches preserve the player's own Video Settings untouched.
  */
 export function applyFluidOptionsTxt(
   profileDir: string,
@@ -243,41 +271,11 @@ export function applyFluidOptionsTxt(
     }
   }
 
-  const isPotatoPc = detectPotatoPc()
-  // Respect the shader pack / enable toggle the player configured in Iris.
-  // We only cap shadow distance below; we never force shaders off (or on).
-  const shadersActive = hasActiveIrisShaders(profileDir)
+  const isPotatoMode = profile.fpsPreset === 'low-end-max'
+  const prevState = readGraphicsPresetState(profileDir)
 
-  let presetEnforced: Record<string, string>
-  if (shadersActive) {
-    const prevRd = parseInt(map.get('renderDistance') ?? '', 10)
-    const prevSim = parseInt(map.get('simulationDistance') ?? '', 10)
-    const targetRd = Number.isFinite(prevRd) ? Math.max(7, Math.min(9, prevRd)) : 8
-    const targetSim = Number.isFinite(prevSim) ? Math.max(5, Math.min(6, prevSim)) : 5
-    presetEnforced = {
-      renderDistance: String(isPotatoPc ? Math.min(7, targetRd) : targetRd),
-      simulationDistance: String(isPotatoPc ? 5 : targetSim),
-      entityDistanceScaling: isPotatoPc ? '0.65' : '0.8',
-      graphicsMode: '1',
-      graphicsPreset: '"fancy"',
-      mipmapLevels: '4',
-      maxAnisotropyBit: '1',
-      ao: 'true',
-      biomeBlendRadius: '2',
-      cutoutLeaves: 'true',
-      improvedFog: 'true',
-      particles: '1',
-      clouds: '"false"',
-      renderClouds: '"false"',
-      weatherRadius: '5',
-      cloudRange: '32',
-      entityShadows: 'false',
-      vignette: 'false',
-      menuBackgroundBlurriness: '1',
-      inactivityFpsLimit: '"minimized"'
-    }
-  } else if (profile.fpsPreset === 'low-end-max') {
-    presetEnforced = {
+  if (isPotatoMode) {
+    const potatoEnforced: Record<string, string> = {
       renderDistance: '6',
       simulationDistance: '5',
       entityDistanceScaling: '0.55',
@@ -299,81 +297,37 @@ export function applyFluidOptionsTxt(
       menuBackgroundBlurriness: '0',
       inactivityFpsLimit: '"minimized"'
     }
-  } else if (profile.fpsPreset === 'competitive-pvp') {
-    presetEnforced = {
-      renderDistance: '8',
-      simulationDistance: '5',
-      entityDistanceScaling: '0.7',
-      graphicsMode: '1',
-      graphicsPreset: '"fast"',
-      cutoutLeaves: 'false',
-      improvedFog: 'false',
-      clouds: '"false"',
-      renderClouds: '"false"',
-      particles: '1',
-      biomeBlendRadius: '2',
-      mipmapLevels: '4',
-      maxAnisotropyBit: '0',
-      ao: 'true',
-      weatherRadius: '4',
-      entityShadows: 'false',
-      vignette: 'false',
-      fovEffectScale: '0.5',
-      screenEffectScale: '0.5',
-      menuBackgroundBlurriness: '0',
-      inactivityFpsLimit: '"minimized"'
+    for (const [k, v] of Object.entries(potatoEnforced)) {
+      map.set(k, v)
     }
-  } else if (isPotatoPc) {
-    presetEnforced = {
-      renderDistance: '7',
-      simulationDistance: '5',
-      entityDistanceScaling: '0.65',
+  } else if (!prevState.restoredHighQualityV414 || prevState.lastPreset === 'low-end-max') {
+    const prevRd = parseInt(map.get('renderDistance') ?? '', 10)
+    const prevSim = parseInt(map.get('simulationDistance') ?? '', 10)
+    const cleanVisuals: Record<string, string> = {
+      renderDistance: Number.isFinite(prevRd) && prevRd >= 12 ? String(prevRd) : '12',
+      simulationDistance: Number.isFinite(prevSim) && prevSim >= 8 ? String(prevSim) : '8',
+      entityDistanceScaling: '1.0',
       graphicsMode: '1',
-      graphicsPreset: '"fast"',
-      cutoutLeaves: 'false',
-      improvedFog: 'false',
-      clouds: '"false"',
-      renderClouds: '"false"',
-      particles: '1',
-      biomeBlendRadius: '2',
-      mipmapLevels: '4',
-      maxAnisotropyBit: '0',
-      ao: 'true',
-      weatherRadius: '4',
-      entityShadows: 'false',
-      vignette: 'false',
-      menuBackgroundBlurriness: '0',
-      inactivityFpsLimit: '"minimized"'
-    }
-  } else {
-    presetEnforced = {
-      renderDistance: '8',
-      simulationDistance: '5',
-      entityDistanceScaling: '0.75',
-      graphicsMode: '1',
-      graphicsPreset: '"fast"',
+      graphicsPreset: '"fancy"',
       cutoutLeaves: 'true',
-      improvedFog: 'false',
-      clouds: '"false"',
-      renderClouds: '"false"',
-      particles: '1',
-      biomeBlendRadius: '2',
+      improvedFog: 'true',
+      clouds: '"true"',
+      renderClouds: '"true"',
+      particles: '0',
+      biomeBlendRadius: '5',
       mipmapLevels: '4',
-      maxAnisotropyBit: '0',
       ao: 'true',
-      weatherRadius: '5',
-      entityShadows: 'false',
-      vignette: 'false',
-      menuBackgroundBlurriness: '0',
-      inactivityFpsLimit: '"minimized"'
+      weatherRadius: '10',
+      cloudRange: '128',
+      entityShadows: 'true',
+      vignette: 'true'
+    }
+    for (const [k, v] of Object.entries(cleanVisuals)) {
+      map.set(k, v)
     }
   }
 
-  for (const [k, v] of Object.entries(presetEnforced)) {
-    map.set(k, v)
-  }
-
-  // Universal smoothness, anti-VSync, non-blocking threaded chunk builder, low-latency input, Borderless F11 DPI fix
+  // Universal zero-visual-loss engine, input latency, and Borderless F11 DPI smoothness
   map.set('enableVsync', 'false')
   map.set('maxFps', '260')
   map.set('inactivityFpsLimit', '"minimized"')
@@ -405,7 +359,7 @@ export function applyFluidOptionsTxt(
   }
   const validClouds = new Set(['"true"', '"fast"', '"false"'])
   if (map.has('renderClouds') && !validClouds.has(map.get('renderClouds')!)) {
-    map.set('renderClouds', '"false"')
+    map.set('renderClouds', isPotatoMode ? '"false"' : '"true"')
   }
 
   for (const [k, v] of Object.entries(extraOverrides)) {
@@ -416,21 +370,25 @@ export function applyFluidOptionsTxt(
     .map(([k, v]) => `${k}:${v}`)
     .join('\n')
   fs.writeFileSync(optionsPath, output, 'utf-8')
+
+  writeGraphicsPresetState(profileDir, {
+    lastPreset: profile.fpsPreset,
+    restoredHighQualityV414: !isPotatoMode ? true : prevState.restoredHighQualityV414
+  })
 }
 
 /**
  * Writes crash-safe configuration files for Sodium, Sodium Extra, EntityCulling,
- * ImmediatelyFast, MoreCulling, and Xaero's Minimap — merging existing config keys and restoring
- * full animations/details when Shaders or Iris packs are active.
+ * ImmediatelyFast, MoreCulling, Iris, and Xaero's Minimap — strictly zero visual degradation
+ * unless Potato PC Turbo (`low-end-max`) is explicitly selected.
  */
 export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): void {
   const configDir = path.join(profileDir, 'config')
   fs.mkdirSync(configDir, { recursive: true })
 
-  const isPotato = detectPotatoPc()
+  const isPotatoMode = profile.fpsPreset === 'low-end-max'
   const shadersActive = hasActiveIrisShaders(profileDir)
   const shadersPresent = shadersActive
-  const aggressive = !shadersActive && (profile.fpsPreset === 'low-end-max' || profile.fpsPreset === 'competitive-pvp' || isPotato)
 
   try {
     // Clean up any prior corrupt Sodium Extra backup files so config stays clean
@@ -456,7 +414,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     const sodiumOptions = {
       quality: {
         hidden_fluid_culling: true,
-        improved_fluid_shaping: shadersActive,
+        improved_fluid_shaping: !isPotatoMode,
         use_closest_point_entity_sort: Boolean(existingQuality.use_closest_point_entity_sort ?? false),
         pixel_filtering_mode: validPixelFilter
       },
@@ -543,7 +501,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       },
       particle_settings: {
         particles: true,
-        rain_splash: shadersActive || !aggressive,
+        rain_splash: !isPotatoMode,
         block_break: true,
         block_breaking: true,
         other:
@@ -556,7 +514,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         sun: true,
         moon: true,
         stars: true,
-        rain_snow: shadersActive || !aggressive,
+        rain_snow: !isPotatoMode,
         biome_colors: true,
         sky_colors: true
       },
@@ -569,7 +527,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         piston: true,
         beacon_beam: true,
         limit_beacon_beam_height: true,
-        enchanting_table_book: !aggressive,
+        enchanting_table_book: !isPotatoMode,
         item_frame_name_tag: true,
         player_name_tag: true
       },
@@ -585,7 +543,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         cloud_height: 192,
         toasts: true,
         advancement_toast: true,
-        recipe_toast: !aggressive,
+        recipe_toast: !isPotatoMode,
         system_toast: true,
         tutorial_toast: false,
         instant_sneak: false,
@@ -607,7 +565,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       configVersion: Number(existingEc.configVersion ?? 9),
       safeMode: true,
       renderNametagsThroughWalls: true,
-      tracingDistance: aggressive ? 64 : 96,
+      tracingDistance: isPotatoMode ? 64 : 128,
       debugMode: false,
       sleepDelay: 10,
       hitboxLimit: 50,
@@ -638,70 +596,95 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     }
     fs.writeFileSync(ifPath, JSON.stringify(immediatelyFast, null, 2), 'utf-8')
 
-    // 5. Iris Shaders & Complementary/Solas/Bliss Shader Turbo Sidecar Optimizer (2.5x-4x Shader FPS + Pure Vulkan fast-path)
+    // 5. Iris Shaders & Shaderpack sidecars
+    // Outside Potato PC Turbo, NEVER cap shadow distance or override shader pack quality settings!
+    // Also clean up any older `#ObsidianShaderTurbo` sidecars from v4.1.x so shadows/reflections return in full.
     const irisPath = path.join(configDir, 'iris.properties')
-    const shadowCap = isPotato ? 4 : 5
-    if (fs.existsSync(irisPath)) {
-      let irisTxt = fs.readFileSync(irisPath, 'utf-8')
-      const mShadow = /^maxShadowRenderDistance=(\d+)/m.exec(irisTxt)
-      if (!mShadow) {
-        irisTxt = `${irisTxt.trimEnd()}\nmaxShadowRenderDistance=${shadowCap}\n`
-      } else if (parseInt(mShadow[1], 10) > shadowCap) {
-        irisTxt = irisTxt.replace(/^maxShadowRenderDistance=.*$/m, `maxShadowRenderDistance=${shadowCap}`)
+    if (isPotatoMode) {
+      const shadowCap = 4
+      if (fs.existsSync(irisPath)) {
+        let irisTxt = fs.readFileSync(irisPath, 'utf-8')
+        const mShadow = /^maxShadowRenderDistance=(\d+)/m.exec(irisTxt)
+        if (!mShadow) {
+          irisTxt = `${irisTxt.trimEnd()}\nmaxShadowRenderDistance=${shadowCap}\n`
+        } else if (parseInt(mShadow[1], 10) > shadowCap) {
+          irisTxt = irisTxt.replace(/^maxShadowRenderDistance=.*$/m, `maxShadowRenderDistance=${shadowCap}`)
+        }
+        fs.writeFileSync(irisPath, irisTxt, 'utf-8')
+      } else if (shadersPresent) {
+        fs.writeFileSync(irisPath, `maxShadowRenderDistance=${shadowCap}\n`, 'utf-8')
       }
-      // Never flip enableShaders here: Iris' own toggle is the source of truth.
-      fs.writeFileSync(irisPath, irisTxt, 'utf-8')
-    } else if (shadersPresent) {
-      fs.writeFileSync(irisPath, `maxShadowRenderDistance=${shadowCap}\n`, 'utf-8')
+    } else if (fs.existsSync(irisPath)) {
+      const irisTxt = fs.readFileSync(irisPath, 'utf-8')
+      const mShadow = /^maxShadowRenderDistance=(\d+)/m.exec(irisTxt)
+      if (mShadow && parseInt(mShadow[1], 10) <= 8) {
+        const restoredIris = irisTxt.replace(/^maxShadowRenderDistance=.*$/m, 'maxShadowRenderDistance=32')
+        fs.writeFileSync(irisPath, restoredIris, 'utf-8')
+      }
     }
 
-    // Write non-destructive Shader Turbo sidecars (<shaderpack>.zip.txt) for installed heavy packs
+    // Manage shaderpack .txt sidecars strictly for Potato PC Turbo; remove managed sidecars otherwise
     try {
       const spDir = path.join(profileDir, 'shaderpacks')
       if (fs.existsSync(spDir)) {
-        const turboSidecar = [
-          '#ObsidianShaderTurbo v4.1 (High-FPS RTX/Vulkan Profile)',
-          `SHADOW_QUALITY=${isPotato ? '0' : '1'}`,
-          `shadowMapResolution=${isPotato ? '512' : '1024'}`,
-          `shadowDistance=${isPotato ? '48.0' : '64.0'}`,
-          'DETAIL_QUALITY=1',
-          'CLOUD_QUALITY=1',
-          'LIGHTSHAFT_QUALI_DEFINE=1',
-          'BLOCK_REFLECT_QUALITY=1',
-          'WATER_REFLECT_QUALITY=1',
-          'ENTITY_SHADOWS_DEFINE=-1',
-          'FXAA_DEFINE=-1'
-        ].join('\n')
-        for (const entry of fs.readdirSync(spDir, { withFileTypes: true })) {
-          if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.zip')) continue
-          const lowName = entry.name.toLowerCase()
-          if (
-            !lowName.includes('complementary') &&
-            !lowName.includes('solas') &&
-            !lowName.includes('bliss') &&
-            !lowName.includes('sildur')
-          ) {
-            continue
-          }
-          const sidecarPath = path.join(spDir, `${entry.name}.txt`)
-          let canWrite = !fs.existsSync(sidecarPath)
-          if (!canWrite) {
-            try {
-              const cur = fs.readFileSync(sidecarPath, 'utf-8')
-              if (cur.trim().length === 0 || cur.startsWith('#ObsidianShaderTurbo')) {
-                canWrite = true
+        if (isPotatoMode) {
+          const potatoSidecar = [
+            '#ObsidianShaderTurbo v4.1 (Potato PC Shader Profile)',
+            'SHADOW_QUALITY=0',
+            'shadowMapResolution=512',
+            'shadowDistance=48.0',
+            'DETAIL_QUALITY=1',
+            'CLOUD_QUALITY=1',
+            'LIGHTSHAFT_QUALI_DEFINE=1',
+            'BLOCK_REFLECT_QUALITY=1',
+            'WATER_REFLECT_QUALITY=1',
+            'ENTITY_SHADOWS_DEFINE=-1',
+            'FXAA_DEFINE=-1'
+          ].join('\n')
+          for (const entry of fs.readdirSync(spDir, { withFileTypes: true })) {
+            if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.zip')) continue
+            const lowName = entry.name.toLowerCase()
+            if (
+              !lowName.includes('complementary') &&
+              !lowName.includes('solas') &&
+              !lowName.includes('bliss') &&
+              !lowName.includes('sildur')
+            ) {
+              continue
+            }
+            const sidecarPath = path.join(spDir, `${entry.name}.txt`)
+            let canWrite = !fs.existsSync(sidecarPath)
+            if (!canWrite) {
+              try {
+                const cur = fs.readFileSync(sidecarPath, 'utf-8')
+                if (cur.trim().length === 0 || cur.startsWith('#ObsidianShaderTurbo')) {
+                  canWrite = true
+                }
+              } catch {
+                canWrite = false
               }
-            } catch {
-              canWrite = false
+            }
+            if (canWrite) {
+              fs.writeFileSync(sidecarPath, potatoSidecar, 'utf-8')
             }
           }
-          if (canWrite) {
-            fs.writeFileSync(sidecarPath, turboSidecar, 'utf-8')
+        } else {
+          for (const entry of fs.readdirSync(spDir, { withFileTypes: true })) {
+            if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.txt')) continue
+            const sidecarPath = path.join(spDir, entry.name)
+            try {
+              const cur = fs.readFileSync(sidecarPath, 'utf-8')
+              if (cur.startsWith('#ObsidianShaderTurbo')) {
+                fs.unlinkSync(sidecarPath)
+              }
+            } catch {
+              // ignore locked or unreadable file
+            }
           }
         }
       }
     } catch {
-      // ignore shaderpack sidecar write errors
+      // ignore shaderpack sidecar sync errors
     }
 
     const skinLayersPath = path.join(configDir, 'skinlayers.json')
@@ -721,7 +704,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       'utf-8'
     )
 
-    // 5. MoreCulling 1.10.0 exact TOML schema
+    // 5. MoreCulling 1.10.0 exact TOML schema (vanilla-identical CHECK leaves outside Potato PC)
     const moreCullingPath = path.join(configDir, 'moreculling.toml')
     const toml = [
       'version = 1',
@@ -732,13 +715,13 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       'useBlockStateCulling = true',
       'useCustomItemFrameRenderer = true',
       'itemFrameMapCulling = true',
-      'useItemFrameLOD = true',
-      'itemFrameLODRange = 11',
-      'useItemFrame3FaceCulling = true',
+      `useItemFrameLOD = ${isPotatoMode ? 'true' : 'false'}`,
+      'itemFrameLODRange = 16',
+      `useItemFrame3FaceCulling = ${isPotatoMode ? 'true' : 'false'}`,
       'itemFrame3FaceCullingRange = 2.0',
       'paintingCulling = true',
-      'leavesCullingMode = "DEPTH"',
-      `leavesCullingAmount = ${aggressive ? 2 : 3}`,
+      `leavesCullingMode = "${isPotatoMode ? 'DEPTH' : 'CHECK'}"`,
+      `leavesCullingAmount = ${isPotatoMode ? 2 : 3}`,
       'includeMangroveRoots = true',
       'endGatewayCulling = true',
       'useOnModdedBlocksByDefault = true',
@@ -806,7 +789,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         backfaceCulling: true,
         animations: true,
         renderSky: true,
-        renderFog: !aggressive
+        renderFog: !isPotatoMode
       }
       fs.writeFileSync(vkPath, JSON.stringify(vkConfig, null, 2), 'utf-8')
     }
@@ -815,7 +798,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     const xaeroPath = path.join(configDir, 'xaerominimap.txt')
     if (fs.existsSync(xaeroPath)) {
       let xaero = fs.readFileSync(xaeroPath, 'utf-8')
-      const overrides: Record<string, string> = aggressive
+      const overrides: Record<string, string> = isPotatoMode
         ? {
             lighting: 'false',
             antiAliasing: 'false',

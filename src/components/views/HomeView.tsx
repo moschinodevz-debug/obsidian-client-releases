@@ -99,10 +99,10 @@ export const HomeView: React.FC = () => {
   }
 
   const fpsPresets: { id: FpsPreset; title: string; subtitle: string; tag: string }[] = [
-    { id: 'ultra-smooth', title: 'Ultra Fluido', subtitle: 'Java 25 ZGC + C2ME + Krypton + Sodium/Vulkan', tag: 'CONSIGLIATO' },
-    { id: 'competitive-pvp', title: 'PvP Competitivo', subtitle: 'Input lag minimo + G1GC 35ms + 8 Chunk', tag: 'ESPORTS' },
-    { id: 'balanced-shaders', title: 'Shader & Qualità', subtitle: 'Iris Shaders + Texture HD 4x + Animazioni Fancy', tag: 'VISUAL' },
-    { id: 'low-end-max', title: 'Potato PC Turbo (+300% FPS)', subtitle: 'Vulkan/Sodium + BadOptimizations + C2ME + Zero-Lag', tag: 'POTATO BOOST' }
+    { id: 'ultra-smooth', title: 'Ultra Fluido', subtitle: 'Java 25 ZGC + C2ME + Sodium/Vulkan (Grafica & Shader intatti)', tag: 'CONSIGLIATO' },
+    { id: 'competitive-pvp', title: 'PvP Competitivo', subtitle: 'Input lag minimo + G1GC 35ms (Grafica & Shader intatti)', tag: 'ESPORTS' },
+    { id: 'balanced-shaders', title: 'Shader & Qualità', subtitle: 'Iris Shaders + Continuity + Ombre & Riflessi Completi', tag: 'VISUAL' },
+    { id: 'low-end-max', title: 'Potato PC Turbo (+300% FPS)', subtitle: 'Grafica Fast/Minima + Vulkan/Sodium + BadOptimizations + C2ME', tag: 'POTATO BOOST' }
   ]
 
   const handleSelectFpsPreset = (presetId: FpsPreset) => {
@@ -184,7 +184,7 @@ export const HomeView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-purple-500/25 text-purple-100 border border-purple-300/40 backdrop-blur-md">
                 <Sparkles className="w-3.5 h-3.5 text-purple-200" />
-                OBSIDIAN v4.1.3 • MC {profile.version}
+                OBSIDIAN v4.1.4 • MC {profile.version}
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold backdrop-blur-md border ${

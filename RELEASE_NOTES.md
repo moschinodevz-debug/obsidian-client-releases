@@ -1,12 +1,13 @@
-## Obsidian Client v4.1.3
+## Obsidian Client v4.1.4
 
-### Ripristino Immediato Armatura Default di Minecraft
-- **Armatura 100% Vanilla quando il 3D e' disattivato**: rimossa la sovrascrittura automatica delle texture armatura 2D dal resource pack `Obsidian-Epic-AutoTextures.zip`. Disattivando **Armature 3D** in **Obsidian Options** (in-game) o dal Launcher, tutte le armature tornano immediatamente al modello, alle texture e all'illuminazione originali di Minecraft.
-- **Toggle Unificato in Obsidian Options**: un solo interruttore **Armature 3D** chiaro in gioco per passare istantaneamente dalle armature voxel Model Foundry alle armature di default Minecraft.
+### Boost FPS Zero-Compromessi (Grafica & Shader 100% Intatti)
+- **Zero degrado grafico fuori da Potato PC Turbo**: `Ultra Fluido`, `PvP Competitivo` e `Shader & Qualita` applicano esclusivamente ottimizzazioni pure del motore (Sodium, Lithium, C2ME, EntityCulling, ImmediatelyFast, BadOptimizations, ZGC/G1GC) senza mai abbassare ombre, nuvole, luci Fancy, particelle, Render Distance o impostazioni delle Shader Iris.
+- **Ombre e Shader complete ripristinate automaticamente**: rimosso il limite forzato `maxShadowRenderDistance` su Iris e rimossi i sidecar `#ObsidianShaderTurbo` dai pacchetti Shader al di fuori di `Potato PC Turbo`; al primo avvio dalla v4.1.4 i profili precedentemente degradati vengono ripristinati in automatico a qualita Fancy completa (`entityShadows`, nuvole, biome blend, fog).
+- **Potato PC Turbo (`low-end-max`)**: resta l'unica modalita in cui la grafica viene intenzionalmente ridotta per spremere ogni singolo FPS su hardware datati.
 
-### Incluso dalla v4.1.2
-- **7 Set Armatura Voxel 3D Model Foundry**: Oro, Diamante, Cuoio, Ferro, Netherite, Maglia (Chainmail) e Rame (Copper) scolpiti blocco per blocco senza Z-fighting.
-- **Dynamic Island**, **Obsidian Options** persistente con **HUD Editor**, **Vulkan Nativo + Shader Turbo**.
+### Incluso dalla v4.1.3
+- Ripristino istantaneo al modello, texture e illuminazione vanilla delle armature quando **Armature 3D** e' disattivato.
+- 7 Set Armatura Voxel 3D Model Foundry, Dynamic Island, Obsidian Options persistente con HUD Editor.
 
 ### Download
-`ObsidianClient-Setup-4.1.3.exe` (Windows x64)
+`ObsidianClient-Setup-4.1.4.exe` (Windows x64)
