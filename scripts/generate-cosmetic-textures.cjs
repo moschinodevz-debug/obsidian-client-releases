@@ -286,6 +286,239 @@ function main() {
     return [val, val, val, 255]
   })
 
+  // 10e. 7 Model Foundry 32x32 4-Quadrant Voxel Pixel-Art Atlases (16x16 per quadrant, Nearest-Neighbor crisp)
+  // Quadrants: (0,0)=Main Bevel Plate, (1,0)=Dark Trim/Visor/Straps, (0,1)=Ornate Chest/Leg Pattern, (1,1)=Signature Accent
+  const writeArmorAtlas = (fileName, drawQuadrantPx) => {
+    writePng(fileName, 32, 32, (_u, _v, x, y) => {
+      const qx = x >= 16 ? 1 : 0
+      const qy = y >= 16 ? 1 : 0
+      const lx = x & 15
+      const ly = y & 15
+      const rgb = drawQuadrantPx(qx, qy, lx, ly)
+      return [rgb[0], rgb[1], rgb[2], rgb.length > 3 ? rgb[3] : 255]
+    })
+  }
+
+  // 1) GOLD — Imperial Sun-Templar (rich gold plates, bronze dark trim, crimson royal skirt w/ gold border)
+  writeArmorAtlas('armor_mf_gold.png', (qx, qy, lx, ly) => {
+    const edge = lx === 0 || ly === 0 || lx === 15 || ly === 15
+    const inner = lx === 1 || ly === 1 || lx === 14 || ly === 14
+    const topLeft = lx === 1 || ly === 1
+    if (qx === 0 && qy === 0) {
+      if (lx === 0 || ly === 0) return [248, 212, 108]
+      if (lx === 15 || ly === 15) return [138, 76, 20]
+      if ((lx === 3 || lx === 12) && (ly === 3 || ly === 12)) return [254, 232, 146]
+      const band = ly === 5 || ly === 10
+      if (band) return [194, 120, 32]
+      const n = ((lx * 7 + ly * 13) % 5) - 2
+      return [230 + n * 4, 158 + n * 4, 48 + n * 2]
+    }
+    if (qx === 1 && qy === 0) {
+      if (lx === 0 || ly === 0) return [184, 108, 26]
+      if (lx === 15 || ly === 15) return [92, 46, 12]
+      if (ly % 4 === 0) return [164, 92, 22]
+      return [128, 66, 16]
+    }
+    if (qx === 0 && qy === 1) {
+      if (edge) return topLeft ? [246, 204, 92] : [132, 70, 18]
+      const diag = Math.abs(lx - 7.5) + Math.abs(ly - 7.5)
+      if (diag >= 4 && diag <= 5.5) return [252, 222, 122]
+      if (diag < 3) return [255, 240, 178]
+      if (ly % 5 === 0) return [168, 94, 24]
+      return [222, 146, 42]
+    }
+    // (1,1): Royal Crimson Skirt Cloth + Bright Gold Border Frame
+    if (edge) return [244, 196, 78]
+    if (inner) return [214, 140, 38]
+    const stripe = (lx + ly) % 6 === 0
+    return stripe ? [154, 34, 48] : [184, 42, 54]
+  })
+
+  // 2) DIAMOND — Frost-Arcane Crystal Knight (glacial cyan plates, deep teal etched bands, pale ice crystal)
+  writeArmorAtlas('armor_mf_diamond.png', (qx, qy, lx, ly) => {
+    const edge = lx === 0 || ly === 0 || lx === 15 || ly === 15
+    if (qx === 0 && qy === 0) {
+      if (lx === 0 || ly === 0) return [142, 236, 246]
+      if (lx === 15 || ly === 15) return [32, 92, 114]
+      const facet = (lx === 4 || lx === 11) && ly > 2 && ly < 13
+      if (facet) return [104, 208, 224]
+      const n = ((lx * 5 + ly * 11) % 4) * 5
+      return [62 + n, 164 + n, 186 + n]
+    }
+    if (qx === 1 && qy === 0) {
+      if (lx === 0 || ly === 0) return [64, 152, 174]
+      if (lx === 15 || ly === 15) return [16, 44, 62]
+      const rune = (lx === 4 || lx === 11) || (ly === 7 || ly === 8)
+      return rune ? [88, 198, 218] : [26, 72, 94]
+    }
+    if (qx === 0 && qy === 1) {
+      if (edge) return (lx === 0 || ly === 0) ? [126, 224, 236] : [22, 66, 86]
+      const isStep = (ly >= 3 && ly <= 5) || (ly >= 10 && ly <= 12) || (lx >= 6 && lx <= 9)
+      return isStep ? [102, 212, 228] : [30, 84, 108]
+    }
+    // (1,1): Translucent-look Pale Ice Frost Crystal
+    if (lx === 0 || ly === 0) return [218, 252, 255]
+    if (lx === 15 || ly === 15) return [68, 174, 194]
+    const glint = (lx + ly) < 10
+    return glint ? [184, 244, 252] : [126, 224, 238]
+  })
+
+  // 3) LEATHER — Ranger Pathfinder (neutral grayscale shaded leather for seamless dye + crisp silver steel buckle)
+  writeArmorAtlas('armor_mf_leather.png', (qx, qy, lx, ly) => {
+    if (qx === 0 && qy === 0) {
+      if (lx === 0 || ly === 0) return [238, 238, 238]
+      if (lx === 15 || ly === 15) return [132, 132, 132]
+      const stitch = (lx === 2 || lx === 13 || ly === 2 || ly === 13) && ((lx + ly) % 2 === 0)
+      if (stitch) return [252, 252, 252]
+      const grain = ((lx * 13 + ly * 7) % 5) * 6
+      return [186 + grain, 186 + grain, 186 + grain]
+    }
+    if (qx === 1 && qy === 0) {
+      if (lx === 0 || ly === 0) return [176, 176, 176]
+      if (lx === 15 || ly === 15) return [84, 84, 84]
+      const stitch = (ly === 2 || ly === 13) && (lx % 2 === 0)
+      return stitch ? [210, 210, 210] : [118, 118, 118]
+    }
+    if (qx === 0 && qy === 1) {
+      if (lx === 0 || ly === 0) return [236, 236, 236]
+      if (lx === 15 || ly === 15) return [124, 124, 124]
+      const seam = lx === 7 || lx === 8 || ly === 7 || ly === 8
+      if (seam) return [142, 142, 142]
+      const stitch = (lx === 5 || lx === 10) && (ly % 2 === 0)
+      return stitch ? [246, 246, 246] : [192, 192, 192]
+    }
+    // (1,1): Silver / Steel Belt Buckle (outer bright metallic frame + dark center slot)
+    const isCenter = lx >= 5 && lx <= 10 && ly >= 5 && ly <= 10
+    if (isCenter) return [52, 66, 82]
+    if (lx === 0 || ly === 0 || lx === 4 || ly === 4) return [234, 242, 250]
+    if (lx === 15 || ly === 15 || lx === 11 || ly === 11) return [126, 144, 162]
+    return [186, 204, 222]
+  })
+
+  // 4) IRON — Medieval Great-Helm Knight (crisp forged steel bevels, dark visor slits, bright chevron trim)
+  writeArmorAtlas('armor_mf_iron.png', (qx, qy, lx, ly) => {
+    if (qx === 0 && qy === 0) {
+      if (lx === 0 || ly === 0) return [228, 232, 240]
+      if (lx === 15 || ly === 15) return [102, 108, 120]
+      if ((lx === 2 || lx === 13) && (ly === 2 || ly === 13)) return [242, 246, 252]
+      const n = ((lx * 9 + ly * 5) % 4) * 5
+      return [168 + n, 174 + n, 186 + n]
+    }
+    if (qx === 1 && qy === 0) {
+      // Slotted visor / dark steel recess
+      if (lx === 0 || ly === 0) return [142, 148, 160]
+      if (lx === 15 || ly === 15) return [42, 46, 54]
+      const slit = (ly >= 5 && ly <= 10) && ((lx >= 2 && lx <= 4) || (lx >= 7 && lx <= 8) || (lx >= 11 && lx <= 13))
+      return slit ? [22, 24, 30] : [92, 98, 110]
+    }
+    if (qx === 0 && qy === 1) {
+      if (lx === 0 || ly === 0) return [218, 224, 234]
+      if (lx === 15 || ly === 15) return [96, 102, 114]
+      const chev = Math.abs(Math.abs(lx - 7.5) - (ly * 0.65)) < 1.6
+      return chev ? [226, 232, 242] : [144, 150, 164]
+    }
+    // (1,1): Bright Polished Bevel Steel & Scroll Trim
+    if (lx === 0 || ly === 0) return [248, 250, 255]
+    if (lx === 15 || ly === 15) return [136, 142, 154]
+    return [212, 218, 230]
+  })
+
+  // 5) NETHERITE — Volcanic Basalt Warlord (deep charcoal basalt bevels, obsidian trim, molten-gold/amber inlay)
+  writeArmorAtlas('armor_mf_netherite.png', (qx, qy, lx, ly) => {
+    if (qx === 0 && qy === 0) {
+      if (lx === 0 || ly === 0) return [104, 92, 108]
+      if (lx === 15 || ly === 15) return [32, 26, 36]
+      const crack = ((lx + ly * 2) % 9 === 0) && (lx > 2 && lx < 13)
+      if (crack) return [42, 34, 48]
+      const n = ((lx * 7 + ly * 11) % 4) * 4
+      return [68 + n, 58 + n, 72 + n]
+    }
+    if (qx === 1 && qy === 0) {
+      if (lx === 0 || ly === 0) return [76, 64, 80]
+      if (lx === 15 || ly === 15) return [20, 16, 24]
+      return [40, 32, 46]
+    }
+    if (qx === 0 && qy === 1) {
+      if (lx === 0 || ly === 0) return [108, 94, 110]
+      if (lx === 15 || ly === 15) return [28, 22, 32]
+      const goldLine = (ly === 4 || ly === 11) && (lx >= 3 && lx <= 12)
+      if (goldLine) return [218, 146, 48]
+      return [56, 46, 62]
+    }
+    // (1,1): Forged Molten-Gold / Ember Warlord Trim
+    if (lx === 0 || ly === 0) return [252, 206, 98]
+    if (lx === 15 || ly === 15) return [142, 74, 18]
+    const glow = (lx >= 5 && lx <= 10 && ly >= 5 && ly <= 10)
+    return glow ? [246, 182, 64] : [206, 126, 34]
+  })
+
+  // 6) CHAINMAIL — Riveted Vanguard Mail & Brigandine (pixelated interlocking mail rings, riveted steel, stitched leather straps)
+  writeArmorAtlas('armor_mf_chainmail.png', (qx, qy, lx, ly) => {
+    if (qx === 0 && qy === 0) {
+      const rx = lx & 3
+      const ry = ly & 3
+      const isRing = (rx === 0 || ry === 0) || (rx === 2 && ry === 2)
+      const isHole = rx === 1 && ry === 1
+      if (isHole) return [48, 54, 64]
+      if (isRing) return [196, 206, 218]
+      return [122, 134, 148]
+    }
+    if (qx === 1 && qy === 0) {
+      // Riveted dark steel trim & nasal guard
+      if (lx === 0 || ly === 0) return [176, 186, 198]
+      if (lx === 15 || ly === 15) return [52, 58, 68]
+      const rivet = (lx === 3 || lx === 12) && (ly === 3 || ly === 12)
+      return rivet ? [226, 234, 244] : [96, 106, 120]
+    }
+    if (qx === 0 && qy === 1) {
+      // Brigandine mail + diagonal leather sash strip
+      const onStrap = Math.abs(lx - ly) <= 2
+      if (onStrap) {
+        const rivet = (lx === ly) && (lx % 4 === 0)
+        return rivet ? [216, 224, 236] : [112, 70, 44]
+      }
+      const rx = lx & 3
+      const ry = ly & 3
+      return (rx === 0 || ry === 0) ? [188, 198, 210] : [114, 126, 140]
+    }
+    // (1,1): Dark Brown Stitched Leather Belt & Steel Studs
+    if (lx === 0 || ly === 0) return [138, 88, 56]
+    if (lx === 15 || ly === 15) return [64, 36, 22]
+    const stud = (lx === 4 || lx === 11) && (ly === 7 || ly === 8)
+    return stud ? [214, 222, 234] : [98, 58, 36]
+  })
+
+  // 7) COPPER — Burnished Copper & Oxidized Verdigris Artificer (hammered copper, dark bronze rivets, turquoise patina)
+  writeArmorAtlas('armor_mf_copper.png', (qx, qy, lx, ly) => {
+    if (qx === 0 && qy === 0) {
+      if (lx === 0 || ly === 0) return [242, 154, 108]
+      if (lx === 15 || ly === 15) return [126, 54, 32]
+      const bolt = (lx === 2 || lx === 13) && (ly === 2 || ly === 13)
+      if (bolt) return [252, 188, 142]
+      const n = ((lx * 7 + ly * 5) % 4) * 5
+      return [198 + n, 104 + n, 64 + n]
+    }
+    if (qx === 1 && qy === 0) {
+      if (lx === 0 || ly === 0) return [168, 82, 48]
+      if (lx === 15 || ly === 15) return [72, 32, 18]
+      return [116, 52, 30]
+    }
+    if (qx === 0 && qy === 1) {
+      if (lx === 0 || ly === 0) return [238, 146, 98]
+      if (lx === 15 || ly === 15) return [114, 48, 28]
+      const rib = ly === 5 || ly === 10
+      const patina = (lx >= 6 && lx <= 9 && ly >= 6 && ly <= 9)
+      if (patina) return [76, 198, 168]
+      if (rib) return [142, 64, 38]
+      return [196, 102, 62]
+    }
+    // (1,1): Oxidized Verdigris Turquoise Patina Accent & Goggles Lens
+    if (lx === 0 || ly === 0) return [158, 242, 222]
+    if (lx === 15 || ly === 15) return [38, 118, 98]
+    const glint = lx >= 4 && lx <= 8 && ly >= 4 && ly <= 8
+    return glint ? [132, 236, 212] : [72, 192, 164]
+  })
+
   // 11. pet_bee_fur.png (64x64) — Fluffy striped golden-honey & dark-velvet bee fur
   writePng('pet_bee_fur.png', 64, 64, (u, v, x, y) => {
     // v maps along body length: alternating golden honey & dark espresso stripes with fuzzy border

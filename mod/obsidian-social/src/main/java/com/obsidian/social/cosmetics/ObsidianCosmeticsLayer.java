@@ -32,6 +32,13 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
     static final Identifier TEX_ARMOR_PLATE = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/armor_plate.png");
     static final Identifier TEX_ARMOR_CHAIN = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/armor_chain.png");
     static final Identifier TEX_ARMOR_LEATHER = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/armor_leather.png");
+    static final Identifier TEX_ARMOR_MF_GOLD = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/armor_mf_gold.png");
+    static final Identifier TEX_ARMOR_MF_DIAMOND = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/armor_mf_diamond.png");
+    static final Identifier TEX_ARMOR_MF_LEATHER = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/armor_mf_leather.png");
+    static final Identifier TEX_ARMOR_MF_IRON = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/armor_mf_iron.png");
+    static final Identifier TEX_ARMOR_MF_NETHERITE = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/armor_mf_netherite.png");
+    static final Identifier TEX_ARMOR_MF_CHAINMAIL = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/armor_mf_chainmail.png");
+    static final Identifier TEX_ARMOR_MF_COPPER = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/armor_mf_copper.png");
     static final Identifier TEX_HORN_OBSIDIAN = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/horn_obsidian.png");
     static final Identifier TEX_HALO_RUNE = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/halo_rune.png");
     static final Identifier TEX_CRYSTAL = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/crystal_facet.png");

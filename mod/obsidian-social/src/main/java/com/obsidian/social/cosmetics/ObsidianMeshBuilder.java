@@ -559,4 +559,49 @@ public final class ObsidianMeshBuilder {
         quadSingle(pose, vc, x1, y1, z2, 0, 0, x1, y1, z1, 1, 0, x1, y2, z1, 1, 1, x1, y2, z2, 0, 1, sideR, sideG, sideB, a, light, -1, 0, 0);
         quadSingle(pose, vc, x2, y1, z1, 0, 0, x2, y1, z2, 1, 0, x2, y2, z2, 1, 1, x2, y2, z1, 0, 1, sideR, sideG, sideB, a, light, 1, 0, 0);
     }
+
+    /**
+     * Crisp 4-quadrant Minecraft pixel-art voxel cuboid with authentic per-face directional shading
+     * and a 0.002f UV inset to prevent quadrant seam bleeding.
+     */
+    public static void drawVoxelBox(
+            PoseStack.Pose pose,
+            VertexConsumer vc,
+            float x1, float y1, float z1,
+            float x2, float y2, float z2,
+            int qx, int qy,
+            int r, int g, int b, int a,
+            int light
+    ) {
+        float minX = Math.min(x1, x2);
+        float minY = Math.min(y1, y2);
+        float minZ = Math.min(z1, z2);
+        float maxX = Math.max(x1, x2);
+        float maxY = Math.max(y1, y2);
+        float maxZ = Math.max(z1, z2);
+
+        float u0 = (qx & 1) * 0.5f + 0.002f;
+        float u1 = (qx & 1) * 0.5f + 0.498f;
+        float v0 = (qy & 1) * 0.5f + 0.002f;
+        float v1 = (qy & 1) * 0.5f + 0.498f;
+
+        int topR = Math.min(255, (int) (r * 1.06f)), topG = Math.min(255, (int) (g * 1.06f)), topB = Math.min(255, (int) (b * 1.06f));
+        int frontR = Math.min(255, (int) (r * 0.98f)), frontG = Math.min(255, (int) (g * 0.98f)), frontB = Math.min(255, (int) (b * 0.98f));
+        int backR = (int) (r * 0.90f), backG = (int) (g * 0.90f), backB = (int) (b * 0.90f);
+        int sideR = (int) (r * 0.83f), sideG = (int) (g * 0.83f), sideB = (int) (b * 0.83f);
+        int botR = (int) (r * 0.68f), botG = (int) (g * 0.68f), botB = (int) (b * 0.68f);
+
+        // Front (-Z)
+        quadSingle(pose, vc, minX, minY, minZ, u0, v0, maxX, minY, minZ, u1, v0, maxX, maxY, minZ, u1, v1, minX, maxY, minZ, u0, v1, frontR, frontG, frontB, a, light, 0, 0, -1);
+        // Back (+Z)
+        quadSingle(pose, vc, maxX, minY, maxZ, u0, v0, minX, minY, maxZ, u1, v0, minX, maxY, maxZ, u1, v1, maxX, maxY, maxZ, u0, v1, backR, backG, backB, a, light, 0, 0, 1);
+        // Top (-Y in PlayerModel space)
+        quadSingle(pose, vc, minX, minY, maxZ, u0, v0, maxX, minY, maxZ, u1, v0, maxX, minY, minZ, u1, v1, minX, minY, minZ, u0, v1, topR, topG, topB, a, light, 0, -1, 0);
+        // Bottom (+Y)
+        quadSingle(pose, vc, minX, maxY, minZ, u0, v0, maxX, maxY, minZ, u1, v0, maxX, maxY, maxZ, u1, v1, minX, maxY, maxZ, u0, v1, botR, botG, botB, a, light, 0, 1, 0);
+        // Left (-X)
+        quadSingle(pose, vc, minX, minY, maxZ, u0, v0, minX, minY, minZ, u1, v0, minX, maxY, minZ, u1, v1, minX, maxY, maxZ, u0, v1, sideR, sideG, sideB, a, light, -1, 0, 0);
+        // Right (+X)
+        quadSingle(pose, vc, maxX, minY, minZ, u0, v0, maxX, minY, maxZ, u1, v0, maxX, maxY, maxZ, u1, v1, maxX, maxY, minZ, u0, v1, sideR, sideG, sideB, a, light, 1, 0, 0);
+    }
 }
