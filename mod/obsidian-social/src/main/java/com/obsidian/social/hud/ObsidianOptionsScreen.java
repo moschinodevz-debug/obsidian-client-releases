@@ -48,9 +48,7 @@ public class ObsidianOptionsScreen extends Screen {
 
         // Armature & cosmetici
         this.toggles.add(new Toggle("epic-3d-armor", null,
-                "Armature 3D", ObsidianHudConfig::isEpic3dArmorEnabled));
-        this.toggles.add(new Toggle("epic-3d-armor", "sculpted3D",
-                "Piastre 3D Scultoree", ObsidianHudConfig::isEpicArmorSculpted3DRaw));
+                "Armature 3D", ObsidianHudConfig::isEpicArmorSculpted3D));
         this.toggles.add(new Toggle("epic-3d-armor", "glowingTrims",
                 "Trim Luminescenti", ObsidianHudConfig::isEpicArmorGlowingTrimsRaw));
         this.toggles.add(new Toggle("sword-3d-slash", null,
@@ -88,7 +86,12 @@ public class ObsidianOptionsScreen extends Screen {
             this.addRenderableWidget(
                     Button.builder(buildLabel(t), btn -> {
                         boolean next = !t.state().getAsBoolean();
-                        ObsidianHudConfig.setModValue(t.modId(), t.settingKey(), next);
+                        if ("epic-3d-armor".equals(t.modId()) && t.settingKey() == null) {
+                            ObsidianHudConfig.setModValue("epic-3d-armor", null, next);
+                            ObsidianHudConfig.setModValue("epic-3d-armor", "sculpted3D", next);
+                        } else {
+                            ObsidianHudConfig.setModValue(t.modId(), t.settingKey(), next);
+                        }
                         btn.setMessage(buildLabel(t));
                     }).bounds(bx, by, btnW, rowH).build()
             );
@@ -154,7 +157,7 @@ public class ObsidianOptionsScreen extends Screen {
         String footer = "Obsidian Client v" + net.fabricmc.loader.api.FabricLoader.getInstance()
                 .getModContainer("obsidian_social")
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("4.1.2");
+                .orElse("4.1.3");
         g.text(this.font, footer, px + 14, py + ph - 16, 0x8094A3B8, false);
         String hint = "Le modifiche si applicano subito";
         g.text(this.font, hint, px + pw - 14 - this.font.width(hint), py + ph - 16, 0x8094A3B8, false);

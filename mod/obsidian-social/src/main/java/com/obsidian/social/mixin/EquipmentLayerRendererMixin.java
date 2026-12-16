@@ -58,8 +58,9 @@ public class EquipmentLayerRendererMixin {
     }
 
     /**
-     * Makes epic auto-textured armor glow subtly and causes trimmed armor & trims to illuminate
-     * vividly in the dark when "Armature 3D Epiche & Trim Luminescenti" is enabled (e.g. in 2D mode).
+     * When Model Foundry 3D Armor is active, boosts armor trim luminescence.
+     * When 3D armor is disabled, leaves vanilla Minecraft armor completely untouched
+     * with default textures and default lighting.
      */
     @ModifyVariable(
             method = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;II)I",
@@ -76,7 +77,7 @@ public class EquipmentLayerRendererMixin {
             Object renderState,
             ItemStack itemStack
     ) {
-        if (!ObsidianHudConfig.isEpic3dArmorEnabled()) return lightCoords;
+        if (!ObsidianHudConfig.isEpicArmorSculpted3D()) return lightCoords;
         if (itemStack != null && itemStack.get(DataComponents.TRIM) != null && ObsidianHudConfig.isEpicArmorGlowingTrimsEnabled()) {
             return 0x00F000F0; // Full-bright emissive trim & armor boost
         }
