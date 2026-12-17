@@ -51,6 +51,12 @@ public final class ObsidianDynamicIsland {
             Identifier.fromNamespaceAndPath("obsidian_social", "dynamic/media_cover");
     private static final Identifier NOTCH_TEX_ID =
             Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/dynamic_notch_black.png");
+    private static final Identifier CARD_TEX_ID =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/dynamic_card_black.png");
+    private static final Identifier EARS_TEX_ID =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/dynamic_ears_black.png");
+    private static final Identifier PILL_WHITE_TEX_ID =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/ui_pill_white.png");
 
     // Lazily created AFTER Minecraft binds item DataComponent holders (never in <clinit>)
     private static ItemStack pearlStackCache = null;
@@ -188,6 +194,30 @@ public final class ObsidianDynamicIsland {
     /** Live notch height (GUI pixels). */
     public static float getIslandHeight() {
         return curH;
+    }
+
+    public static float getCompactTargetWidth() {
+        if (mediaPlayingNow && ObsidianHudConfig.isIslandShowMedia()) {
+            return 88.0f;
+        }
+        return 54.0f;
+    }
+
+    public static float getCompactTargetHeight() {
+        if (mediaPlayingNow && ObsidianHudConfig.isIslandShowMedia()) {
+            return 14.5f;
+        }
+        return 10.5f;
+    }
+
+    /** Seamless hand-off back to the compact HUD notch when ObsidianExpandedIslandScreen finishes retracting. */
+    public static void handOffFromExpanded(float w, float h) {
+        curW = Math.max(46.0f, w);
+        curH = Math.max(9.5f, h);
+        velW = 0.0f;
+        velH = 0.0f;
+        lastFrameNs = 0L;
+        contentAlpha = 0.85f;
     }
 
     public static Identifier getCoverTexId() {
@@ -708,6 +738,10 @@ public final class ObsidianDynamicIsland {
      * Texture layout (256x64): body spans y=0..58, outward bezel ear spans x=0..24 and x=232..256.
      */
     public static void drawBezelMergedNotchSubpixel(GuiGraphicsExtractor g, float bodyLeftX, float bodyW, float bodyH) {
+        if (bodyH > 29.0f) {
+            drawBezelExpandedCard(g, bodyLeftX, bodyW, bodyH);
+            return;
+        }
         float capScale = bodyH / 58.0f;
         float earOutW = 24.0f * capScale;
         float capBodyW = 40.0f * capScale;
@@ -732,6 +766,102 @@ public final class ObsidianDynamicIsland {
         g.pose().translate(bodyLeftX + capBodyW + midW, 0.0f);
         g.pose().scale(capScale, capScale);
         g.blit(GuiPipeline.TEXTURED, NOTCH_TEX_ID, 0, 0, 192.0f, 0.0f, 64, 64, 64, 64, 256, 64, 0xFFFFFFFF);
+        g.pose().popMatrix();
+    }
+
+    /**
+     * Renders the expanded iPhone-style OLED card flush at y=0 with crisp non-stretched 9-slice
+     * rounded bottom corners and sleek fixed-proportion concave top bezel fillet ears.
+     */
+    public static void drawBezelExpandedCard(GuiGraphicsExtractor g, float leftX, float bodyW, float bodyH) {
+        float s = Math.max(0.25f, Math.min(1.0f, Math.min(bodyW / 72.0f, bodyH / 56.0f)));
+        float marginX = 4.0f * s;
+        float marginBot = 8.0f * s;
+
+        float ox = leftX - marginX;
+        float totalW = bodyW + marginX * 2.0f;
+        float totalH = bodyH + marginBot;
+
+        float colL = 28.0f * s;
+        float colR = 28.0f * s;
+        float colM = Math.max(0.5f, totalW - colL - colR);
+
+        float rowT = 24.0f * s;
+        float rowB = 32.0f * s;
+        float rowM = Math.max(0.5f, totalH - rowT - rowB);
+
+        float x0 = ox;
+        float x1 = ox + colL;
+        float x2 = x1 + colM;
+        float y0 = 0.0f;
+        float y1 = rowT;
+        float y2 = rowT + rowM;
+
+        // 3x3 crisp 9-slice of dynamic_card_black.png (96x96)
+        drawScaledTexPatch(g, CARD_TEX_ID, 96, 96, 0, 0, 28, 24, x0, y0, colL + 0.15f, rowT + 0.15f, 0xFFFFFFFF);
+        drawScaledTexPatch(g, CARD_TEX_ID, 96, 96, 28, 0, 40, 24, x1 - 0.1f, y0, colM + 0.25f, rowT + 0.15f, 0xFFFFFFFF);
+        drawScaledTexPatch(g, CARD_TEX_ID, 96, 96, 68, 0, 28, 24, x2 - 0.1f, y0, colR + 0.1f, rowT + 0.15f, 0xFFFFFFFF);
+
+        drawScaledTexPatch(g, CARD_TEX_ID, 96, 96, 0, 24, 28, 40, x0, y1 - 0.1f, colL + 0.15f, rowM + 0.25f, 0xFFFFFFFF);
+        drawScaledTexPatch(g, CARD_TEX_ID, 96, 96, 28, 24, 40, 40, x1 - 0.1f, y1 - 0.1f, colM + 0.25f, rowM + 0.25f, 0xFFFFFFFF);
+        drawScaledTexPatch(g, CARD_TEX_ID, 96, 96, 68, 24, 28, 40, x2 - 0.1f, y1 - 0.1f, colR + 0.1f, rowM + 0.25f, 0xFFFFFFFF);
+
+        drawScaledTexPatch(g, CARD_TEX_ID, 96, 96, 0, 64, 28, 32, x0, y2 - 0.1f, colL + 0.15f, rowB + 0.1f, 0xFFFFFFFF);
+        drawScaledTexPatch(g, CARD_TEX_ID, 96, 96, 28, 64, 40, 32, x1 - 0.1f, y2 - 0.1f, colM + 0.25f, rowB + 0.1f, 0xFFFFFFFF);
+        drawScaledTexPatch(g, CARD_TEX_ID, 96, 96, 68, 64, 28, 32, x2 - 0.1f, y2 - 0.1f, colR + 0.1f, rowB + 0.1f, 0xFFFFFFFF);
+
+        // Fixed-proportion concave bezel fillet ears at top-left & top-right (never stretched!)
+        float earSize = Math.min(11.0f, bodyH * 0.40f);
+        drawScaledTexPatch(g, EARS_TEX_ID, 64, 32, 0, 0, 32, 32, leftX - earSize + 0.2f, 0.0f, earSize, earSize, 0xFFFFFFFF);
+        drawScaledTexPatch(g, EARS_TEX_ID, 64, 32, 32, 0, 32, 32, leftX + bodyW - 0.2f, 0.0f, earSize, earSize, 0xFFFFFFFF);
+    }
+
+    /** Draws a silky 16x-supersampled tinted rounded rectangle/pill using ui_pill_white.png 9-slice. */
+    public static void drawSmoothRoundedPill(GuiGraphicsExtractor g, float x, float y, float w, float h, int argb) {
+        if (w <= 1.0f || h <= 1.0f || ((argb >>> 24) & 0xFF) == 0) return;
+        float ps = Math.max(0.15f, Math.min(1.0f, Math.min(w, h) / 40.0f));
+        float c = 20.0f * ps;
+        float midW = Math.max(0.2f, w - 2.0f * c);
+        float midH = Math.max(0.2f, h - 2.0f * c);
+
+        float x1 = x + c;
+        float x2 = x1 + midW;
+        float y1 = y + c;
+        float y2 = y1 + midH;
+
+        drawScaledTexPatch(g, PILL_WHITE_TEX_ID, 64, 64, 0, 0, 20, 20, x, y, c + 0.1f, c + 0.1f, argb);
+        drawScaledTexPatch(g, PILL_WHITE_TEX_ID, 64, 64, 20, 0, 24, 20, x1 - 0.05f, y, midW + 0.1f, c + 0.1f, argb);
+        drawScaledTexPatch(g, PILL_WHITE_TEX_ID, 64, 64, 44, 0, 20, 20, x2 - 0.05f, y, c + 0.05f, c + 0.1f, argb);
+
+        drawScaledTexPatch(g, PILL_WHITE_TEX_ID, 64, 64, 0, 20, 20, 24, x, y1 - 0.05f, c + 0.1f, midH + 0.1f, argb);
+        drawScaledTexPatch(g, PILL_WHITE_TEX_ID, 64, 64, 20, 20, 24, 24, x1 - 0.05f, y1 - 0.05f, midW + 0.1f, midH + 0.1f, argb);
+        drawScaledTexPatch(g, PILL_WHITE_TEX_ID, 64, 64, 44, 20, 20, 24, x2 - 0.05f, y1 - 0.05f, c + 0.05f, midH + 0.1f, argb);
+
+        drawScaledTexPatch(g, PILL_WHITE_TEX_ID, 64, 64, 0, 44, 20, 20, x, y2 - 0.05f, c + 0.1f, c + 0.05f, argb);
+        drawScaledTexPatch(g, PILL_WHITE_TEX_ID, 64, 64, 20, 44, 24, 20, x1 - 0.05f, y2 - 0.05f, midW + 0.1f, c + 0.05f, argb);
+        drawScaledTexPatch(g, PILL_WHITE_TEX_ID, 64, 64, 44, 44, 20, 20, x2 - 0.05f, y2 - 0.05f, c + 0.05f, c + 0.05f, argb);
+    }
+
+    private static void drawScaledTexPatch(
+            GuiGraphicsExtractor g,
+            Identifier tex,
+            int texW,
+            int texH,
+            int srcX,
+            int srcY,
+            int srcW,
+            int srcH,
+            float dstX,
+            float dstY,
+            float dstW,
+            float dstH,
+            int argb
+    ) {
+        if (dstW <= 0.01f || dstH <= 0.01f) return;
+        g.pose().pushMatrix();
+        g.pose().translate(dstX, dstY);
+        g.pose().scale(dstW / (float) srcW, dstH / (float) srcH);
+        g.blit(GuiPipeline.TEXTURED, tex, 0, 0, (float) srcX, (float) srcY, srcW, srcH, srcW, srcH, texW, texH, argb);
         g.pose().popMatrix();
     }
 

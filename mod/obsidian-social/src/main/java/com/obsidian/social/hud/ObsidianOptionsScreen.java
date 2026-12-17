@@ -157,7 +157,7 @@ public class ObsidianOptionsScreen extends Screen {
         String footer = "Obsidian Client v" + net.fabricmc.loader.api.FabricLoader.getInstance()
                 .getModContainer("obsidian_social")
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("4.2.1");
+                .orElse("4.2.2");
         g.text(this.font, footer, px + 14, py + ph - 16, 0x8094A3B8, false);
         String hint = "Le modifiche si applicano subito";
         g.text(this.font, hint, px + pw - 14 - this.font.width(hint), py + ph - 16, 0x8094A3B8, false);

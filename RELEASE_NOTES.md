@@ -1,15 +1,17 @@
-## Obsidian Client v4.2.1
+## Obsidian Client v4.2.2
 
-### Sincronizzazione Amici & Richieste Accettate
-- **Fine richieste bloccate in "in attesa di risposta"**: l'accettazione dell'amicizia usa ora anche un messaggio retained dedicato su rete Obsidian (`acc/`), cosi chi aveva inviato la richiesta riceve la conferma appena si connette.
-- **Auto-promozione automatica**: se un utente con cui hai una richiesta in uscita ti invia un DM o un invito mondo (inclusi i DM gia' presenti in cronologia), viene promosso automaticamente nella tua lista Amici.
+### Musica nella Dynamic Island Ripristinata
+- **Rilevamento SMTC Windows istantaneo**: risolto il blocco dello script SMTC che impediva al watcher di leggere brano, artista, copertina e stato Play/Pausa da Spotify/Browser/Player Windows. Ora i controlli `|<`, `||` / `>`, `>|` lavorano tramite processi dedicati non bloccanti.
 
-### Cambio Versione senza Perdere Nulla (Vault Condiviso)
-- **Server, Shader, Resource Pack, Screenshot e Impostazioni condivisi**: introdotta la sincronizzazione automatica tra tutte le versioni di Minecraft (`shared/`). Cambiando versione nel Launcher non perdi piu' la lista server (`servers.dat`), i pacchetti `shaderpacks/` e `resourcepacks/`, gli screenshot, i tasti, la sensibilita', il FOV, le impostazioni audio/video di `options.txt`, le scelte Iris (`iris.properties`) o Xaero (`xaerominimap.txt`), mantenendo comunque le mod `.jar` isolate per singola versione.
+### Dynamic Island Animata stile iPhone (Tasto `I`)
+- **Curve OLED 9-Slice reali senza distorsioni**: nuovo bordo OLED nero assoluto con raccordi concavi fissi sulla cornice alta dello schermo, angoli inferiori arrotondati 16x-supersampled e pillole arrotondate fluide.
+- **Animazioni Spring complete (Apertura, Chiusura & Micro-interazioni)**:
+  - Espansione e **retrazione elastica** back-to-notch alla chiusura (con hand-off continuo della posizione).
+  - Comparsa scaglionata di testata musicale, barra tab e contenuti.
+  - **Indicatore tab scorrevole** fluido tra `DM & CHAT` e `INVITI & AMICI`, scia luminosa di riproduzione e pulse sulla copertina album, hover luminoso e rimbalzo tattile su tutti i pulsanti e bolle DM arrotondate.
 
-### Xaero's Minimap HD di Default & Tasto B solo Emote
-- **Minimappa Xaero's Minimap HD** (con World Map) ripristinata e scaricata automaticamente come minimappa principale di default.
-- **Conflitto tasto `B` eliminato**: il bind `New Waypoint` (`B`) di Xaero viene disabilitato sia in `options.txt` sia a runtime, e `KeyboardHandlerMixin` intercetta e consuma `B` cosi apre esclusivamente la **Ruota Emote Obsidian**.
+### Incluso dalla v4.2.1
+- Richieste amicizia retained + auto-promozione da DM, vault condiviso tra versioni (server, shader, pack, impostazioni), Xaero's Minimap HD di default senza conflitto su `B`.
 
 ### Download
-`ObsidianClient-Setup-4.2.1.exe` (Windows x64)
+`ObsidianClient-Setup-4.2.2.exe` (Windows x64)

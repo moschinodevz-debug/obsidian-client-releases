@@ -828,6 +828,95 @@ function main() {
     return [0, 0, 0, 0]
   }, UI_OUT_DIR)
 
+  // 16x-supersampled OLED Pitch-Black Bezel-Attached 9-Slice Card (96x96)
+  // Body spans x=4..92, y=0..88 (square top corners flush at y=0, smooth r=22 bottom corners, 4px soft ambient shadow).
+  writePng('dynamic_card_black.png', 96, 96, (_u, _v, x, y) => {
+    const left = 4.0
+    const right = 92.0
+    const bot = 88.0
+    const r = 22.0
+    const sdfCard = (px, py) => {
+      if (py < 0.0) return 99.0
+      if (py <= bot - r) {
+        return Math.max(left - px, px - right)
+      }
+      const cx = Math.max(left + r, Math.min(right - r, px))
+      const cy = bot - r
+      if (py <= cy && px >= left + r && px <= right - r) {
+        return -r
+      }
+      const dx = px - cx
+      const dy = py - cy
+      return Math.sqrt(dx * dx + dy * dy) - r
+    }
+
+    let covSum = 0.0
+    let rimSum = 0.0
+    let shadowSum = 0.0
+    for (let sy = 0; sy < 4; sy++) {
+      const py = y + (sy + 0.5) * 0.25
+      for (let sx = 0; sx < 4; sx++) {
+        const px = x + (sx + 0.5) * 0.25
+        const d = sdfCard(px, py)
+        if (d <= 0.0) {
+          covSum += 1.0
+          if (py > 1.2 && d > -1.15) {
+            rimSum += 1.0
+          }
+        } else if (d < 6.0 && py > 2.0) {
+          shadowSum += (1.0 - smoothstep01(0.0, 6.0, d)) * 0.24
+        }
+      }
+    }
+    const cov = covSum / 16.0
+    if (cov > 0.005) {
+      const rim = (rimSum / Math.max(1.0, covSum)) * 22.0
+      return [rim, rim, Math.min(30, rim * 1.25), cov * 255.0]
+    }
+    const sh = shadowSum / 16.0
+    if (sh > 0.004) {
+      return [0, 0, 0, Math.min(64, sh * 255.0)]
+    }
+    return [0, 0, 0, 0]
+  }, UI_OUT_DIR)
+
+  // 16x-supersampled Concave Bezel Fillet Ears (64x32): left half 0..32, right half 32..64
+  writePng('dynamic_ears_black.png', 64, 32, (_u, _v, x, y) => {
+    const isRight = x >= 32
+    const localX = isRight ? (63 - x) : x
+    let hits = 0
+    for (let sy = 0; sy < 4; sy++) {
+      const v = (y + (sy + 0.5) * 0.25) / 32.0
+      for (let sx = 0; sx < 4; sx++) {
+        const u = (localX + (sx + 0.5) * 0.25) / 32.0
+        // Quarter-circle centered at (u=0, v=1) of radius 1.0: concave fillet tangent to top (y=0) and wall (u=1)
+        const d2 = u * u + (1.0 - v) * (1.0 - v)
+        if (d2 >= 1.0) hits++
+      }
+    }
+    if (hits === 0) return [0, 0, 0, 0]
+    return [0, 0, 0, (hits / 16.0) * 255.0]
+  }, UI_OUT_DIR)
+
+  // 16x-supersampled Pure White 9-Slice Rounded Pill (64x64, corner radius r=16) for smooth tintable Apple UI buttons & bubbles
+  writePng('ui_pill_white.png', 64, 64, (_u, _v, x, y) => {
+    const half = 30.0
+    const r = 16.0
+    let cov = 0.0
+    for (let sy = 0; sy < 4; sy++) {
+      const py = Math.abs((y + (sy + 0.5) * 0.25) - 32.0) - (half - r)
+      for (let sx = 0; sx < 4; sx++) {
+        const px = Math.abs((x + (sx + 0.5) * 0.25) - 32.0) - (half - r)
+        const ox = Math.max(0.0, px)
+        const oy = Math.max(0.0, py)
+        const d = Math.sqrt(ox * ox + oy * oy) + Math.min(0.0, Math.max(px, py)) - r
+        if (d <= 0.0) cov += 1.0
+      }
+    }
+    if (cov === 0.0) return [0, 0, 0, 0]
+    return [255, 255, 255, (cov / 16.0) * 255.0]
+  }, UI_OUT_DIR)
+
   // Crisp 64x64 high-contrast isometric Obsidian Cube for nametag bitmap font & hub UI (fills canvas tightly)
   writePng('logo_nametag.png', 64, 64, (u, v) => {
     const cx = (u - 0.5) * 2.0

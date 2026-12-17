@@ -12,18 +12,6 @@ export interface SystemMediaState {
 
 const PS_SMTC_SCRIPT = `
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
-Add-Type -TypeDefinition @"
-using System;
-using System.Runtime.InteropServices;
-public static class ObsidianMediaKey {
-  [DllImport("user32.dll")]
-  public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
-  public static void Tap(byte vk) {
-    keybd_event(vk, 0, 0, UIntPtr.Zero);
-    keybd_event(vk, 0, 2, UIntPtr.Zero);
-  }
-}
-"@
 $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation\`1' })[0]
 function Await-WinRT($op, $type) {
   $m = $asTaskGeneric.MakeGenericMethod($type)
@@ -35,96 +23,132 @@ function Await-WinRT($op, $type) {
 [void][Windows.Storage.Streams.DataReader,Windows.Storage.Streams,ContentType=WindowsRuntime]
 $mgr = Await-WinRT ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
 $lastKey = ""
-$cmdTask = [Console]::In.ReadLineAsync()
-$tick = 0
 while ($true) {
-  $forceRefresh = $false
-  while ($null -ne $cmdTask -and $cmdTask.IsCompleted) {
-    $cmd = ""
-    try { $cmd = ($cmdTask.Result + "").Trim().ToLowerInvariant() } catch {}
-    $cmdTask = [Console]::In.ReadLineAsync()
-    if ($cmd.Length -gt 0) {
+  try {
+    $sess = $mgr.GetCurrentSession()
+    $pickPlaying = $false
+    if ($null -eq $sess) {
+      $pickPlaying = $true
+    } else {
       try {
-        $csess = $mgr.GetCurrentSession()
-        if ($cmd -eq "playpause") {
-          $ok = $false
-          if ($null -ne $csess) { $ok = [bool](Await-WinRT ($csess.TryTogglePlayPauseAsync()) ([bool])) }
-          if (-not $ok) { [ObsidianMediaKey]::Tap(0xB3) }
-          $forceRefresh = $true
-        } elseif ($cmd -eq "next") {
-          $ok = $false
-          if ($null -ne $csess) { $ok = [bool](Await-WinRT ($csess.TrySkipNextAsync()) ([bool])) }
-          if (-not $ok) { [ObsidianMediaKey]::Tap(0xB0) }
-          $forceRefresh = $true
-        } elseif ($cmd -eq "previous") {
-          $ok = $false
-          if ($null -ne $csess) { $ok = [bool](Await-WinRT ($csess.TrySkipPreviousAsync()) ([bool])) }
-          if (-not $ok) { [ObsidianMediaKey]::Tap(0xB1) }
-          $forceRefresh = $true
-        }
-      } catch {}
+        $cinfo = $sess.GetPlaybackInfo()
+        if ($null -eq $cinfo -or $cinfo.PlaybackStatus.ToString() -ne 'Playing') { $pickPlaying = $true }
+      } catch { $pickPlaying = $true }
     }
-  }
-  if ($forceRefresh -or ($tick % 10 -eq 0)) {
-    if ($forceRefresh) { Start-Sleep -Milliseconds 120 }
-    try {
-      $sess = $mgr.GetCurrentSession()
-      if ($null -eq $sess) {
-        if ($lastKey -ne "__NONE__") {
-          $lastKey = "__NONE__"
-          [Console]::Out.WriteLine('{"active":false}')
-          [Console]::Out.Flush()
-        }
-      } else {
-        $props = Await-WinRT ($sess.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
-        $info = $sess.GetPlaybackInfo()
-        $playing = ($info.PlaybackStatus.ToString() -eq 'Playing')
-        $title = ""
-        $artist = ""
-        if ($null -ne $props) {
-          if ($props.Title) { $title = $props.Title.Trim() }
-          if ($props.Artist) { $artist = $props.Artist.Trim() }
-        }
-        $key = "$title|$artist"
-        $thumbField = "SAME"
-        if ($key -ne $lastKey) {
-          $lastKey = $key
-          $thumbField = ""
-          if ($null -ne $props -and $null -ne $props.Thumbnail) {
+    if ($pickPlaying) {
+      try {
+        $all = $mgr.GetSessions()
+        if ($null -ne $all) {
+          foreach ($s in $all) {
             try {
-              $stream = Await-WinRT ($props.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
-              if ($null -ne $stream -and $stream.Size -gt 0 -and $stream.Size -lt 2097152) {
-                $size = [uint32]$stream.Size
-                $reader = [Windows.Storage.Streams.DataReader]::new($stream.GetInputStreamAt(0))
-                $null = Await-WinRT ($reader.LoadAsync($size)) ([uint32])
-                $bytes = [byte[]]::new($size)
-                $reader.ReadBytes($bytes)
-                $thumbField = [Convert]::ToBase64String($bytes)
-                $reader.Dispose()
-                $stream.Dispose()
+              $si = $s.GetPlaybackInfo()
+              if ($null -ne $si -and $si.PlaybackStatus.ToString() -eq 'Playing') {
+                $sess = $s
+                break
               }
             } catch {}
           }
+          if ($null -eq $sess -and $all.Count -gt 0) {
+            $sess = $all[0]
+          }
         }
-        $payload = @{
-          active = ($title.Length -gt 0)
-          title = $title
-          artist = $artist
-          playing = $playing
-          thumbB64 = $thumbField
-        } | ConvertTo-Json -Compress
-        [Console]::Out.WriteLine($payload)
+      } catch {}
+    }
+
+    if ($null -eq $sess) {
+      if ($lastKey -ne "__NONE__") {
+        $lastKey = "__NONE__"
+        [Console]::Out.WriteLine('{"active":false}')
         [Console]::Out.Flush()
       }
-    } catch {
-      [Console]::Out.WriteLine('{"active":false}')
+    } else {
+      $props = Await-WinRT ($sess.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+      $info = $sess.GetPlaybackInfo()
+      $playing = ($info.PlaybackStatus.ToString() -eq 'Playing')
+      $title = ""
+      $artist = ""
+      if ($null -ne $props) {
+        if ($props.Title) { $title = $props.Title.Trim() }
+        if ($props.Artist) { $artist = $props.Artist.Trim() }
+      }
+      $key = "$title|$artist"
+      $thumbField = "SAME"
+      if ($key -ne $lastKey) {
+        $lastKey = $key
+        $thumbField = ""
+        if ($null -ne $props -and $null -ne $props.Thumbnail) {
+          try {
+            $stream = Await-WinRT ($props.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
+            if ($null -ne $stream -and $stream.Size -gt 0 -and $stream.Size -lt 2097152) {
+              $size = [uint32]$stream.Size
+              $reader = [Windows.Storage.Streams.DataReader]::new($stream.GetInputStreamAt(0))
+              $null = Await-WinRT ($reader.LoadAsync($size)) ([uint32])
+              $bytes = [byte[]]::new($size)
+              $reader.ReadBytes($bytes)
+              $thumbField = [Convert]::ToBase64String($bytes)
+              $reader.Dispose()
+              $stream.Dispose()
+            }
+          } catch {}
+        }
+      }
+      $payload = @{
+        active = ($title.Length -gt 0)
+        title = $title
+        artist = $artist
+        playing = $playing
+        thumbB64 = $thumbField
+      } | ConvertTo-Json -Compress
+      [Console]::Out.WriteLine($payload)
       [Console]::Out.Flush()
     }
+  } catch {
+    [Console]::Out.WriteLine('{"active":false}')
+    [Console]::Out.Flush()
   }
-  $tick++
-  Start-Sleep -Milliseconds 150
+  Start-Sleep -Milliseconds 1300
 }
 `
+
+function buildControlScript(action: 'playpause' | 'next' | 'previous'): string {
+  const winrtCall =
+    action === 'next'
+      ? 'TrySkipNextAsync'
+      : action === 'previous'
+        ? 'TrySkipPreviousAsync'
+        : 'TryTogglePlayPauseAsync'
+  const vkCode = action === 'next' ? '0xB0' : action === 'previous' ? '0xB1' : '0xB3'
+  return `
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation\`1' })[0]
+function Await-WinRT($op, $type) {
+  $m = $asTaskGeneric.MakeGenericMethod($type)
+  $t = $m.Invoke($null, @($op))
+  $t.Wait(1500) | Out-Null
+  return $t.Result
+}
+[void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
+$ok = $false
+try {
+  $mgr = Await-WinRT ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+  $sess = $mgr.GetCurrentSession()
+  if ($null -eq $sess) {
+    $all = $mgr.GetSessions()
+    if ($null -ne $all -and $all.Count -gt 0) { $sess = $all[0] }
+  }
+  if ($null -ne $sess) {
+    $ok = [bool](Await-WinRT ($sess.${winrtCall}()) ([bool]))
+  }
+} catch {}
+if (-not $ok) {
+  try {
+    Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Mk { [DllImport("user32.dll")] public static extern void keybd_event(byte v, byte s, uint f, UIntPtr e); }'
+    [Mk]::keybd_event(${vkCode}, 0, 0, [UIntPtr]::Zero)
+    [Mk]::keybd_event(${vkCode}, 0, 2, [UIntPtr]::Zero)
+  } catch {}
+}
+`
+}
 
 class SystemMediaService {
   private child: ChildProcessWithoutNullStreams | null = null
@@ -245,13 +269,14 @@ class SystemMediaService {
 
   public control(action: 'playpause' | 'next' | 'previous'): boolean {
     if (process.platform !== 'win32') return false
-    if (!this.started) this.start()
-    if (!this.child || this.child.killed || !this.child.stdin.writable) {
-      this.spawnWatcher()
-    }
-    if (!this.child || !this.child.stdin.writable) return false
     try {
-      this.child.stdin.write(`${action}\n`)
+      const encoded = Buffer.from(buildControlScript(action), 'utf16le').toString('base64')
+      const ctrl = spawn(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+        { windowsHide: true, stdio: 'ignore' }
+      )
+      ctrl.unref()
       if (action === 'playpause' && this.current.active) {
         this.current = {
           ...this.current,
