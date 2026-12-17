@@ -129,6 +129,17 @@ export function computeManagedRootSlugs(
         }
       }
     }
+
+    // Xaero's Minimap HD & World Map (default minimap engine unless user explicitly chose 'obsidian' or disabled it)
+    const minimapMod = mods.find((m) => m.id === 'minimap-xaero')
+    const minimapEnabled = minimapMod ? minimapMod.enabled : true
+    const minimapEngine = typeof minimapMod?.settings?.engine === 'string' ? minimapMod.settings.engine : 'xaero'
+    if (minimapEnabled && minimapEngine !== 'obsidian') {
+      roots.push('xaeros-minimap')
+      if (minimapMod?.settings?.includeWorldMap !== false) {
+        roots.push('xaeros-world-map')
+      }
+    }
   }
 
   if (!isVulkan && (shadersMode || opts.hasShaders)) {

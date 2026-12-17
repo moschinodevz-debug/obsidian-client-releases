@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = KeyboardHandler.class, remap = false)
 public abstract class KeyboardHandlerMixin {
 
-    @Inject(method = "keyPress", at = @At("HEAD"), remap = false)
+    @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true, remap = false)
     private void obsidian$handleLunarHotkeys(long window, int action, KeyEvent keyEvent, CallbackInfo ci) {
         if (action != 1 || keyEvent == null) return;
         Minecraft mc = Minecraft.getInstance();
@@ -28,16 +28,18 @@ public abstract class KeyboardHandlerMixin {
         // Right Shift (SDL3 InputConstants.KEY_RSHIFT = 229) opens in-game Lunar HUD Editor
         if (keyEvent.key() == InputConstants.KEY_RSHIFT && mc.gui.screen() == null) {
             mc.execute(() -> mc.gui.setScreen(new ObsidianHudEditorScreen()));
+            ci.cancel();
             return;
         }
 
-        // Hold B (SDL3 InputConstants.KEY_B = 5) opens the Obsidian Radial Emote Wheel
+        // Hold B (SDL3 InputConstants.KEY_B = 5) opens ONLY the Obsidian Radial Emote Wheel (blocks Xaero's B waypoint bind)
         if (keyEvent.key() == InputConstants.KEY_B && mc.gui.screen() == null) {
             mc.execute(() -> {
                 if (mc.gui.screen() == null) {
                     mc.gui.setScreen(new ObsidianEmoteWheelScreen());
                 }
             });
+            ci.cancel();
             return;
         }
 
@@ -48,6 +50,7 @@ public abstract class KeyboardHandlerMixin {
                     mc.gui.setScreen(new ObsidianFriendsScreen(null));
                 }
             });
+            ci.cancel();
             return;
         }
 
@@ -60,6 +63,7 @@ public abstract class KeyboardHandlerMixin {
                     mc.gui.setScreen(new ObsidianExpandedIslandScreen());
                 }
             });
+            ci.cancel();
             return;
         }
 

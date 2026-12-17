@@ -2,6 +2,7 @@ import { app } from 'electron'
 import path from 'path'
 import fs from 'fs'
 import Store from 'electron-store'
+import { ensureSharedAssetLinks } from '../launcher/sharedProfileSync'
 
 export interface PersistedClientData {
   profile?: Record<string, unknown>
@@ -57,13 +58,13 @@ class ConfigManager {
   }
 
   public getProfileDirectory(gameDir: string, mcVersion: string): string {
+    const resolvedGameDir = this.resolveGameDirectory(gameDir)
     const safeVersion = mcVersion.replace(/[^a-zA-Z0-9._-]/g, '_')
-    const profileDir = path.join(this.resolveGameDirectory(gameDir), 'profiles', safeVersion)
+    const profileDir = path.join(resolvedGameDir, 'profiles', safeVersion)
     fs.mkdirSync(path.join(profileDir, 'mods'), { recursive: true })
     fs.mkdirSync(path.join(profileDir, 'config'), { recursive: true })
-    fs.mkdirSync(path.join(profileDir, 'shaderpacks'), { recursive: true })
-    fs.mkdirSync(path.join(profileDir, 'resourcepacks'), { recursive: true })
     fs.mkdirSync(path.join(profileDir, 'CustomSkinLoader'), { recursive: true })
+    ensureSharedAssetLinks(resolvedGameDir, profileDir)
     return profileDir
   }
 

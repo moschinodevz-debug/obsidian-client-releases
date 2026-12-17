@@ -4,8 +4,10 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.obsidian.social.hud.ObsidianHudConfig;
 import net.fabricmc.api.ClientModInitializer;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.ServerData;
@@ -73,6 +75,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
     private static volatile String selfSkinFallbackCommand = null;
     private static volatile List<String> localEmoteWheel = Collections.emptyList();
     private static volatile String localAnimationPack = "default";
+    private static volatile boolean xaeroKeysSanitized = false;
     private static final Pattern MC_COLOR_STRIP = Pattern.compile("\u00A7[0-9a-fklmnorA-FKLMNOR]");
 
     private static final Map<String, String> CONFIRMED_SERVER_SKIN_HASH = new ConcurrentHashMap<>();
@@ -699,10 +702,34 @@ public class ObsidianSocialClient implements ClientModInitializer {
         }
     }
 
+    private static void unbindConflictingXaeroKeys(Minecraft mc) {
+        if (xaeroKeysSanitized || mc == null || mc.options == null || mc.options.keyMappings == null) return;
+        try {
+            boolean dirty = false;
+            for (KeyMapping km : mc.options.keyMappings) {
+                if (km == null) continue;
+                String nameLow = km.getName() != null ? km.getName().toLowerCase(Locale.ROOT) : "";
+                if (!nameLow.contains("xaero")) continue;
+                String bound = km.saveString();
+                if ("key.keyboard.b".equalsIgnoreCase(bound) || nameLow.contains("new_waypoint")) {
+                    km.setKey(InputConstants.UNKNOWN);
+                    dirty = true;
+                }
+            }
+            if (dirty) {
+                KeyMapping.resetMapping();
+                mc.options.save();
+            }
+            xaeroKeysSanitized = true;
+        } catch (Throwable ignored) {
+        }
+    }
+
     public static void tickAutoSkinsRestorer() {
         try {
-            if (!autoSyncSkinsRestorer) return;
             Minecraft mc = Minecraft.getInstance();
+            unbindConflictingXaeroKeys(mc);
+            if (!autoSyncSkinsRestorer) return;
             if (mc == null || mc.player == null || mc.level == null) {
                 activeServerKey = null;
                 joinedServerAtMs = 0L;

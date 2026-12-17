@@ -53,6 +53,7 @@ const TOPIC_PREFIX = 'obsidian-mc-net/v1/peers/'
 const CLAIM_TOPIC_PREFIX = 'obsidian-mc-net/v1/claims/'
 const INBOX_TOPIC_PREFIX = 'obsidian-mc-net/v1/inbox/'
 const REQ_TOPIC_PREFIX = 'obsidian-mc-net/v1/req/'
+const ACC_TOPIC_PREFIX = 'obsidian-mc-net/v1/acc/'
 const PRUNE_MS = 90 * 60 * 1000
 
 function encodeMqttString(str: string): Buffer {
@@ -171,6 +172,7 @@ class ObsidianPresenceService {
       try {
         this.ws.send(buildSubscribePacket(this.packetCounter++, `${INBOX_TOPIC_PREFIX}${clean}`))
         this.ws.send(buildSubscribePacket(this.packetCounter++, `${REQ_TOPIC_PREFIX}${clean}/+`))
+        this.ws.send(buildSubscribePacket(this.packetCounter++, `${ACC_TOPIC_PREFIX}${clean}/+`))
       } catch {
         // ignore
       }
@@ -573,6 +575,7 @@ class ObsidianPresenceService {
           if (this.subscribedInboxUser) {
             this.ws?.send(buildSubscribePacket(this.packetCounter++, `${INBOX_TOPIC_PREFIX}${this.subscribedInboxUser}`))
             this.ws?.send(buildSubscribePacket(this.packetCounter++, `${REQ_TOPIC_PREFIX}${this.subscribedInboxUser}/+`))
+            this.ws?.send(buildSubscribePacket(this.packetCounter++, `${ACC_TOPIC_PREFIX}${this.subscribedInboxUser}/+`))
           }
         } catch {
           // ignore
@@ -620,7 +623,11 @@ class ObsidianPresenceService {
     }
     if (pos > body.length) return
 
-    if (topic.startsWith(INBOX_TOPIC_PREFIX) || topic.startsWith(REQ_TOPIC_PREFIX)) {
+    if (
+      topic.startsWith(INBOX_TOPIC_PREFIX) ||
+      topic.startsWith(REQ_TOPIC_PREFIX) ||
+      topic.startsWith(ACC_TOPIC_PREFIX)
+    ) {
       const payloadText = body.subarray(pos).toString('utf8').trim()
       for (const listener of this.socialListeners) {
         try {

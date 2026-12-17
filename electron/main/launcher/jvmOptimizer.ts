@@ -362,6 +362,15 @@ export function applyFluidOptionsTxt(
     map.set('renderClouds', isPotatoMode ? '"false"' : '"true"')
   }
 
+  // Never let Xaero's Minimap bind key B (reserved exclusively for Obsidian Emote Wheel)
+  map.set('key_gui.xaero_new_waypoint', 'key.keyboard.unknown')
+  for (const [k, v] of Array.from(map.entries())) {
+    const lowK = k.toLowerCase()
+    if (lowK.startsWith('key_') && lowK.includes('xaero') && v.trim().toLowerCase() === 'key.keyboard.b') {
+      map.set(k, 'key.keyboard.unknown')
+    }
+  }
+
   for (const [k, v] of Object.entries(extraOverrides)) {
     map.set(k, v)
   }

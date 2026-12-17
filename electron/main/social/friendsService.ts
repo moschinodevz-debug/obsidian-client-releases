@@ -14,6 +14,7 @@ import { worldHostService } from './worldHostService'
 
 const INBOX_PREFIX = 'obsidian-mc-net/v1/inbox/'
 const REQ_PREFIX = 'obsidian-mc-net/v1/req/'
+const ACC_PREFIX = 'obsidian-mc-net/v1/acc/'
 
 interface StoredFriend {
   username: string
@@ -80,8 +81,33 @@ class FriendsService {
       if (parsed.messagesByFriend && typeof parsed.messagesByFriend === 'object') {
         this.db.messagesByFriend = parsed.messagesByFriend
       }
+      this.reconcileOutgoingWithMessages()
     } catch {
       // start fresh
+    }
+  }
+
+  private reconcileOutgoingWithMessages(): void {
+    const promoted: string[] = []
+    for (const req of this.db.outgoingRequests) {
+      const low = req.username.toLowerCase()
+      if (this.isFriend(req.username)) continue
+      const msgs = this.db.messagesByFriend[low] ?? []
+      if (msgs.some((m) => m.from.toLowerCase() === low)) {
+        promoted.push(req.username)
+      }
+    }
+    let changed = false
+    for (const uname of promoted) {
+      if (!this.isFriend(uname)) {
+        this.db.friends.push({ username: uname, addedAt: Date.now() })
+        changed = true
+      }
+    }
+    const beforeLen = this.db.outgoingRequests.length
+    this.db.outgoingRequests = this.db.outgoingRequests.filter((r) => !this.isFriend(r.username))
+    if (changed || this.db.outgoingRequests.length !== beforeLen) {
+      this.saveDb()
     }
   }
 
@@ -134,6 +160,36 @@ class FriendsService {
     const self = this.getSelfUsername()
     const selfLow = self.toLowerCase()
     if (!selfLow) return
+
+    // Retained incoming friend acceptances: obsidian-mc-net/v1/acc/<self>/<accepter>
+    if (topic.startsWith(ACC_PREFIX)) {
+      const parts = topic.slice(ACC_PREFIX.length).split('/')
+      if (parts.length !== 2) return
+      const [targetLow, accepterLow] = parts
+      if (targetLow !== selfLow || accepterLow === selfLow) return
+      if (!payload) return
+      try {
+        const parsed = JSON.parse(payload) as { from?: string; timestamp?: number }
+        const fromName = (parsed.from || accepterLow).trim()
+        if (!fromName) return
+        const wasFriend = this.isFriend(fromName)
+        this.addFriendInternal(fromName)
+        if (!wasFriend) {
+          this.pushInGameEvent({
+            id: `acc-${accepterLow}-${Date.now()}`,
+            kind: 'friend_accept',
+            from: fromName,
+            title: 'NUOVO AMICO OBSIDIAN',
+            subtitle: `${fromName} ha accettato la tua richiesta`,
+            timestamp: typeof parsed.timestamp === 'number' ? parsed.timestamp : Date.now()
+          })
+        }
+        obsidianPresenceService.publishRaw(topic, '', true)
+      } catch {
+        // ignore
+      }
+      return
+    }
 
     // Retained incoming friend requests: obsidian-mc-net/v1/req/<self>/<sender>
     if (topic.startsWith(REQ_PREFIX)) {
@@ -210,6 +266,9 @@ class FriendsService {
           this.db.friends = this.db.friends.filter((f) => f.username.toLowerCase() !== low)
           this.saveDb()
         } else if (msg.type === 'dm' && typeof msg.text === 'string' && msg.text.trim()) {
+          if (this.db.outgoingRequests.some((r) => r.username.toLowerCase() === from.toLowerCase())) {
+            this.addFriendInternal(from)
+          }
           const key = from.toLowerCase()
           const list = this.db.messagesByFriend[key] ?? []
           const entry: DirectMessageEntry = {
@@ -230,6 +289,9 @@ class FriendsService {
             timestamp: now
           })
         } else if (msg.type === 'world_invite' && msg.roomCode) {
+          if (this.db.outgoingRequests.some((r) => r.username.toLowerCase() === from.toLowerCase())) {
+            this.addFriendInternal(from)
+          }
           const invite: WorldInviteEntry = {
             id: `inv-${from}-${now}`,
             from,
@@ -307,12 +369,18 @@ class FriendsService {
     this.addFriendInternal(finalName)
 
     if (self) {
-      // Clear retained request topic and notify sender
+      const now = Date.now()
+      // Clear retained request topic and notify sender both live (inbox) and retained (acc)
       obsidianPresenceService.publishRaw(`${REQ_PREFIX}${self.toLowerCase()}/${low}`, '', true)
       obsidianPresenceService.publishRaw(
         `${INBOX_PREFIX}${low}`,
-        JSON.stringify({ type: 'friend_accept', from: self, timestamp: Date.now() }),
+        JSON.stringify({ type: 'friend_accept', from: self, timestamp: now }),
         false
+      )
+      obsidianPresenceService.publishRaw(
+        `${ACC_PREFIX}${low}/${self.toLowerCase()}`,
+        JSON.stringify({ from: self, timestamp: now }),
+        true
       )
     }
     return { ok: true }

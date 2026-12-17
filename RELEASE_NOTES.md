@@ -1,17 +1,15 @@
-## Obsidian Client v4.2.0
+## Obsidian Client v4.2.1
 
-### Dynamic Island Interattiva stile iPhone + Notifiche DM Live
-- **Avvisi DM istantanei sulla Dynamic Island**: quando un amico ti invia un messaggio privato mentre sei in gioco, la Dynamic Island mostra subito mittente, anteprima del messaggio, avviso sonoro discreto e il badge rapido `[I]`.
-- **Dynamic Island Espandibile in-game (tasto `I`)**: premendo **`I`** il notch OLED superiore si espande fluidamente stile iPhone sopra la partita (senza mettere in pausa), permettendoti di:
-  - **Controllare la Musica del PC live**: copertina album, brano, artista, waveform animata e pulsanti Precedente (`|<`), Play/Pausa (`||` / `>`), Successiva (`>|`).
-  - **Leggere e Rispondere ai DM in tempo reale**: cambia amico con 1 click, leggi gli ultimi messaggi e rispondi direttamente in gioco premendo `Invio` o `INVIA`.
-  - **Gestire Inviti Mondo & Richieste Amicizia**: accetta o rifiuta inviti `Host World` e richieste di amicizia con 1 click oppure apri l'Hub Amici completo (`O`).
+### Sincronizzazione Amici & Richieste Accettate
+- **Fine richieste bloccate in "in attesa di risposta"**: l'accettazione dell'amicizia usa ora anche un messaggio retained dedicato su rete Obsidian (`acc/`), cosi chi aveva inviato la richiesta riceve la conferma appena si connette.
+- **Auto-promozione automatica**: se un utente con cui hai una richiesta in uscita ti invia un DM o un invito mondo (inclusi i DM gia' presenti in cronologia), viene promosso automaticamente nella tua lista Amici.
 
-### Logo Ufficiale Obsidian Solo-Blocco ovunque
-- Ripristinato il logo ufficiale a blocco singolo (`logo_block.png` / `logo-soloblocco`) nei suoi colori naturali accanto ai nickname degli utenti Obsidian nella **Nametag sopra la testa**, nella **Tab List** e nella **Chat**.
+### Cambio Versione senza Perdere Nulla (Vault Condiviso)
+- **Server, Shader, Resource Pack, Screenshot e Impostazioni condivisi**: introdotta la sincronizzazione automatica tra tutte le versioni di Minecraft (`shared/`). Cambiando versione nel Launcher non perdi piu' la lista server (`servers.dat`), i pacchetti `shaderpacks/` e `resourcepacks/`, gli screenshot, i tasti, la sensibilita', il FOV, le impostazioni audio/video di `options.txt`, le scelte Iris (`iris.properties`) o Xaero (`xaerominimap.txt`), mantenendo comunque le mod `.jar` isolate per singola versione.
 
-### Incluso dalla v4.1.4
-- Boost FPS Zero-Compromessi (grafica, ombre e shader intatti fuori da Potato PC Turbo) e ripristino armatura vanilla quando il 3D e' disattivato.
+### Xaero's Minimap HD di Default & Tasto B solo Emote
+- **Minimappa Xaero's Minimap HD** (con World Map) ripristinata e scaricata automaticamente come minimappa principale di default.
+- **Conflitto tasto `B` eliminato**: il bind `New Waypoint` (`B`) di Xaero viene disabilitato sia in `options.txt` sia a runtime, e `KeyboardHandlerMixin` intercetta e consuma `B` cosi apre esclusivamente la **Ruota Emote Obsidian**.
 
 ### Download
-`ObsidianClient-Setup-4.2.0.exe` (Windows x64)
+`ObsidianClient-Setup-4.2.1.exe` (Windows x64)

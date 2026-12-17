@@ -31,6 +31,7 @@ import {
   type JvmOptimizationPlan
 } from './jvmOptimizer'
 import { syncAutoTexturePack } from './autoTexturePackBuilder'
+import { syncSharedProfileBeforeLaunch, syncSharedProfileAfterExit } from './sharedProfileSync'
 import { lunarCoreBuilder } from '../automod/lunarCoreBuilder'
 import { proceduralModBuilder } from '../automod/proceduralModBuilder'
 import { liveBridgeServer } from '../automod/liveBridgeServer'
@@ -268,6 +269,7 @@ class ProcessRunner {
     const mcVersion = profile.version
     const gameDir = configManager.resolveGameDirectory(profile.gameDirectory)
     const profileDir = configManager.getProfileDirectory(gameDir, mcVersion)
+    syncSharedProfileBeforeLaunch(gameDir, profileDir)
     this.recentOutput = []
 
     try {
@@ -814,6 +816,8 @@ class ProcessRunner {
               `Processo Minecraft terminato (exit code: ${code ?? 'null'}, signal: ${signal ?? 'none'}).`
             )
           )
+
+          syncSharedProfileAfterExit(gameDir, profileDir)
 
           worldHostService.stopHosting()
           obsidianPresenceService.setLocalActivity('Nel Launcher', null)
