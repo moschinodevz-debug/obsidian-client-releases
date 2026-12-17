@@ -124,7 +124,7 @@ class FriendsService {
   }
 
   public drainInGameEvents(): InGameSocialEvent[] {
-    const cutoff = Date.now() - 45_000
+    const cutoff = Date.now() - 60_000
     const fresh = this.inGameEventQueue.filter((e) => e.timestamp >= cutoff)
     this.inGameEventQueue = []
     return fresh
@@ -225,7 +225,7 @@ class FriendsService {
             id: entry.id,
             kind: 'dm',
             from,
-            title: `DM DA ${from.toUpperCase()}`,
+            title: from,
             subtitle: entry.text,
             timestamp: now
           })

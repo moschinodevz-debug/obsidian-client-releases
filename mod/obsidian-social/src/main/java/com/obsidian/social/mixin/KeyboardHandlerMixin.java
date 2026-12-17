@@ -6,6 +6,7 @@ import com.obsidian.social.hud.ObsidianHudConfig;
 import com.obsidian.social.hud.ObsidianHudEditorScreen;
 import com.obsidian.social.hud.ObsidianInputTracker;
 import com.obsidian.social.ui.ObsidianDynamicIsland;
+import com.obsidian.social.ui.ObsidianExpandedIslandScreen;
 import com.obsidian.social.ui.ObsidianFriendsScreen;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
@@ -45,6 +46,18 @@ public abstract class KeyboardHandlerMixin {
             mc.execute(() -> {
                 if (mc.gui.screen() == null) {
                     mc.gui.setScreen(new ObsidianFriendsScreen(null));
+                }
+            });
+            return;
+        }
+
+        // Key I expands the interactive iPhone-style Dynamic Island (Music, DM reply, Invites)
+        if (keyEvent.key() == InputConstants.KEY_I
+                && mc.gui.screen() == null
+                && ObsidianHudConfig.isDynamicIslandEnabled()) {
+            mc.execute(() -> {
+                if (mc.gui.screen() == null) {
+                    mc.gui.setScreen(new ObsidianExpandedIslandScreen());
                 }
             });
             return;

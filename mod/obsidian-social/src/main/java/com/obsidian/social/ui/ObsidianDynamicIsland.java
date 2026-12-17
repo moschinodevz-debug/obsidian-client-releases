@@ -13,6 +13,7 @@ import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.texture.Base64TextureProvider2d;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -23,9 +24,15 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Bezel-Merged iPhone / MacBook-Notch Dynamic Island (v4.1.1):
@@ -83,7 +90,11 @@ public final class ObsidianDynamicIsland {
         return starStackCache;
     }
 
-    private enum Mode { IDLE, MEDIA, FRIEND, INVITE, ADVANCEMENT, TOTEM, PEARL, NOTICE }
+    private enum Mode { IDLE, MEDIA, FRIEND, DM, INVITE, ADVANCEMENT, TOTEM, PEARL, NOTICE }
+
+    public record FriendItem(String username, boolean online, String activity) {}
+    public record InviteItem(String id, String from, String worldName, String roomCode, String directAddress, long timestamp) {}
+    public record DmItem(String id, String from, String to, String text, long timestamp) {}
 
     private static final class BannerEvent {
         final Mode mode;
@@ -111,7 +122,10 @@ public final class ObsidianDynamicIsland {
     private static volatile long lastPollMs = 0L;
     private static volatile boolean pollInFlight = false;
     private static volatile String lastTrackKey = "";
+    private static volatile boolean mediaActiveNow = false;
     private static volatile boolean mediaPlayingNow = false;
+    private static volatile String currentMediaTitle = "";
+    private static volatile String currentMediaArtist = "";
     private static volatile boolean hasMediaCover = false;
     private static volatile boolean wasLanPublished = false;
     private static final Set<String> SEEN_INVITES = new HashSet<>();
@@ -120,6 +134,14 @@ public final class ObsidianDynamicIsland {
     private static volatile String pendingInviteWorld = null;
     private static volatile long pendingInviteExpiresMs = 0L;
     private static volatile long lastActivityReportMs = 0L;
+
+    private static volatile String selfUsername = "";
+    private static volatile String lastDmSender = "";
+    private static volatile int unreadDmCount = 0;
+    private static volatile List<FriendItem> cachedFriends = Collections.emptyList();
+    private static volatile List<InviteItem> cachedInvites = Collections.emptyList();
+    private static volatile List<String> cachedRequests = Collections.emptyList();
+    private static final Map<String, List<DmItem>> CACHED_DMS = new ConcurrentHashMap<>();
 
     public static boolean tryAcceptPendingInvite(Minecraft mc) {
         String code = pendingInviteRoomCode;
@@ -166,6 +188,167 @@ public final class ObsidianDynamicIsland {
     /** Live notch height (GUI pixels). */
     public static float getIslandHeight() {
         return curH;
+    }
+
+    public static Identifier getCoverTexId() {
+        return COVER_TEX_ID;
+    }
+
+    public static boolean isHasMediaCover() {
+        return hasMediaCover;
+    }
+
+    public static boolean isMediaActive() {
+        return mediaActiveNow && !currentMediaTitle.isBlank();
+    }
+
+    public static boolean isMediaPlaying() {
+        return mediaPlayingNow;
+    }
+
+    public static String getCurrentMediaTitle() {
+        return currentMediaTitle;
+    }
+
+    public static String getCurrentMediaArtist() {
+        return currentMediaArtist;
+    }
+
+    public static String getSelfUsername() {
+        return selfUsername;
+    }
+
+    public static String getLastDmSender() {
+        return lastDmSender;
+    }
+
+    public static int getUnreadDmCount() {
+        return unreadDmCount;
+    }
+
+    public static void clearUnreadDms() {
+        unreadDmCount = 0;
+    }
+
+    public static List<FriendItem> getCachedFriends() {
+        return cachedFriends;
+    }
+
+    public static List<InviteItem> getCachedInvites() {
+        return cachedInvites;
+    }
+
+    public static List<String> getCachedRequests() {
+        return cachedRequests;
+    }
+
+    public static List<DmItem> getCachedDmsWith(String username) {
+        if (username == null || username.isBlank()) return Collections.emptyList();
+        List<DmItem> list = CACHED_DMS.get(username.trim().toLowerCase(Locale.ROOT));
+        return list != null ? list : Collections.emptyList();
+    }
+
+    public static List<String> getDmConversationKeys() {
+        return new ArrayList<>(CACHED_DMS.keySet());
+    }
+
+    public static void dismissInvite(String roomCode) {
+        if (roomCode == null || roomCode.isBlank()) return;
+        List<InviteItem> filtered = new ArrayList<>();
+        for (InviteItem item : cachedInvites) {
+            if (!roomCode.equalsIgnoreCase(item.roomCode())) {
+                filtered.add(item);
+            }
+        }
+        cachedInvites = Collections.unmodifiableList(filtered);
+    }
+
+    public static void sendMediaControlAsync(String action, Runnable onDone) {
+        if (action == null || action.isBlank()) return;
+        if ("playpause".equalsIgnoreCase(action) && mediaActiveNow) {
+            mediaPlayingNow = !mediaPlayingNow;
+        }
+        ObsidianSocialClient.IO_POOL.execute(() -> {
+            try {
+                String q = URLEncoder.encode(action.trim(), StandardCharsets.UTF_8);
+                HttpRequest req = HttpRequest.newBuilder()
+                        .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/media/control?action=" + q))
+                        .timeout(Duration.ofSeconds(3))
+                        .GET()
+                        .build();
+                HTTP.send(req, HttpResponse.BodyHandlers.discarding());
+                Thread.sleep(220L);
+            } catch (Throwable ignored) {}
+            Minecraft mc = Minecraft.getInstance();
+            forcePollNow(mc, onDone);
+        });
+    }
+
+    public static void sendDirectMessageAsync(String toUser, String text, Runnable onDone) {
+        if (toUser == null || toUser.isBlank() || text == null || text.isBlank()) return;
+        final String cleanTo = toUser.trim();
+        final String cleanText = text.trim();
+        String self = selfUsername != null && !selfUsername.isBlank() ? selfUsername : "Tu";
+        long now = System.currentTimeMillis();
+        String key = cleanTo.toLowerCase(Locale.ROOT);
+        List<DmItem> cur = new ArrayList<>(getCachedDmsWith(cleanTo));
+        cur.add(new DmItem("local-" + now, self, cleanTo, cleanText, now));
+        if (cur.size() > 16) cur = new ArrayList<>(cur.subList(cur.size() - 16, cur.size()));
+        CACHED_DMS.put(key, Collections.unmodifiableList(cur));
+        lastDmSender = cleanTo;
+
+        ObsidianSocialClient.IO_POOL.execute(() -> {
+            try {
+                String q = "to=" + URLEncoder.encode(cleanTo, StandardCharsets.UTF_8)
+                        + "&text=" + URLEncoder.encode(cleanText, StandardCharsets.UTF_8);
+                HttpRequest req = HttpRequest.newBuilder()
+                        .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/friends/dm?" + q))
+                        .timeout(Duration.ofSeconds(3))
+                        .GET()
+                        .build();
+                HTTP.send(req, HttpResponse.BodyHandlers.discarding());
+            } catch (Throwable ignored) {}
+            forcePollNow(Minecraft.getInstance(), onDone);
+        });
+    }
+
+    public static void sendFriendActionAsync(String op, String user, Runnable onDone) {
+        if (op == null || op.isBlank()) return;
+        if (("accept".equals(op) || "decline".equals(op)) && user != null) {
+            List<String> nextReqs = new ArrayList<>();
+            for (String r : cachedRequests) {
+                if (!r.equalsIgnoreCase(user)) nextReqs.add(r);
+            }
+            cachedRequests = Collections.unmodifiableList(nextReqs);
+        }
+        ObsidianSocialClient.IO_POOL.execute(() -> {
+            try {
+                String q = "op=" + URLEncoder.encode(op, StandardCharsets.UTF_8)
+                        + "&user=" + URLEncoder.encode(user != null ? user : "", StandardCharsets.UTF_8);
+                HttpRequest req = HttpRequest.newBuilder()
+                        .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/friends/action?" + q))
+                        .timeout(Duration.ofSeconds(3))
+                        .GET()
+                        .build();
+                HTTP.send(req, HttpResponse.BodyHandlers.discarding());
+            } catch (Throwable ignored) {}
+            forcePollNow(Minecraft.getInstance(), onDone);
+        });
+    }
+
+    public static void forcePollNow(Minecraft mc, Runnable onDone) {
+        if (mc == null) {
+            if (onDone != null) onDone.run();
+            return;
+        }
+        ObsidianSocialClient.IO_POOL.execute(() -> {
+            try {
+                fetchStateOnce(mc, false);
+            } catch (Throwable ignored) {}
+            if (onDone != null) {
+                mc.execute(onDone);
+            }
+        });
     }
 
     /**
@@ -436,7 +619,7 @@ public final class ObsidianDynamicIsland {
                 }
 
                 float textX = (ev.itemIcon == null && !(ev.useMediaCover && hasMediaCover)) ? 23.0f : (iconLeft + iconSize + 5.5f);
-                float rightReserve = (ev.mode == Mode.MEDIA) ? 25.0f : 9.0f;
+                float rightReserve = (ev.mode == Mode.MEDIA || ev.mode == Mode.DM || ev.mode == Mode.INVITE) ? 26.0f : 9.0f;
                 float textScale = 0.80f;
                 int maxUnscaledW = Math.max(36, Math.round(((curW - rightReserve) - textX) / textScale));
 
@@ -450,6 +633,16 @@ public final class ObsidianDynamicIsland {
                 if (ev.mode == Mode.MEDIA) {
                     drawIosWaveform(g, Math.round(curW - 20.0f), Math.round(curH * 0.5f - 0.5f), 4, 10, now,
                             (alphaByte << 24) | 0xFA2D48, whiteCol);
+                } else if (ev.mode == Mode.DM) {
+                    int px = Math.round(curW - 22.0f);
+                    int py = Math.round((curH - 11.0f) * 0.5f);
+                    g.fill(px, py, px + 15, py + 11, (Math.min(220, alphaByte) << 24) | 0x1E1B4B);
+                    g.text(font, "[I]", px + 2, py + 2, (alphaByte << 24) | 0xC084FC, false);
+                } else if (ev.mode == Mode.INVITE) {
+                    int px = Math.round(curW - 22.0f);
+                    int py = Math.round((curH - 11.0f) * 0.5f);
+                    g.fill(px, py, px + 15, py + 11, (Math.min(220, alphaByte) << 24) | 0x052E16);
+                    g.text(font, "[J]", px + 2, py + 2, (alphaByte << 24) | 0x6EE7B7, false);
                 }
             } else if (showPearl && curH >= 16.0f) {
                 if (pearlStack != null && !pearlStack.isEmpty()) {
@@ -491,7 +684,12 @@ public final class ObsidianDynamicIsland {
                 drawIosWaveform(g, Math.round(curW - 18.0f), Math.round(curH * 0.5f - 0.3f), 4, 7, now,
                         (alphaByte << 24) | 0xFA2D48, (alphaByte << 24) | 0x30D158);
             } else {
-                // Sleek idle bezel-merged notch: discrete TrueDepth optical lens on right
+                // Sleek idle bezel-merged notch: discrete TrueDepth optical lens on right + subtle unread alert dot
+                boolean hasPending = unreadDmCount > 0 || !cachedInvites.isEmpty() || !cachedRequests.isEmpty();
+                if (hasPending) {
+                    int alertColor = unreadDmCount > 0 ? 0xFF0A84FF : 0xFF30D158;
+                    drawFilledCircle(g, 11, Math.max(4, Math.round(curH * 0.5f - 0.4f)), 2, alertColor);
+                }
                 int camCx = Math.round(curW - 10.0f);
                 int camCy = Math.max(4, Math.round(curH * 0.5f - 0.4f));
                 drawFilledCircle(g, camCx, camCy, 2, 0xFF0E1320);
@@ -509,7 +707,7 @@ public final class ObsidianDynamicIsland {
      * using exact floating-point Matrix3x2fStack translation & scale (zero pixel stair-stepping).
      * Texture layout (256x64): body spans y=0..58, outward bezel ear spans x=0..24 and x=232..256.
      */
-    private static void drawBezelMergedNotchSubpixel(GuiGraphicsExtractor g, float bodyLeftX, float bodyW, float bodyH) {
+    public static void drawBezelMergedNotchSubpixel(GuiGraphicsExtractor g, float bodyLeftX, float bodyW, float bodyH) {
         float capScale = bodyH / 58.0f;
         float earOutW = 24.0f * capScale;
         float capBodyW = 40.0f * capScale;
@@ -537,7 +735,7 @@ public final class ObsidianDynamicIsland {
         g.pose().popMatrix();
     }
 
-    private static void maskRoundedCornersBlack(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+    public static void maskRoundedCornersBlack(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         int black = 0xFF000000;
         g.fill(x, y, x + 2, y + 1, black);
         g.fill(x, y + 1, x + 1, y + 2, black);
@@ -549,14 +747,14 @@ public final class ObsidianDynamicIsland {
         g.fill(x + w - 1, y + h - 2, x + w, y + h - 1, black);
     }
 
-    private static void drawFilledCircle(GuiGraphicsExtractor g, int cx, int cy, int r, int argb) {
+    public static void drawFilledCircle(GuiGraphicsExtractor g, int cx, int cy, int r, int argb) {
         for (int dy = -r; dy <= r; dy++) {
             int dx = (int) Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy)));
             g.fill(cx - dx, cy + dy, cx + dx + 1, cy + dy + 1, argb);
         }
     }
 
-    private static void drawIosWaveform(GuiGraphicsExtractor g, int startX, int centerY, int bars, int maxH, long nowMs, int colorA, int colorB) {
+    public static void drawIosWaveform(GuiGraphicsExtractor g, int startX, int centerY, int bars, int maxH, long nowMs, int colorA, int colorB) {
         double t = nowMs / 135.0;
         for (int i = 0; i < bars; i++) {
             double wave = 0.25 + 0.75 * Math.abs(Math.sin(t + i * 1.15));
@@ -582,7 +780,7 @@ public final class ObsidianDynamicIsland {
             wasLanPublished = false;
         }
 
-        if (pollInFlight || now - lastPollMs < 2200L) return;
+        if (pollInFlight || now - lastPollMs < 1100L) return;
         lastPollMs = now;
         pollInFlight = true;
 
@@ -622,122 +820,7 @@ public final class ObsidianDynamicIsland {
                         HTTP.send(actReq, HttpResponse.BodyHandlers.discarding());
                     } catch (Throwable ignored) {}
                 }
-                HttpRequest req = HttpRequest.newBuilder()
-                        .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/media.json"))
-                        .timeout(Duration.ofSeconds(2))
-                        .GET()
-                        .build();
-                HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
-                if (resp.statusCode() != 200 || resp.body() == null) return;
-                JsonObject root = GSON.fromJson(resp.body(), JsonObject.class);
-                if (root == null) return;
-
-                // 0. If World Host was started from the Launcher window while in-game, announce Room Code in chat too!
-                if (root.has("activeHost") && root.get("activeHost").isJsonObject()) {
-                    JsonObject ah = root.getAsJsonObject("activeHost");
-                    String hCode = ah.has("roomCode") && !ah.get("roomCode").isJsonNull() ? ah.get("roomCode").getAsString() : "";
-                    String hWorld = ah.has("worldName") && !ah.get("worldName").isJsonNull() ? ah.get("worldName").getAsString() : "Mondo Singleplayer";
-                    if (!hCode.isBlank()) {
-                        ObsidianFriendsScreen.announceHostRoomCodeInChat(mc, hCode, hWorld);
-                    }
-                } else {
-                    ObsidianFriendsScreen.clearChatAnnouncedCode();
-                }
-
-                // 1. PC Media state & track change check (Windows SMTC)
-                if (ObsidianHudConfig.isIslandShowMedia() && root.has("media") && root.get("media").isJsonObject()) {
-                    JsonObject m = root.getAsJsonObject("media");
-                    boolean active = m.has("active") && !m.get("active").isJsonNull() && m.get("active").getAsBoolean();
-                    boolean playing = m.has("playing") && !m.get("playing").isJsonNull() && m.get("playing").getAsBoolean();
-                    String title = m.has("title") && !m.get("title").isJsonNull() ? m.get("title").getAsString() : "";
-                    String artist = m.has("artist") && !m.get("artist").isJsonNull() ? m.get("artist").getAsString() : "";
-                    String thumbB64 = m.has("thumbPngBase64") && !m.get("thumbPngBase64").isJsonNull() ? m.get("thumbPngBase64").getAsString() : "";
-
-                    mediaPlayingNow = active && playing && !title.isBlank();
-
-                    if (mediaPlayingNow) {
-                        String key = title + "|" + artist;
-                        if (!key.equals(lastTrackKey)) {
-                            lastTrackKey = key;
-                            if (!thumbB64.isBlank()) {
-                                final String b64 = thumbB64;
-                                mc.execute(() -> {
-                                    try {
-                                        mc.getTextureManager().release(COVER_TEX_ID);
-                                        mc.getTextureManager().registerProvider(COVER_TEX_ID, new Base64TextureProvider2d(b64));
-                                        hasMediaCover = true;
-                                    } catch (Throwable ignored) {
-                                        hasMediaCover = false;
-                                    }
-                                });
-                            } else {
-                                hasMediaCover = false;
-                            }
-                            activeEvent = new BannerEvent(
-                                    Mode.MEDIA,
-                                    title,
-                                    artist.isBlank() ? "In riproduzione" : artist,
-                                    0xFA2D48,
-                                    null,
-                                    true,
-                                    5000L
-                            );
-                        }
-                    }
-                } else {
-                    mediaPlayingNow = false;
-                }
-
-                // 2. Legacy Host World invites from Obsidian peers
-                if (ObsidianHudConfig.isIslandShowFriends() && root.has("invites") && root.get("invites").isJsonArray()) {
-                    JsonArray invs = root.getAsJsonArray("invites");
-                    for (JsonElement el : invs) {
-                        if (!el.isJsonObject()) continue;
-                        JsonObject inv = el.getAsJsonObject();
-                        String from = inv.has("username") ? inv.get("username").getAsString() : "";
-                        String addr = inv.has("serverOrPort") ? inv.get("serverOrPort").getAsString() : "";
-                        long ts = inv.has("timestamp") ? inv.get("timestamp").getAsLong() : 0L;
-                        String sig = from + "@" + ts;
-                        if (!from.isBlank() && SEEN_INVITES.add(sig)) {
-                            activeEvent = new BannerEvent(
-                                    Mode.INVITE,
-                                    "Invito Mondo • " + from,
-                                    addr,
-                                    0x30D158,
-                                    null,
-                                    false,
-                                    5000L
-                            );
-                        }
-                    }
-                }
-
-                // 3. Social Events from FriendsService (World Host Invites [J], Friend Requests, DMs)
-                if (ObsidianHudConfig.isIslandShowFriends() && root.has("socialEvents") && root.get("socialEvents").isJsonArray()) {
-                    JsonArray evs = root.getAsJsonArray("socialEvents");
-                    for (JsonElement el : evs) {
-                        if (!el.isJsonObject()) continue;
-                        JsonObject ev = el.getAsJsonObject();
-                        String kind = ev.has("kind") && !ev.get("kind").isJsonNull() ? ev.get("kind").getAsString() : "";
-                        String title = ev.has("title") && !ev.get("title").isJsonNull() ? ev.get("title").getAsString() : "";
-                        String sub = ev.has("subtitle") && !ev.get("subtitle").isJsonNull() ? ev.get("subtitle").getAsString() : "";
-                        if ("invite".equals(kind)) {
-                            String code = ev.has("roomCode") && !ev.get("roomCode").isJsonNull() ? ev.get("roomCode").getAsString() : "";
-                            String direct = ev.has("directAddress") && !ev.get("directAddress").isJsonNull() ? ev.get("directAddress").getAsString() : null;
-                            if (!code.isBlank()) {
-                                pendingInviteRoomCode = code;
-                                pendingInviteDirect = direct;
-                                pendingInviteWorld = sub;
-                                pendingInviteExpiresMs = System.currentTimeMillis() + 45_000L;
-                            }
-                            activeEvent = new BannerEvent(Mode.INVITE, title, sub, 0x30D158, null, false, 6500L);
-                        } else if ("friend_request".equals(kind) || "friend_accept".equals(kind)) {
-                            activeEvent = new BannerEvent(Mode.FRIEND, title, sub, 0x0A84FF, null, false, 4800L);
-                        } else if ("dm".equals(kind)) {
-                            activeEvent = new BannerEvent(Mode.NOTICE, title, sub, 0x0A84FF, null, false, 5000L);
-                        }
-                    }
-                }
+                fetchStateOnce(mc, true);
             } catch (Exception ignored) {
             } finally {
                 pollInFlight = false;
@@ -745,7 +828,225 @@ public final class ObsidianDynamicIsland {
         });
     }
 
-    private static String truncate(Font font, String s, int maxW) {
+    private static void fetchStateOnce(Minecraft mc, boolean reportRoomChat) throws Exception {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/media.json"))
+                .timeout(Duration.ofSeconds(2))
+                .GET()
+                .build();
+        HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+        if (resp.statusCode() != 200 || resp.body() == null) return;
+        JsonObject root = GSON.fromJson(resp.body(), JsonObject.class);
+        if (root == null) return;
+
+        // 0. If World Host was started from the Launcher window while in-game, announce Room Code in chat too
+        if (reportRoomChat) {
+            if (root.has("activeHost") && root.get("activeHost").isJsonObject()) {
+                JsonObject ah = root.getAsJsonObject("activeHost");
+                String hCode = str(ah, "roomCode");
+                String hWorld = str(ah, "worldName");
+                if (!hCode.isBlank()) {
+                    ObsidianFriendsScreen.announceHostRoomCodeInChat(mc, hCode, hWorld.isBlank() ? "Mondo Singleplayer" : hWorld);
+                }
+            } else {
+                ObsidianFriendsScreen.clearChatAnnouncedCode();
+            }
+        }
+
+        // 1. PC Media state & track change check (Windows SMTC)
+        if (ObsidianHudConfig.isIslandShowMedia() && root.has("media") && root.get("media").isJsonObject()) {
+            JsonObject m = root.getAsJsonObject("media");
+            boolean active = m.has("active") && !m.get("active").isJsonNull() && m.get("active").getAsBoolean();
+            boolean playing = m.has("playing") && !m.get("playing").isJsonNull() && m.get("playing").getAsBoolean();
+            String title = str(m, "title");
+            String artist = str(m, "artist");
+            String thumbB64 = str(m, "thumbPngBase64");
+
+            mediaActiveNow = active && !title.isBlank();
+            mediaPlayingNow = mediaActiveNow && playing;
+            if (mediaActiveNow) {
+                currentMediaTitle = title;
+                currentMediaArtist = artist;
+                String key = title + "|" + artist;
+                if (!key.equals(lastTrackKey)) {
+                    lastTrackKey = key;
+                    if (!thumbB64.isBlank()) {
+                        final String b64 = thumbB64;
+                        mc.execute(() -> {
+                            try {
+                                mc.getTextureManager().release(COVER_TEX_ID);
+                                mc.getTextureManager().registerProvider(COVER_TEX_ID, new Base64TextureProvider2d(b64));
+                                hasMediaCover = true;
+                            } catch (Throwable ignored) {
+                                hasMediaCover = false;
+                            }
+                        });
+                    } else {
+                        hasMediaCover = false;
+                    }
+                    if (playing) {
+                        activeEvent = new BannerEvent(
+                                Mode.MEDIA,
+                                title,
+                                artist.isBlank() ? "In riproduzione" : artist,
+                                0xFA2D48,
+                                null,
+                                true,
+                                5000L
+                        );
+                    }
+                }
+            } else {
+                currentMediaTitle = "";
+                currentMediaArtist = "";
+                hasMediaCover = false;
+                lastTrackKey = "";
+            }
+        } else {
+            mediaActiveNow = false;
+            mediaPlayingNow = false;
+        }
+
+        // 1b. Update cached social snapshot for Expanded Dynamic Island
+        String self = str(root, "selfUsername");
+        if (!self.isBlank()) selfUsername = self;
+
+        if (root.has("friends") && root.get("friends").isJsonArray()) {
+            List<FriendItem> nextFriends = new ArrayList<>();
+            for (JsonElement el : root.getAsJsonArray("friends")) {
+                if (!el.isJsonObject()) continue;
+                JsonObject fo = el.getAsJsonObject();
+                String uname = str(fo, "username");
+                if (uname.isBlank()) continue;
+                boolean on = fo.has("online") && !fo.get("online").isJsonNull() && fo.get("online").getAsBoolean();
+                nextFriends.add(new FriendItem(uname, on, str(fo, "activity")));
+            }
+            cachedFriends = Collections.unmodifiableList(nextFriends);
+        }
+
+        if (root.has("pendingInvites") && root.get("pendingInvites").isJsonArray()) {
+            List<InviteItem> nextInvs = new ArrayList<>();
+            for (JsonElement el : root.getAsJsonArray("pendingInvites")) {
+                if (!el.isJsonObject()) continue;
+                JsonObject io = el.getAsJsonObject();
+                String code = str(io, "roomCode");
+                String from = str(io, "from");
+                if (code.isBlank() || from.isBlank()) continue;
+                String direct = io.has("directAddress") && !io.get("directAddress").isJsonNull() ? io.get("directAddress").getAsString() : null;
+                long ts = io.has("timestamp") && !io.get("timestamp").isJsonNull() ? io.get("timestamp").getAsLong() : 0L;
+                nextInvs.add(new InviteItem(str(io, "id"), from, str(io, "worldName"), code, direct, ts));
+            }
+            cachedInvites = Collections.unmodifiableList(nextInvs);
+        }
+
+        if (root.has("pendingRequests") && root.get("pendingRequests").isJsonArray()) {
+            List<String> nextReqs = new ArrayList<>();
+            for (JsonElement el : root.getAsJsonArray("pendingRequests")) {
+                if (!el.isJsonObject()) continue;
+                String uname = str(el.getAsJsonObject(), "username");
+                if (!uname.isBlank()) nextReqs.add(uname);
+            }
+            cachedRequests = Collections.unmodifiableList(nextReqs);
+        }
+
+        if (root.has("messagesByFriend") && root.get("messagesByFriend").isJsonObject()) {
+            JsonObject mbf = root.getAsJsonObject("messagesByFriend");
+            for (Map.Entry<String, JsonElement> entry : mbf.entrySet()) {
+                if (entry.getValue() == null || !entry.getValue().isJsonArray()) continue;
+                List<DmItem> thread = new ArrayList<>();
+                for (JsonElement mel : entry.getValue().getAsJsonArray()) {
+                    if (!mel.isJsonObject()) continue;
+                    JsonObject mo = mel.getAsJsonObject();
+                    String txt = str(mo, "text");
+                    if (txt.isBlank()) continue;
+                    long ts = mo.has("timestamp") && !mo.get("timestamp").isJsonNull() ? mo.get("timestamp").getAsLong() : 0L;
+                    thread.add(new DmItem(str(mo, "id"), str(mo, "from"), str(mo, "to"), txt, ts));
+                }
+                CACHED_DMS.put(entry.getKey().toLowerCase(Locale.ROOT), Collections.unmodifiableList(thread));
+            }
+        }
+
+        // 2. Legacy Host World invites from Obsidian peers
+        if (ObsidianHudConfig.isIslandShowFriends() && root.has("invites") && root.get("invites").isJsonArray()) {
+            JsonArray invs = root.getAsJsonArray("invites");
+            for (JsonElement el : invs) {
+                if (!el.isJsonObject()) continue;
+                JsonObject inv = el.getAsJsonObject();
+                String from = str(inv, "username");
+                String addr = str(inv, "serverOrPort");
+                long ts = inv.has("timestamp") && !inv.get("timestamp").isJsonNull() ? inv.get("timestamp").getAsLong() : 0L;
+                String sig = from + "@" + ts;
+                if (!from.isBlank() && SEEN_INVITES.add(sig)) {
+                    activeEvent = new BannerEvent(
+                            Mode.INVITE,
+                            "Invito Mondo • " + from,
+                            addr,
+                            0x30D158,
+                            null,
+                            false,
+                            5000L
+                    );
+                }
+            }
+        }
+
+        // 3. Social Events from FriendsService (World Host Invites [J], Friend Requests, Live DMs [I])
+        if (ObsidianHudConfig.isIslandShowFriends() && root.has("socialEvents") && root.get("socialEvents").isJsonArray()) {
+            JsonArray evs = root.getAsJsonArray("socialEvents");
+            for (JsonElement el : evs) {
+                if (!el.isJsonObject()) continue;
+                JsonObject ev = el.getAsJsonObject();
+                String kind = str(ev, "kind");
+                String from = str(ev, "from");
+                String title = str(ev, "title");
+                String sub = str(ev, "subtitle");
+                if ("invite".equals(kind)) {
+                    String code = str(ev, "roomCode");
+                    String direct = ev.has("directAddress") && !ev.get("directAddress").isJsonNull() ? ev.get("directAddress").getAsString() : null;
+                    if (!code.isBlank()) {
+                        pendingInviteRoomCode = code;
+                        pendingInviteDirect = direct;
+                        pendingInviteWorld = sub;
+                        pendingInviteExpiresMs = System.currentTimeMillis() + 45_000L;
+                    }
+                    activeEvent = new BannerEvent(Mode.INVITE, title, sub, 0x30D158, null, false, 6500L);
+                } else if ("friend_request".equals(kind) || "friend_accept".equals(kind)) {
+                    activeEvent = new BannerEvent(Mode.FRIEND, title, sub, 0x0A84FF, null, false, 5200L);
+                } else if ("dm".equals(kind)) {
+                    String senderName = !from.isBlank() ? from : title;
+                    lastDmSender = senderName;
+                    unreadDmCount++;
+                    activeEvent = new BannerEvent(
+                            Mode.DM,
+                            senderName + " (DM)",
+                            sub,
+                            0x0A84FF,
+                            null,
+                            false,
+                            6800L
+                    );
+                    mc.execute(() -> {
+                        try {
+                            if (mc.player != null) {
+                                mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.25f, 1.55f);
+                            }
+                        } catch (Throwable ignored) {}
+                    });
+                }
+            }
+        }
+    }
+
+    private static String str(JsonObject obj, String key) {
+        if (obj == null || !obj.has(key) || obj.get(key).isJsonNull()) return "";
+        try {
+            return obj.get(key).getAsString();
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    public static String truncate(Font font, String s, int maxW) {
         if (s == null || s.isEmpty()) return "";
         if (font.width(s) <= maxW) return s;
         StringBuilder sb = new StringBuilder();

@@ -2,9 +2,9 @@
   "providers": [
     {
       "type": "bitmap",
-      "file": "obsidian_social:ui/logo_nametag.png",
+      "file": "obsidian_social:ui/logo_block.png",
       "ascent": 8,
-      "height": 9,
+      "height": 10,
       "chars": ["\uE900"]
     }
   ]

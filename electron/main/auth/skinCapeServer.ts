@@ -935,17 +935,55 @@ class SkinCapeServer {
             return
           }
 
-          // Windows SMTC PC Media State + Recent Host World Invites + In-Game Social Events + Active Host for Dynamic Island & Chat
+          // Windows SMTC PC Media Control (play/pause, next, previous) from Expanded Dynamic Island
+          if (urlPath === '/obsidian/media/control') {
+            const action = (parsedUrl.searchParams.get('action') ?? '').trim().toLowerCase()
+            const validAction =
+              action === 'playpause' || action === 'next' || action === 'previous' ? action : null
+            const ok = validAction ? systemMediaService.control(validAction) : false
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+            res.end(JSON.stringify({ ok, media: systemMediaService.getCurrentMedia() }))
+            return
+          }
+
+          // Windows SMTC PC Media State + Recent Host World Invites + In-Game Social Events + Active Host + Island Social Snapshot
           if (urlPath === '/obsidian/media.json') {
+            const snap = friendsService.getSnapshot()
+            const compactMessages: Record<string, typeof snap.messagesByFriend[string]> = {}
+            const msgEntries = Object.entries(snap.messagesByFriend ?? {}).slice(0, 16)
+            for (const [k, msgs] of msgEntries) {
+              if (Array.isArray(msgs) && msgs.length > 0) {
+                compactMessages[k] = msgs.slice(-8)
+              }
+            }
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
             res.end(
               JSON.stringify({
                 media: systemMediaService.getCurrentMedia(),
                 invites: obsidianPresenceService.getRecentInvites(),
                 socialEvents: friendsService.drainInGameEvents(),
-                activeHost: worldHostService.getActiveHost()
+                activeHost: worldHostService.getActiveHost(),
+                selfUsername: snap.selfUsername,
+                pendingInvites: snap.recentInvites.slice(0, 6),
+                pendingRequests: snap.incomingRequests.slice(0, 6),
+                friends: snap.friends.slice(0, 16).map((f) => ({
+                  username: f.username,
+                  online: f.online,
+                  activity: f.activity
+                })),
+                messagesByFriend: compactMessages
               })
             )
+            return
+          }
+
+          // Send a Direct Message from Expanded Dynamic Island / in-game UI
+          if (urlPath === '/obsidian/friends/dm') {
+            const to = (parsedUrl.searchParams.get('to') ?? '').trim()
+            const text = (parsedUrl.searchParams.get('text') ?? '').trim()
+            const out = friendsService.sendDirectMessage(to, text)
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+            res.end(JSON.stringify(out))
             return
           }
 

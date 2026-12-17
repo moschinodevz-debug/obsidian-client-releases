@@ -1,5 +1,6 @@
 package com.obsidian.social.mixin;
 
+import com.obsidian.social.ObsidianSocialClient;
 import com.obsidian.social.hud.ObsidianHudConfig;
 import com.obsidian.social.ui.ObsidianBlurController;
 import com.obsidian.social.ui.ObsidianChatController;
@@ -7,8 +8,10 @@ import com.obsidian.social.ui.ObsidianThemeRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -21,6 +24,9 @@ import java.util.List;
 
 @Mixin(value = ChatComponent.class, remap = false)
 public abstract class ChatComponentMixin {
+
+    private static final Identifier OBSIDIAN_CHAT_LOGO =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/logo_block.png");
 
     @Shadow(remap = false)
     @Final
@@ -197,9 +203,17 @@ public abstract class ChatComponentMixin {
                 tsOffset = font.width(ts) + (compact ? 4 : 5);
             }
 
+            int logoOffset = 0;
+            if (vg.meta() != null && vg.meta().senderLogoColor != null) {
+                int logoX = cardX + textPadX + tsOffset;
+                int logoTint = (textAlpha << 24) | ObsidianSocialClient.resolveNametagIconRgb(vg.meta().senderLogoColor);
+                g.blit(GuiPipeline.TEXTURED, OBSIDIAN_CHAT_LOGO, logoX, y0 + groupPadY, 0f, 0f, 8, 8, 8, 8, 8, 8, logoTint);
+                logoOffset = 10;
+            }
+
             for (int li = 0; li < vg.lines().size(); li++) {
                 int lineY = y0 + groupPadY + li * lineStep;
-                int lineX = cardX + textPadX + (li == 0 ? tsOffset : (compact ? 2 : 4));
+                int lineX = cardX + textPadX + (li == 0 ? (tsOffset + logoOffset) : (compact ? 2 : 4));
                 g.text(font, vg.lines().get(li).content(), lineX, lineY, textColor, true);
             }
 

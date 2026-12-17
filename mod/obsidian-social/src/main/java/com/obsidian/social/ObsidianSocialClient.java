@@ -221,7 +221,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
     }
 
     public static PeerInfo findPeerInRawNameTag(String rawText) {
-        if (rawText == null || rawText.isBlank() || PEERS.isEmpty()) return null;
+        if (rawText == null || rawText.isBlank()) return null;
         String clean = MC_COLOR_STRIP.matcher(rawText).replaceAll("").trim().toLowerCase(Locale.ROOT);
         if (clean.isEmpty()) return null;
         for (Map.Entry<String, PeerInfo> entry : PEERS.entrySet()) {
@@ -234,6 +234,19 @@ public class ObsidianSocialClient implements ClientModInitializer {
                 boolean rightOk = endIdx >= clean.length() || !Character.isLetterOrDigit(clean.charAt(endIdx));
                 if (leftOk && rightOk) {
                     return entry.getValue();
+                }
+            }
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.getUser() != null && mc.getUser().getName() != null) {
+            String selfLow = mc.getUser().getName().toLowerCase(Locale.ROOT);
+            int idx = clean.indexOf(selfLow);
+            if (idx >= 0) {
+                boolean leftOk = idx == 0 || !Character.isLetterOrDigit(clean.charAt(idx - 1));
+                int endIdx = idx + selfLow.length();
+                boolean rightOk = endIdx >= clean.length() || !Character.isLetterOrDigit(clean.charAt(endIdx));
+                if (leftOk && rightOk) {
+                    return getPeer(mc.getUser().getName());
                 }
             }
         }

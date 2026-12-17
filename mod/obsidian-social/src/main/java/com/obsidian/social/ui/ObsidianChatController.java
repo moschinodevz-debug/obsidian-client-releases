@@ -1,5 +1,6 @@
 package com.obsidian.social.ui;
 
+import com.obsidian.social.ObsidianSocialClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 
@@ -26,12 +27,14 @@ public final class ObsidianChatController {
         public final String timeLabel;
         public final String plainText;
         public final boolean mentioned;
+        public final String senderLogoColor;
 
-        MsgMeta(long arrivedAtMs, String timeLabel, String plainText, boolean mentioned) {
+        MsgMeta(long arrivedAtMs, String timeLabel, String plainText, boolean mentioned, String senderLogoColor) {
             this.arrivedAtMs = arrivedAtMs;
             this.timeLabel = timeLabel;
             this.plainText = plainText;
             this.mentioned = mentioned;
+            this.senderLogoColor = senderLogoColor;
         }
     }
 
@@ -74,8 +77,25 @@ public final class ObsidianChatController {
                 }
             }
         }
+        String senderLogoColor = resolveSenderLogoColor(clean);
         String ts = LocalTime.now().format(TIME_FMT);
-        META.put(msg, new MsgMeta(System.currentTimeMillis(), ts, clean, mentioned));
+        META.put(msg, new MsgMeta(System.currentTimeMillis(), ts, clean, mentioned, senderLogoColor));
+    }
+
+    private static String resolveSenderLogoColor(String clean) {
+        if (clean == null || clean.isBlank()) return null;
+        int end = clean.length();
+        for (int i = 0; i < Math.min(clean.length(), 48); i++) {
+            char c = clean.charAt(i);
+            if (c == '>' || c == ':' || c == '\u00BB') {
+                end = i;
+                break;
+            }
+        }
+        String prefix = clean.substring(0, end);
+        ObsidianSocialClient.PeerInfo peer = ObsidianSocialClient.findPeerInRawNameTag(prefix);
+        if (peer == null) return null;
+        return peer.logoColor != null ? peer.logoColor : "purple";
     }
 
     public static MsgMeta getOrCreateMeta(GuiMessage msg) {

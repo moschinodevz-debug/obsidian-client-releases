@@ -56,7 +56,7 @@ public abstract class PlayerTabOverlayMixin {
 
     @Unique
     private static final Identifier OBSIDIAN_LOGO_BLOCK =
-            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/logo_nametag.png");
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/logo_block.png");
 
     @Unique
     private static long obsidian$tabShownAtMs = 0L;
@@ -273,9 +273,9 @@ public abstract class PlayerTabOverlayMixin {
                 cx += 12;
             }
 
-            // Obsidian Client block emblem
+            // Official Obsidian Client solo-block emblem
             if (isObsidian && showObsidianBadge) {
-                int tint = 0xFF000000 | ObsidianSocialClient.resolveLogoTintRgb(peer.logoColor);
+                int tint = 0xFF000000 | ObsidianSocialClient.resolveNametagIconRgb(peer.logoColor);
                 g.blit(GuiPipeline.TEXTURED, OBSIDIAN_LOGO_BLOCK, cx, ry + 1, 0f, 0f, 8, 8, 8, 8, 8, 8,
                         obsidian$fade(tint, ca));
                 cx += 10;
@@ -415,7 +415,7 @@ public abstract class PlayerTabOverlayMixin {
                 && this.minecraft.getConnection().onlineMode();
         int textStartX = slotLeft + (hasFace ? 9 : 0);
         int iconX = textStartX + 1;
-        int tintArgb = 0xFF000000 | ObsidianSocialClient.resolveLogoTintRgb(peer.logoColor);
+        int tintArgb = 0xFF000000 | ObsidianSocialClient.resolveNametagIconRgb(peer.logoColor);
 
         g.blit(GuiPipeline.TEXTURED, OBSIDIAN_LOGO_BLOCK, iconX, y, 0.0f, 0.0f, 8, 8, 8, 8, 8, 8, tintArgb);
 
