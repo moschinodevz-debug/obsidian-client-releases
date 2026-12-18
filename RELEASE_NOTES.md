@@ -1,17 +1,16 @@
-## Obsidian Client v4.2.2
+## Obsidian Client v4.2.3 — Discord Rich Presence
 
-### Musica nella Dynamic Island Ripristinata
-- **Rilevamento SMTC Windows istantaneo**: risolto il blocco dello script SMTC che impediva al watcher di leggere brano, artista, copertina e stato Play/Pausa da Spotify/Browser/Player Windows. Ora i controlli `|<`, `||` / `>`, `>|` lavorano tramite processi dedicati non bloccanti.
+### Discord Rich Presence (funzionante e visibile a tutti)
+- Discord mostra **"Gioca a Obsidian Client"** (Playing Obsidian Client) come attività del profilo.
+- Dettagli live: versione Minecraft + loader (`Fabric FPS+` / `Vanilla`), stato (`Nel menu principale`, `In gioco`, `Su <server>`) e tempo trascorso.
+- Risolto il problema che impediva la comparsa: il vecchio Application ID non esisteva più su Discord (404) e la presence non veniva mai registrata.
+- Nuovo Application ID ufficiale **Obsidian Client** verificato contro l'API Discord.
+- Toggle **Impostazioni → Discord Rich Presence (mostra "Obsidian Client" a tutti)** ora collegato davvero (prima era solo grafico).
+- Riconnessione automatica ogni 15s se Discord viene avviato dopo il launcher o si riavvia; fallback sicuro se gli asset Rich Presence non sono ancora caricati.
 
-### Dynamic Island Animata stile iPhone (Tasto `I`)
-- **Curve OLED 9-Slice reali senza distorsioni**: nuovo bordo OLED nero assoluto con raccordi concavi fissi sulla cornice alta dello schermo, angoli inferiori arrotondati 16x-supersampled e pillole arrotondate fluide.
-- **Animazioni Spring complete (Apertura, Chiusura & Micro-interazioni)**:
-  - Espansione e **retrazione elastica** back-to-notch alla chiusura (con hand-off continuo della posizione).
-  - Comparsa scaglionata di testata musicale, barra tab e contenuti.
-  - **Indicatore tab scorrevole** fluido tra `DM & CHAT` e `INVITI & AMICI`, scia luminosa di riproduzione e pulse sulla copertina album, hover luminoso e rimbalzo tattile su tutti i pulsanti e bolle DM arrotondate.
-
-### Incluso dalla v4.2.1
-- Richieste amicizia retained + auto-promozione da DM, vault condiviso tra versioni (server, shader, pack, impostazioni), Xaero's Minimap HD di default senza conflitto su `B`.
+### Note
+- Per l'immagine grande personalizzata: Developer Portal → app Obsidian Client → Rich Presence → Art Assets → aggiungi `obsidian_logo` (e opzionalmente `minecraft`); senza asset Discord mostra l'icona dell'app (o il placeholder standard).
+- La visibilità dell'attività dipende dalle impostazioni Discord dell'utente (*Impostazioni utente → Attività*): con lo stato attività attivo è visibile a tutti.
 
 ### Download
-`ObsidianClient-Setup-4.2.2.exe` (Windows x64)
+`ObsidianClient-Setup-4.2.3.exe` (Windows x64)
