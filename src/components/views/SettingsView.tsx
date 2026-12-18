@@ -435,7 +435,7 @@ export const SettingsView: React.FC = () => {
             },
             {
               key: 'discordRpcEnabled' as const,
-              label: 'Discord Rich Presence Dinamico (Versione, Server, Tempo)'
+              label: 'Discord Rich Presence (mostra "Obsidian Client" a tutti)'
             },
             {
               key: 'christmasEffects' as const,

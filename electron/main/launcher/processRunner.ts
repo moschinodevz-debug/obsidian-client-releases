@@ -741,8 +741,8 @@ class ProcessRunner {
         rpcManager.resetTimer()
         rpcManager
           .updatePresence(
-            quickJoinServer ? `Giocando su ${quickJoinServer.address}` : 'In Gioco — Obsidian Client',
-            `Minecraft ${mcVersion} (${profile.loader === 'fabric' ? 'Fabric FPS+' : 'Vanilla'})`,
+            quickJoinServer ? `Su ${quickJoinServer.address}` : 'In gioco',
+            `Minecraft ${mcVersion} • ${profile.loader === 'fabric' ? 'Fabric FPS+' : 'Vanilla'}`,
             mcVersion
           )
           .catch(() => {})
@@ -823,7 +823,7 @@ class ProcessRunner {
           obsidianPresenceService.setLocalActivity('Nel Launcher', null)
 
           rpcManager
-            .updatePresence('Nel Menu Principale', 'Obsidian Client — Pronto al lancio', mcVersion)
+            .updatePresence('Nel menu principale', `Minecraft ${mcVersion} • Pronto al lancio`, mcVersion)
             .catch(() => {})
 
           if (code !== null && code !== 0 && signal !== 'SIGTERM' && signal !== 'SIGKILL') {

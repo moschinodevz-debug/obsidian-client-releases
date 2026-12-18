@@ -315,7 +315,7 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
       bridgeConnected: ev.bridgeConnected
     })
     if (ev.server) {
-      rpcManager.updatePresence(`Giocando su ${ev.server}`, 'Obsidian Client In-Game').catch(() => {})
+      rpcManager.updatePresence(`Su ${ev.server}`, 'Minecraft • In gioco').catch(() => {})
     }
   })
 
@@ -354,10 +354,12 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
       const prof = value as {
         skinPriority?: unknown
         autoSyncSkinsRestorer?: unknown
+        discordRpcEnabled?: unknown
         version?: string
       }
       skinCapeServer.setSkinPriority(prof.skinPriority === 'obsidian' ? 'obsidian' : 'server')
       skinCapeServer.setAutoSyncSkinsRestorer(prof.autoSyncSkinsRestorer !== false)
+      rpcManager.setEnabled(prof.discordRpcEnabled !== false)
     } else if ((key === 'accounts' || key === 'activeAccountId') && (Array.isArray(value) || typeof value === 'string')) {
       const accounts = Array.isArray(value)
         ? (value as Account[])
