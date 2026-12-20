@@ -1,7 +1,12 @@
 package com.obsidian.social.ui;
 
+import com.obsidian.social.hud.ObsidianFoodMaterialHud;
 import com.obsidian.social.hud.ObsidianHudConfig;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 
@@ -95,5 +100,59 @@ public final class ObsidianTooltipRenderer {
         g.fill(bx + 2, by + bh - 2, bx + bw - 2, by + bh - 1, borderBot);
         g.fillGradient(bx + 1, by + 2, bx + 2, by + bh - 2, borderTop, borderBot);
         g.fillGradient(bx + bw - 2, by + 2, bx + bw - 1, by + bh - 2, borderTop, borderBot);
+
+        // 4. Food Saturation/Duration & Durability footer pill below hovered tooltip
+        if (hoveredStack != null && !hoveredStack.isEmpty()) {
+            renderTooltipFooterPill(g, bx, by, bw, bh, hoveredStack);
+        }
+    }
+
+    private static void renderTooltipFooterPill(GuiGraphicsExtractor g, int bx, int by, int bw, int bh, ItemStack stack) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.font == null) return;
+        Font font = mc.font;
+
+        FoodProperties fp = stack.get(DataComponents.FOOD);
+        String line = null;
+        int accentCol = 0xFFC084FC;
+        float barRatio = 0.0f;
+
+        if (fp != null) {
+            float satGain = fp.saturation();
+            String tier = ObsidianFoodMaterialHud.getSaturationTier(satGain);
+            accentCol = ObsidianFoodMaterialHud.getSaturationColor(satGain);
+            line = "Sfama: +" + ObsidianFoodMaterialHud.formatHalfUnits(fp.nutrition())
+                    + " cosciotti \u2022 Durata: " + ObsidianFoodMaterialHud.formatHalfUnits(satGain)
+                    + " (" + tier + ")";
+            barRatio = Math.max(0.10f, Math.min(1.0f, satGain / 14.4f));
+        } else if (stack.isDamageableItem() && stack.getMaxDamage() > 0) {
+            int max = stack.getMaxDamage();
+            int rem = Math.max(0, max - stack.getDamageValue());
+            int pct = Math.max(0, Math.min(100, Math.round((rem * 100.0f) / max)));
+            accentCol = pct < 15 ? 0xFFF43F5E : (pct < 40 ? 0xFFFACC15 : 0xFF34D399);
+            line = "Usi rimasti: " + rem + " / " + max + " (" + pct + "%)";
+            barRatio = Math.max(0.02f, Math.min(1.0f, rem / (float) max));
+        }
+
+        if (line == null) return;
+
+        int fw = Math.max(bw, font.width(line) + 14);
+        int fh = 18;
+        int fx = Math.max(4, Math.min(g.guiWidth() - fw - 4, bx));
+        int fy = by + bh + 3;
+        if (fy + fh > g.guiHeight() - 2) {
+            fy = Math.max(2, by - fh - 3);
+        }
+
+        ObsidianThemeRenderer.drawSmoothGlassPanel(g, fx, fy, fw, fh, 0xEC0E091E);
+        g.fill(fx + 2, fy, fx + fw - 2, fy + 1, (accentCol & 0x00FFFFFF) | 0xAA000000);
+        g.text(font, line, fx + 7, fy + 4, accentCol, true);
+
+        int barX0 = fx + 6;
+        int barX1 = fx + fw - 6;
+        int barW = Math.max(12, barX1 - barX0);
+        int fillW = Math.max(1, Math.round(barW * barRatio));
+        g.fill(barX0, fy + fh - 4, barX1, fy + fh - 2, 0x33FFFFFF);
+        g.fill(barX0, fy + fh - 4, barX0 + fillW, fy + fh - 2, accentCol);
     }
 }

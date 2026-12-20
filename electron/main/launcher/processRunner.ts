@@ -256,7 +256,8 @@ class ProcessRunner {
       return { success: false, error: `Minecraft è già in esecuzione (PID ${this.activePid}).` }
     }
 
-    const { profile, account, mods, autoMods, quickJoinServer, hooks } = params
+    const { profile, mods, autoMods, quickJoinServer, hooks } = params
+    let account = params.account
 
     // Obsidian ID Launch Gate: block launching locked or foreign-claimed cracked accounts
     const authCheck = authService.canLaunchAccount(account)
@@ -265,6 +266,36 @@ class ProcessRunner {
         authCheck.reason || 'Account Cracked bloccato da password Obsidian ID.'
       hooks.onLog(makeLog('WARN', 'ObsidianID', reason))
       return { success: false, error: `[ACCOUNT_LOCKED] ${reason}` }
+    }
+
+    // Validate & auto-refresh Microsoft OAuth2 token BEFORE launching so online servers never show "Invalid session"
+    if (account.type === 'microsoft') {
+      hooks.onProgress({
+        stage: 'verifying-assets',
+        message: 'Verifica sessione Microsoft...',
+        percent: 5
+      })
+      const sessionRes = await authService.ensureFreshMicrosoftSession(account)
+      if (!sessionRes.ok) {
+        const msg =
+          sessionRes.error ||
+          'Sessione Microsoft scaduta: accedi di nuovo da Gestione Account per entrare nei server online.'
+        hooks.onLog(makeLog('ERROR', 'MicrosoftAuth', msg))
+        return { success: false, error: msg }
+      }
+      if (sessionRes.refreshed) {
+        account = sessionRes.account
+        try {
+          const all = configManager.get<Account[]>('accounts', [])
+          const updatedList = all.map((a) => (a.id === account.id ? account : a))
+          configManager.set('accounts', updatedList)
+        } catch {
+          // non-fatal
+        }
+        hooks.onLog(
+          makeLog('SUCCESS', 'MicrosoftAuth', `Token Microsoft aggiornato automaticamente per ${account.username}.`)
+        )
+      }
     }
 
     const mcVersion = profile.version
@@ -821,6 +852,26 @@ class ProcessRunner {
             else if (/\[Obsidian/i.test(line)) level = 'BRIDGE'
 
             hooks.onLog(makeLog(level, `MC-${mcVersion}`, line))
+
+            if (/Failed to log in:\s*Invalid session/i.test(line)) {
+              if (account.type === 'cracked') {
+                hooks.onLog(
+                  makeLog(
+                    'WARN',
+                    'ServerAuth',
+                    `Il server ha rifiutato il nickname Cracked "${account.username}" (Invalid session): su server ibridi come CoralMC quel nickname e registrato come account Premium. Usa un nickname libero oppure accedi con Microsoft.`
+                  )
+                )
+              } else {
+                hooks.onLog(
+                  makeLog(
+                    'WARN',
+                    'ServerAuth',
+                    'Sessione Microsoft rifiutata dal server: prova a riaprire Gestione Account ed effettuare nuovamente il login Microsoft.'
+                  )
+                )
+              }
+            }
           }
         }
 

@@ -63,6 +63,7 @@ public final class ObsidianHudConfig {
     private static volatile boolean tabObsidianBadge = true;
     private static volatile boolean proximityVoiceHudEnabled = true;
     private static volatile boolean partyHudEnabled = true;
+    private static volatile boolean foodMaterialHudEnabled = true;
     private static volatile boolean potatoMode = false;
     private static volatile boolean lowEndGpu = false;
 
@@ -70,6 +71,8 @@ public final class ObsidianHudConfig {
     public static void setProximityVoiceHudEnabled(boolean v) { proximityVoiceHudEnabled = v; }
     public static boolean isPartyHudEnabled() { return partyHudEnabled; }
     public static void setPartyHudEnabled(boolean v) { partyHudEnabled = v; }
+    public static boolean isFoodMaterialHudEnabled() { return foodMaterialHudEnabled; }
+    public static void setFoodMaterialHudEnabled(boolean v) { foodMaterialHudEnabled = v; }
     public static boolean isPotatoMode() { return potatoMode; }
     public static boolean isLowEndGpu() { return lowEndGpu; }
 
@@ -380,6 +383,10 @@ public final class ObsidianHudConfig {
                 tabNumericPing = getBool(s, "numericPing", true);
                 tabRoundedHeads = getBool(s, "roundedHeads", true);
                 tabObsidianBadge = getBool(s, "obsidianBadge", true);
+            }
+            JsonObject mFood = getModObj(modsObj, "food-material-hud");
+            if (mFood != null) {
+                foodMaterialHudEnabled = getBool(mFood, "enabled", true);
             }
             for (WidgetConfig w : WIDGETS.values()) {
                 if (!modsObj.has(w.id) || !modsObj.get(w.id).isJsonObject()) continue;

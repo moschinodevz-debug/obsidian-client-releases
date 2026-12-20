@@ -1,3 +1,20 @@
+# Obsidian Client v5.0.7
+
+## Correzioni v5.0.7
+- **Fix errore `Failed to log in: Invalid session` su mondi Self-Host e server**:
+  - Disattivata l'autenticazione Mojang sull'`IntegratedServer` durante l'avvio di mondi Self-Host e LAN pubblicati (`setUsesAuthentication(false)`), consentendo l'accesso sia a giocatori Premium che Cracked senza errori di sessione.
+  - Aggiunto rinnovo automatico del token Microsoft OAuth2 prima del lancio (salvataggio di `msRefreshToken` e `tokenExpiresAt` + controllo in `processRunner.ts`) e messaggio chiaro in italiano quando si tenta di entrare con un account Cracked su server ibridi come CoralMC.
+- **Schematiche 3D finalmente visibili e ultra-nitide**:
+  - Collegato `ObsidianSchematicRenderer.render(...)` direttamente in `LevelRendererMixin` (prima non veniva mai invocato!).
+  - Auto-ancoraggio immediato di ogni nuova schematica davanti al giocatore (con ri-ancoraggio automatico se oltre 64 blocchi e non bloccata), wireframe olografici a 12 spigoli con facce ombreggiate direzionali, anteprima viola `curY + 1`, cornice del layer attivo e beacon smeraldo di ancoraggio.
+- **Party & Voice Chat fluide come una chiamata WhatsApp / Discord**:
+  - Aggiunto canale MQTT WebSocket **binario puro dedicato** (`obsidian-mc-net/v2/vbin/<channel>`, zero JSON, zero Base64, completamente isolato dal traffico skin/presenza).
+  - Risolti scatti e tagli in `ObsidianVoiceEngine` grazie a buffer DirectSound compatto (`120ms`), clock monotonico `40ms` (`System.nanoTime()`), crossfade morbido di `2ms` tra frame, tolleranza PLC fino a `160ms` e continuita di chiamata Party anche nei menu/schermate di caricamento (`CHIAMATA PARTY • N`).
+- **Nuovo HUD Cibo, Saturazione & Utilizzo Materiali**:
+  - Indicatore dorato della saturazione sopra la barra dei cosciotti (stile AppleSkin) con anteprima pulsante del cibo in mano e pillola glassmorfica `[Icona] Nome +X cosciotti • Durata Y [ORO/ALTA/MEDIA/BASSA]` (es. Carota d'oro evidenziata in **ORO**).
+  - Pillola a destra della hotbar per durabilita degli strumenti (`rem/max (%)` con avviso rosso pulsante sotto il 15%) o quantita totale in inventario + consumo recente (`-N usati` negli ultimi 10s, scansione cache 150ms a zero impatto FPS).
+  - Footer informativo automatico anche sotto i tooltip olografici degli oggetti (toggle `HUD Cibo & Materiali` in Obsidian Options).
+
 # Obsidian Client v5.0.6
 
 ## Correzioni v5.0.6

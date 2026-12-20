@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import dgram from 'dgram'
+import WebSocket from 'ws'
 import type {
   PartyInvite,
   PartyMember,
@@ -14,10 +15,73 @@ const INBOX_PREFIX = 'obsidian-mc-net/v1/inbox/'
 const PARTY_PREFIX = 'obsidian-mc-net/v1/party/'
 const PINV_PREFIX = 'obsidian-mc-net/v1/pinv/'
 const VOICE_PREFIX = 'obsidian-mc-net/v1/voice/'
+const VBIN_PREFIX = 'obsidian-mc-net/v2/vbin/'
+const VOICE_BROKERS = [
+  'wss://broker.hivemq.com:8884/mqtt',
+  'wss://broker.emqx.io:8084/mqtt'
+]
 const VOICE_UDP_PORT = 25587
 const UDP_OP_HELLO = 0x01
 const UDP_OP_TX = 0x02
 const UDP_OP_RX = 0x03
+
+function mqttEncStr(s: string): Buffer {
+  const b = Buffer.from(s, 'utf8')
+  const len = Buffer.alloc(2)
+  len.writeUInt16BE(b.length, 0)
+  return Buffer.concat([len, b])
+}
+
+function mqttEncLen(n: number): Buffer {
+  const out: number[] = []
+  let x = n
+  do {
+    let eb = x % 128
+    x = Math.floor(x / 128)
+    if (x > 0) eb |= 128
+    out.push(eb)
+  } while (x > 0)
+  return Buffer.from(out)
+}
+
+function mqttDecLen(buf: Buffer, offset: number): { value: number; next: number } | null {
+  let mult = 1
+  let val = 0
+  let pos = offset
+  let eb = 0
+  do {
+    if (pos >= buf.length) return null
+    eb = buf[pos++]
+    val += (eb & 127) * mult
+    if (mult > 128 * 128 * 128) throw new Error('bad mqtt len')
+    mult *= 128
+  } while ((eb & 128) !== 0)
+  return { value: val, next: pos }
+}
+
+function buildMqttConnect(clientId: string): Buffer {
+  const body = Buffer.concat([mqttEncStr('MQTT'), Buffer.from([4, 0x02, 0x00, 30]), mqttEncStr(clientId)])
+  return Buffer.concat([Buffer.from([0x10]), mqttEncLen(body.length), body])
+}
+
+function buildMqttSub(pid: number, filter: string): Buffer {
+  const p = Buffer.alloc(2)
+  p.writeUInt16BE(pid & 0xffff, 0)
+  const body = Buffer.concat([p, mqttEncStr(filter), Buffer.from([0x00])])
+  return Buffer.concat([Buffer.from([0x82]), mqttEncLen(body.length), body])
+}
+
+function buildMqttUnsub(pid: number, filter: string): Buffer {
+  const p = Buffer.alloc(2)
+  p.writeUInt16BE(pid & 0xffff, 0)
+  const body = Buffer.concat([p, mqttEncStr(filter)])
+  return Buffer.concat([Buffer.from([0xa2]), mqttEncLen(body.length), body])
+}
+
+function buildMqttPubBin(topic: string, payload: Buffer): Buffer {
+  const body = Buffer.concat([mqttEncStr(topic), payload])
+  return Buffer.concat([Buffer.from([0x30]), mqttEncLen(body.length), body])
+}
 const MAX_PARTY_SIZE = 4
 const MEMBER_STALE_MS = 45_000
 const PARTY_INVITE_TTL_MS = 5 * 60_000
@@ -94,6 +158,21 @@ class PartyVoiceService {
   private udpPeerPort = 0
   private udpPeerLastSeenMs = 0
 
+  // Dedicated zero-JSON binary MQTT WebSocket strictly for voice (isolated from 24KB skin peers/ traffic)
+  private voiceWs: WebSocket | null = null
+  private voiceWsConnected = false
+  private voiceWsStopped = true
+  private voiceWsBrokerIdx = 0
+  private voiceWsClientId = `obs_v_${crypto.randomBytes(5).toString('hex')}`
+  private voiceWsSenderHash = crypto.randomBytes(4).readUInt32BE(0)
+  private voiceWsRxBuf: Buffer = Buffer.alloc(0)
+  private voiceWsPid = 10
+  private voiceWsPingTimer: NodeJS.Timeout | null = null
+  private voiceWsReconnectTimer: NodeJS.Timeout | null = null
+  private voiceWsSubs = new Set<string>()
+  private subscribedBinVoiceTopic: string | null = null
+  private subscribedBinPartyVoiceTopic: string | null = null
+
   public start(): void {
     if (this.started) return
     this.started = true
@@ -110,12 +189,33 @@ class PartyVoiceService {
       // keep defaults
     }
     this.startUdpBridge()
+    this.voiceWsStopped = false
+    this.connectVoiceWs()
     obsidianPresenceService.onSocialTopicMessage((topic, payload) => {
       this.handleMqttMessage(topic, payload)
     })
   }
 
   public stop(): void {
+    this.voiceWsStopped = true
+    if (this.voiceWsReconnectTimer) {
+      clearTimeout(this.voiceWsReconnectTimer)
+      this.voiceWsReconnectTimer = null
+    }
+    if (this.voiceWsPingTimer) {
+      clearInterval(this.voiceWsPingTimer)
+      this.voiceWsPingTimer = null
+    }
+    if (this.voiceWs) {
+      try {
+        this.voiceWs.removeAllListeners()
+        this.voiceWs.close()
+      } catch {
+        // ignore
+      }
+      this.voiceWs = null
+    }
+    this.voiceWsConnected = false
     this.leaveParty()
     if (this.udpSocket) {
       try {
@@ -126,6 +226,190 @@ class PartyVoiceService {
       this.udpSocket = null
     }
     this.udpPeerPort = 0
+  }
+
+  private connectVoiceWs(): void {
+    if (this.voiceWsStopped) return
+    const url = VOICE_BROKERS[this.voiceWsBrokerIdx % VOICE_BROKERS.length]
+    this.voiceWsRxBuf = Buffer.alloc(0)
+    try {
+      const ws = new WebSocket(url, ['mqtt'], { handshakeTimeout: 7000 })
+      this.voiceWs = ws
+      ws.on('open', () => {
+        try {
+          ws.send(buildMqttConnect(this.voiceWsClientId))
+        } catch {
+          ws.close()
+        }
+      })
+      ws.on('message', (data: WebSocket.RawData) => {
+        const chunk = Buffer.isBuffer(data)
+          ? data
+          : Array.isArray(data)
+            ? Buffer.concat(data)
+            : Buffer.from(data)
+        this.voiceWsRxBuf = Buffer.concat([this.voiceWsRxBuf, chunk])
+        this.processVoiceWsRx()
+      })
+      ws.on('close', () => this.handleVoiceWsDisconnect())
+      ws.on('error', () => this.handleVoiceWsDisconnect())
+    } catch {
+      this.handleVoiceWsDisconnect()
+    }
+  }
+
+  private handleVoiceWsDisconnect(): void {
+    this.voiceWsConnected = false
+    if (this.voiceWsPingTimer) {
+      clearInterval(this.voiceWsPingTimer)
+      this.voiceWsPingTimer = null
+    }
+    if (this.voiceWs) {
+      try {
+        this.voiceWs.removeAllListeners()
+        this.voiceWs.terminate()
+      } catch {
+        // ignore
+      }
+      this.voiceWs = null
+    }
+    if (this.voiceWsStopped || this.voiceWsReconnectTimer) return
+    this.voiceWsBrokerIdx = this.voiceWsBrokerIdx === 0 ? 1 : 0
+    this.voiceWsReconnectTimer = setTimeout(() => {
+      this.voiceWsReconnectTimer = null
+      this.connectVoiceWs()
+    }, 1500)
+  }
+
+  private voiceWsSubscribe(topic: string): void {
+    this.voiceWsSubs.add(topic)
+    if (this.voiceWs && this.voiceWsConnected) {
+      try {
+        this.voiceWs.send(buildMqttSub(this.voiceWsPid++, topic))
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  private voiceWsUnsubscribe(topic: string): void {
+    this.voiceWsSubs.delete(topic)
+    if (this.voiceWs && this.voiceWsConnected) {
+      try {
+        this.voiceWs.send(buildMqttUnsub(this.voiceWsPid++, topic))
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  private voiceWsPublishBin(topic: string, payload: Buffer): boolean {
+    if (!this.voiceWs || !this.voiceWsConnected) return false
+    try {
+      this.voiceWs.send(buildMqttPubBin(topic, payload))
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  private processVoiceWsRx(): void {
+    while (this.voiceWsRxBuf.length >= 2) {
+      const hdr = this.voiceWsRxBuf[0]
+      const pt = (hdr >> 4) & 0x0f
+      let rem: { value: number; next: number } | null = null
+      try {
+        rem = mqttDecLen(this.voiceWsRxBuf, 1)
+      } catch {
+        this.voiceWsRxBuf = Buffer.alloc(0)
+        return
+      }
+      if (!rem) return
+      const total = rem.next + rem.value
+      if (this.voiceWsRxBuf.length < total) return
+      const body = this.voiceWsRxBuf.subarray(rem.next, total)
+      this.voiceWsRxBuf = this.voiceWsRxBuf.subarray(total)
+
+      if (pt === 2 && body.length >= 2 && body[1] === 0) {
+        this.voiceWsConnected = true
+        for (const sub of this.voiceWsSubs) {
+          try {
+            this.voiceWs?.send(buildMqttSub(this.voiceWsPid++, sub))
+          } catch {
+            // ignore
+          }
+        }
+        if (this.voiceWsPingTimer) clearInterval(this.voiceWsPingTimer)
+        this.voiceWsPingTimer = setInterval(() => {
+          if (this.voiceWs && this.voiceWsConnected) {
+            try {
+              this.voiceWs.send(Buffer.from([0xc0, 0x00]))
+            } catch {
+              // ignore
+            }
+          }
+        }, 20_000)
+      } else if (pt === 3) {
+        if (body.length < 2) continue
+        const tLen = body.readUInt16BE(0)
+        let pos = 2 + tLen
+        if (pos > body.length) continue
+        const topic = body.subarray(2, pos).toString('utf8')
+        const qos = (hdr >> 1) & 0x03
+        if (qos > 0) pos += 2
+        if (pos >= body.length || !topic.startsWith(VBIN_PREFIX)) continue
+        this.handleBinaryVoicePayload(body.subarray(pos))
+      }
+    }
+  }
+
+  private handleBinaryVoicePayload(buf: Buffer): void {
+    try {
+      // Layout: [4B senderHash BE][1B codecId][1B fromLen][from][4B x][4B y][4B z][1B dimLen][dim][4B rms][2B audioLen][raw]
+      if (buf.length < 24) return
+      let pos = 0
+      const senderHash = buf.readUInt32BE(pos); pos += 4
+      if (senderHash === this.voiceWsSenderHash) return // Hard self-echo lock
+      const codecId = buf[pos++]
+      const fromLen = buf[pos++]
+      if (pos + fromLen + 13 > buf.length) return
+      const from = buf.subarray(pos, pos + fromLen).toString('utf8').trim()
+      pos += fromLen
+      const fromLow = from.toLowerCase()
+      const selfLow = this.getSelfUsername().toLowerCase()
+      if (!from || (selfLow && fromLow === selfLow) || (this.lastKnownMcUsername && fromLow === this.lastKnownMcUsername)) {
+        return
+      }
+      const x = buf.readFloatBE(pos); pos += 4
+      const y = buf.readFloatBE(pos); pos += 4
+      const z = buf.readFloatBE(pos); pos += 4
+      const dimLen = buf[pos++]
+      if (pos + dimLen + 6 > buf.length) return
+      const dim = buf.subarray(pos, pos + dimLen).toString('utf8') || 'overworld'
+      pos += dimLen
+      const rms = buf.readFloatBE(pos); pos += 4
+      const audioLen = buf.readUInt16BE(pos); pos += 2
+      if (audioLen === 0 || audioLen > 4096 || pos + audioLen > buf.length) return
+      const rawAudio = buf.subarray(pos, pos + audioLen)
+      const codec = codecId === 1 ? 'adpcm24' : 'ulaw16'
+
+      const ts = Date.now()
+      this.speakers.set(fromLow, {
+        username: from,
+        x,
+        y,
+        z,
+        dim,
+        rms: Math.max(0, Math.min(1, rms)),
+        speaking: rms > 0.02,
+        updatedAt: ts
+      })
+      this.rxSeq++
+      this.rxFrames++
+      this.pushUdpRxFrame(codec, from, x, y, z, dim, rms, rawAudio)
+    } catch {
+      // ignore malformed binary frame
+    }
   }
 
   private startUdpBridge(): void {
@@ -196,7 +480,7 @@ class PartyVoiceService {
 
         this.udpPeerPort = port
         this.udpPeerLastSeenMs = Date.now()
-        this.broadcastVoiceFrame({
+        this.broadcastVoiceBinary({
           from: name || undefined,
           server: serverKey,
           x,
@@ -204,9 +488,8 @@ class PartyVoiceService {
           z,
           dim,
           rms,
-          speaking: true,
-          codec: codecId === 1 ? 'adpcm24' : 'ulaw16',
-          b64: audioBytes.toString('base64')
+          codecId,
+          rawAudio: audioBytes
         })
       }
     } catch {
@@ -343,6 +626,14 @@ class PartyVoiceService {
       this.subscribedVoiceTopic = topicFilter
       obsidianPresenceService.subscribeTopic(topicFilter)
     }
+    const binTopic = `${VBIN_PREFIX}${hash}`
+    if (this.subscribedBinVoiceTopic !== binTopic) {
+      if (this.subscribedBinVoiceTopic) {
+        this.voiceWsUnsubscribe(this.subscribedBinVoiceTopic)
+      }
+      this.subscribedBinVoiceTopic = binTopic
+      this.voiceWsSubscribe(binTopic)
+    }
     return topicFilter
   }
 
@@ -362,6 +653,14 @@ class PartyVoiceService {
       }
       this.subscribedPartyVoiceTopic = voiceFilter
       obsidianPresenceService.subscribeTopic(voiceFilter)
+    }
+    const binPartyFilter = `${VBIN_PREFIX}p_${partyId}`
+    if (this.subscribedBinPartyVoiceTopic !== binPartyFilter) {
+      if (this.subscribedBinPartyVoiceTopic) {
+        this.voiceWsUnsubscribe(this.subscribedBinPartyVoiceTopic)
+      }
+      this.subscribedBinPartyVoiceTopic = binPartyFilter
+      this.voiceWsSubscribe(binPartyFilter)
     }
   }
 
@@ -700,6 +999,10 @@ class PartyVoiceService {
       obsidianPresenceService.unsubscribeTopic(this.subscribedPartyVoiceTopic)
       this.subscribedPartyVoiceTopic = null
     }
+    if (this.subscribedBinPartyVoiceTopic) {
+      this.voiceWsUnsubscribe(this.subscribedBinPartyVoiceTopic)
+      this.subscribedBinPartyVoiceTopic = null
+    }
     this.partyId = null
     this.partyLeader = null
     this.members.clear()
@@ -808,6 +1111,77 @@ class PartyVoiceService {
         : this.micTelemetry.micLevel,
       loopback: typeof t.loopback === 'boolean' ? t.loopback : this.micTelemetry.loopback
     }
+  }
+
+  private broadcastVoiceBinary(input: {
+    from?: string
+    server: string
+    x: number
+    y: number
+    z: number
+    dim: string
+    rms: number
+    codecId: number
+    rawAudio: Buffer
+  }): boolean {
+    const self = this.getSelfUsername() || (input.from ?? '').trim()
+    if (!self || !this.voiceSettings.enabled || this.voiceSettings.muted) return false
+    this.lastKnownMcUsername = (input.from?.trim() || self).toLowerCase()
+    const channelKey = this.resolveVoiceChannelKey(input.server)
+    this.lastVoiceChannel = channelKey
+
+    // If dedicated binary MQTT WS is up, send ultra-fast ~505B binary packet (zero JSON, zero Base64!)
+    if (this.voiceWsConnected) {
+      const fromBuf = Buffer.from(self, 'utf8').subarray(0, 64)
+      const dimBuf = Buffer.from(input.dim || 'overworld', 'utf8').subarray(0, 32)
+      const total = 4 + 1 + 1 + fromBuf.length + 12 + 1 + dimBuf.length + 4 + 2 + input.rawAudio.length
+      const bin = Buffer.allocUnsafe(total)
+      let pos = 0
+      bin.writeUInt32BE(this.voiceWsSenderHash, pos); pos += 4
+      bin[pos++] = input.codecId
+      bin[pos++] = fromBuf.length
+      fromBuf.copy(bin, pos); pos += fromBuf.length
+      bin.writeFloatBE(input.x, pos); pos += 4
+      bin.writeFloatBE(input.y, pos); pos += 4
+      bin.writeFloatBE(input.z, pos); pos += 4
+      bin[pos++] = dimBuf.length
+      dimBuf.copy(bin, pos); pos += dimBuf.length
+      bin.writeFloatBE(input.rms, pos); pos += 4
+      bin.writeUInt16BE(input.rawAudio.length, pos); pos += 2
+      input.rawAudio.copy(bin, pos)
+
+      let ok = false
+      if (this.partyId) {
+        ok = this.voiceWsPublishBin(`${VBIN_PREFIX}p_${this.partyId}`, bin) || ok
+      }
+      const isLocalOnly =
+        channelKey === 'singleplayer' ||
+        channelKey.startsWith('127.0.0.1') ||
+        channelKey.startsWith('localhost')
+      if (!this.partyId || !isLocalOnly) {
+        const hash = this.channelHashForServer(input.server)
+        this.ensureVoiceSubscribed(input.server)
+        ok = this.voiceWsPublishBin(`${VBIN_PREFIX}${hash}`, bin) || ok
+      }
+      if (ok) {
+        this.txFrames++
+        return true
+      }
+    }
+
+    // Fallback to v1 JSON MQTT if binary voice WS is still connecting
+    return this.broadcastVoiceFrame({
+      from: input.from,
+      server: input.server,
+      x: input.x,
+      y: input.y,
+      z: input.z,
+      dim: input.dim,
+      rms: input.rms,
+      speaking: true,
+      codec: input.codecId === 1 ? 'adpcm24' : 'ulaw16',
+      b64: input.rawAudio.toString('base64')
+    })
   }
 
   public broadcastVoiceFrame(input: {

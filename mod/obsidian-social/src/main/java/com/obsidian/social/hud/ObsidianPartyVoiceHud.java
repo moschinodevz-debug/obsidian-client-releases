@@ -54,12 +54,15 @@ public final class ObsidianPartyVoiceHud {
         int x = 8;
         int y = 8;
 
-        // Header Pill: mic dot + PROSSIMITA • status/count
+        // Header Pill: mic dot + CHIAMATA PARTY / PROSSIMITA • status/count
+        boolean inPartyCall = ObsidianPartyManager.isInParty() && !loopback && !muted;
         String hdr = loopback
                 ? "PROSSIMITA \u2022 TEST ECO"
                 : (muted
                         ? "PROSSIMITA \u2022 MUTATO"
-                        : ("PROSSIMITA \u2022 " + speakers.size()));
+                        : (inPartyCall
+                                ? "CHIAMATA PARTY \u2022 " + speakers.size()
+                                : ("PROSSIMITA \u2022 " + speakers.size())));
         int micCol = muted ? 0xFFF87171 : (loopback ? 0xFF22D3EE : 0xFFC084FC);
         int hw = Math.max(96, font.width(hdr) + 24);
         drawGlassPill(g, x, y, hw, 16);

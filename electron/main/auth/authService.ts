@@ -405,94 +405,30 @@ class AuthService {
         redirect_uri: MS_REDIRECT_URI,
         scope: 'XboxLive.signin offline_access'
       })
-      const msTokenRes = await axios.post<{ access_token: string }>(
+      const msTokenRes = await axios.post<{ access_token: string; refresh_token?: string; expires_in?: number }>(
         'https://login.live.com/oauth20_token.srf',
         tokenParams.toString(),
         { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 12000 }
       )
       const msAccessToken = msTokenRes.data.access_token
+      const msRefreshToken = msTokenRes.data.refresh_token
+      const expiresIn = msTokenRes.data.expires_in ?? 86400
 
-      // 2. Authenticate with Xbox Live (XBL)
-      const xblRes = await axios.post<{
-        Token: string
-        DisplayClaims: { xui: { uhs: string }[] }
-      }>(
-        'https://user.auth.xboxlive.com/user/authenticate',
-        {
-          Properties: {
-            AuthMethod: 'RPS',
-            SiteName: 'user.auth.xboxlive.com',
-            RpsTicket: `d=${msAccessToken}`
-          },
-          RelyingParty: 'http://auth.xboxlive.com',
-          TokenType: 'JWT'
-        },
-        { headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, timeout: 12000 }
-      )
-      const xblToken = xblRes.data.Token
-      const userHash = xblRes.data.DisplayClaims.xui[0].uhs
-
-      // 3. Acquire XSTS token for Minecraft Services
-      const xstsRes = await axios.post<{ Token: string }>(
-        'https://xsts.auth.xboxlive.com/xsts/authorize',
-        {
-          Properties: {
-            SandboxId: 'RETAIL',
-            UserTokens: [xblToken]
-          },
-          RelyingParty: 'rp://api.minecraftservices.com/',
-          TokenType: 'JWT'
-        },
-        { headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, timeout: 12000 }
-      )
-      const xstsToken = xstsRes.data.Token
-
-      // 4. Authenticate with Minecraft Services
-      const mcAuthRes = await axios.post<{ access_token: string }>(
-        'https://api.minecraftservices.com/authentication/login_with_xbox',
-        { identityToken: `XBL3.0 x=${userHash};${xstsToken}` },
-        { headers: { 'Content-Type': 'application/json' }, timeout: 12000 }
-      )
-      const mcAccessToken = mcAuthRes.data.access_token
-
-      // 5. Fetch Minecraft Java profile (UUID, username, official skin)
-      const profileRes = await axios.get<{
-        id: string
-        name: string
-        skins?: { url: string; variant: 'CLASSIC' | 'SLIM'; state: string }[]
-      }>('https://api.minecraftservices.com/minecraft/profile', {
-        headers: { Authorization: `Bearer ${mcAccessToken}` },
-        timeout: 12000
-      })
-
-      const rawId = profileRes.data.id
-      const formattedUuid = `${rawId.slice(0, 8)}-${rawId.slice(8, 12)}-${rawId.slice(12, 16)}-${rawId.slice(16, 20)}-${rawId.slice(20, 32)}`
-      const activeSkin = profileRes.data.skins?.find((s) => s.state === 'ACTIVE') ?? profileRes.data.skins?.[0]
-
-      let skinDataUrl: string | null = null
-      if (activeSkin?.url) {
-        try {
-          const imgRes = await axios.get<ArrayBuffer>(activeSkin.url, {
-            responseType: 'arraybuffer',
-            timeout: 8000
-          })
-          skinDataUrl = `data:image/png;base64,${Buffer.from(imgRes.data).toString('base64')}`
-        } catch {
-          skinDataUrl = null
-        }
-      }
+      const exchanged = await this.exchangeMsTokenForMinecraft(msAccessToken)
 
       const account: Account = {
-        id: `msa-${rawId}`,
-        username: profileRes.data.name,
-        uuid: formattedUuid,
+        id: `msa-${exchanged.rawId}`,
+        username: exchanged.name,
+        uuid: exchanged.formattedUuid,
         type: 'microsoft',
-        accessToken: mcAccessToken,
-        xuid: userHash,
-        skinUrl: activeSkin?.url ?? null,
-        skinDataUrl,
-        skinModel: activeSkin?.variant === 'SLIM' ? 'slim' : 'classic',
-        skinSourceName: profileRes.data.name,
+        accessToken: exchanged.mcAccessToken,
+        msRefreshToken,
+        tokenExpiresAt: Date.now() + expiresIn * 1000,
+        xuid: exchanged.userHash,
+        skinUrl: exchanged.activeSkinUrl,
+        skinDataUrl: exchanged.skinDataUrl,
+        skinModel: exchanged.skinModel,
+        skinSourceName: exchanged.name,
         cosmetics: {
           capeId: 'cape-obsidian-eclipse',
           wingsId: null,
@@ -511,6 +447,174 @@ class AuthService {
         success: false,
         error: `Autenticazione Microsoft fallita: ${msg}. Verifica che l’account possieda Minecraft Java Edition.`
       }
+    }
+  }
+
+  private async exchangeMsTokenForMinecraft(msAccessToken: string): Promise<{
+    rawId: string
+    formattedUuid: string
+    name: string
+    mcAccessToken: string
+    userHash: string
+    activeSkinUrl: string | null
+    skinDataUrl: string | null
+    skinModel: 'classic' | 'slim'
+  }> {
+    // 2. Authenticate with Xbox Live (XBL)
+    const xblRes = await axios.post<{
+      Token: string
+      DisplayClaims: { xui: { uhs: string }[] }
+    }>(
+      'https://user.auth.xboxlive.com/user/authenticate',
+      {
+        Properties: {
+          AuthMethod: 'RPS',
+          SiteName: 'user.auth.xboxlive.com',
+          RpsTicket: `d=${msAccessToken}`
+        },
+        RelyingParty: 'http://auth.xboxlive.com',
+        TokenType: 'JWT'
+      },
+      { headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, timeout: 12000 }
+    )
+    const xblToken = xblRes.data.Token
+    const userHash = xblRes.data.DisplayClaims.xui[0].uhs
+
+    // 3. Acquire XSTS token for Minecraft Services
+    const xstsRes = await axios.post<{ Token: string }>(
+      'https://xsts.auth.xboxlive.com/xsts/authorize',
+      {
+        Properties: {
+          SandboxId: 'RETAIL',
+          UserTokens: [xblToken]
+        },
+        RelyingParty: 'rp://api.minecraftservices.com/',
+        TokenType: 'JWT'
+      },
+      { headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, timeout: 12000 }
+    )
+    const xstsToken = xstsRes.data.Token
+
+    // 4. Authenticate with Minecraft Services
+    const mcAuthRes = await axios.post<{ access_token: string }>(
+      'https://api.minecraftservices.com/authentication/login_with_xbox',
+      { identityToken: `XBL3.0 x=${userHash};${xstsToken}` },
+      { headers: { 'Content-Type': 'application/json' }, timeout: 12000 }
+    )
+    const mcAccessToken = mcAuthRes.data.access_token
+
+    // 5. Fetch Minecraft Java profile (UUID, username, official skin)
+    const profileRes = await axios.get<{
+      id: string
+      name: string
+      skins?: { url: string; variant: 'CLASSIC' | 'SLIM'; state: string }[]
+    }>('https://api.minecraftservices.com/minecraft/profile', {
+      headers: { Authorization: `Bearer ${mcAccessToken}` },
+      timeout: 12000
+    })
+
+    const rawId = profileRes.data.id
+    const formattedUuid = `${rawId.slice(0, 8)}-${rawId.slice(8, 12)}-${rawId.slice(12, 16)}-${rawId.slice(16, 20)}-${rawId.slice(20, 32)}`
+    const activeSkin = profileRes.data.skins?.find((s) => s.state === 'ACTIVE') ?? profileRes.data.skins?.[0]
+
+    let skinDataUrl: string | null = null
+    if (activeSkin?.url) {
+      try {
+        const imgRes = await axios.get<ArrayBuffer>(activeSkin.url, {
+          responseType: 'arraybuffer',
+          timeout: 8000
+        })
+        skinDataUrl = `data:image/png;base64,${Buffer.from(imgRes.data).toString('base64')}`
+      } catch {
+        skinDataUrl = null
+      }
+    }
+
+    return {
+      rawId,
+      formattedUuid,
+      name: profileRes.data.name,
+      mcAccessToken,
+      userHash,
+      activeSkinUrl: activeSkin?.url ?? null,
+      skinDataUrl,
+      skinModel: activeSkin?.variant === 'SLIM' ? 'slim' : 'classic'
+    }
+  }
+
+  public async ensureFreshMicrosoftSession(
+    account: Account
+  ): Promise<{ ok: boolean; account: Account; refreshed: boolean; error?: string }> {
+    if (account.type !== 'microsoft') {
+      return { ok: true, account, refreshed: false }
+    }
+
+    // 1. Validate current access token directly against Minecraft Services (5s timeout)
+    if (account.accessToken && account.accessToken !== '0') {
+      try {
+        const res = await axios.get('https://api.minecraftservices.com/minecraft/profile', {
+          headers: { Authorization: `Bearer ${account.accessToken}` },
+          timeout: 5000,
+          validateStatus: () => true
+        })
+        if (res.status === 200) {
+          return { ok: true, account, refreshed: false }
+        }
+        // If transient network/5xx error (not 401/403), allow launch without falsely blocking offline players
+        if (res.status !== 401 && res.status !== 403) {
+          return { ok: true, account, refreshed: false }
+        }
+      } catch {
+        // Network issue — avoid blocking launch if user just has a hiccup
+        return { ok: true, account, refreshed: false }
+      }
+    }
+
+    // 2. Token expired/invalid: try refreshing via OAuth2 refresh_token
+    if (account.msRefreshToken) {
+      try {
+        const params = new URLSearchParams({
+          client_id: MS_CLIENT_ID,
+          refresh_token: account.msRefreshToken,
+          grant_type: 'refresh_token',
+          redirect_uri: MS_REDIRECT_URI,
+          scope: 'XboxLive.signin offline_access'
+        })
+        const msTokenRes = await axios.post<{ access_token: string; refresh_token?: string; expires_in?: number }>(
+          'https://login.live.com/oauth20_token.srf',
+          params.toString(),
+          { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 12000 }
+        )
+        const exchanged = await this.exchangeMsTokenForMinecraft(msTokenRes.data.access_token)
+        const updated: Account = {
+          ...account,
+          username: exchanged.name,
+          uuid: exchanged.formattedUuid,
+          accessToken: exchanged.mcAccessToken,
+          msRefreshToken: msTokenRes.data.refresh_token ?? account.msRefreshToken,
+          tokenExpiresAt: Date.now() + (msTokenRes.data.expires_in ?? 86400) * 1000,
+          xuid: exchanged.userHash,
+          skinUrl: exchanged.activeSkinUrl ?? account.skinUrl,
+          skinDataUrl: exchanged.skinDataUrl ?? account.skinDataUrl,
+          skinModel: exchanged.skinModel,
+          lastUsedAt: Date.now()
+        }
+        return { ok: true, account: updated, refreshed: true }
+      } catch {
+        return {
+          ok: false,
+          account,
+          refreshed: false,
+          error: 'Sessione Microsoft scaduta: accedi di nuovo da Gestione Account per entrare nei server online.'
+        }
+      }
+    }
+
+    return {
+      ok: false,
+      account,
+      refreshed: false,
+      error: 'Sessione Microsoft scaduta: accedi di nuovo da Gestione Account per entrare nei server online.'
     }
   }
 

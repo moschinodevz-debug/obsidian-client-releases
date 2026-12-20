@@ -3,6 +3,7 @@ package com.obsidian.social.mixin;
 import com.obsidian.social.ObsidianSocialClient;
 import com.obsidian.social.cosmetics.ObsidianWorldFxRenderer;
 import com.obsidian.social.emote.ObsidianEmoteController;
+import com.obsidian.social.hud.ObsidianFoodMaterialHud;
 import com.obsidian.social.hud.ObsidianHudConfig;
 import com.obsidian.social.hud.ObsidianHudRenderer;
 import com.obsidian.social.hud.ObsidianPartyVoiceHud;
@@ -109,6 +110,9 @@ public abstract class HudMixin {
         if (mc == null || mc.level == null || mc.player == null) return;
         try {
             ObsidianHudRenderer.renderHud(graphics);
+        } catch (Throwable ignored) {}
+        try {
+            ObsidianFoodMaterialHud.render(graphics);
         } catch (Throwable ignored) {}
         try {
             ObsidianPartyVoiceHud.render(graphics);

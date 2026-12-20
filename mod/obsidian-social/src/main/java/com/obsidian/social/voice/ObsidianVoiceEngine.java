@@ -688,7 +688,7 @@ public final class ObsidianVoiceEngine {
                 if (!AudioSystem.isLineSupported(info)) continue;
                 SourceDataLine line = (SourceDataLine) AudioSystem.getLine(info);
                 int outFrames = Math.max(1, Math.round(fmt.getSampleRate() * (FRAME_MS / 1000.0f)));
-                line.open(fmt, outFrames * 4 * 8);
+                line.open(fmt, outFrames * 4 * 3);
                 line.start();
                 ObsidianSocialClient.LOGGER.info("[ObsidianVoice] Speaker aperto: {}Hz stereo", (int) fmt.getSampleRate());
                 return new OpenSpeaker(line, fmt);
@@ -742,8 +742,8 @@ public final class ObsidianVoiceEngine {
 
         while (true) {
             try {
-                // Zero CPU in solo Singleplayer unless in a Party or running Test Eco
-                boolean needsMic = snapInWorld && voiceEnabled && !muted
+                // Zero CPU in solo Singleplayer unless in a Party call or running Test Eco
+                boolean needsMic = (snapInWorld || ObsidianPartyManager.isInParty()) && voiceEnabled && !muted
                         && (loopbackEnabled || ObsidianPartyManager.isInParty() || !"singleplayer".equals(snapServerKey))
                         && (!pushToTalk || pttHeld || loopbackEnabled);
 
@@ -926,7 +926,7 @@ public final class ObsidianVoiceEngine {
                 }
                 pkt.setLength(recvBuf.length);
                 ds.receive(pkt);
-                if (!voiceEnabled || !snapInWorld || pkt.getLength() < 16) continue;
+                if (!voiceEnabled || (!snapInWorld && !ObsidianPartyManager.isInParty()) || pkt.getLength() < 16) continue;
 
                 ByteBuffer bb = ByteBuffer.wrap(pkt.getData(), pkt.getOffset(), pkt.getLength());
                 byte op = bb.get();
@@ -984,7 +984,7 @@ public final class ObsidianVoiceEngine {
     private static void runSyncLoop() {
         while (true) {
             try {
-                if (snapInWorld) {
+                if (snapInWorld || ObsidianPartyManager.isInParty()) {
                     sendUdpHello();
                 }
 
@@ -1085,10 +1085,17 @@ public final class ObsidianVoiceEngine {
         byte[] zeroStereo = new byte[0];
         boolean lineHasAudio = false;
         long lastAudibleWriteMs = 0L;
+        long nextSliceNs = 0L;
+        float lastOutL = 0.0f;
+        float lastOutR = 0.0f;
+        final int CROSSFADE_SAMPLES = 48; // 2ms smooth transition between slices
 
         while (true) {
             try {
                 if (PLAYBACK_STREAMS.isEmpty()) {
+                    nextSliceNs = 0L;
+                    lastOutL = 0.0f;
+                    lastOutR = 0.0f;
                     if (speaker != null && speaker.line.isOpen()) {
                         long idleMs = System.currentTimeMillis() - lastAudibleWriteMs;
                         if (lineHasAudio && zeroStereo.length > 0) {
@@ -1106,8 +1113,11 @@ public final class ObsidianVoiceEngine {
                     continue;
                 }
 
-                if (!snapInWorld || !voiceEnabled) {
+                if ((!snapInWorld && !ObsidianPartyManager.isInParty()) || !voiceEnabled) {
                     PLAYBACK_STREAMS.clear();
+                    nextSliceNs = 0L;
+                    lastOutL = 0.0f;
+                    lastOutR = 0.0f;
                     Thread.sleep(150L);
                     continue;
                 }
@@ -1184,16 +1194,17 @@ public final class ObsidianVoiceEngine {
                         } else {
                             st.consecutiveMisses++;
                             if (st.consecutiveMisses == 1 && st.lastPlayedPcm != null) {
-                                // Gentle 16ms PLC decay tail bridges brief MQTT jitter with zero chop!
+                                // Gentle 16ms PLC decay tail bridges brief MQTT jitter with zero chop
                                 framePcm = st.lastPlayedPcm;
                                 plcDecay = true;
-                            } else if (st.consecutiveMisses >= 3) {
+                            } else if (st.consecutiveMisses >= 4) {
                                 st.primed = false;
                                 st.wasPlayingLastSlice = false;
                                 st.lastPlayedPcm = null;
                                 PLAYBACK_STREAMS.remove(e.getKey(), st);
                                 continue;
                             } else {
+                                // Keep st.primed = true during short 2..3 slice gaps (silence bridge)
                                 continue;
                             }
                         }
@@ -1213,35 +1224,42 @@ public final class ObsidianVoiceEngine {
                         gainR = lg;
                     } else {
                         boolean isParty = ObsidianPartyManager.isMember(fFrom);
-                        double sx = fX, sy = fY, sz = fZ;
-                        double[] cached = PLAYER_POS_SNAPSHOT.get(fFrom.toLowerCase(Locale.ROOT));
-                        if (cached != null) {
-                            sx = cached[0];
-                            sy = cached[1];
-                            sz = cached[2];
-                        }
-                        boolean sameDim = fDim.equalsIgnoreCase(myDim);
-                        double dx = sx - px;
-                        double dy = sy - py;
-                        double dz = sz - pz;
-                        double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-
-                        if (sameDim && dist <= maxRange) {
-                            double att = Math.pow(Math.max(0.0, 1.0 - dist / maxRange), 1.05) * volume;
-                            if (att < 0.01 && !(partyGlobalVoice && isParty)) continue;
-                            if (partyGlobalVoice && isParty && att < 0.75 * volume) {
-                                att = 0.75 * volume;
-                            }
-                            double horizLen = Math.max(0.001, Math.hypot(dx, dz));
-                            double pan = Math.max(-1.0, Math.min(1.0, (dx * rightX + dz * rightZ) / horizLen));
-                            gainL = (float) (att * Math.min(1.0, 1.0 - pan * 0.48));
-                            gainR = (float) (att * Math.min(1.0, 1.0 + pan * 0.48));
-                        } else if (partyGlobalVoice && isParty) {
-                            float pg = 0.75f * volume;
+                        if (!snapInWorld && isParty) {
+                            // Cross-menu / loading-screen Party call continuity: centered stereo
+                            float pg = Math.min(1.2f, 0.85f * volume);
                             gainL = pg;
                             gainR = pg;
                         } else {
-                            continue;
+                            double sx = fX, sy = fY, sz = fZ;
+                            double[] cached = PLAYER_POS_SNAPSHOT.get(fFrom.toLowerCase(Locale.ROOT));
+                            if (cached != null) {
+                                sx = cached[0];
+                                sy = cached[1];
+                                sz = cached[2];
+                            }
+                            boolean sameDim = fDim.equalsIgnoreCase(myDim);
+                            double dx = sx - px;
+                            double dy = sy - py;
+                            double dz = sz - pz;
+                            double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+                            if (sameDim && dist <= maxRange) {
+                                double att = Math.pow(Math.max(0.0, 1.0 - dist / maxRange), 1.05) * volume;
+                                if (att < 0.01 && !(partyGlobalVoice && isParty)) continue;
+                                if (partyGlobalVoice && isParty && att < 0.75 * volume) {
+                                    att = 0.75 * volume;
+                                }
+                                double horizLen = Math.max(0.001, Math.hypot(dx, dz));
+                                double pan = Math.max(-1.0, Math.min(1.0, (dx * rightX + dz * rightZ) / horizLen));
+                                gainL = (float) (att * Math.min(1.0, 1.0 - pan * 0.48));
+                                gainR = (float) (att * Math.min(1.0, 1.0 + pan * 0.48));
+                            } else if (partyGlobalVoice && isParty) {
+                                float pg = 0.75f * volume;
+                                gainL = pg;
+                                gainR = pg;
+                            } else {
+                                continue;
+                            }
                         }
                     }
 
@@ -1273,9 +1291,30 @@ public final class ObsidianVoiceEngine {
                 }
 
                 if (!anyAudible) {
-                    Thread.sleep(12L);
+                    long nowNs = System.nanoTime();
+                    if (nextSliceNs == 0L || nowNs - nextSliceNs > 120_000_000L) {
+                        nextSliceNs = nowNs + 40_000_000L;
+                    } else {
+                        long remNs = nextSliceNs - nowNs;
+                        if (remNs > 1_000_000L) {
+                            Thread.sleep(remNs / 1_000_000L, (int) (remNs % 1_000_000L));
+                        }
+                        nextSliceNs += 40_000_000L;
+                    }
+                    lastOutL *= 0.25f;
+                    lastOutR *= 0.25f;
                     continue;
                 }
+
+                // 2ms (48-sample) smooth crossfade from previous slice end to eliminate click/pop
+                int cfLen = Math.min(CROSSFADE_SAMPLES, FRAME_SAMPLES);
+                for (int i = 0; i < cfLen; i++) {
+                    float t = (float) i / cfLen;
+                    mixL[i] = lastOutL * (1.0f - t) + mixL[i] * t;
+                    mixR[i] = lastOutR * (1.0f - t) + mixR[i] * t;
+                }
+                lastOutL = mixL[FRAME_SAMPLES - 1];
+                lastOutR = mixR[FRAME_SAMPLES - 1];
 
                 if (anyRemote) {
                     float pbRms = (float) Math.min(1.0, Math.sqrt(remoteSumSq / FRAME_SAMPLES) * 3.2);
@@ -1301,6 +1340,18 @@ public final class ObsidianVoiceEngine {
                 speaker.line.write(outStereo, 0, outStereo.length);
                 lineHasAudio = true;
                 lastAudibleWriteMs = now;
+
+                // Strict 40ms monotonic clock pacing so DirectSound never bursts or underruns
+                long nowNs = System.nanoTime();
+                if (nextSliceNs == 0L || nowNs - nextSliceNs > 120_000_000L) {
+                    nextSliceNs = nowNs + 40_000_000L;
+                } else {
+                    long remNs = nextSliceNs - nowNs;
+                    if (remNs > 1_000_000L) {
+                        Thread.sleep(remNs / 1_000_000L, (int) (remNs % 1_000_000L));
+                    }
+                    nextSliceNs += 40_000_000L;
+                }
             } catch (InterruptedException ie) {
                 break;
             } catch (Throwable t) {

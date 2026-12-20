@@ -121,6 +121,8 @@ export interface Account {
   uuid: string
   type: AccountType
   accessToken: string
+  msRefreshToken?: string
+  tokenExpiresAt?: number
   xuid?: string
   skinUrl: string | null
   skinDataUrl: string | null

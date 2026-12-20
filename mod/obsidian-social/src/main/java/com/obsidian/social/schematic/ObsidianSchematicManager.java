@@ -355,11 +355,21 @@ public final class ObsidianSchematicManager {
             active = new ActiveSchematic(id, name, category, width, height, length, palette, blocks);
             if (isNew) {
                 loadStateForId(id);
-                if (!anchored) {
-                    anchorInFrontOfPlayer(mc);
-                } else {
-                    currentLayerY = Math.max(0, Math.min(Math.max(0, height - 1), currentLayerY));
+                if (!locked) {
+                    if (!anchored) {
+                        anchorInFrontOfPlayer(mc);
+                    } else if (mc != null && mc.player != null) {
+                        double dx = originX - mc.player.getX();
+                        double dy = originY - mc.player.getY();
+                        double dz = originZ - mc.player.getZ();
+                        if (dx * dx + dy * dy + dz * dz > 64.0 * 64.0) {
+                            anchorInFrontOfPlayer(mc);
+                        }
+                    }
                 }
+                visible = true;
+                currentLayerY = Math.max(0, Math.min(Math.max(0, height - 1), currentLayerY));
+                lastScanTick = 6;
                 ObsidianDynamicIsland.showNotice("Schematica Caricata", name + " (" + blocks.size() + " blocchi) [U]", 0x06B6D4);
             }
         } catch (Throwable ignored) {

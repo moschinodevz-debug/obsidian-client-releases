@@ -123,6 +123,7 @@ public class ObsidianFriendsScreen extends Screen {
         if (mc == null || srv == null || !srv.isPublished() || srv.getPort() <= 0) return;
         if (activeRoomCode != null || autoHostInFlight) return;
         autoHostInFlight = true;
+        try { srv.setUsesAuthentication(false); } catch (Throwable ignored) {}
         final int port = srv.getPort();
         String wName = "Mondo Singleplayer";
         try {
@@ -218,8 +219,10 @@ public class ObsidianFriendsScreen extends Screen {
 
         int port;
         if (srv.isPublished() && srv.getPort() > 0) {
+            try { srv.setUsesAuthentication(false); } catch (Throwable ignored) {}
             port = srv.getPort();
         } else {
+            try { srv.setUsesAuthentication(false); } catch (Throwable ignored) {}
             port = HttpUtil.getAvailablePort();
             boolean ok = srv.publishServer(MinecraftServer.MultiplayerScope.LAN, false, port);
             if (!ok) {
