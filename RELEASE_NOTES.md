@@ -1,3 +1,13 @@
+# Obsidian Client v5.0.8
+
+## Correzioni v5.0.8
+- **Fix definitivo errore auto-updater (`is not signed by the application owner`)**:
+  - Rimosso `publisherName` da `build.win` in `package.json` e impostato `verifyUpdateCodeSignature: false`, cosi `resources/app-update.yml` non blocca piu l'installazione automatica degli aggiornamenti senza certificato CA commerciale.
+  - Il nome editore `Obsidian Client` resta comunque nei metadati dell'eseguibile Windows (`CompanyName` via `scripts/embed-win-icon.cjs`).
+  - Aggiunto messaggio chiaro in italiano e link diretto al sito/release in `updater.ts` in caso di incompatibilita di firma.
+  - Include tutte le novita della `v5.0.7` (fix `Invalid session`, schematiche 3D olografiche, voice chat binaria MQTT `v2/vbin/` fluida e HUD Cibo/Saturazione/Materiali).
+  - Nota: chi si trova attualmente su `v5.0.6` o `v5.0.7` deve scaricare e avviare questa versione `v5.0.8` una sola volta; da `v5.0.8` in poi tutti gli aggiornamenti torneranno a installarsi automaticamente.
+
 # Obsidian Client v5.0.7
 
 ## Correzioni v5.0.7

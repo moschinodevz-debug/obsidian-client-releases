@@ -57,6 +57,9 @@ function showWindowsNotification(title: string, body: string, dedupeKey: string)
 
 function formatUpdaterError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err ?? '')
+  if (raw.includes('is not signed by the application owner')) {
+    return 'Firma aggiornamento non compatibile: scarica questa release una volta dal sito ufficiale.'
+  }
   if (
     raw.includes('404') ||
     raw.includes('releases.atom') ||
@@ -223,7 +226,15 @@ export function initAutoUpdater(windowGetter: () => BrowserWindow | null): void 
   })
 
   autoUpdater.on('error', (err) => {
-    emit({ state: 'error', message: formatUpdaterError(err) })
+    const raw = err instanceof Error ? err.message : String(err ?? '')
+    const isSigErr = raw.includes('is not signed by the application owner')
+    emit({
+      state: 'error',
+      message: formatUpdaterError(err),
+      ...(isSigErr
+        ? { releaseUrl: `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest` }
+        : {})
+    })
   })
 
   setTimeout(() => {
