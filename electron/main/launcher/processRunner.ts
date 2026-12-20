@@ -420,7 +420,10 @@ class ProcessRunner {
             fpsPreset: profile.fpsPreset,
             hasShaders: keepIrisLoaded,
             graphicsEngine: effectiveEngine,
-            enableWorldHost: profile.enableWorldHost !== false
+            enableWorldHost: profile.enableWorldHost !== false,
+            autoOptifine:
+              profile.autoOptifine !== false ||
+              mods.some((m) => m.id === 'auto-optifine' && m.enabled)
           })
           const syncRes = await fpsBoostDownloader.syncManagedMods({
             profileDir,

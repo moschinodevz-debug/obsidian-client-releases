@@ -144,8 +144,28 @@ class ObsidianPresenceService {
   private localDeviceId: string | null = null
   private localPeer: ObsidianPeer | null = null
   private subscribedInboxUser: string | null = null
+  private customTopics = new Set<string>()
   private packetCounter = 10
   private socialListeners: Array<(topic: string, payload: string) => void> = []
+
+  public subscribeTopic(topicFilter: string): void {
+    const filter = topicFilter.trim()
+    if (!filter) return
+    this.customTopics.add(filter)
+    if (this.ws && this.connected) {
+      try {
+        this.ws.send(buildSubscribePacket(this.packetCounter++, filter))
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  public unsubscribeTopic(topicFilter: string): void {
+    const filter = topicFilter.trim()
+    if (!filter) return
+    this.customTopics.delete(filter)
+  }
 
   public onSocialTopicMessage(listener: (topic: string, payload: string) => void): () => void {
     this.socialListeners.push(listener)
@@ -576,6 +596,9 @@ class ObsidianPresenceService {
             this.ws?.send(buildSubscribePacket(this.packetCounter++, `${INBOX_TOPIC_PREFIX}${this.subscribedInboxUser}`))
             this.ws?.send(buildSubscribePacket(this.packetCounter++, `${REQ_TOPIC_PREFIX}${this.subscribedInboxUser}/+`))
             this.ws?.send(buildSubscribePacket(this.packetCounter++, `${ACC_TOPIC_PREFIX}${this.subscribedInboxUser}/+`))
+          }
+          for (const extra of this.customTopics) {
+            this.ws?.send(buildSubscribePacket(this.packetCounter++, extra))
           }
         } catch {
           // ignore

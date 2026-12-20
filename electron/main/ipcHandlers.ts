@@ -29,7 +29,10 @@ import { liveBridgeServer } from './automod/liveBridgeServer'
 import { rpcManager } from './discord/rpcManager'
 import { obsidianPresenceService } from './social/obsidianPresenceService'
 import { friendsService } from './social/friendsService'
+import { partyVoiceService } from './social/partyVoiceService'
 import { worldHostService } from './social/worldHostService'
+import { importSchematicFile } from './launcher/schematicImporter'
+import type { ObsidianSchematic, VoiceSettings } from '../../src/types/client'
 
 // ============================================================================
 // REAL MINECRAFT SERVER LIST PING (TCP / SLP PROTOCOL — MODERN 1.7+ .. 26.3)
@@ -545,7 +548,11 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
           actions.push(`Ripristinato Fabric Loader ${fab.loaderVersion} per ${mcVersion}`)
           const rawMods = configManager.get<unknown>('lunarMods', [])
           const mods = Array.isArray(rawMods) ? (rawMods as ModConfig[]) : []
-          const rootSlugs = computeManagedRootSlugs(mods, { fpsStack: true, featureMods: true })
+          const rootSlugs = computeManagedRootSlugs(mods, {
+            fpsStack: true,
+            featureMods: true,
+            autoOptifine: mods.some((m) => m.id === 'auto-optifine' && m.enabled)
+          })
           const syncRes = await fpsBoostDownloader.syncManagedMods({
             profileDir,
             mcVersion,
@@ -603,6 +610,66 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
 
   ipcMain.handle('auth:checkCrackedStatus', async (_e, account: Account) => {
     return authService.checkCrackedStatus(account)
+  })
+
+  ipcMain.handle(
+    'auth:registerCloud',
+    async (
+      _e,
+      params: {
+        username: string
+        password: string
+        email?: string
+        skinSource?: string
+        autoServerLogin?: boolean
+        requirePasswordOnLaunch?: boolean
+      }
+    ) => {
+      const res = await authService.registerObsidianAccount(params)
+      if (res.ok && res.account) {
+        obsidianPresenceService.announceLocalAccount(res.account, '26.4')
+      }
+      return res
+    }
+  )
+
+  ipcMain.handle(
+    'auth:loginCloud',
+    async (
+      _e,
+      params: {
+        username: string
+        password: string
+        skinSource?: string
+        autoServerLogin?: boolean
+        requirePasswordOnLaunch?: boolean
+      }
+    ) => {
+      const res = await authService.loginObsidianAccount(params)
+      if (res.ok && res.account) {
+        obsidianPresenceService.announceLocalAccount(res.account, '26.4')
+      }
+      return res
+    }
+  )
+
+  ipcMain.handle(
+    'auth:changePassword',
+    async (
+      _e,
+      params: {
+        username: string
+        currentPassword: string
+        newPassword: string
+        token?: string
+      }
+    ) => {
+      return authService.changeObsidianPassword(params)
+    }
+  )
+
+  ipcMain.handle('auth:checkUsername', async (_e, username: string) => {
+    return authService.checkUsernameRegistered(username)
   })
 
   ipcMain.handle('auth:fetchSkin', async (_e, username: string) => {
@@ -892,4 +959,100 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
       return worldHostService.prepareJoinRoom(params)
     }
   )
+
+  // Party Mode & Proximity Voice Chat
+  ipcMain.handle('social:getPartySnapshot', () => partyVoiceService.getPartySnapshot())
+  ipcMain.handle('social:createParty', () => partyVoiceService.createParty())
+  ipcMain.handle('social:inviteParty', (_e, username: string) =>
+    partyVoiceService.inviteToParty(username)
+  )
+  ipcMain.handle('social:acceptPartyInvite', (_e, partyId: string, from: string) =>
+    partyVoiceService.acceptPartyInvite(partyId, from)
+  )
+  ipcMain.handle('social:declinePartyInvite', (_e, partyId: string) =>
+    partyVoiceService.declinePartyInvite(partyId)
+  )
+  ipcMain.handle('social:leaveParty', () => partyVoiceService.leaveParty())
+  ipcMain.handle('social:kickPartyMember', (_e, username: string) =>
+    partyVoiceService.kickPartyMember(username)
+  )
+  ipcMain.handle('social:warpParty', () => partyVoiceService.warpParty())
+  ipcMain.handle('social:setVoiceSettings', (_e, patch: Partial<VoiceSettings>) => ({
+    ok: true,
+    voiceSettings: partyVoiceService.setVoiceSettings(patch)
+  }))
+
+  // Obsidian Schematics Studio
+  ipcMain.handle(
+    'schematics:saveActive',
+    (_e, schematic: ObsidianSchematic, mcVersion: string, gameDirectory: string) => {
+      try {
+        const profileDir = configManager.getProfileDirectory(gameDirectory, mcVersion)
+        const targetDir = path.join(profileDir, 'config', 'obsidian')
+        fs.mkdirSync(targetDir, { recursive: true })
+        const outPath = path.join(targetDir, 'active-schematic.json')
+        fs.writeFileSync(outPath, JSON.stringify(schematic), 'utf-8')
+        // Also mirror into shared vault so switching versions keeps the active schematic
+        const sharedDir = path.join(
+          configManager.resolveGameDirectory(gameDirectory),
+          'shared',
+          'config',
+          'obsidian'
+        )
+        fs.mkdirSync(sharedDir, { recursive: true })
+        fs.writeFileSync(path.join(sharedDir, 'active-schematic.json'), JSON.stringify(schematic), 'utf-8')
+        return { ok: true, path: outPath }
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : String(err) }
+      }
+    }
+  )
+
+  ipcMain.handle('schematics:getActive', (_e, mcVersion: string, gameDirectory: string) => {
+    try {
+      const profileDir = configManager.getProfileDirectory(gameDirectory, mcVersion)
+      const p = path.join(profileDir, 'config', 'obsidian', 'active-schematic.json')
+      if (!fs.existsSync(p)) return null
+      return JSON.parse(fs.readFileSync(p, 'utf-8')) as ObsidianSchematic
+    } catch {
+      return null
+    }
+  })
+
+  ipcMain.handle('schematics:clearActive', (_e, mcVersion: string, gameDirectory: string) => {
+    try {
+      const profileDir = configManager.getProfileDirectory(gameDirectory, mcVersion)
+      const p = path.join(profileDir, 'config', 'obsidian', 'active-schematic.json')
+      if (fs.existsSync(p)) fs.unlinkSync(p)
+      const shared = path.join(
+        configManager.resolveGameDirectory(gameDirectory),
+        'shared',
+        'config',
+        'obsidian',
+        'active-schematic.json'
+      )
+      if (fs.existsSync(shared)) fs.unlinkSync(shared)
+      return { ok: true }
+    } catch {
+      return { ok: false }
+    }
+  })
+
+  ipcMain.handle('schematics:importFile', async () => {
+    try {
+      const win = getMainWindow()
+      const res = await dialog.showOpenDialog(win ?? undefined!, {
+        properties: ['openFile'],
+        title: 'Importa Schematica (.schem o .json)',
+        filters: [{ name: 'Schematiche Minecraft', extensions: ['schem', 'json'] }]
+      })
+      if (res.canceled || !res.filePaths[0]) {
+        return { ok: false }
+      }
+      const schematic = importSchematicFile(res.filePaths[0])
+      return { ok: true, schematic }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  })
 }

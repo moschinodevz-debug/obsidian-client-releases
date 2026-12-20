@@ -6,11 +6,20 @@ import type {
   CrackedAccountSecurityStatus
 } from '../../../src/types/client'
 import {
+  changeCloudPassword,
+  checkCloudAccount,
   createCrackedAccount,
   fetchSkinByUsername,
+  generateOfflineUUID,
   getVaultPassword,
+  hashAccountPassword,
+  loginCloudAccount,
   protectExistingCrackedAccount,
+  registerCloudAccount,
+  removeVaultPassword,
   saveVaultPassword,
+  validateAccountPassword,
+  validateCrackedUsername,
   verifyAccountPassword
 } from './crackedAccountEngine'
 import { obsidianPresenceService } from '../social/obsidianPresenceService'
@@ -34,9 +43,215 @@ class AuthService {
     skinSource?: string,
     options?: CrackedAccountProtectionOptions
   ): Promise<Account> {
+    const check = await checkCloudAccount(username)
+    if (check.ok && check.exists) {
+      if (!options?.password) {
+        throw new Error(
+          `Il nickname "${username}" e gia registrato con Obsidian ID. Accedi dalla scheda "Accedi" con la tua password.`
+        )
+      }
+      const loginRes = await this.loginObsidianAccount({
+        username,
+        password: options.password,
+        skinSource,
+        autoServerLogin: options.autoServerLogin,
+        requirePasswordOnLaunch: options.requirePasswordOnLaunch
+      })
+      if (!loginRes.ok || !loginRes.account) {
+        throw new Error(
+          loginRes.error ||
+            `Il nickname "${username}" e registrato su Obsidian ID. Inserisci la password corretta.`
+        )
+      }
+      return loginRes.account
+    }
+
+    if (options?.password) {
+      const regRes = await this.registerObsidianAccount({
+        username,
+        password: options.password,
+        skinSource,
+        autoServerLogin: options.autoServerLogin,
+        requirePasswordOnLaunch: options.requirePasswordOnLaunch
+      })
+      if (regRes.ok && regRes.account) {
+        return regRes.account
+      }
+      if (regRes.error && !regRes.error.includes('non disponibile')) {
+        throw new Error(regRes.error)
+      }
+    }
+
     const acc = await createCrackedAccount(username, skinSource, options)
     this.sessionUnlocked.add(acc.username.toLowerCase())
     return acc
+  }
+
+  public async checkUsernameRegistered(username: string) {
+    return checkCloudAccount(username)
+  }
+
+  public async registerObsidianAccount(params: {
+    username: string
+    password: string
+    email?: string
+    skinSource?: string
+    autoServerLogin?: boolean
+    requirePasswordOnLaunch?: boolean
+  }): Promise<{ ok: boolean; account?: Account; error?: string }> {
+    const nameCheck = validateCrackedUsername(params.username)
+    if (!nameCheck.valid) return { ok: false, error: nameCheck.reason || 'Username non valido.' }
+    const pwCheck = validateAccountPassword(params.password)
+    if (!pwCheck.valid) return { ok: false, error: pwCheck.reason || 'Password non valida.' }
+
+    const trimmed = params.username.trim()
+    const res = await registerCloudAccount(trimmed, params.password, params.email)
+    if (!res.ok || !res.user) {
+      return { ok: false, error: res.error || 'Registrazione Obsidian ID non riuscita.' }
+    }
+
+    const autoServerLogin = params.autoServerLogin !== false
+    if (autoServerLogin) saveVaultPassword(res.user.username, params.password)
+    else removeVaultPassword(res.user.username)
+
+    const { salt, hash } = hashAccountPassword(params.password)
+    const uuid = generateOfflineUUID(res.user.username)
+    let skinDataUrl: string | null = null
+    let skinModel: 'classic' | 'slim' = 'classic'
+    let resolvedSkinName = params.skinSource?.trim() || res.user.username
+    try {
+      const fetched = await fetchSkinByUsername(resolvedSkinName)
+      if (fetched) {
+        skinDataUrl = fetched.dataUrl
+        skinModel = fetched.model
+        resolvedSkinName = fetched.resolvedName
+      }
+    } catch {
+      // offline skin fetch optional
+    }
+
+    const account: Account = {
+      id: `cracked-${uuid.slice(0, 8)}-${Date.now()}`,
+      username: res.user.username,
+      uuid,
+      type: 'cracked',
+      accessToken: '0',
+      skinUrl: null,
+      skinDataUrl,
+      skinModel,
+      skinSourceName: resolvedSkinName,
+      cosmetics: {
+        capeId: 'cape-obsidian-eclipse',
+        wingsId: null,
+        haloId: null,
+        bandanaId: null,
+        auraColor: '#7C3AED'
+      },
+      protected: true,
+      passwordSalt: salt,
+      passwordHash: hash,
+      ownerDeviceId: obsidianPresenceService.getLocalDeviceId(),
+      requirePasswordOnLaunch: Boolean(params.requirePasswordOnLaunch),
+      autoServerLogin,
+      cloudToken: res.token,
+      email: res.user.email ?? undefined,
+      createdAt: res.user.createdAt || Date.now(),
+      lastUsedAt: Date.now()
+    }
+    this.sessionUnlocked.add(account.username.toLowerCase())
+    return { ok: true, account }
+  }
+
+  public async loginObsidianAccount(params: {
+    username: string
+    password: string
+    skinSource?: string
+    autoServerLogin?: boolean
+    requirePasswordOnLaunch?: boolean
+  }): Promise<{ ok: boolean; account?: Account; error?: string }> {
+    const trimmed = params.username.trim()
+    if (!trimmed || !params.password) {
+      return { ok: false, error: 'Inserisci username e password.' }
+    }
+    const res = await loginCloudAccount(trimmed, params.password)
+    if (!res.ok || !res.user) {
+      return { ok: false, error: res.error || 'Username o password non validi.' }
+    }
+
+    const autoServerLogin = params.autoServerLogin !== false
+    if (autoServerLogin) saveVaultPassword(res.user.username, params.password)
+    else removeVaultPassword(res.user.username)
+
+    const { salt, hash } = hashAccountPassword(params.password)
+    const uuid = generateOfflineUUID(res.user.username)
+    let skinDataUrl: string | null = null
+    let skinModel: 'classic' | 'slim' = 'classic'
+    let resolvedSkinName = params.skinSource?.trim() || res.user.username
+    try {
+      const fetched = await fetchSkinByUsername(resolvedSkinName)
+      if (fetched) {
+        skinDataUrl = fetched.dataUrl
+        skinModel = fetched.model
+        resolvedSkinName = fetched.resolvedName
+      }
+    } catch {
+      // optional
+    }
+
+    const account: Account = {
+      id: `cracked-${uuid.slice(0, 8)}-${Date.now()}`,
+      username: res.user.username,
+      uuid,
+      type: 'cracked',
+      accessToken: '0',
+      skinUrl: null,
+      skinDataUrl,
+      skinModel,
+      skinSourceName: resolvedSkinName,
+      cosmetics: {
+        capeId: 'cape-obsidian-eclipse',
+        wingsId: null,
+        haloId: null,
+        bandanaId: null,
+        auraColor: '#7C3AED'
+      },
+      protected: true,
+      passwordSalt: salt,
+      passwordHash: hash,
+      ownerDeviceId: obsidianPresenceService.getLocalDeviceId(),
+      requirePasswordOnLaunch: Boolean(params.requirePasswordOnLaunch),
+      autoServerLogin,
+      cloudToken: res.token,
+      email: res.user.email ?? undefined,
+      createdAt: res.user.createdAt || Date.now(),
+      lastUsedAt: Date.now()
+    }
+    this.sessionUnlocked.add(account.username.toLowerCase())
+    return { ok: true, account }
+  }
+
+  public async changeObsidianPassword(params: {
+    username: string
+    currentPassword: string
+    newPassword: string
+    token?: string
+  }): Promise<{ ok: boolean; token?: string; message?: string; error?: string }> {
+    const pwCheck = validateAccountPassword(params.newPassword)
+    if (!pwCheck.valid) return { ok: false, error: pwCheck.reason || 'Nuova password non valida.' }
+    const res = await changeCloudPassword(
+      params.username,
+      params.currentPassword,
+      params.newPassword,
+      params.token
+    )
+    if (!res.ok) return { ok: false, error: res.error || 'Cambio password non riuscito.' }
+    saveVaultPassword(params.username, params.newPassword)
+    this.sessionUnlocked.add(params.username.trim().toLowerCase())
+    return {
+      ok: true,
+      token: res.token,
+      message: res.message || 'Password aggiornata con successo.'
+    }
   }
 
   public protectCracked(account: Account, options: CrackedAccountProtectionOptions): Account {

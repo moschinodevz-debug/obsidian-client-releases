@@ -84,6 +84,7 @@ export function computeManagedRootSlugs(
     hasShaders?: boolean
     graphicsEngine?: GraphicsEngine
     enableWorldHost?: boolean
+    autoOptifine?: boolean
   }
 ): string[] {
   const enabledMap = new Map(mods.map((m) => [m.id, m.enabled]))
@@ -145,6 +146,19 @@ export function computeManagedRootSlugs(
   if (!isVulkan && (shadersMode || opts.hasShaders)) {
     if (!roots.includes('iris')) roots.push('iris')
     if (shadersMode && !roots.includes('continuity')) roots.push('continuity')
+  }
+
+  // Auto-OptiFine: 1-click Fabric OptiFine parity stack (ETF, EMF, Dynamic Lights, Continuity, Iris)
+  if (opts.autoOptifine && !isVulkan) {
+    for (const optiSlug of [
+      'iris',
+      'entitytexturefeatures',
+      'entity-model-features',
+      'lambdynamiclights',
+      'continuity'
+    ]) {
+      if (!roots.includes(optiSlug)) roots.push(optiSlug)
+    }
   }
 
   if (opts.enableWorldHost !== false) {

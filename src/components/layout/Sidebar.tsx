@@ -13,7 +13,8 @@ import {
   Settings,
   Zap,
   PanelLeftClose,
-  PanelLeftOpen
+  PanelLeftOpen,
+  Boxes
 } from 'lucide-react'
 import { useClientStore } from '@/store/useClientStore'
 import { useLunarModsStore } from '@/store/useLunarModsStore'
@@ -44,6 +45,7 @@ export const Sidebar: React.FC = () => {
     { id: 'mods', label: `Mod Obsidian (${totalModsCount})`, icon: Sliders, badge: String(enabledModsCount) },
     { id: 'hud', label: 'Editor HUD', icon: LayoutGrid },
     { id: 'automod', label: 'Auto-Mod Factory', icon: Cpu, badge: String(autoModsCount), accent: 'text-purple-300' },
+    { id: 'schematics', label: 'Schematics 3D', icon: Boxes, badge: 'NEW', accent: 'text-cyan-300' },
     { id: 'cosmetics', label: 'Cosmetici 3D & Skin', icon: Shirt },
     { id: 'modrinth', label: 'Modrinth Store', icon: Compass },
     { id: 'servers', label: 'Server Multiplayer', icon: Server },
@@ -68,7 +70,7 @@ export const Sidebar: React.FC = () => {
         >
           {!collapsed && (
             <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-purple-200/45 truncate">
-              Obsidian v4.0
+              Obsidian v5.0
             </span>
           )}
           <button
@@ -142,7 +144,7 @@ export const Sidebar: React.FC = () => {
       {collapsed ? (
         <div
           className="p-2.5 rounded-2xl lunar-card flex flex-col items-center justify-center gap-1"
-          title={`Obsidian Engine v4.0 • MC ${profile.version}`}
+          title={`Obsidian Engine v5.0 • MC ${profile.version}`}
         >
           <Zap className="w-4 h-4 text-purple-300" />
           <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981]" />
@@ -152,7 +154,7 @@ export const Sidebar: React.FC = () => {
           <div className="flex items-center justify-between mb-1.5">
             <span className="flex items-center gap-1.5 text-[11px] font-bold text-white">
               <Zap className="w-3.5 h-3.5 text-purple-300" />
-              Obsidian Engine v4.0
+              Obsidian Engine v5.0
             </span>
             <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981]" />
           </div>

@@ -1,16 +1,10 @@
-## Obsidian Client v4.2.3 — Discord Rich Presence
+# Obsidian Client v5.0.0
 
-### Discord Rich Presence (funzionante e visibile a tutti)
-- Discord mostra **"Gioca a Obsidian Client"** (Playing Obsidian Client) come attività del profilo.
-- Dettagli live: versione Minecraft + loader (`Fabric FPS+` / `Vanilla`), stato (`Nel menu principale`, `In gioco`, `Su <server>`) e tempo trascorso.
-- Risolto il problema che impediva la comparsa: il vecchio Application ID non esisteva più su Discord (404) e la presence non veniva mai registrata.
-- Nuovo Application ID ufficiale **Obsidian Client** verificato contro l'API Discord.
-- Toggle **Impostazioni → Discord Rich Presence (mostra "Obsidian Client" a tutti)** ora collegato davvero (prima era solo grafico).
-- Riconnessione automatica ogni 15s se Discord viene avviato dopo il launcher o si riavvia; fallback sicuro se gli asset Rich Presence non sono ancora caricati.
-
-### Note
-- Per l'immagine grande personalizzata: Developer Portal → app Obsidian Client → Rich Presence → Art Assets → aggiungi `obsidian_logo` (e opzionalmente `minecraft`); senza asset Discord mostra l'icona dell'app (o il placeholder standard).
-- La visibilità dell'attività dipende dalle impostazioni Discord dell'utente (*Impostazioni utente → Attività*): con lo stato attività attivo è visibile a tutti.
-
-### Download
-`ObsidianClient-Setup-4.2.3.exe` (Windows x64)
+## Novita principali
+- **Proximity Voice Chat 3D e Party Mode**: voce spaziale in tempo reale con attenuazione sulla distanza e panning stereo, waveform animata sopra la testa dei giocatori e HUD in vetro dedicato (`PROSSIMITA` in alto a sinistra e `PARTY` in alto a destra con corona leader, cuori HP e `+ Invita [P]`). Tasto `V` per mutare il microfono, tasto `P` per gestire Party & Voice dalla Dynamic Island.
+- **Nuova mod Obsidian Schematics (3D Hologram Builder)**: trasforma qualsiasi immagine in una build Survival oppure scegli una delle 10 farm e costruzioni incluse (Iron Farm, Sugar Cane, Super Smelter, Mob Grinder, Villager Trading Hall e altro). Supporta importazione `.schem` e `.json`, vista ologramma livello per livello, controllo automatico blocchi errati in rosso e lista materiali live. Comandi rapidi: `U` menu, `N` ancora davanti a te, `PgUp`/`PgDn` cambia livello Y.
+- **Dynamic Island con copertine album e layout ridisegnato**: fix estrazione copertine musicali su Windows con fallback automatico, bagliore dinamico dal colore dell album e pannello espanso a 3 schede (`DM`, `Party & Voice`, `Inviti`).
+- **Auto-OptiFine 1-Click e Shader Boost per PC leggeri**: sincronizzazione automatica della parity OptiFine su Fabric (`Iris`, `ETF`, `EMF`, `LambDynamicLights`, `Continuity`) e profilo shader ottimizzato che mantiene attive le ombre reali (`SHADOW_QUALITY=1`, `1024px`, `64m`) riducendo il carico di riflessi, SSAO ed erba/foglie animate.
+- **Account Obsidian ID Cloud reale**: registrazione, accesso e cambio password reali con cifratura `scrypt` + `AES-256-GCM`, condivisi tra launcher e sito ufficiale.
+- **Sito ufficiale Obsidian Client**: sempre aggiornato automaticamente all ultima release `.exe` con galleria screenshot e portale gestione account su https://obsidian-client-web.vercel.app
+- **Nuovi balli, cosmetici 3D e Social Hub rinnovato**: 10 nuovi balli articolati fluidi, 12 nuovi modelli/scie 3D scolpiti e schermata Amici & Party completamente riprogettata con avatar, ricerca, inviti rapidi e chat DM.

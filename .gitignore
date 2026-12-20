@@ -13,3 +13,8 @@ Thumbs.db
 
 .vercel
 .env*
+website/node_modules/
+website/.next/
+website/.vercel/
+website/.env*
+

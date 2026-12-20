@@ -223,7 +223,9 @@ const DEFAULT_PROFILE: ClientProfile = {
   ultraFluidUi: true,
   christmasEffects: false,
   skinPriority: 'server',
-  autoSyncSkinsRestorer: true
+  autoSyncSkinsRestorer: true,
+  autoOptifine: true,
+  shaderPotatoBoost: false
 }
 
 const DEFAULT_LAUNCH_PROGRESS: LaunchProgressPayload = {

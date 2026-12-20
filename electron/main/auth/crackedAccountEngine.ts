@@ -11,13 +11,143 @@ import type {
 import { obsidianPresenceService } from '../social/obsidianPresenceService'
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_]{3,16}$/
+export const OBSIDIAN_CLOUD_API_BASE = 'https://obsidian-client-web.vercel.app'
+
+export interface CloudAuthUser {
+  username: string
+  email: string | null
+  createdAt: number
+  updatedAt: number
+}
+
+export interface CloudAuthResult {
+  ok: boolean
+  offline?: boolean
+  status?: number
+  token?: string
+  user?: CloudAuthUser
+  message?: string
+  error?: string
+}
+
+export async function checkCloudAccount(username: string): Promise<{
+  ok: boolean
+  exists: boolean
+  username?: string
+}> {
+  const clean = username.trim()
+  if (!USERNAME_REGEX.test(clean)) return { ok: false, exists: false }
+  try {
+    const res = await axios.get<{ ok: boolean; exists: boolean; username?: string }>(
+      `${OBSIDIAN_CLOUD_API_BASE}/api/auth/check`,
+      { params: { username: clean }, timeout: 7000 }
+    )
+    return {
+      ok: Boolean(res.data?.ok),
+      exists: Boolean(res.data?.exists),
+      username: res.data?.username ?? clean
+    }
+  } catch {
+    return { ok: false, exists: false }
+  }
+}
+
+export async function registerCloudAccount(
+  username: string,
+  password: string,
+  email?: string
+): Promise<CloudAuthResult> {
+  try {
+    const res = await axios.post<{ ok: boolean; token?: string; user?: CloudAuthUser; error?: string }>(
+      `${OBSIDIAN_CLOUD_API_BASE}/api/auth/register`,
+      {
+        username: username.trim(),
+        password,
+        email: email?.trim() || undefined
+      },
+      { timeout: 10000, validateStatus: () => true }
+    )
+    if (res.status >= 200 && res.status < 300 && res.data?.ok) {
+      return { ok: true, status: res.status, token: res.data.token, user: res.data.user }
+    }
+    return {
+      ok: false,
+      status: res.status,
+      error: res.data?.error || 'Registrazione non riuscita.'
+    }
+  } catch {
+    return { ok: false, offline: true, error: 'Connessione al server Obsidian ID non disponibile.' }
+  }
+}
+
+export async function loginCloudAccount(
+  username: string,
+  password: string
+): Promise<CloudAuthResult> {
+  try {
+    const res = await axios.post<{ ok: boolean; token?: string; user?: CloudAuthUser; error?: string }>(
+      `${OBSIDIAN_CLOUD_API_BASE}/api/auth/login`,
+      { username: username.trim(), password },
+      { timeout: 10000, validateStatus: () => true }
+    )
+    if (res.status >= 200 && res.status < 300 && res.data?.ok) {
+      return { ok: true, status: res.status, token: res.data.token, user: res.data.user }
+    }
+    return {
+      ok: false,
+      status: res.status,
+      error: res.data?.error || 'Username o password non validi.'
+    }
+  } catch {
+    return { ok: false, offline: true, error: 'Connessione al server Obsidian ID non disponibile.' }
+  }
+}
+
+export async function changeCloudPassword(
+  username: string,
+  currentPassword: string,
+  newPassword: string,
+  token?: string
+): Promise<CloudAuthResult> {
+  try {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+    if (token) headers.Authorization = `Bearer ${token}`
+    const res = await axios.post<{
+      ok: boolean
+      token?: string
+      user?: CloudAuthUser
+      message?: string
+      error?: string
+    }>(
+      `${OBSIDIAN_CLOUD_API_BASE}/api/auth/change-password`,
+      { username: username.trim(), currentPassword, newPassword },
+      { headers, timeout: 10000, validateStatus: () => true }
+    )
+    if (res.status >= 200 && res.status < 300 && res.data?.ok) {
+      return {
+        ok: true,
+        status: res.status,
+        token: res.data.token,
+        user: res.data.user,
+        message: res.data.message || 'Password aggiornata con successo.'
+      }
+    }
+    return {
+      ok: false,
+      status: res.status,
+      error: res.data?.error || 'Impossibile aggiornare la password.'
+    }
+  } catch {
+    return { ok: false, offline: true, error: 'Connessione al server Obsidian ID non disponibile.' }
+  }
+}
 
 export function validateAccountPassword(password: string): { valid: boolean; reason?: string } {
-  if (!password || password.length < 4) {
-    return { valid: false, reason: 'La password deve contenere almeno 4 caratteri.' }
+  if (!password || password.length < 6) {
+    return { valid: false, reason: 'La password deve contenere almeno 6 caratteri.' }
   }
-  if (password.length > 48) {
-    return { valid: false, reason: 'La password può avere al massimo 48 caratteri.' }
+  if (password.length > 64) {
+    return { valid: false, reason: 'La password può avere al massimo 64 caratteri.' }
   }
   if (/\s/.test(password)) {
     return {

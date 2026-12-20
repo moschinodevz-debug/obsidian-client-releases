@@ -93,7 +93,17 @@ public final class ObsidianEmoteController {
             new EmoteDef("boxing_shadow", "Shadow Box", "Combinazione jab e ganci rapidi", "custom", "RARA", "combat", 0xEF4444, true, 60000L),
             new EmoteDef("sword_flourish", "Scherma Pro", "Roteamento spada da maestro", "azioni", "EPICA", "combat", 0xC084FC, false, 2400L),
             new EmoteDef("arcane_charge", "Carica Arcana", "Concentrazione mana & levitazione", "custom", "LEGGENDARIA", "magic", 0x8B5CF6, true, 60000L),
-            new EmoteDef("robot_dance", "Robot Dance", "Movimenti meccanici a scatti", "balli", "EPICA", "star", 0x06B6D4, true, 60000L)
+            new EmoteDef("robot_dance", "Robot Dance", "Movimenti meccanici a scatti", "balli", "EPICA", "star", 0x06B6D4, true, 60000L),
+            new EmoteDef("electro_shuffle", "Electro Shuffle", "Passo incrociato techno ad alta energia", "balli", "LEGGENDARIA", "dance", 0x22D3EE, true, 60000L),
+            new EmoteDef("renegade", "Renegade", "Coreografia virale braccia & wave", "balli", "LEGGENDARIA", "dance", 0xF472B6, true, 60000L),
+            new EmoteDef("hype_whip", "Hype Whip", "Slancio alternato con rimbalzo rapido", "balli", "EPICA", "hype", 0xFB923C, true, 60000L),
+            new EmoteDef("get_sturdy", "Get Sturdy", "Bounce urbano ginocchia & braccia basse", "balli", "LEGGENDARIA", "sport", 0xA855F7, true, 60000L),
+            new EmoteDef("waltz_spin", "Royal Spin", "Piroetta elegante a 360 gradi", "balli", "EPICA", "bow", 0xFACC15, true, 60000L),
+            new EmoteDef("salsa_groove", "Salsa Groove", "Passi latini & oscillazione spalle", "balli", "RARA", "dance", 0xF43F5E, true, 60000L),
+            new EmoteDef("robot_lock", "Cyber Pop-Lock", "Freeze meccanici e wave elettriche", "balli", "EPICA", "star", 0x38BDF8, true, 60000L),
+            new EmoteDef("obsidian_throne", "Obsidian Throne", "Posa sovrana sospesa con braccia aperte", "azioni", "LEGGENDARIA", "levitate", 0xC084FC, true, 60000L),
+            new EmoteDef("shuffle_glide", "Shuffle Glide", "Scivolata fluida laterale stile club", "balli", "EPICA", "sport", 0x34D399, true, 60000L),
+            new EmoteDef("samba_wave", "Samba Wave", "Ritmo brasiliano fluido e festoso", "balli", "RARA", "hype", 0xFDE047, true, 60000L)
     );
 
     private static volatile EmoteDef activeLocalEmote = null;
@@ -833,6 +843,125 @@ public final class ObsidianEmoteController {
                 lArmZ = -0.35f;
                 rLegX = jmp * 0.32f;
                 lLegX = jmp * 0.32f;
+            }
+            case "electro_shuffle" -> {
+                float s = (float) Math.sin(sec * 8.2f);
+                float c = (float) Math.cos(sec * 8.2f);
+                bodyOffY = Math.abs(c) * 1.4f;
+                bodyY = s * 0.22f;
+                rArmX = -0.65f + s * 0.85f;
+                lArmX = -0.65f - s * 0.85f;
+                rArmZ = 0.45f + c * 0.25f;
+                lArmZ = -0.45f - c * 0.25f;
+                rLegX = s * 0.62f;
+                lLegX = -s * 0.62f;
+                rLegZ = Math.max(0f, c) * 0.22f;
+                lLegZ = -Math.max(0f, -c) * 0.22f;
+            }
+            case "renegade" -> {
+                float beat = (float) Math.sin(sec * 7.0f);
+                float alt = (float) Math.cos(sec * 14.0f);
+                bodyOffY = Math.abs(beat) * 0.9f;
+                headZ = beat * 0.14f;
+                rArmX = -1.65f + beat * 0.55f;
+                lArmX = -1.25f - beat * 0.65f;
+                rArmZ = 0.35f + alt * 0.35f;
+                lArmZ = -0.35f - alt * 0.35f;
+                rLegX = beat * 0.28f;
+                lLegX = -beat * 0.28f;
+            }
+            case "hype_whip" -> {
+                float s = (float) Math.sin(sec * 6.8f);
+                float bounce = Math.abs(s);
+                bodyOffY = -bounce * 2.2f;
+                bodyX = 0.12f;
+                rArmX = -1.45f + s * 1.1f;
+                lArmX = -1.45f - s * 1.1f;
+                rArmZ = 0.52f;
+                lArmZ = -0.52f;
+                rLegX = bounce * 0.48f;
+                lLegX = -bounce * 0.25f;
+            }
+            case "get_sturdy" -> {
+                float s = (float) Math.sin(sec * 7.4f);
+                float c = Math.abs((float) Math.cos(sec * 7.4f));
+                bodyOffY = 1.6f * c;
+                bodyX = 0.22f;
+                headX = -0.18f;
+                rArmX = -0.85f + s * 0.72f;
+                lArmX = -0.85f - s * 0.72f;
+                rArmZ = 0.25f;
+                lArmZ = -0.25f;
+                rLegX = -0.32f * c + s * 0.45f;
+                lLegX = -0.32f * c - s * 0.45f;
+            }
+            case "waltz_spin" -> {
+                bodyY = sec * 3.1f;
+                bodyOffY = -Math.abs((float) Math.sin(sec * 3.1f)) * 1.1f;
+                rArmX = -1.25f;
+                lArmX = -1.25f;
+                rArmZ = 0.78f;
+                lArmZ = -0.78f;
+                rLegX = (float) Math.sin(sec * 3.1f) * 0.28f;
+                lLegX = -(float) Math.sin(sec * 3.1f) * 0.28f;
+            }
+            case "salsa_groove" -> {
+                float s = (float) Math.sin(sec * 6.4f);
+                float c = (float) Math.cos(sec * 6.4f);
+                bodyY = s * 0.34f;
+                bodyZ = c * 0.12f;
+                headY = -s * 0.22f;
+                rArmX = -1.05f + c * 0.32f;
+                lArmX = -1.05f - c * 0.32f;
+                rArmZ = 0.55f + s * 0.22f;
+                lArmZ = -0.55f + s * 0.22f;
+                rLegX = s * 0.35f;
+                lLegX = -s * 0.35f;
+            }
+            case "robot_lock" -> {
+                float stepped = (float) Math.floor(sec * 3.5f);
+                int idx = ((int) stepped) % 4;
+                rArmX = idx == 0 ? -1.57f : (idx == 1 ? -0.45f : (idx == 2 ? -2.2f : -0.95f));
+                lArmX = idx == 0 ? -0.45f : (idx == 1 ? -1.57f : (idx == 2 ? -0.95f : -2.2f));
+                rArmZ = idx % 2 == 0 ? 0.55f : 0.12f;
+                lArmZ = idx % 2 == 0 ? -0.12f : -0.55f;
+                headY = idx == 1 ? 0.32f : (idx == 3 ? -0.32f : 0.0f);
+                bodyY = idx == 2 ? 0.18f : -0.10f;
+            }
+            case "obsidian_throne" -> {
+                float f = (float) Math.sin(sec * 2.2f);
+                bodyOffY = -4.2f + f * 1.1f;
+                headX = -0.16f;
+                rArmX = -0.52f + f * 0.08f;
+                lArmX = -0.52f + f * 0.08f;
+                rArmZ = 0.85f;
+                lArmZ = -0.85f;
+                rLegX = -0.45f;
+                lLegX = -0.18f;
+            }
+            case "shuffle_glide" -> {
+                float s = (float) Math.sin(sec * 5.8f);
+                float c = (float) Math.cos(sec * 5.8f);
+                bodyZ = s * 0.14f;
+                bodyY = c * 0.18f;
+                rArmX = -0.35f + c * 0.65f;
+                lArmX = -0.35f - c * 0.65f;
+                rArmZ = 0.35f;
+                lArmZ = -0.35f;
+                rLegX = s * 0.52f;
+                lLegX = -s * 0.52f;
+            }
+            case "samba_wave" -> {
+                float s = (float) Math.sin(sec * 9.0f);
+                float c = (float) Math.cos(sec * 9.0f);
+                bodyOffY = Math.abs(s) * 1.0f;
+                bodyY = s * 0.25f;
+                rArmX = -2.05f + c * 0.35f;
+                lArmX = -2.05f - c * 0.35f;
+                rArmZ = 0.65f + s * 0.25f;
+                lArmZ = -0.65f + s * 0.25f;
+                rLegX = s * 0.42f;
+                lLegX = -s * 0.42f;
             }
         }
 

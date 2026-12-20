@@ -128,6 +128,8 @@ public final class ObsidianDynamicIsland {
     private static volatile long lastPollMs = 0L;
     private static volatile boolean pollInFlight = false;
     private static volatile String lastTrackKey = "";
+    private static volatile String lastCoverHash = "";
+    private static volatile int currentMediaAccentRgb = 0xA855F7;
     private static volatile boolean mediaActiveNow = false;
     private static volatile boolean mediaPlayingNow = false;
     private static volatile String currentMediaTitle = "";
@@ -226,6 +228,23 @@ public final class ObsidianDynamicIsland {
 
     public static boolean isHasMediaCover() {
         return hasMediaCover;
+    }
+
+    public static int getCurrentMediaAccentRgb() {
+        return currentMediaAccentRgb;
+    }
+
+    public static void showNotice(String title, String subtitle, int accentRgb) {
+        pushQuickNotice(title, subtitle, accentRgb, 4200L);
+    }
+
+    public static void openExpandedIslandOnTab(Minecraft mc, String tab) {
+        if (mc == null || !ObsidianHudConfig.isDynamicIslandEnabled()) return;
+        mc.execute(() -> {
+            if (mc.gui.screen() == null) {
+                mc.gui.setScreen(new ObsidianExpandedIslandScreen(tab));
+            }
+        });
     }
 
     public static boolean isMediaActive() {
@@ -662,7 +681,7 @@ public final class ObsidianDynamicIsland {
 
                 if (ev.mode == Mode.MEDIA) {
                     drawIosWaveform(g, Math.round(curW - 20.0f), Math.round(curH * 0.5f - 0.5f), 4, 10, now,
-                            (alphaByte << 24) | 0xFA2D48, whiteCol);
+                            (alphaByte << 24) | (currentMediaAccentRgb & 0xFFFFFF), whiteCol);
                 } else if (ev.mode == Mode.DM) {
                     int px = Math.round(curW - 22.0f);
                     int py = Math.round((curH - 11.0f) * 0.5f);
@@ -709,10 +728,10 @@ public final class ObsidianDynamicIsland {
                     g.blit(GuiPipeline.TEXTURED, COVER_TEX_ID, mLeft, mTop, 0f, 0f, mini, mini, mini, mini, mini, mini, whiteCol);
                     maskRoundedCornersBlack(g, mLeft, mTop, mini, mini);
                 } else {
-                    drawFilledCircle(g, mLeft + 5, Math.round(curH * 0.5f), 3, (alphaByte << 24) | 0xFA2D48);
+                    drawFilledCircle(g, mLeft + 5, Math.round(curH * 0.5f), 3, (alphaByte << 24) | (currentMediaAccentRgb & 0xFFFFFF));
                 }
                 drawIosWaveform(g, Math.round(curW - 18.0f), Math.round(curH * 0.5f - 0.3f), 4, 7, now,
-                        (alphaByte << 24) | 0xFA2D48, (alphaByte << 24) | 0x30D158);
+                        (alphaByte << 24) | (currentMediaAccentRgb & 0xFFFFFF), (alphaByte << 24) | 0xE9D5FF);
             } else {
                 // Sleek idle bezel-merged notch: discrete TrueDepth optical lens on right + subtle unread alert dot
                 boolean hasPending = unreadDmCount > 0 || !cachedInvites.isEmpty() || !cachedRequests.isEmpty();
@@ -991,6 +1010,12 @@ public final class ObsidianDynamicIsland {
             String title = str(m, "title");
             String artist = str(m, "artist");
             String thumbB64 = str(m, "thumbPngBase64");
+            String coverHash = str(m, "coverHash");
+            if (m.has("accentRgb") && !m.get("accentRgb").isJsonNull()) {
+                try {
+                    currentMediaAccentRgb = m.get("accentRgb").getAsInt() & 0xFFFFFF;
+                } catch (Throwable ignored) {}
+            }
 
             mediaActiveNow = active && !title.isBlank();
             mediaPlayingNow = mediaActiveNow && playing;
@@ -998,39 +1023,48 @@ public final class ObsidianDynamicIsland {
                 currentMediaTitle = title;
                 currentMediaArtist = artist;
                 String key = title + "|" + artist;
-                if (!key.equals(lastTrackKey)) {
+                boolean trackChanged = !key.equals(lastTrackKey);
+                if (trackChanged) {
                     lastTrackKey = key;
-                    if (!thumbB64.isBlank()) {
-                        final String b64 = thumbB64;
-                        mc.execute(() -> {
-                            try {
-                                mc.getTextureManager().release(COVER_TEX_ID);
-                                mc.getTextureManager().registerProvider(COVER_TEX_ID, new Base64TextureProvider2d(b64));
-                                hasMediaCover = true;
-                            } catch (Throwable ignored) {
-                                hasMediaCover = false;
-                            }
-                        });
-                    } else {
-                        hasMediaCover = false;
-                    }
-                    if (playing) {
-                        activeEvent = new BannerEvent(
-                                Mode.MEDIA,
-                                title,
-                                artist.isBlank() ? "In riproduzione" : artist,
-                                0xFA2D48,
-                                null,
-                                true,
-                                5000L
-                        );
-                    }
+                    lastCoverHash = "";
+                    hasMediaCover = false;
+                }
+
+                // Always upload cover art when arriving late (e.g. cloud artwork fallback)
+                String effectiveHash = coverHash.isBlank()
+                        ? (thumbB64.length() > 0 ? Integer.toHexString(thumbB64.hashCode()) : "")
+                        : coverHash;
+                if (!thumbB64.isBlank() && (!effectiveHash.equals(lastCoverHash) || !hasMediaCover)) {
+                    lastCoverHash = effectiveHash;
+                    final String b64 = thumbB64;
+                    mc.execute(() -> {
+                        try {
+                            mc.getTextureManager().release(COVER_TEX_ID);
+                            mc.getTextureManager().registerProvider(COVER_TEX_ID, new Base64TextureProvider2d(b64));
+                            hasMediaCover = true;
+                        } catch (Throwable ignored) {
+                            hasMediaCover = false;
+                        }
+                    });
+                }
+
+                if (trackChanged && playing) {
+                    activeEvent = new BannerEvent(
+                            Mode.MEDIA,
+                            title,
+                            artist.isBlank() ? "In riproduzione" : artist,
+                            currentMediaAccentRgb,
+                            null,
+                            true,
+                            5000L
+                    );
                 }
             } else {
                 currentMediaTitle = "";
                 currentMediaArtist = "";
                 hasMediaCover = false;
                 lastTrackKey = "";
+                lastCoverHash = "";
             }
         } else {
             mediaActiveNow = false;

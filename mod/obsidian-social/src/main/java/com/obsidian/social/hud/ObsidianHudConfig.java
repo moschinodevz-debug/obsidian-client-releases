@@ -61,6 +61,13 @@ public final class ObsidianHudConfig {
     private static volatile boolean tabNumericPing = true;
     private static volatile boolean tabRoundedHeads = true;
     private static volatile boolean tabObsidianBadge = true;
+    private static volatile boolean proximityVoiceHudEnabled = true;
+    private static volatile boolean partyHudEnabled = true;
+
+    public static boolean isProximityVoiceHudEnabled() { return proximityVoiceHudEnabled; }
+    public static void setProximityVoiceHudEnabled(boolean v) { proximityVoiceHudEnabled = v; }
+    public static boolean isPartyHudEnabled() { return partyHudEnabled; }
+    public static void setPartyHudEnabled(boolean v) { partyHudEnabled = v; }
 
     public static final class WidgetConfig {
         public final String id;

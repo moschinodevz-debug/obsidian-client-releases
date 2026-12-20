@@ -1,5 +1,7 @@
+import crypto from 'crypto'
+import axios from 'axios'
 import { spawn, type ChildProcessWithoutNullStreams } from 'child_process'
-import { nativeImage } from 'electron'
+import { nativeImage, type NativeImage } from 'electron'
 
 export interface SystemMediaState {
   active: boolean
@@ -7,8 +9,12 @@ export interface SystemMediaState {
   artist: string
   playing: boolean
   thumbPngBase64: string | null
+  coverHash: string
+  accentRgb: number
   updatedAt: number
 }
+
+const DEFAULT_ACCENT_RGB = 0xa855f7
 
 const PS_SMTC_SCRIPT = `
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -16,13 +22,14 @@ $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-O
 function Await-WinRT($op, $type) {
   $m = $asTaskGeneric.MakeGenericMethod($type)
   $t = $m.Invoke($null, @($op))
-  $t.Wait(1500) | Out-Null
+  $t.Wait(1800) | Out-Null
   return $t.Result
 }
 [void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
-[void][Windows.Storage.Streams.DataReader,Windows.Storage.Streams,ContentType=WindowsRuntime]
+[void][Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]
 $mgr = Await-WinRT ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
 $lastKey = ""
+$lastThumbRetryAt = [DateTime]::MinValue
 while ($true) {
   try {
     $sess = $mgr.GetCurrentSession()
@@ -73,23 +80,36 @@ while ($true) {
       }
       $key = "$title|$artist"
       $thumbField = "SAME"
-      if ($key -ne $lastKey) {
+      $needThumb = ($key -ne $lastKey)
+      if (-not $needThumb -and $lastThumbRetryAt -ne [DateTime]::MinValue -and (([DateTime]::UtcNow - $lastThumbRetryAt).TotalSeconds -ge 3.0)) {
+        $needThumb = $true
+      }
+      if ($needThumb) {
         $lastKey = $key
         $thumbField = ""
+        $gotThumb = $false
         if ($null -ne $props -and $null -ne $props.Thumbnail) {
           try {
             $stream = Await-WinRT ($props.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
-            if ($null -ne $stream -and $stream.Size -gt 0 -and $stream.Size -lt 2097152) {
-              $size = [uint32]$stream.Size
-              $reader = [Windows.Storage.Streams.DataReader]::new($stream.GetInputStreamAt(0))
-              $null = Await-WinRT ($reader.LoadAsync($size)) ([uint32])
-              $bytes = [byte[]]::new($size)
-              $reader.ReadBytes($bytes)
-              $thumbField = [Convert]::ToBase64String($bytes)
-              $reader.Dispose()
+            if ($null -ne $stream) {
+              $netStream = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream)
+              $ms = New-Object System.IO.MemoryStream
+              $netStream.CopyTo($ms)
+              $bytes = $ms.ToArray()
+              $ms.Dispose()
+              $netStream.Dispose()
               $stream.Dispose()
+              if ($bytes.Length -gt 64 -and $bytes.Length -lt 4194304) {
+                $thumbField = [Convert]::ToBase64String($bytes)
+                $gotThumb = $true
+              }
             }
           } catch {}
+        }
+        if ($gotThumb) {
+          $lastThumbRetryAt = [DateTime]::MinValue
+        } else {
+          $lastThumbRetryAt = [DateTime]::UtcNow
         }
       }
       $payload = @{
@@ -106,7 +126,7 @@ while ($true) {
     [Console]::Out.WriteLine('{"active":false}')
     [Console]::Out.Flush()
   }
-  Start-Sleep -Milliseconds 1300
+  Start-Sleep -Milliseconds 1200
 }
 `
 
@@ -150,16 +170,96 @@ if (-not $ok) {
 `
 }
 
+function extractDominantAccentRgb(img: NativeImage): number {
+  try {
+    const small = img.resize({ width: 16, height: 16 })
+    const buf = small.toBitmap()
+    let bestScore = -1
+    let bestR = 168
+    let bestG = 85
+    let bestB = 247
+    let sumR = 0
+    let sumG = 0
+    let sumB = 0
+    let count = 0
+
+    for (let i = 0; i + 3 < buf.length; i += 4) {
+      // Electron bitmap on Windows is BGRA
+      const b = buf[i]
+      const g = buf[i + 1]
+      const r = buf[i + 2]
+      const a = buf[i + 3]
+      if (a < 120) continue
+      sumR += r
+      sumG += g
+      sumB += b
+      count++
+
+      const maxC = Math.max(r, g, b)
+      const minC = Math.min(r, g, b)
+      const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255
+      const sat = maxC === 0 ? 0 : (maxC - minC) / maxC
+      if (lum < 0.14 || lum > 0.92) continue
+      const score = sat * 1.6 + (1 - Math.abs(lum - 0.55)) * 0.5
+      if (score > bestScore) {
+        bestScore = score
+        bestR = r
+        bestG = g
+        bestB = b
+      }
+    }
+
+    if (bestScore < 0 && count > 0) {
+      bestR = Math.round(sumR / count)
+      bestG = Math.round(sumG / count)
+      bestB = Math.round(sumB / count)
+    }
+
+    // Lift very dark colors so equalizer bars remain vivid against OLED black
+    const lum = (bestR * 0.299 + bestG * 0.587 + bestB * 0.114) / 255
+    if (lum < 0.35) {
+      const lift = 0.42 - lum
+      bestR = Math.min(255, Math.round(bestR + 255 * lift))
+      bestG = Math.min(255, Math.round(bestG + 255 * lift))
+      bestB = Math.min(255, Math.round(bestB + 255 * lift))
+    }
+
+    return ((bestR & 0xff) << 16) | ((bestG & 0xff) << 8) | (bestB & 0xff)
+  } catch {
+    return DEFAULT_ACCENT_RGB
+  }
+}
+
+function cleanTrackQuery(title: string, artist: string): string {
+  const t = title
+    .replace(/\((feat\.|ft\.|prod\.|official|video|audio|lyrics)[^)]*\)/gi, '')
+    .replace(/\[[^\]]*(official|video|audio|lyrics|hd|4k)[^\]]*\]/gi, '')
+    .replace(/\s*-\s*(youtube|spotify|soundcloud|music)$/gi, '')
+    .trim()
+  const a = artist.replace(/,\s*.+$/, '').trim()
+  return `${t} ${a}`.trim()
+}
+
+interface CachedCover {
+  b64: string
+  hash: string
+  accentRgb: number
+}
+
 class SystemMediaService {
   private child: ChildProcessWithoutNullStreams | null = null
   private started = false
-  private thumbCache = new Map<string, string | null>()
+  private thumbCache = new Map<string, CachedCover>()
+  private fallbackAttempted = new Set<string>()
+  private fallbackInFlight = new Set<string>()
   private current: SystemMediaState = {
     active: false,
     title: '',
     artist: '',
     playing: false,
     thumbPngBase64: null,
+    coverHash: '',
+    accentRgb: DEFAULT_ACCENT_RGB,
     updatedAt: 0
   }
 
@@ -206,6 +306,92 @@ class SystemMediaService {
     }
   }
 
+  private cacheCover(key: string, img: NativeImage): CachedCover | null {
+    if (img.isEmpty()) return null
+    const resized = img.resize({ width: 96, height: 96 })
+    const pngBuf = resized.toPNG()
+    const b64 = pngBuf.toString('base64')
+    const hash = crypto.createHash('sha1').update(pngBuf).digest('hex').slice(0, 12)
+    const accentRgb = extractDominantAccentRgb(resized)
+    const entry: CachedCover = { b64, hash, accentRgb }
+    if (this.thumbCache.size > 32) {
+      const firstKey = this.thumbCache.keys().next().value
+      if (firstKey) this.thumbCache.delete(firstKey)
+    }
+    this.thumbCache.set(key, entry)
+    return entry
+  }
+
+  private async fetchFallbackAlbumArt(key: string, title: string, artist: string): Promise<void> {
+    if (this.fallbackAttempted.has(key) || this.fallbackInFlight.has(key)) return
+    const query = cleanTrackQuery(title, artist)
+    if (query.length < 2) return
+    this.fallbackInFlight.add(key)
+    this.fallbackAttempted.add(key)
+    if (this.fallbackAttempted.size > 80) {
+      const first = this.fallbackAttempted.values().next().value
+      if (first) this.fallbackAttempted.delete(first)
+    }
+
+    try {
+      let artUrl: string | null = null
+
+      // 1. iTunes Search API (fast, free, high-res square album art)
+      try {
+        const res = await axios.get<{ results?: Array<{ artworkUrl100?: string }> }>(
+          'https://itunes.apple.com/search',
+          {
+            params: { term: query, media: 'music', limit: 1 },
+            timeout: 5000
+          }
+        )
+        const rawUrl = res.data?.results?.[0]?.artworkUrl100
+        if (rawUrl) {
+          artUrl = rawUrl.replace('100x100bb', '200x200bb')
+        }
+      } catch {
+        // try Deezer
+      }
+
+      // 2. Deezer Search API fallback
+      if (!artUrl) {
+        try {
+          const dz = await axios.get<{
+            data?: Array<{ album?: { cover_medium?: string; cover?: string } }>
+          }>('https://api.deezer.com/search', {
+            params: { q: query, limit: 1 },
+            timeout: 5000
+          })
+          artUrl = dz.data?.data?.[0]?.album?.cover_medium ?? dz.data?.data?.[0]?.album?.cover ?? null
+        } catch {
+          // no fallback art found
+        }
+      }
+
+      if (!artUrl) return
+
+      const imgRes = await axios.get<ArrayBuffer>(artUrl, {
+        responseType: 'arraybuffer',
+        timeout: 6000
+      })
+      const img = nativeImage.createFromBuffer(Buffer.from(imgRes.data))
+      const cached = this.cacheCover(key, img)
+      if (cached && `${this.current.title}|${this.current.artist}` === key && this.current.active) {
+        this.current = {
+          ...this.current,
+          thumbPngBase64: cached.b64,
+          coverHash: cached.hash,
+          accentRgb: cached.accentRgb,
+          updatedAt: Date.now()
+        }
+      }
+    } catch {
+      // silent non-fatal fallback
+    } finally {
+      this.fallbackInFlight.delete(key)
+    }
+  }
+
   private handleJsonLine(line: string): void {
     try {
       const parsed = JSON.parse(line) as {
@@ -222,6 +408,8 @@ class SystemMediaService {
           artist: '',
           playing: false,
           thumbPngBase64: null,
+          coverHash: '',
+          accentRgb: DEFAULT_ACCENT_RGB,
           updatedAt: Date.now()
         }
         return
@@ -230,23 +418,16 @@ class SystemMediaService {
       const title = String(parsed.title)
       const artist = String(parsed.artist ?? '')
       const key = `${title}|${artist}`
-      let thumbPngBase64: string | null = this.thumbCache.get(key) ?? null
+      let cached = this.thumbCache.get(key) ?? null
 
       if (parsed.thumbB64 && parsed.thumbB64 !== 'SAME') {
         try {
           const raw = Buffer.from(parsed.thumbB64, 'base64')
           const img = nativeImage.createFromBuffer(raw)
-          if (!img.isEmpty()) {
-            const resized = img.resize({ width: 64, height: 64 })
-            thumbPngBase64 = resized.toPNG().toString('base64')
-            if (this.thumbCache.size > 24) {
-              const firstKey = this.thumbCache.keys().next().value
-              if (firstKey) this.thumbCache.delete(firstKey)
-            }
-            this.thumbCache.set(key, thumbPngBase64)
-          }
+          const saved = this.cacheCover(key, img)
+          if (saved) cached = saved
         } catch {
-          thumbPngBase64 = null
+          // keep previous cached if any
         }
       }
 
@@ -255,8 +436,14 @@ class SystemMediaService {
         title,
         artist,
         playing: Boolean(parsed.playing),
-        thumbPngBase64,
+        thumbPngBase64: cached?.b64 ?? null,
+        coverHash: cached?.hash ?? '',
+        accentRgb: cached?.accentRgb ?? DEFAULT_ACCENT_RGB,
         updatedAt: Date.now()
+      }
+
+      if (!cached && !this.fallbackAttempted.has(key)) {
+        void this.fetchFallbackAlbumArt(key, title, artist)
       }
     } catch {
       // ignore malformed JSON line

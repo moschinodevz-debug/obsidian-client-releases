@@ -56,6 +56,10 @@ const clientAPI: ClientAPI = {
     ipcRenderer.invoke('auth:unlockCracked', account, password),
   lockCrackedAccount: (username) => ipcRenderer.invoke('auth:lockCracked', username),
   checkCrackedAccountStatus: (account) => ipcRenderer.invoke('auth:checkCrackedStatus', account),
+  registerObsidianAccount: (params) => ipcRenderer.invoke('auth:registerCloud', params),
+  loginObsidianAccount: (params) => ipcRenderer.invoke('auth:loginCloud', params),
+  changeObsidianPassword: (params) => ipcRenderer.invoke('auth:changePassword', params),
+  checkUsernameRegistered: (username) => ipcRenderer.invoke('auth:checkUsername', username),
   fetchSkinByUsername: (username) => ipcRenderer.invoke('auth:fetchSkin', username),
   startMicrosoftLogin: () => ipcRenderer.invoke('auth:microsoftLogin'),
   syncSkinAndCosmetics: (account: Account, mcVersion: string, gameDirectory: string) =>
@@ -106,6 +110,27 @@ const clientAPI: ClientAPI = {
   worldHostStart: (params) => ipcRenderer.invoke('worldHost:start', params),
   worldHostStop: () => ipcRenderer.invoke('worldHost:stop'),
   worldHostPrepareJoin: (params) => ipcRenderer.invoke('worldHost:prepareJoin', params),
+
+  // Party Mode & Proximity Voice Chat
+  socialGetPartySnapshot: () => ipcRenderer.invoke('social:getPartySnapshot'),
+  socialCreateParty: () => ipcRenderer.invoke('social:createParty'),
+  socialInviteParty: (username) => ipcRenderer.invoke('social:inviteParty', username),
+  socialAcceptPartyInvite: (partyId, from) =>
+    ipcRenderer.invoke('social:acceptPartyInvite', partyId, from),
+  socialDeclinePartyInvite: (partyId) => ipcRenderer.invoke('social:declinePartyInvite', partyId),
+  socialLeaveParty: () => ipcRenderer.invoke('social:leaveParty'),
+  socialKickPartyMember: (username) => ipcRenderer.invoke('social:kickPartyMember', username),
+  socialWarpParty: () => ipcRenderer.invoke('social:warpParty'),
+  socialSetVoiceSettings: (patch) => ipcRenderer.invoke('social:setVoiceSettings', patch),
+
+  // Obsidian Schematics Studio
+  schematicsSaveActive: (schematic, mcVersion, gameDirectory) =>
+    ipcRenderer.invoke('schematics:saveActive', schematic, mcVersion, gameDirectory),
+  schematicsGetActive: (mcVersion, gameDirectory) =>
+    ipcRenderer.invoke('schematics:getActive', mcVersion, gameDirectory),
+  schematicsClearActive: (mcVersion, gameDirectory) =>
+    ipcRenderer.invoke('schematics:clearActive', mcVersion, gameDirectory),
+  schematicsImportFile: () => ipcRenderer.invoke('schematics:importFile'),
 
   // Real-time Event Listeners
   onLaunchProgress: (callback) => {

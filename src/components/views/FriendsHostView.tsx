@@ -1,753 +1,723 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Users,
-  Globe,
-  Wifi,
-  Copy,
-  Play,
-  Send,
   UserPlus,
+  Send,
+  Search,
+  Crown,
+  Heart,
+  Mic,
+  MicOff,
+  Radio,
+  Globe,
   Check,
   X,
   Trash2,
-  Radio,
-  Lock,
+  LogOut,
+  Navigation,
+  Copy,
   MessageSquare,
   Share2,
-  KeyRound,
-  Square,
-  Loader2,
-  UserCircle2,
-  RefreshCw
+  Play,
+  Square
 } from 'lucide-react'
+import type { PartySnapshot, SocialSnapshot } from '@/types/client'
 import { useClientStore } from '@/store/useClientStore'
-import { triggerMinecraftLaunch } from '@/utils/launcherActions'
-import type { HostedWorldInfo, SocialSnapshot } from '@/types/client'
 
-const EMPTY_SNAPSHOT: SocialSnapshot = {
-  selfUsername: '',
-  mqttConnected: false,
-  onlineTotal: 0,
-  friends: [],
-  incomingRequests: [],
-  outgoingRequests: [],
-  hostedWorlds: [],
-  recentInvites: [],
-  messagesByFriend: {},
-  activeHost: null
+const EMPTY_PARTY: PartySnapshot = {
+  inParty: false,
+  partyId: null,
+  leader: null,
+  maxSize: 4,
+  members: [],
+  pendingInvites: [],
+  voiceSettings: {
+    enabled: true,
+    muted: false,
+    pushToTalk: false,
+    volume: 1.0,
+    maxRange: 32
+  }
 }
 
 export const FriendsHostView: React.FC = () => {
   const profile = useClientStore((s) => s.profile)
   const pushToast = useClientStore((s) => s.pushToast)
 
-  const [snapshot, setSnapshot] = useState<SocialSnapshot>(EMPTY_SNAPSHOT)
-  const [friendInput, setFriendInput] = useState('')
-  const [addingFriend, setAddingFriend] = useState(false)
-
-  // Manual Host World controls (LAN or local server port)
-  const [manualPort, setManualPort] = useState('25565')
-  const [manualWorldName, setManualWorldName] = useState('Mondo Survival Obsidian')
-  const [manualVisibility, setManualVisibility] = useState<'friends' | 'public'>('friends')
-  const [hostBusy, setHostBusy] = useState(false)
-
-  // Join by Room Code
-  const [joinCode, setJoinCode] = useState('')
-  const [joiningKey, setJoiningKey] = useState<string | null>(null)
-
-  // Selected friend for DM chat
-  const [selectedFriend, setSelectedFriend] = useState<string | null>(null)
+  const [snapshot, setSnapshot] = useState<SocialSnapshot | null>(null)
+  const [party, setParty] = useState<PartySnapshot>(EMPTY_PARTY)
+  const [search, setSearch] = useState('')
+  const [addInput, setAddInput] = useState('')
+  const [selectedFriend, setSelectedFriend] = useState<string>('')
   const [dmInput, setDmInput] = useState('')
 
-  const refresh = useCallback(async () => {
-    if (!window.clientAPI) return
+  // World Host controls
+  const [worldName, setWorldName] = useState('Mondo Survival Obsidian')
+  const [lanPort, setLanPort] = useState('25565')
+  const [joinCode, setJoinCode] = useState('')
+
+  const refreshAll = useCallback(async () => {
+    const api = window.clientAPI
+    if (!api) return
     try {
-      const next = await window.clientAPI.socialGetSnapshot()
-      setSnapshot(next)
+      const [soc, pty] = await Promise.all([
+        api.socialGetSnapshot(),
+        api.socialGetPartySnapshot()
+      ])
+      setSnapshot(soc)
+      setParty(pty)
+      if (!selectedFriend && soc.friends.length > 0) {
+        const firstOnline = soc.friends.find((f) => f.online)
+        setSelectedFriend((firstOnline ?? soc.friends[0]).username)
+      }
     } catch {
-      // ignore transient error
+      // ignore poll hiccup
     }
-  }, [])
+  }, [selectedFriend])
 
   useEffect(() => {
-    void refresh()
-    const timer = setInterval(() => void refresh(), 2500)
-    return () => clearInterval(timer)
-  }, [refresh])
+    void refreshAll()
+    const id = setInterval(() => void refreshAll(), 2000)
+    return () => clearInterval(id)
+  }, [refreshAll])
 
-  const onlineFriendsCount = useMemo(
-    () => snapshot.friends.filter((f) => f.online).length,
-    [snapshot.friends]
+  const filteredFriends = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    const all = snapshot?.friends ?? []
+    const matched = q
+      ? all.filter((f) => f.username.toLowerCase().includes(q) || (f.activity ?? '').toLowerCase().includes(q))
+      : all
+    return [...matched].sort((a, b) => Number(b.online) - Number(a.online) || a.username.localeCompare(b.username))
+  }, [snapshot, search])
+
+  const onlineFriends = filteredFriends.filter((f) => f.online)
+  const offlineFriends = filteredFriends.filter((f) => !f.online)
+  const selfName = snapshot?.selfUsername || ''
+  const isLeader = Boolean(
+    party.inParty && selfName && party.leader && party.leader.toLowerCase() === selfName.toLowerCase()
   )
 
-  const handleCopy = (text: string, label: string) => {
-    navigator.clipboard?.writeText(text).catch(() => {})
-    pushToast({ type: 'success', title: `${label} copiato!`, description: text })
-  }
+  const currentMessages = useMemo(() => {
+    if (!selectedFriend || !snapshot?.messagesByFriend) return []
+    return snapshot.messagesByFriend[selectedFriend.toLowerCase()] ?? []
+  }, [snapshot, selectedFriend])
 
   const handleAddFriend = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!window.clientAPI || !friendInput.trim()) return
-    setAddingFriend(true)
-    try {
-      const res = await window.clientAPI.socialSendFriendRequest(friendInput.trim())
-      if (res.ok) {
-        pushToast({
-          type: 'success',
-          title: 'Richiesta amicizia inviata!',
-          description: `${friendInput.trim()} la riceverà subito anche se è offline.`
-        })
-        setFriendInput('')
-        await refresh()
-      } else {
-        pushToast({ type: 'error', title: 'Richiesta non inviata', description: res.error })
-      }
-    } finally {
-      setAddingFriend(false)
-    }
-  }
-
-  const handleStartManualHost = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!window.clientAPI) return
-    const portNum = parseInt(manualPort, 10)
-    if (!Number.isFinite(portNum) || portNum < 1024 || portNum > 65535) {
-      pushToast({
-        type: 'error',
-        title: 'Porta non valida',
-        description: 'Inserisci la porta LAN mostrata da Minecraft (es. 25565 o 54321).'
-      })
-      return
-    }
-    setHostBusy(true)
-    try {
-      const res = await window.clientAPI.worldHostStart({
-        lanPort: portNum,
-        worldName: manualWorldName.trim() || 'Mondo Obsidian',
-        visibility: manualVisibility,
-        mcVersion: profile.version
-      })
-      if (res.ok && res.host) {
-        navigator.clipboard?.writeText(res.host.roomCode).catch(() => {})
-        pushToast({
-          type: 'success',
-          title: `Host World attivo: ${res.host.roomCode}`,
-          description: 'Codice copiato! Gli amici online hanno ricevuto l’invito sulla Dynamic Island.'
-        })
-        await refresh()
-      } else {
-        pushToast({ type: 'error', title: 'Errore avvio Host', description: res.error })
-      }
-    } finally {
-      setHostBusy(false)
-    }
-  }
-
-  const handleStopHost = async () => {
-    if (!window.clientAPI) return
-    await window.clientAPI.worldHostStop()
-    pushToast({ type: 'info', title: 'Host World fermato', description: 'Tunnel chiuso correttamente.' })
-    await refresh()
-  }
-
-  const handleInviteFriend = async (username?: string) => {
-    if (!window.clientAPI) return
-    const res = await window.clientAPI.socialSendWorldInvite(username)
+    const name = addInput.trim()
+    if (!name || !window.clientAPI) return
+    const res = await window.clientAPI.socialSendFriendRequest(name)
     if (res.ok) {
-      pushToast({
-        type: 'success',
-        title: username ? `Invito inviato a ${username}` : `Invitati ${res.sentCount} amici online`,
-        description: 'Riceveranno la notifica interattiva [J] sulla Dynamic Island.'
-      })
+      setAddInput('')
+      pushToast({ type: 'success', title: `Richiesta inviata a ${name}` })
+      void refreshAll()
     } else {
-      pushToast({ type: 'error', title: 'Invito fallito', description: res.error })
-    }
-  }
-
-  const handleJoinHostedWorld = async (
-    roomCode: string,
-    directAddress: string | null | undefined,
-    worldLabel: string
-  ) => {
-    if (!window.clientAPI) return
-    const clean = roomCode.trim().toUpperCase()
-    if (!clean) return
-    setJoiningKey(clean)
-    try {
-      const res = await window.clientAPI.worldHostPrepareJoin({
-        roomCode: clean,
-        directAddress: directAddress ?? null
-      })
-      if (!res.ok || !res.connectAddress) {
-        pushToast({ type: 'error', title: 'Connessione al mondo fallita', description: res.error })
-        return
-      }
-      const [host, portStr] = res.connectAddress.split(':')
-      const port = parseInt(portStr || '25565', 10)
-      pushToast({
-        type: 'success',
-        title: `Tunnel pronto (${res.mode === 'direct' ? 'Diretto' : 'Obsidian Relay'})`,
-        description: `Connessione a ${worldLabel} su ${res.connectAddress}...`
-      })
-      await triggerMinecraftLaunch({
-        address: host,
-        port: Number.isFinite(port) ? port : 25565,
-        serverName: worldLabel
-      })
-    } finally {
-      setJoiningKey(null)
+      pushToast({ type: 'error', title: 'Errore richiesta', description: res.error })
     }
   }
 
   const handleSendDm = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!window.clientAPI || !selectedFriend || !dmInput.trim()) return
-    const res = await window.clientAPI.socialSendDM(selectedFriend, dmInput.trim())
-    if (res.ok) {
-      setDmInput('')
-      await refresh()
+    const txt = dmInput.trim()
+    if (!txt || !selectedFriend || !window.clientAPI) return
+    setDmInput('')
+    const res = await window.clientAPI.socialSendDM(selectedFriend, txt)
+    if (!res.ok) {
+      pushToast({ type: 'error', title: 'Messaggio non inviato', description: res.error })
+    }
+    void refreshAll()
+  }
+
+  const handleCreateParty = async () => {
+    if (!window.clientAPI) return
+    const res = await window.clientAPI.socialCreateParty()
+    if (res.ok && res.snapshot) {
+      setParty(res.snapshot)
+      pushToast({ type: 'success', title: 'Party creato', description: 'Invita i tuoi amici online.' })
     }
   }
 
-  const activeMessages = selectedFriend
-    ? snapshot.messagesByFriend[selectedFriend.toLowerCase()] ?? []
-    : []
+  const handleInviteParty = async (username: string) => {
+    if (!window.clientAPI) return
+    const res = await window.clientAPI.socialInviteParty(username)
+    if (res.ok) {
+      pushToast({ type: 'success', title: `Invito Party inviato a ${username}` })
+      void refreshAll()
+    } else {
+      pushToast({ type: 'error', title: 'Invito fallito', description: res.error })
+    }
+  }
+
+  const handleWarpParty = async () => {
+    if (!window.clientAPI) return
+    const res = await window.clientAPI.socialWarpParty()
+    if (res.ok) {
+      pushToast({ type: 'success', title: 'Party Warp inviato a tutti i membri' })
+    } else {
+      pushToast({ type: 'warning', title: 'Warp non disponibile', description: res.error })
+    }
+  }
+
+  const handleToggleVoiceMute = async () => {
+    if (!window.clientAPI) return
+    const next = !party.voiceSettings.muted
+    const res = await window.clientAPI.socialSetVoiceSettings({ muted: next })
+    if (res.ok && res.voiceSettings) {
+      setParty((p) => ({ ...p, voiceSettings: res.voiceSettings! }))
+    }
+  }
+
+  const handleToggleVoicePtt = async () => {
+    if (!window.clientAPI) return
+    const next = !party.voiceSettings.pushToTalk
+    const res = await window.clientAPI.socialSetVoiceSettings({ pushToTalk: next })
+    if (res.ok && res.voiceSettings) {
+      setParty((p) => ({ ...p, voiceSettings: res.voiceSettings! }))
+    }
+  }
+
+  const handleStartHost = async () => {
+    if (!window.clientAPI) return
+    const port = parseInt(lanPort, 10) || 25565
+    const res = await window.clientAPI.worldHostStart({
+      lanPort: port,
+      worldName: worldName.trim() || 'Mondo Obsidian',
+      visibility: 'friends',
+      mcVersion: profile.version
+    })
+    if (res.ok && res.host) {
+      pushToast({
+        type: 'success',
+        title: `Mondo online: ${res.host.roomCode}`,
+        description: 'Codice stanza inviato agli amici.'
+      })
+      void refreshAll()
+    } else {
+      pushToast({ type: 'error', title: 'Host fallito', description: res.error })
+    }
+  }
+
+  const handleCopyCode = (code: string) => {
+    navigator.clipboard.writeText(code).catch(() => {})
+    pushToast({ type: 'info', title: 'Codice stanza copiato', description: code })
+  }
+
+  const handleJoinCode = async () => {
+    if (!joinCode.trim() || !window.clientAPI) return
+    const res = await window.clientAPI.worldHostPrepareJoin({ roomCode: joinCode.trim() })
+    if (res.ok && res.connectAddress) {
+      navigator.clipboard.writeText(res.connectAddress).catch(() => {})
+      pushToast({
+        type: 'success',
+        title: 'Relay pronto',
+        description: `Connettiti in Multiplayer a ${res.connectAddress} (copiato).`
+      })
+    } else {
+      pushToast({ type: 'error', title: 'Impossibile unirsi', description: res.error })
+    }
+  }
+
+  const pendingCount =
+    (snapshot?.incomingRequests.length ?? 0) +
+    (snapshot?.recentInvites.length ?? 0) +
+    party.pendingInvites.length
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <div className="p-6 max-w-7xl mx-auto space-y-5">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold text-white flex items-center gap-2.5">
-            <Users className="w-6 h-6 text-purple-300" />
-            Amici Obsidian &amp; Self-Host World Gratis
-          </h1>
-          <p className="text-xs text-purple-200/70 mt-0.5">
-            Condividi i tuoi mondi Singleplayer con 1 click (senza Hamachi né port-forwarding, Cracked + Premium) e gioca con gli amici.
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-600/20 border border-purple-400/30 text-purple-300">
+            <Users className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-white">Social Hub &amp; Party Mode</h1>
+            <p className="text-xs text-purple-100/60">
+              Amici, DM in tempo reale, Party con Warp, Proximity Voice 3D e Self-Host World
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border ${
-              snapshot.mqttConnected
-                ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
-                : 'bg-amber-500/15 border-amber-400/35 text-amber-200'
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold ${
+              snapshot?.mqttConnected
+                ? 'border-emerald-400/30 bg-emerald-500/12 text-emerald-300'
+                : 'border-amber-400/30 bg-amber-500/12 text-amber-300'
             }`}
           >
-            <Radio className="w-3.5 h-3.5" />
-            {snapshot.mqttConnected
-              ? `Rete Obsidian Online (${snapshot.onlineTotal} attivi)`
-              : 'Connessione alla Rete Obsidian...'}
+            <Radio className="h-3 w-3" />
+            {snapshot?.mqttConnected ? `Online (${snapshot.onlineTotal})` : 'Connessione...'}
           </span>
-          <button
-            onClick={() => void refresh()}
-            className="p-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-purple-200"
-            title="Aggiorna stato amici e mondi"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </button>
         </div>
       </div>
 
-      {/* WORLD HOST CONTROL CENTER */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 lunar-card rounded-2xl p-5 space-y-4 border border-purple-300/25">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
-              <Globe className="w-4 h-4 text-purple-300" />
-              Obsidian Self-Host World (Zero Port-Forwarding)
-            </h2>
-            {snapshot.activeHost ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
-                <Wifi className="w-3 h-3" />
-                HOST ATTIVO • {snapshot.activeHost.connectedPeers ?? 0} CONNESSI
-              </span>
-            ) : (
-              <span className="text-[10px] font-mono text-purple-200/60">
-                1-Click dal Menu Pausa [ESC] in gioco
-              </span>
-            )}
-          </div>
-
-          {snapshot.activeHost ? (
-            <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-400/35 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="text-sm font-extrabold text-white">
-                    {snapshot.activeHost.worldName}
-                  </div>
-                  <div className="text-xs text-emerald-200/80 font-mono">
-                    MC {snapshot.activeHost.mcVersion} • Porta LAN {snapshot.activeHost.lanPort} •{' '}
-                    {snapshot.activeHost.visibility === 'public' ? 'Pubblico' : 'Solo Amici'}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => void handleInviteFriend()}
-                    className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-bold text-white flex items-center gap-1.5"
-                  >
-                    <Share2 className="w-3.5 h-3.5" />
-                    Invita Amici
-                  </button>
-                  <button
-                    onClick={() => void handleStopHost()}
-                    className="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-xs font-bold text-rose-200 flex items-center gap-1.5"
-                  >
-                    <Square className="w-3 h-3 fill-current" />
-                    Ferma Host
-                  </button>
-                </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* LEFT COLUMN: Party Mode + Proximity Voice + Friends List + Pending */}
+        <div className="lg:col-span-5 space-y-4">
+          {/* Party & Proximity Voice Card */}
+          <div className="rounded-2xl border border-purple-400/25 bg-[#100D1E]/90 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Crown className="h-4 w-4 text-amber-400" />
+                <span className="text-xs font-bold uppercase tracking-wider text-white">
+                  Party {party.inParty ? `(${party.members.length}/${party.maxSize})` : ''}
+                </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div className="p-3 rounded-xl bg-[#090514]/80 border border-purple-300/20 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-[10px] font-bold uppercase text-purple-300/70">
-                      Codice Stanza Obsidian
-                    </div>
-                    <div className="text-base font-mono font-extrabold text-white tracking-wider">
-                      {snapshot.activeHost.roomCode}
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => handleCopy(snapshot.activeHost!.roomCode, 'Codice Stanza')}
-                    className="p-2 rounded-lg bg-purple-500/20 hover:bg-purple-500/35 text-purple-100"
-                    title="Copia codice stanza"
-                  >
-                    <Copy className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <div className="p-3 rounded-xl bg-[#090514]/80 border border-purple-300/20 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-[10px] font-bold uppercase text-purple-300/70">
-                      Indirizzo Diretto (UPnP)
-                    </div>
-                    <div className="text-xs font-mono font-bold text-cyan-200 truncate">
-                      {snapshot.activeHost.directAddress ?? 'Obsidian Relay CGNAT-Safe attivo'}
-                    </div>
-                  </div>
-                  {snapshot.activeHost.directAddress && (
-                    <button
-                      onClick={() => handleCopy(snapshot.activeHost!.directAddress!, 'IP Diretto')}
-                      className="p-2 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-100"
-                      title="Copia IP diretto"
-                    >
-                      <Copy className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <form onSubmit={(e) => void handleStartManualHost(e)} className="space-y-3">
-              <p className="text-xs text-slate-300 leading-relaxed">
-                In gioco premi <span className="font-mono text-purple-200 font-bold">ESC</span> e clicca{' '}
-                <strong className="text-white">Host Mondo Gratis</strong>: il mondo si apre in LAN, crea
-                il tunnel crittografato e avvisa gli amici sulla Dynamic Island. Puoi anche condividere una
-                porta locale manualmente qui sotto:
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <input
-                  type="text"
-                  value={manualWorldName}
-                  onChange={(e) => setManualWorldName(e.target.value)}
-                  placeholder="Nome del mondo"
-                  className="sm:col-span-2 bg-[#090A0F] border border-white/10 focus:border-purple-400 rounded-xl px-3 py-2 text-xs text-white outline-none"
-                />
-                <input
-                  type="text"
-                  value={manualPort}
-                  onChange={(e) => setManualPort(e.target.value.replace(/[^0-9]/g, ''))}
-                  placeholder="Porta LAN (25565)"
-                  className="bg-[#090A0F] border border-white/10 focus:border-purple-400 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none"
-                />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 bg-[#090A0F] p-1 rounded-xl border border-white/10">
-                  <button
-                    type="button"
-                    onClick={() => setManualVisibility('friends')}
-                    className={`px-3 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 ${
-                      manualVisibility === 'friends'
-                        ? 'bg-purple-600 text-white'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <Lock className="w-3 h-3" /> Solo Amici
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setManualVisibility('public')}
-                    className={`px-3 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 ${
-                      manualVisibility === 'public'
-                        ? 'bg-emerald-600 text-white'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <Globe className="w-3 h-3" /> Pubblico
-                  </button>
-                </div>
+              <div className="flex items-center gap-1.5">
                 <button
-                  type="submit"
-                  disabled={hostBusy}
-                  className="px-4 py-2 rounded-xl bg-lunar-gradient hover:brightness-110 text-xs font-bold text-white flex items-center gap-1.5 shadow-lunar-sm disabled:opacity-60"
+                  onClick={handleToggleVoiceMute}
+                  title="Attiva/Disattiva microfono (tasto V in gioco)"
+                  className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition-colors ${
+                    party.voiceSettings.muted
+                      ? 'border-red-400/40 bg-red-500/15 text-red-300'
+                      : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+                  }`}
                 >
-                  {hostBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wifi className="w-3.5 h-3.5" />}
-                  Avvia Tunnel Host
+                  {party.voiceSettings.muted ? <MicOff className="h-3 w-3" /> : <Mic className="h-3 w-3" />}
+                  <span>{party.voiceSettings.muted ? 'Mutato' : 'Mic ON'}</span>
+                </button>
+                <button
+                  onClick={handleToggleVoicePtt}
+                  className={`h-7 rounded-lg border px-2 text-[10px] font-semibold transition-colors ${
+                    party.voiceSettings.pushToTalk
+                      ? 'border-purple-400/50 bg-purple-600/25 text-purple-200'
+                      : 'border-white/10 bg-white/5 text-slate-300'
+                  }`}
+                >
+                  {party.voiceSettings.pushToTalk ? 'PTT' : 'Auto'}
                 </button>
               </div>
-            </form>
-          )}
-        </div>
-
-        {/* Join by Room Code & Active Friends' Worlds */}
-        <div className="lg:col-span-5 lunar-card rounded-2xl p-5 space-y-4 border border-purple-300/20">
-          <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-cyan-300" />
-            Entra in un Mondo Hostato
-          </h2>
-
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              placeholder="Codice stanza (es. OBS-7K4-9XM)"
-              className="flex-1 bg-[#090A0F] border border-white/10 focus:border-cyan-400 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none uppercase"
-            />
-            <button
-              onClick={() => void handleJoinHostedWorld(joinCode, null, `Mondo ${joinCode}`)}
-              disabled={!joinCode.trim() || joiningKey !== null}
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white flex items-center gap-1.5 disabled:opacity-50"
-            >
-              {joiningKey === joinCode.trim().toUpperCase() ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Play className="w-3.5 h-3.5 fill-current" />
-              )}
-              Entra
-            </button>
-          </div>
-
-          <div className="space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-purple-200/60">
-              Mondi Aperti Ora ({snapshot.hostedWorlds.length})
             </div>
-            {snapshot.hostedWorlds.length === 0 ? (
-              <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.06] text-xs text-slate-400 text-center">
-                Nessun mondo hostato attivo al momento. Quando un amico apre un mondo lo vedrai qui!
+
+            {!party.inParty ? (
+              <div className="flex items-center justify-between rounded-xl border border-white/8 bg-black/25 px-3.5 py-3">
+                <div>
+                  <p className="text-xs font-semibold text-white">Nessun party attivo</p>
+                  <p className="text-[11px] text-slate-400">
+                    Vedi HP live, chatta in prossimita e usa Party Warp
+                  </p>
+                </div>
+                <button
+                  onClick={handleCreateParty}
+                  className="h-8 rounded-lg bg-purple-600 px-3 text-xs font-semibold text-white hover:bg-purple-500 shrink-0"
+                >
+                  Crea Party
+                </button>
               </div>
             ) : (
-              <div className="space-y-2 max-h-40 smooth-scroll pr-1">
-                {snapshot.hostedWorlds.map((hw: HostedWorldInfo) => (
-                  <div
-                    key={hw.roomCode}
-                    className="p-3 rounded-xl bg-purple-500/10 border border-purple-400/25 flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-xs font-extrabold text-white truncate">
-                        {hw.worldName}
+              <div className="space-y-2">
+                {party.members.map((m) => {
+                  const mLeader = m.role === 'leader'
+                  return (
+                    <div
+                      key={m.username}
+                      className="flex items-center justify-between rounded-xl border border-white/8 bg-black/30 px-3 py-2"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <img
+                          src={`https://minotar.net/helm/${encodeURIComponent(m.username)}/24.png`}
+                          alt=""
+                          className="h-6 w-6 rounded border border-white/10 bg-black/40"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            {mLeader && <Crown className="h-3 w-3 text-amber-400 shrink-0" />}
+                            <span className="text-xs font-semibold text-white truncate">
+                              {m.username}
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-slate-400 truncate">
+                            {m.server || 'In gioco / Launcher'}
+                          </p>
+                        </div>
                       </div>
-                      <div className="text-[10px] font-mono text-purple-200/75 truncate">
-                        Host: {hw.hostUsername} • MC {hw.mcVersion} • {hw.roomCode}
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-rose-300">
+                          <Heart className="h-3 w-3 fill-rose-400 text-rose-400" />
+                          {m.hp}
+                        </span>
+                        {isLeader && m.username.toLowerCase() !== selfName.toLowerCase() && (
+                          <button
+                            onClick={() => window.clientAPI?.socialKickPartyMember(m.username).then(refreshAll)}
+                            title="Rimuovi dal party"
+                            className="flex h-6 w-6 items-center justify-center rounded bg-white/5 text-slate-400 hover:bg-red-500/20 hover:text-red-300"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        )}
                       </div>
                     </div>
-                    <button
-                      onClick={() =>
-                        void handleJoinHostedWorld(hw.roomCode, hw.directAddress, hw.worldName)
-                      }
-                      disabled={joiningKey !== null}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-bold text-white shrink-0 flex items-center gap-1"
-                    >
-                      <Play className="w-3 h-3 fill-current" />
-                      Entra
-                    </button>
-                  </div>
-                ))}
+                  )
+                })}
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    onClick={handleWarpParty}
+                    className="flex-1 inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-purple-600/30 border border-purple-400/40 text-xs font-semibold text-white hover:bg-purple-600/45"
+                  >
+                    <Navigation className="h-3 w-3" />
+                    <span>Warp Party</span>
+                  </button>
+                  <button
+                    onClick={() => window.clientAPI?.socialLeaveParty().then(refreshAll)}
+                    className="inline-flex h-8 items-center justify-center gap-1 rounded-lg bg-red-500/15 border border-red-400/30 px-3 text-xs font-semibold text-red-200 hover:bg-red-500/25"
+                  >
+                    <LogOut className="h-3 w-3" />
+                    <span>Esci</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
-        </div>
-      </section>
 
-      {/* FRIENDS LIST + LIVE PRIVATE CHAT (DM) */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 lunar-card rounded-2xl p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
-              <Users className="w-4 h-4 text-purple-300" />
-              Lista Amici ({onlineFriendsCount} online / {snapshot.friends.length} totali)
-            </h2>
-            <form onSubmit={(e) => void handleAddFriend(e)} className="flex items-center gap-2">
-              <input
-                type="text"
-                value={friendInput}
-                onChange={(e) => setFriendInput(e.target.value)}
-                placeholder="Aggiungi nickname..."
-                maxLength={16}
-                className="w-44 bg-[#090A0F] border border-white/10 focus:border-purple-400 rounded-xl px-3 py-1.5 text-xs text-white outline-none"
-              />
-              <button
-                type="submit"
-                disabled={addingFriend || !friendInput.trim()}
-                className="px-3 py-1.5 rounded-xl bg-lunar-gradient text-xs font-bold text-white flex items-center gap-1.5 disabled:opacity-50"
-              >
-                {addingFriend ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <UserPlus className="w-3.5 h-3.5" />
-                )}
-                Aggiungi
-              </button>
-            </form>
-          </div>
-
-          {/* Incoming Friend Requests */}
-          {snapshot.incomingRequests.length > 0 && (
-            <div className="space-y-2 p-3 rounded-xl bg-purple-500/15 border border-purple-400/35">
-              <div className="text-[11px] font-extrabold uppercase text-purple-200">
-                Richieste in Arrivo ({snapshot.incomingRequests.length})
-              </div>
-              {snapshot.incomingRequests.map((req) => (
+          {/* Pending Requests & Invites */}
+          {pendingCount > 0 && (
+            <div className="rounded-2xl border border-cyan-400/25 bg-[#0E1320]/90 p-3.5 space-y-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">
+                Richieste &amp; Inviti ({pendingCount})
+              </span>
+              {party.pendingInvites.map((pi) => (
                 <div
-                  key={req.username}
-                  className="flex items-center justify-between gap-2 bg-[#090514]/70 px-3 py-2 rounded-lg"
+                  key={pi.id}
+                  className="flex items-center justify-between rounded-lg bg-purple-600/15 border border-purple-400/25 px-3 py-2 text-xs"
                 >
-                  <span className="text-xs font-bold text-white">{req.username}</span>
-                  <div className="flex items-center gap-1.5">
+                  <span className="text-white truncate">Party da <strong>{pi.from}</strong></span>
+                  <div className="flex gap-1">
                     <button
-                      onClick={async () => {
-                        await window.clientAPI?.socialAcceptFriendRequest(req.username)
-                        await refresh()
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-bold text-white flex items-center gap-1"
+                      onClick={() => window.clientAPI?.socialAcceptPartyInvite(pi.partyId, pi.from).then(refreshAll)}
+                      className="flex h-6 w-6 items-center justify-center rounded bg-emerald-600 text-white"
                     >
-                      <Check className="w-3 h-3" /> Accetta
+                      <Check className="h-3.5 w-3.5" />
                     </button>
                     <button
-                      onClick={async () => {
-                        await window.clientAPI?.socialDeclineFriendRequest(req.username)
-                        await refresh()
-                      }}
-                      className="px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-rose-500/25 text-[11px] font-bold text-slate-300"
+                      onClick={() => window.clientAPI?.socialDeclinePartyInvite(pi.partyId).then(refreshAll)}
+                      className="flex h-6 w-6 items-center justify-center rounded bg-white/10 text-slate-300"
                     >
-                      <X className="w-3 h-3" />
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
+                </div>
+              ))}
+              {snapshot?.incomingRequests.map((req) => (
+                <div
+                  key={req.username}
+                  className="flex items-center justify-between rounded-lg bg-black/30 border border-white/10 px-3 py-2 text-xs"
+                >
+                  <span className="text-white truncate">Amicizia: <strong>{req.username}</strong></span>
+                  <div className="flex gap-1">
+                    <button
+                      onClick={() => window.clientAPI?.socialAcceptFriendRequest(req.username).then(refreshAll)}
+                      className="flex h-6 w-6 items-center justify-center rounded bg-emerald-600 text-white"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() => window.clientAPI?.socialDeclineFriendRequest(req.username).then(refreshAll)}
+                      className="flex h-6 w-6 items-center justify-center rounded bg-white/10 text-slate-300"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {snapshot?.recentInvites.slice(0, 3).map((inv) => (
+                <div
+                  key={inv.id}
+                  className="flex items-center justify-between rounded-lg bg-emerald-500/10 border border-emerald-400/25 px-3 py-2 text-xs"
+                >
+                  <span className="text-emerald-200 truncate">
+                    Mondo: <strong>{inv.from}</strong> ({inv.roomCode})
+                  </span>
+                  <button
+                    onClick={() => handleCopyCode(inv.roomCode)}
+                    className="rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-semibold text-white"
+                  >
+                    Copia
+                  </button>
                 </div>
               ))}
             </div>
           )}
 
-          {/* Friends Cards */}
-          {snapshot.friends.length === 0 ? (
-            <div className="p-8 rounded-xl bg-white/[0.02] border border-white/[0.06] text-center space-y-2">
-              <Users className="w-8 h-8 text-purple-300/60 mx-auto" />
-              <div className="text-sm font-bold text-white">Nessun amico aggiunto ancora</div>
-              <p className="text-xs text-slate-400">
-                Inserisci il nickname di un tuo amico qui sopra: vedrai quando è online, su che server
-                gioca e potrai entrare nei suoi mondi Singleplayer con 1 click!
-              </p>
+          {/* Add & Search Friends */}
+          <div className="rounded-2xl border border-white/10 bg-[#0F101A]/85 p-4 space-y-3">
+            <form onSubmit={handleAddFriend} className="flex gap-2">
+              <input
+                type="text"
+                value={addInput}
+                onChange={(e) => setAddInput(e.target.value)}
+                placeholder="Aggiungi amico per nickname..."
+                className="flex-1 h-9 rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-semibold text-white hover:bg-purple-500"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                <span>Aggiungi</span>
+              </button>
+            </form>
+
+            <div className="relative">
+              <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cerca tra gli amici..."
+                className="w-full h-8 rounded-lg border border-white/8 bg-black/30 pl-8 pr-3 text-xs text-white placeholder-slate-500 focus:border-purple-400/50 focus:outline-none"
+              />
             </div>
-          ) : (
-            <div className="space-y-2 max-h-80 smooth-scroll pr-1">
-              {snapshot.friends.map((f) => {
-                const isSelected = selectedFriend?.toLowerCase() === f.username.toLowerCase()
+
+            <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+              {[...onlineFriends, ...offlineFriends].map((f) => {
+                const isSel = selectedFriend.toLowerCase() === f.username.toLowerCase()
+                const msgCount = snapshot?.messagesByFriend?.[f.username.toLowerCase()]?.length ?? 0
                 return (
                   <div
                     key={f.username}
                     onClick={() => setSelectedFriend(f.username)}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-3 ${
-                      isSelected
-                        ? 'bg-purple-500/20 border-purple-400/50'
-                        : 'bg-white/[0.03] border-white/[0.06] hover:bg-white/[0.06]'
+                    className={`cursor-pointer flex items-center justify-between gap-2 rounded-xl border px-3 py-2 transition-colors ${
+                      isSel
+                        ? 'border-purple-400/50 bg-purple-600/15'
+                        : 'border-white/8 bg-black/25 hover:border-white/20'
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="relative w-9 h-9 rounded-xl bg-gradient-to-br from-purple-600 to-fuchsia-600 overflow-hidden flex items-center justify-center shrink-0">
-                        {f.skinB64 ? (
-                          <img
-                            src={`data:image/png;base64,${f.skinB64}`}
-                            alt={f.username}
-                            className="w-full h-full object-cover pixelated"
-                            style={{ objectPosition: '12.5% 12.5%', transform: 'scale(4)' }}
-                          />
-                        ) : (
-                          <UserCircle2 className="w-5 h-5 text-white" />
-                        )}
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="relative shrink-0">
+                        <img
+                          src={`https://minotar.net/helm/${encodeURIComponent(f.username)}/32.png`}
+                          alt=""
+                          className="h-8 w-8 rounded-lg border border-white/10 bg-black/40"
+                        />
                         <span
-                          className={`absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full border border-[#090514] ${
+                          className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0F101A] ${
                             f.online ? 'bg-emerald-400' : 'bg-slate-500'
                           }`}
                         />
                       </div>
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-white truncate">{f.username}</span>
-                          {f.mcVersion && f.online && (
-                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-200">
-                              MC {f.mcVersion}
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-semibold text-white truncate">
+                            {f.username}
+                          </span>
+                          {msgCount > 0 && (
+                            <span className="rounded bg-white/10 px-1 font-mono text-[9px] text-purple-200">
+                              {msgCount}
                             </span>
                           )}
                         </div>
-                        <div
-                          className={`text-[11px] truncate ${
-                            f.hostingWorld
-                              ? 'text-emerald-300 font-semibold'
-                              : f.online
-                                ? 'text-purple-200/75'
-                                : 'text-slate-500'
-                          }`}
-                        >
-                          {f.activity}
-                        </div>
+                        <p className="text-[10px] text-slate-400 truncate">
+                          {f.online ? f.currentServer || f.activity || 'Online' : 'Offline'}
+                        </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {f.hostingWorld && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            void handleJoinHostedWorld(
-                              f.hostingWorld!.roomCode,
-                              f.hostingWorld!.directAddress,
-                              f.hostingWorld!.worldName
-                            )
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-bold text-white flex items-center gap-1"
-                        >
-                          <Play className="w-3 h-3 fill-current" />
-                          Entra
-                        </button>
-                      )}
-                      {snapshot.activeHost && f.online && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            void handleInviteFriend(f.username)
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-purple-600/35 hover:bg-purple-600/55 border border-purple-400/40 text-[11px] font-bold text-purple-100"
-                        >
-                          Invita
-                        </button>
-                      )}
+                    <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                       <button
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setSelectedFriend(f.username)
-                        }}
-                        className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-purple-500/25 text-purple-200"
-                        title="Apri Chat Privata"
+                        onClick={() => handleInviteParty(f.username)}
+                        title="Invita nel Party"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-purple-300 hover:bg-purple-500/25"
                       >
-                        <MessageSquare className="w-3.5 h-3.5" />
+                        <Crown className="h-3.5 w-3.5" />
                       </button>
                       <button
-                        onClick={async (e) => {
-                          e.stopPropagation()
-                          await window.clientAPI?.socialRemoveFriend(f.username)
-                          await refresh()
-                        }}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10"
-                        title="Rimuovi amico"
+                        onClick={() => window.clientAPI?.socialSendWorldInvite(f.username)}
+                        title="Invita nel tuo mondo"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-emerald-300 hover:bg-emerald-500/25"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Share2 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        onClick={() => window.clientAPI?.socialRemoveFriend(f.username).then(refreshAll)}
+                        title="Rimuovi amico"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-slate-400 hover:bg-red-500/20 hover:text-red-300"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </div>
                 )
               })}
-            </div>
-          )}
 
-          {snapshot.outgoingRequests.length > 0 && (
-            <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-              <span>In attesa di risposta:</span>
-              {snapshot.outgoingRequests.map((r) => (
-                <span
-                  key={r.username}
-                  className="px-2 py-0.5 rounded-md bg-white/[0.05] text-purple-200 font-mono"
-                >
-                  {r.username}
-                </span>
-              ))}
+              {filteredFriends.length === 0 && (
+                <p className="py-5 text-center text-xs text-slate-500">
+                  Nessun amico trovato. Aggiungi un nickname sopra!
+                </p>
+              )}
             </div>
-          )}
+          </div>
         </div>
 
-        {/* Direct Messages Drawer */}
-        <div className="lg:col-span-5 lunar-card rounded-2xl p-5 flex flex-col justify-between min-h-[340px]">
-          <div className="pb-3 border-b border-white/[0.08] flex items-center justify-between">
-            <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
-              <MessageSquare className="w-4 h-4 text-purple-300" />
-              {selectedFriend ? `Chat Privata con ${selectedFriend}` : 'Chat Privata (DM)'}
-            </h2>
-            <span className="text-[10px] font-mono text-purple-200/60">
-              Sincronizzata con Dynamic Island
-            </span>
-          </div>
-
-          <div className="flex-1 py-3 space-y-2 max-h-60 smooth-scroll pr-1">
-            {!selectedFriend ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-400 text-center px-4">
-                Seleziona un amico dalla lista a sinistra per inviare messaggi privati (arrivano anche in gioco sulla Dynamic Island!).
-              </div>
-            ) : activeMessages.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-400 text-center px-4">
-                Nessun messaggio ancora con {selectedFriend}. Scrivi qui sotto per iniziare!
-              </div>
-            ) : (
-              activeMessages.map((m) => {
-                const isMine =
-                  m.from.toLowerCase() === snapshot.selfUsername.toLowerCase()
-                return (
-                  <div
-                    key={m.id}
-                    className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
-                  >
-                    <div
-                      className={`max-w-[85%] px-3 py-2 rounded-xl text-xs ${
-                        isMine
-                          ? 'bg-purple-600/45 border border-purple-400/40 text-white'
-                          : 'bg-white/[0.06] border border-white/10 text-slate-200'
-                      }`}
-                    >
-                      {m.text}
-                    </div>
-                    <span className="text-[9px] font-mono text-slate-500 mt-0.5 px-1">
-                      {new Date(m.timestamp).toLocaleTimeString('it-IT', {
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      })}
-                    </span>
+        {/* RIGHT COLUMN: DM Chat + Self-Host World */}
+        <div className="lg:col-span-7 space-y-4 flex flex-col">
+          {/* DM Chat Panel */}
+          <div className="rounded-2xl border border-white/10 bg-[#0F101A]/85 flex flex-col h-[410px] overflow-hidden">
+            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+              {selectedFriend ? (
+                <div className="flex items-center gap-2.5">
+                  <img
+                    src={`https://minotar.net/helm/${encodeURIComponent(selectedFriend)}/32.png`}
+                    alt=""
+                    className="h-8 w-8 rounded-lg border border-white/10 bg-black/40"
+                  />
+                  <div>
+                    <p className="text-sm font-semibold text-white">{selectedFriend}</p>
+                    <p className="text-[10px] text-slate-400">
+                      Messaggi diretti sincronizzati anche nella Dynamic Island
+                    </p>
                   </div>
-                )
-              })
-            )}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 text-xs text-slate-400">
+                  <MessageSquare className="h-4 w-4" />
+                  <span>Seleziona un amico per chattare</span>
+                </div>
+              )}
+
+              {selectedFriend && (
+                <button
+                  onClick={() => handleInviteParty(selectedFriend)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-purple-400/35 bg-purple-600/20 px-3 text-xs font-semibold text-purple-100 hover:bg-purple-600/35"
+                >
+                  <Crown className="h-3.5 w-3.5 text-amber-400" />
+                  <span>Invita Party</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+              {currentMessages.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-xs text-slate-500">
+                  {selectedFriend
+                    ? `Inizia una conversazione con ${selectedFriend}`
+                    : 'Aggiungi o seleziona un amico per inviare un DM.'}
+                </div>
+              ) : (
+                currentMessages.map((m) => {
+                  const mine = selfName && m.from.toLowerCase() === selfName.toLowerCase()
+                  return (
+                    <div
+                      key={m.id}
+                      className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}
+                    >
+                      <div
+                        className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
+                          mine
+                            ? 'bg-purple-600 text-white rounded-br-sm'
+                            : 'bg-white/10 text-slate-100 rounded-bl-sm'
+                        }`}
+                      >
+                        {m.text}
+                      </div>
+                      <span className="mt-0.5 px-1 font-mono text-[9px] text-slate-500">
+                        {new Date(m.timestamp).toLocaleTimeString('it-IT', {
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </span>
+                    </div>
+                  )
+                })
+              )}
+            </div>
+
+            <form
+              onSubmit={handleSendDm}
+              className="flex items-center gap-2 border-t border-white/10 p-3 bg-black/25"
+            >
+              <input
+                type="text"
+                disabled={!selectedFriend}
+                value={dmInput}
+                onChange={(e) => setDmInput(e.target.value)}
+                placeholder={selectedFriend ? `Scrivi a ${selectedFriend}...` : 'Seleziona un amico'}
+                className="flex-1 h-9 rounded-xl border border-white/10 bg-black/40 px-3.5 text-xs text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none disabled:opacity-50"
+              />
+              <button
+                type="submit"
+                disabled={!selectedFriend || !dmInput.trim()}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-50"
+              >
+                <Send className="h-3.5 w-3.5" />
+                <span>Invia</span>
+              </button>
+            </form>
           </div>
 
-          <form onSubmit={(e) => void handleSendDm(e)} className="pt-2 border-t border-white/[0.08] flex gap-2">
-            <input
-              type="text"
-              value={dmInput}
-              onChange={(e) => setDmInput(e.target.value)}
-              disabled={!selectedFriend}
-              placeholder={selectedFriend ? `Scrivi a ${selectedFriend}...` : 'Seleziona un amico...'}
-              maxLength={280}
-              className="flex-1 bg-[#090A0F] border border-white/10 focus:border-purple-400 rounded-xl px-3 py-2 text-xs text-white outline-none disabled:opacity-50"
-            />
-            <button
-              type="submit"
-              disabled={!selectedFriend || !dmInput.trim()}
-              className="px-3.5 py-2 rounded-xl bg-lunar-gradient text-xs font-bold text-white flex items-center gap-1 disabled:opacity-50"
-            >
-              <Send className="w-3.5 h-3.5" />
-            </button>
-          </form>
+          {/* Host World Compact Bar */}
+          <div className="rounded-2xl border border-white/10 bg-[#0F101A]/85 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Globe className="h-4 w-4 text-emerald-400" />
+                <span className="text-xs font-bold text-white">Self-Host World</span>
+              </div>
+              {snapshot?.activeHost && (
+                <button
+                  onClick={() => handleCopyCode(snapshot.activeHost!.roomCode)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 border border-emerald-400/30 px-2.5 py-1 font-mono text-xs font-bold text-emerald-300"
+                >
+                  <span>{snapshot.activeHost.roomCode}</span>
+                  <Copy className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <input
+                type="text"
+                value={worldName}
+                onChange={(e) => setWorldName(e.target.value)}
+                placeholder="Nome mondo"
+                className="sm:col-span-5 h-9 rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white focus:border-emerald-400 focus:outline-none"
+              />
+              <input
+                type="text"
+                value={lanPort}
+                onChange={(e) => setLanPort(e.target.value)}
+                placeholder="Porta LAN"
+                className="sm:col-span-3 h-9 rounded-xl border border-white/10 bg-black/40 px-3 font-mono text-xs text-white focus:border-emerald-400 focus:outline-none"
+              />
+              {snapshot?.activeHost ? (
+                <button
+                  onClick={() => window.clientAPI?.worldHostStop().then(refreshAll)}
+                  className="sm:col-span-4 inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-red-600/80 text-xs font-semibold text-white hover:bg-red-500"
+                >
+                  <Square className="h-3.5 w-3.5" />
+                  <span>Ferma Host</span>
+                </button>
+              ) : (
+                <button
+                  onClick={handleStartHost}
+                  className="sm:col-span-4 inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-500"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  <span>Hosta Mondo</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 pt-1 border-t border-white/8">
+              <input
+                type="text"
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value)}
+                placeholder="Incolla codice stanza amico (es. OBS-XXXX)..."
+                className="flex-1 h-8 rounded-lg border border-white/10 bg-black/40 px-3 font-mono text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+              />
+              <button
+                onClick={handleJoinCode}
+                className="h-8 rounded-lg bg-cyan-600 px-3.5 text-xs font-semibold text-white hover:bg-cyan-500"
+              >
+                Unisciti
+              </button>
+            </div>
+          </div>
         </div>
-      </section>
+      </div>
     </div>
   )
 }

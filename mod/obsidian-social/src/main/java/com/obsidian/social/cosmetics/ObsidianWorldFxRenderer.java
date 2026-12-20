@@ -272,6 +272,9 @@ public final class ObsidianWorldFxRenderer {
     public static void renderWorldFx(PoseStack ps, LevelRenderState levelState, SubmitNodeCollector col) {
         if (ps == null || levelState == null || levelState.cameraRenderState == null || col == null) return;
         if (IrisBridge.isRenderingShadowPass()) return;
+        try {
+            com.obsidian.social.schematic.ObsidianSchematicRenderer.render(ps, levelState, col);
+        } catch (Throwable ignored) {}
         Vec3 cam = levelState.cameraRenderState.pos;
         if (cam == null) return;
 
@@ -674,6 +677,8 @@ public final class ObsidianWorldFxRenderer {
             case "trail-crimson-silk" -> new int[]{244, (int) (63 + f * 80), 94};
             case "trail-golden-solar" -> new int[]{251, (int) (191 + f * 40), 36};
             case "trail-sculk-soul" -> new int[]{20, 218, 200};
+            case "trail-sakura-petals" -> new int[]{244, (int) (114 + f * 75), (int) (182 + f * 50)};
+            case "trail-lightning-arc" -> new int[]{56, (int) (189 + ((now / 40) % 2 == 0 ? 55 : 0)), 255};
             case "trail-chroma-prism" -> {
                 float hue = ((now % 2400L) / 2400.0f + f * 0.55f) % 1.0f;
                 int rgb = Color.HSBtoRGB(hue, 0.85f, 1.0f);

@@ -7,6 +7,7 @@ import { liveBridgeServer } from './automod/liveBridgeServer'
 import { rpcManager } from './discord/rpcManager'
 import { obsidianPresenceService } from './social/obsidianPresenceService'
 import { friendsService } from './social/friendsService'
+import { partyVoiceService } from './social/partyVoiceService'
 import { systemMediaService } from './media/systemMediaService'
 import { registerIpcHandlers } from './ipcHandlers'
 import { initAutoUpdater } from './updater'
@@ -160,6 +161,7 @@ if (!gotSingleLock) {
     liveBridgeServer.start(25585)
     obsidianPresenceService.start()
     friendsService.start()
+    partyVoiceService.start()
     systemMediaService.start()
     const savedProfile = configManager.get<{ discordRpcEnabled?: boolean }>('profile', {})
     rpcManager.setEnabled(savedProfile.discordRpcEnabled !== false)

@@ -48,7 +48,9 @@ export const TRAIL_CATALOG: TrailCatalogItem[] = [
   { id: 'trail-crimson-silk', name: 'Nastro Seta Cremisi', subtitle: 'Flusso scarlatto ad alta scia dinamica', primaryColor: '#F43F5E', secondaryColor: '#FB923C', rarity: 'Epico' },
   { id: 'trail-golden-solar', name: 'Nastro Oro Solare', subtitle: 'Seta dorata celeste con nucleo brillante', primaryColor: '#F59E0B', secondaryColor: '#FEF08A', rarity: 'Epico' },
   { id: 'trail-sculk-soul', name: 'Nastro Anima Sculk', subtitle: 'Energia bioluminescente Deep Dark verdeacqua', primaryColor: '#14B8A6', secondaryColor: '#22D3EE', rarity: 'Leggendario' },
-  { id: 'trail-chroma-prism', name: 'Nastro Prisma RGB', subtitle: 'Spettro arcobaleno fluido continuo a 60fps', primaryColor: '#A855F7', secondaryColor: '#06B6D4', rarity: 'Mitico' }
+  { id: 'trail-chroma-prism', name: 'Nastro Prisma RGB', subtitle: 'Spettro arcobaleno fluido continuo a 60fps', primaryColor: '#A855F7', secondaryColor: '#06B6D4', rarity: 'Mitico' },
+  { id: 'trail-sakura-petals', name: 'Scia Petali Sakura', subtitle: 'Vortice di petali rosa ciliegio e seta luminosa', primaryColor: '#F472B6', secondaryColor: '#FBCFE8', rarity: 'Leggendario' },
+  { id: 'trail-lightning-arc', name: 'Arco Elettrico Neon', subtitle: 'Scintille e scariche ciano-viola ad alta tensione', primaryColor: '#38BDF8', secondaryColor: '#C084FC', rarity: 'Mitico' }
 ]
 
 export const KILL_EFFECT_CATALOG: KillEffectCatalogItem[] = [
@@ -100,7 +102,17 @@ export const EMOTE_CATALOG: EmoteCatalogItem[] = [
   { id: 'sword_flourish', name: 'Scherma Pro', subtitle: 'Roteamento spada da maestro', category: 'stile', accentColor: '#C084FC', looping: false, durationMs: 2400, iconKey: 'combat' },
   { id: 'arcane_charge', name: 'Carica Arcana', subtitle: 'Concentrazione mana & levitazione', category: 'chill', accentColor: '#8B5CF6', looping: true, durationMs: 60000, iconKey: 'magic' },
   { id: 'robot_dance', name: 'Robot Dance', subtitle: 'Movimenti meccanici a scatti', category: 'danze', accentColor: '#06B6D4', looping: true, durationMs: 60000, iconKey: 'star' },
-  { id: 'cheer_jump', name: 'Esultanza', subtitle: 'Salti di gioia con braccia al cielo', category: 'acrobazie', accentColor: '#FBBF24', looping: true, durationMs: 60000, iconKey: 'hype' }
+  { id: 'cheer_jump', name: 'Esultanza', subtitle: 'Salti di gioia con braccia al cielo', category: 'acrobazie', accentColor: '#FBBF24', looping: true, durationMs: 60000, iconKey: 'hype' },
+  { id: 'electro_shuffle', name: 'Electro Shuffle', subtitle: 'Passo incrociato techno ad alta energia', category: 'danze', accentColor: '#22D3EE', looping: true, durationMs: 60000, iconKey: 'dance' },
+  { id: 'renegade', name: 'Renegade', subtitle: 'Coreografia virale braccia & wave', category: 'danze', accentColor: '#F472B6', looping: true, durationMs: 60000, iconKey: 'dance' },
+  { id: 'hype_whip', name: 'Hype Whip', subtitle: 'Slancio alternato con rimbalzo rapido', category: 'danze', accentColor: '#FB923C', looping: true, durationMs: 60000, iconKey: 'hype' },
+  { id: 'get_sturdy', name: 'Get Sturdy', subtitle: 'Bounce urbano ginocchia & braccia basse', category: 'danze', accentColor: '#A855F7', looping: true, durationMs: 60000, iconKey: 'sport' },
+  { id: 'waltz_spin', name: 'Royal Spin', subtitle: 'Piroetta elegante a 360 gradi', category: 'danze', accentColor: '#FACC15', looping: true, durationMs: 60000, iconKey: 'bow' },
+  { id: 'salsa_groove', name: 'Salsa Groove', subtitle: 'Passi latini & oscillazione spalle', category: 'danze', accentColor: '#F43F5E', looping: true, durationMs: 60000, iconKey: 'dance' },
+  { id: 'robot_lock', name: 'Cyber Pop-Lock', subtitle: 'Freeze meccanici e wave elettriche', category: 'danze', accentColor: '#38BDF8', looping: true, durationMs: 60000, iconKey: 'star' },
+  { id: 'obsidian_throne', name: 'Obsidian Throne', subtitle: 'Posa sovrana sospesa con braccia aperte', category: 'stile', accentColor: '#C084FC', looping: true, durationMs: 60000, iconKey: 'levitate' },
+  { id: 'shuffle_glide', name: 'Shuffle Glide', subtitle: 'Scivolata fluida laterale stile club', category: 'danze', accentColor: '#34D399', looping: true, durationMs: 60000, iconKey: 'sport' },
+  { id: 'samba_wave', name: 'Samba Wave', subtitle: 'Ritmo brasiliano fluido e festoso', category: 'danze', accentColor: '#FDE047', looping: true, durationMs: 60000, iconKey: 'hype' }
 ]
 
 export const ANIMATION_PACK_CATALOG: AnimationPackItem[] = [
@@ -477,6 +489,73 @@ export function applyEmotePoseToSkinViewer(player: PlayerObject, emoteId: string
       s.leftArm.rotation.x = -2.75 - Math.sin(sec * 11.6) * 0.25
       s.rightLeg.rotation.x = jmp * 0.32
       s.leftLeg.rotation.x = jmp * 0.32
+      break
+    }
+    case 'electro_shuffle':
+    case 'shuffle_glide': {
+      const w = Math.sin(sec * 7.6)
+      const c = Math.cos(sec * 7.6)
+      player.rotation.y = w * 0.24
+      player.position.y = Math.abs(c) * 1.2
+      s.rightArm.rotation.x = -0.6 + w * 0.85
+      s.leftArm.rotation.x = -0.6 - w * 0.85
+      s.rightLeg.rotation.x = w * 0.58
+      s.leftLeg.rotation.x = -w * 0.58
+      break
+    }
+    case 'renegade':
+    case 'hype_whip': {
+      const b = Math.sin(sec * 7.0)
+      player.position.y = Math.abs(b) * 1.6
+      s.rightArm.rotation.x = -1.55 + b * 0.85
+      s.leftArm.rotation.x = -1.35 - b * 0.85
+      s.rightLeg.rotation.x = b * 0.32
+      s.leftLeg.rotation.x = -b * 0.32
+      break
+    }
+    case 'get_sturdy': {
+      const b = Math.sin(sec * 7.4)
+      player.position.y = -Math.abs(Math.cos(sec * 7.4)) * 1.3
+      player.rotation.x = 0.18
+      s.rightArm.rotation.x = -0.85 + b * 0.72
+      s.leftArm.rotation.x = -0.85 - b * 0.72
+      s.rightLeg.rotation.x = b * 0.45
+      s.leftLeg.rotation.x = -b * 0.45
+      break
+    }
+    case 'waltz_spin': {
+      player.rotation.y = sec * 3.1
+      s.rightArm.rotation.z = -0.85
+      s.leftArm.rotation.z = 0.85
+      s.rightArm.rotation.x = -1.2
+      s.leftArm.rotation.x = -1.2
+      break
+    }
+    case 'salsa_groove':
+    case 'samba_wave': {
+      const s0 = Math.sin(sec * 7.2)
+      player.rotation.y = s0 * 0.32
+      s.rightArm.rotation.x = -1.6 + Math.cos(sec * 7.2) * 0.38
+      s.leftArm.rotation.x = -1.6 - Math.cos(sec * 7.2) * 0.38
+      s.rightLeg.rotation.x = s0 * 0.38
+      s.leftLeg.rotation.x = -s0 * 0.38
+      break
+    }
+    case 'robot_lock': {
+      const idx = Math.floor(sec * 3.5) % 4
+      s.rightArm.rotation.x = idx === 0 ? -1.57 : idx === 1 ? -0.45 : -2.1
+      s.leftArm.rotation.x = idx === 1 ? -1.57 : idx === 2 ? -0.45 : -1.1
+      s.head.rotation.y = idx === 1 ? 0.3 : idx === 3 ? -0.3 : 0
+      break
+    }
+    case 'obsidian_throne': {
+      player.position.y = 3.6 + Math.sin(sec * 2.2) * 1.1
+      s.rightArm.rotation.z = -0.85
+      s.leftArm.rotation.z = 0.85
+      s.rightArm.rotation.x = -0.45
+      s.leftArm.rotation.x = -0.45
+      s.rightLeg.rotation.x = -0.42
+      s.leftLeg.rotation.x = -0.18
       break
     }
   }

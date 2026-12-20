@@ -1414,6 +1414,23 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
     ]
   }),
   makeMod({
+    id: 'auto-optifine',
+    name: 'Auto-OptiFine (Suite Completa)',
+    description: 'Installa automaticamente la parity OptiFine moderna su Fabric: Iris Shaders, ETF, EMF, Dynamic Lights e Continuity.',
+    category: 'performance',
+    icon: 'Sparkles',
+    enabled: true,
+    isHud: false,
+    color: '#A855F7',
+    tags: ['optifine', 'iris', 'etf', 'emf', 'dynamic-lights', 'zoom'],
+    settings: { dynamicLights: true, entityTextures: true, entityModels: true },
+    schema: [
+      { key: 'dynamicLights', label: 'Luci Dinamiche (torce in mano)', type: 'boolean' },
+      { key: 'entityTextures', label: 'Texture Entita Custom (ETF)', type: 'boolean' },
+      { key: 'entityModels', label: 'Modelli Entita Custom (EMF)', type: 'boolean' }
+    ]
+  }),
+  makeMod({
     id: 'perf-badoptimizations',
     name: 'BadOptimizations',
     description: 'Elimina calcoli CPU inutili su lightmap, cielo, debug e toasts ad ogni frame (+FPS gratuiti).',

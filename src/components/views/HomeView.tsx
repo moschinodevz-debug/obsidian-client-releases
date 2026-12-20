@@ -53,6 +53,7 @@ export const HomeView: React.FC = () => {
   const setLoader = useClientStore((s) => s.setLoader)
   const setGraphicsEngine = useClientStore((s) => s.setGraphicsEngine)
   const setFpsPreset = useClientStore((s) => s.setFpsPreset)
+  const updateProfile = useClientStore((s) => s.updateProfile)
   const setActiveView = useClientStore((s) => s.setActiveView)
   const pushToast = useClientStore((s) => s.pushToast)
 
@@ -184,7 +185,7 @@ export const HomeView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-purple-500/25 text-purple-100 border border-purple-300/40 backdrop-blur-md">
                 <Sparkles className="w-3.5 h-3.5 text-purple-200" />
-                OBSIDIAN v4.2.3 • MC {profile.version}
+                OBSIDIAN v5.0.0 • MC {profile.version}
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold backdrop-blur-md border ${
@@ -333,6 +334,50 @@ export const HomeView: React.FC = () => {
                   Vulkan Ultra-FPS
                 </button>
               </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                onClick={() => {
+                  const next = profile.autoOptifine === false
+                  updateProfile({ autoOptifine: next })
+                  updateMod('auto-optifine', { enabled: next })
+                  pushToast({
+                    type: next ? 'success' : 'info',
+                    title: next ? 'Auto-OptiFine Attivo' : 'Auto-OptiFine Disattivo',
+                    description: next
+                      ? 'ETF, EMF, Luci Dinamiche, Iris e Continuity sincronizzati automaticamente.'
+                      : 'Suite Auto-OptiFine disabilitata al prossimo avvio.'
+                  })
+                }}
+                className={`rounded-xl border px-2.5 py-1.5 text-[10px] font-bold transition-all ${
+                  profile.autoOptifine !== false
+                    ? 'border-purple-400/50 bg-purple-600/25 text-white'
+                    : 'border-white/10 bg-[#090514]/70 text-purple-200/60 hover:text-white'
+                }`}
+              >
+                Auto-OptiFine: {profile.autoOptifine !== false ? 'ON' : 'OFF'}
+              </button>
+              <button
+                onClick={() => {
+                  const next = !profile.shaderPotatoBoost
+                  updateProfile({ shaderPotatoBoost: next })
+                  pushToast({
+                    type: next ? 'success' : 'info',
+                    title: next ? 'Shader Boost PC Leggeri Attivo' : 'Shader Boost Disattivo',
+                    description: next
+                      ? 'Ombre reali mantenute ON (1024px, 64m) con riflessi e fogliame leggeri.'
+                      : 'Profilo standard delle shader ripristinato.'
+                  })
+                }}
+                className={`rounded-xl border px-2.5 py-1.5 text-[10px] font-bold transition-all ${
+                  profile.shaderPotatoBoost
+                    ? 'border-emerald-400/50 bg-emerald-600/25 text-emerald-200'
+                    : 'border-white/10 bg-[#090514]/70 text-purple-200/60 hover:text-white'
+                }`}
+              >
+                Shader Boost: {profile.shaderPotatoBoost ? 'ON' : 'OFF'}
+              </button>
             </div>
 
             {isVulkan && !isVulkanNativeVersion && (

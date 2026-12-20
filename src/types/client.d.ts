@@ -5,6 +5,7 @@ export type ViewId =
   | 'mods'
   | 'hud'
   | 'automod'
+  | 'schematics'
   | 'cosmetics'
   | 'modrinth'
   | 'servers'
@@ -133,6 +134,8 @@ export interface Account {
   ownerDeviceId?: string
   requirePasswordOnLaunch?: boolean
   autoServerLogin?: boolean
+  cloudToken?: string
+  email?: string
   createdAt: number
   lastUsedAt: number
 }
@@ -191,6 +194,58 @@ export interface ClientProfile {
   christmasEffects?: boolean
   skinPriority?: 'server' | 'obsidian'
   autoSyncSkinsRestorer?: boolean
+  autoOptifine?: boolean
+  shaderPotatoBoost?: boolean
+}
+
+export interface ObsidianSchematic {
+  id: string
+  name: string
+  category: 'farm' | 'build' | 'image' | 'imported'
+  description: string
+  width: number
+  height: number
+  length: number
+  palette: string[]
+  paletteColors: string[]
+  blocks: [number, number, number, number][]
+  updatedAt: number
+}
+
+export interface PartyMember {
+  username: string
+  role: 'leader' | 'member'
+  hp: number
+  maxHp: number
+  server: string | null
+  speaking: boolean
+  muted: boolean
+  updatedAt: number
+}
+
+export interface PartyInvite {
+  id: string
+  partyId: string
+  from: string
+  timestamp: number
+}
+
+export interface VoiceSettings {
+  enabled: boolean
+  muted: boolean
+  pushToTalk: boolean
+  volume: number
+  maxRange: number
+}
+
+export interface PartySnapshot {
+  inParty: boolean
+  partyId: string | null
+  leader: string | null
+  maxSize: number
+  members: PartyMember[]
+  pendingInvites: PartyInvite[]
+  voiceSettings: VoiceSettings
 }
 
 export interface HostedWorldInfo {
@@ -518,6 +573,28 @@ export interface ClientAPI {
   ) => Promise<{ ok: boolean; error?: string }>
   lockCrackedAccount: (username: string) => Promise<boolean>
   checkCrackedAccountStatus: (account: Account) => Promise<CrackedAccountSecurityStatus>
+  registerObsidianAccount: (params: {
+    username: string
+    password: string
+    email?: string
+    skinSource?: string
+    autoServerLogin?: boolean
+    requirePasswordOnLaunch?: boolean
+  }) => Promise<{ ok: boolean; account?: Account; error?: string }>
+  loginObsidianAccount: (params: {
+    username: string
+    password: string
+    skinSource?: string
+    autoServerLogin?: boolean
+    requirePasswordOnLaunch?: boolean
+  }) => Promise<{ ok: boolean; account?: Account; error?: string }>
+  changeObsidianPassword: (params: {
+    username: string
+    currentPassword: string
+    newPassword: string
+    token?: string
+  }) => Promise<{ ok: boolean; token?: string; message?: string; error?: string }>
+  checkUsernameRegistered: (username: string) => Promise<{ ok: boolean; exists: boolean; username?: string }>
   fetchSkinByUsername: (username: string) => Promise<{ dataUrl: string; model: SkinModel; resolvedName: string } | null>
   startMicrosoftLogin: () => Promise<{ success: boolean; account?: Account; error?: string }>
   syncSkinAndCosmetics: (account: Account, mcVersion: string, gameDirectory: string) => Promise<{ skinUrl: string; capeUrl: string | null }>
@@ -587,6 +664,30 @@ export interface ClientAPI {
     roomCode: string
     directAddress?: string | null
   }) => Promise<{ ok: boolean; connectAddress?: string; mode?: 'direct' | 'obsidian-relay'; error?: string }>
+
+  // Party Mode & Proximity Voice Chat
+  socialGetPartySnapshot: () => Promise<PartySnapshot>
+  socialCreateParty: () => Promise<{ ok: boolean; snapshot?: PartySnapshot; error?: string }>
+  socialInviteParty: (username: string) => Promise<{ ok: boolean; error?: string }>
+  socialAcceptPartyInvite: (partyId: string, from: string) => Promise<{ ok: boolean; snapshot?: PartySnapshot; error?: string }>
+  socialDeclinePartyInvite: (partyId: string) => Promise<{ ok: boolean }>
+  socialLeaveParty: () => Promise<{ ok: boolean }>
+  socialKickPartyMember: (username: string) => Promise<{ ok: boolean }>
+  socialWarpParty: () => Promise<{ ok: boolean; error?: string }>
+  socialSetVoiceSettings: (patch: Partial<VoiceSettings>) => Promise<{ ok: boolean; voiceSettings?: VoiceSettings }>
+
+  // Obsidian Schematics Studio
+  schematicsSaveActive: (
+    schematic: ObsidianSchematic,
+    mcVersion: string,
+    gameDirectory: string
+  ) => Promise<{ ok: boolean; path?: string; error?: string }>
+  schematicsGetActive: (
+    mcVersion: string,
+    gameDirectory: string
+  ) => Promise<ObsidianSchematic | null>
+  schematicsClearActive: (mcVersion: string, gameDirectory: string) => Promise<{ ok: boolean }>
+  schematicsImportFile: () => Promise<{ ok: boolean; schematic?: ObsidianSchematic; error?: string }>
 
   // Real-time Event Listeners (Main -> Renderer)
   onLaunchProgress: (callback: (payload: LaunchProgressPayload) => void) => () => void

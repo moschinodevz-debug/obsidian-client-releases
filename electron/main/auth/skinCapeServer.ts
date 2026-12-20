@@ -8,6 +8,7 @@ import { app } from 'electron'
 import type { Account, SkinModel } from '../../../src/types/client'
 import { obsidianPresenceService } from '../social/obsidianPresenceService'
 import { friendsService } from '../social/friendsService'
+import { partyVoiceService } from '../social/partyVoiceService'
 import { worldHostService } from '../social/worldHostService'
 import { systemMediaService } from '../media/systemMediaService'
 import { authService } from './authService'
@@ -1059,6 +1060,108 @@ class SkinCapeServer {
             else if (op === 'add' && user) out = friendsService.sendFriendRequest(user)
             else if (op === 'invite') out = friendsService.sendWorldInvite(user || undefined)
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
+            res.end(JSON.stringify(out))
+            return
+          }
+
+          // Proximity Voice Chat TX (Java Mic -> MQTT server channel)
+          if (urlPath === '/obsidian/voice/tx' && req.method === 'POST') {
+            const chunks: Buffer[] = []
+            req.on('data', (c: Buffer) => chunks.push(c))
+            req.on('end', () => {
+              try {
+                const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+                  server?: string
+                  x?: number
+                  y?: number
+                  z?: number
+                  dim?: string
+                  rms?: number
+                  speaking?: boolean
+                  b64?: string
+                }
+                const ok = partyVoiceService.broadcastVoiceFrame({
+                  server: String(body.server || 'singleplayer'),
+                  x: Number(body.x || 0),
+                  y: Number(body.y || 0),
+                  z: Number(body.z || 0),
+                  dim: String(body.dim || 'overworld'),
+                  rms: Number(body.rms || 0),
+                  speaking: Boolean(body.speaking),
+                  b64: String(body.b64 || '')
+                })
+                res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+                res.end(JSON.stringify({ ok }))
+              } catch {
+                res.writeHead(400, { 'Content-Type': 'application/json' })
+                res.end(JSON.stringify({ ok: false }))
+              }
+            })
+            return
+          }
+
+          // Proximity Voice Chat RX (MQTT -> Java 3D stereo mixer)
+          if (urlPath === '/obsidian/voice/rx') {
+            const since = parseInt(parsedUrl.searchParams.get('since') ?? '0', 10) || 0
+            const server = (parsedUrl.searchParams.get('server') ?? '').trim()
+            const rx = partyVoiceService.getVoiceRx(since, server)
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+            res.end(JSON.stringify(rx))
+            return
+          }
+
+          // Party Mode state sync & snapshot
+          if (urlPath === '/obsidian/party/state' && req.method === 'POST') {
+            const chunks: Buffer[] = []
+            req.on('data', (c: Buffer) => chunks.push(c))
+            req.on('end', () => {
+              try {
+                const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+                  hp?: number
+                  maxHp?: number
+                  server?: string | null
+                  speaking?: boolean
+                  muted?: boolean
+                }
+                partyVoiceService.updateLocalPlayerState(body)
+                res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+                res.end(JSON.stringify({ ok: true }))
+              } catch {
+                res.writeHead(400, { 'Content-Type': 'application/json' })
+                res.end(JSON.stringify({ ok: false }))
+              }
+            })
+            return
+          }
+
+          if (urlPath === '/obsidian/party/snapshot') {
+            const snap = partyVoiceService.getPartySnapshot()
+            const warp = partyVoiceService.consumeWarpEvent()
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+            res.end(JSON.stringify({ ...snap, warpEvent: warp }))
+            return
+          }
+
+          if (urlPath === '/obsidian/party/action') {
+            const op = (parsedUrl.searchParams.get('op') ?? '').trim()
+            const user = (parsedUrl.searchParams.get('user') ?? '').trim()
+            const partyId = (parsedUrl.searchParams.get('partyId') ?? '').trim()
+            let out: unknown = { ok: false }
+            if (op === 'create') out = partyVoiceService.createParty()
+            else if (op === 'invite' && user) out = partyVoiceService.inviteToParty(user)
+            else if (op === 'accept' && partyId) out = partyVoiceService.acceptPartyInvite(partyId, user)
+            else if (op === 'decline' && partyId) out = partyVoiceService.declinePartyInvite(partyId)
+            else if (op === 'leave') out = partyVoiceService.leaveParty()
+            else if (op === 'kick' && user) out = partyVoiceService.kickPartyMember(user)
+            else if (op === 'warp') out = partyVoiceService.warpParty()
+            else if (op === 'voiceMute') {
+              const val = parsedUrl.searchParams.get('muted') === 'true'
+              out = { ok: true, voiceSettings: partyVoiceService.setVoiceSettings({ muted: val }) }
+            } else if (op === 'voicePtt') {
+              const val = parsedUrl.searchParams.get('ptt') === 'true'
+              out = { ok: true, voiceSettings: partyVoiceService.setVoiceSettings({ pushToTalk: val }) }
+            }
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
             res.end(JSON.stringify(out))
             return
           }

@@ -5,9 +5,12 @@ import com.obsidian.social.emote.ObsidianEmoteWheelScreen;
 import com.obsidian.social.hud.ObsidianHudConfig;
 import com.obsidian.social.hud.ObsidianHudEditorScreen;
 import com.obsidian.social.hud.ObsidianInputTracker;
+import com.obsidian.social.schematic.ObsidianSchematicManager;
+import com.obsidian.social.schematic.ObsidianSchematicScreen;
 import com.obsidian.social.ui.ObsidianDynamicIsland;
 import com.obsidian.social.ui.ObsidianExpandedIslandScreen;
 import com.obsidian.social.ui.ObsidianFriendsScreen;
+import com.obsidian.social.voice.ObsidianVoiceEngine;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.KeyEvent;
@@ -72,6 +75,51 @@ public abstract class KeyboardHandlerMixin {
             if (ObsidianDynamicIsland.tryAcceptPendingInvite(mc)) {
                 return;
             }
+        }
+
+        // Key V toggles Proximity Voice Microphone Mute
+        if (keyEvent.key() == InputConstants.KEY_V && mc.gui.screen() == null) {
+            ObsidianVoiceEngine.toggleMute();
+            return;
+        }
+
+        // Key P opens Expanded Dynamic Island directly on Party & Voice tab
+        if (keyEvent.key() == InputConstants.KEY_P
+                && mc.gui.screen() == null
+                && ObsidianHudConfig.isDynamicIslandEnabled()) {
+            ObsidianDynamicIsland.openExpandedIslandOnTab(mc, "PARTY");
+            ci.cancel();
+            return;
+        }
+
+        // Key U opens Obsidian Schematics Builder Controls
+        if (keyEvent.key() == InputConstants.KEY_U && mc.gui.screen() == null) {
+            mc.execute(() -> {
+                if (mc.gui.screen() == null) {
+                    mc.gui.setScreen(new ObsidianSchematicScreen());
+                }
+            });
+            ci.cancel();
+            return;
+        }
+
+        // Key N quick-anchors active schematic in front of player
+        if (keyEvent.key() == InputConstants.KEY_N && mc.gui.screen() == null && ObsidianSchematicManager.hasActiveSchematic()) {
+            ObsidianSchematicManager.anchorInFrontOfPlayer(mc);
+            ci.cancel();
+            return;
+        }
+
+        // PageUp / PageDown adjusts active schematic Y layer on the fly
+        if (keyEvent.key() == InputConstants.KEY_PAGEUP && mc.gui.screen() == null && ObsidianSchematicManager.hasActiveSchematic()) {
+            ObsidianSchematicManager.stepLayer(1);
+            ci.cancel();
+            return;
+        }
+        if (keyEvent.key() == InputConstants.KEY_PAGEDOWN && mc.gui.screen() == null && ObsidianSchematicManager.hasActiveSchematic()) {
+            ObsidianSchematicManager.stepLayer(-1);
+            ci.cancel();
+            return;
         }
 
         // ToggleSprint hotkey tracking

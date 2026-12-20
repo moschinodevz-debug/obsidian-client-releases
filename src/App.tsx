@@ -10,6 +10,7 @@ import { HomeView } from '@/components/views/HomeView'
 import { LunarModsView } from '@/components/views/LunarModsView'
 import { HudEditorView } from '@/components/views/HudEditorView'
 import { AutoModFactoryView } from '@/components/views/AutoModFactoryView'
+import { SchematicsView } from '@/components/views/SchematicsView'
 import { CosmeticsSkinView } from '@/components/views/CosmeticsSkinView'
 import { ModrinthBrowserView } from '@/components/views/ModrinthBrowserView'
 import { ServersView } from '@/components/views/ServersView'
@@ -128,6 +129,8 @@ export const App: React.FC = () => {
         return <HudEditorView />
       case 'automod':
         return <AutoModFactoryView />
+      case 'schematics':
+        return <SchematicsView />
       case 'cosmetics':
         return <CosmeticsSkinView />
       case 'modrinth':

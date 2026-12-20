@@ -24,6 +24,7 @@ const VIEW_LABELS: Record<ViewId, string> = {
   mods: 'Mod Obsidian',
   hud: 'Editor HUD',
   automod: 'Auto-Mod Factory',
+  schematics: 'Obsidian Schematics',
   cosmetics: 'Cosmetici 3D & Skin',
   modrinth: 'Modrinth Store',
   servers: 'Server Multiplayer',

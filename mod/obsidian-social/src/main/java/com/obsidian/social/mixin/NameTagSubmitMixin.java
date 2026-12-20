@@ -3,6 +3,7 @@ package com.obsidian.social.mixin;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.obsidian.social.ObsidianSocialClient;
+import com.obsidian.social.voice.ObsidianVoiceEngine;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.SubmitNodeCollection;
@@ -139,6 +140,20 @@ public abstract class NameTagSubmitMixin {
         int logoRgb = ObsidianSocialClient.resolveNametagIconRgb(peer != null ? peer.logoColor : "purple");
         int barRgb = ObsidianSocialClient.resolveLogoTintRgb(peer != null ? peer.logoColor : "purple");
 
+        // Check if this player is active on Proximity Voice Chat
+        double camDist = mc.player != null
+                ? Math.sqrt(mc.player.distanceToSqr(attachment.x, attachment.y, attachment.z))
+                : 999.0;
+        String peerName = peer != null ? peer.username : null;
+        if (peerName == null) {
+            String stripped = raw.replaceAll("\u00A7[0-9a-fk-orA-FK-OR]", "")
+                    .replace("\uE900", "").replace("\u200B", "").trim();
+            String[] toks = stripped.split("\\s+");
+            if (toks.length > 0) peerName = toks[0];
+        }
+        boolean showVoiceWave = peerName != null && ObsidianVoiceEngine.isInProximity(peerName, camDist);
+        float voiceLevel = showVoiceWave ? ObsidianVoiceEngine.getSpeakerLevel(peerName) : 0.0f;
+
         // If a server plugin replaced/prefixed the nametag text after EntityRendererMixin, prepend native \uE900 glyph
         Component finalText = text;
         if (!raw.contains("\uE900")) {
@@ -151,10 +166,17 @@ public abstract class NameTagSubmitMixin {
                     ))
                     .append(text);
         }
+        if (showVoiceWave) {
+            String distBadge = String.format(java.util.Locale.ROOT, " \u2022 %.1fm", camDist);
+            finalText = Component.empty()
+                    .append(finalText)
+                    .append(Component.literal(distBadge).withStyle(Style.EMPTY.withColor(0xFFB8B2CE).withBold(false)));
+        }
 
         Font font = mc.font;
         int totalW = font.width(finalText);
-        float startX = -totalW / 2.0f;
+        float wavePadL = showVoiceWave ? 13.5f : 0.0f;
+        float startX = -totalW / 2.0f + wavePadL * 0.5f;
         float startY = (float) yOffset;
 
         int fullBright = LightCoordsUtil.lightCoordsWithEmission(lightCoords, 2);
@@ -166,7 +188,7 @@ public abstract class NameTagSubmitMixin {
         // Clean Lunar-proportioned nametag scale
         poseStack.scale(0.0208f, -0.0208f, 0.0208f);
 
-        float bx0 = startX - 2.6f;
+        float bx0 = startX - 2.6f - wavePadL;
         float by0 = startY - 1.8f;
         float fullX1 = startX + totalW + 2.6f;
         float by1 = startY + 9.6f;
@@ -226,10 +248,22 @@ public abstract class NameTagSubmitMixin {
             }
         }
 
-        // Layer 3 (+Z): Optional right-side Pixel Badge
+        // Layer 3 (+Z): Optional right-side Pixel Badge + Proximity Voice waveform bars on left
         poseStack.translate(0.0f, 0.0f, 0.04f);
         if (badgeTex != null) {
             obsidian$submitTextQuad(poseStack, badgeTex, rx0, ry0, rx1, ry1, 0xFFFFFF, iconAlpha, fullBright);
+        }
+        if (showVoiceWave) {
+            long tNow = System.currentTimeMillis();
+            float amp = Math.max(0.24f, Math.min(1.0f, voiceLevel * 1.6f));
+            float wyMid = (by0 + by1) * 0.5f;
+            for (int b = 0; b < 5; b++) {
+                float wave = (float) Math.abs(Math.sin(tNow * 0.015 + b * 0.92));
+                float bh = (1.8f + wave * 5.2f) * amp;
+                float wx0 = bx0 + 2.2f + b * 2.1f;
+                int barColor = (b == 2 ? 0xFFE9D5FF : 0xFFA855F7);
+                this.submitTextBackground(poseStack, wx0, wyMid - bh * 0.5f, wx0 + 1.3f, wyMid + bh * 0.5f, barColor, Font.DisplayMode.NORMAL, fullBright);
+            }
         }
 
         // Layer 4 (+Z): Crisp foreground text + native \uE900 Obsidian Logo glyph!

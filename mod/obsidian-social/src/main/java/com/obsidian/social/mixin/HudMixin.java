@@ -5,6 +5,11 @@ import com.obsidian.social.cosmetics.ObsidianWorldFxRenderer;
 import com.obsidian.social.emote.ObsidianEmoteController;
 import com.obsidian.social.hud.ObsidianHudConfig;
 import com.obsidian.social.hud.ObsidianHudRenderer;
+import com.obsidian.social.hud.ObsidianPartyVoiceHud;
+import com.obsidian.social.schematic.ObsidianSchematicHud;
+import com.obsidian.social.schematic.ObsidianSchematicManager;
+import com.obsidian.social.voice.ObsidianPartyManager;
+import com.obsidian.social.voice.ObsidianVoiceEngine;
 import com.obsidian.social.ui.ObsidianBlurController;
 import com.obsidian.social.ui.ObsidianDynamicIsland;
 import net.minecraft.client.Minecraft;
@@ -106,6 +111,12 @@ public abstract class HudMixin {
             ObsidianHudRenderer.renderHud(graphics);
         } catch (Throwable ignored) {}
         try {
+            ObsidianPartyVoiceHud.render(graphics);
+        } catch (Throwable ignored) {}
+        try {
+            ObsidianSchematicHud.render(graphics);
+        } catch (Throwable ignored) {}
+        try {
             if (!this.isHidden) {
                 ObsidianDynamicIsland.render(graphics);
             }
@@ -114,6 +125,9 @@ public abstract class HudMixin {
             ObsidianSocialClient.tickAutoSkinsRestorer();
             ObsidianEmoteController.tick();
             ObsidianWorldFxRenderer.tick();
+            ObsidianVoiceEngine.tick();
+            ObsidianPartyManager.tick(mc);
+            ObsidianSchematicManager.tick(mc);
         } catch (Throwable ignored) {}
     }
 }

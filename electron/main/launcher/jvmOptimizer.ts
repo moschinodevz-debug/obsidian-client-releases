@@ -273,6 +273,11 @@ export function applyFluidOptionsTxt(
 
   const isPotatoMode = profile.fpsPreset === 'low-end-max'
   const prevState = readGraphicsPresetState(profileDir)
+  const shadersActive = hasActiveIrisShaders(profileDir)
+  const enablePotatoShaderBoost =
+    !isPotatoMode &&
+    shadersActive &&
+    (profile.shaderPotatoBoost === true || (detectPotatoPc() && profile.shaderPotatoBoost !== false))
 
   if (isPotatoMode) {
     const potatoEnforced: Record<string, string> = {
@@ -328,6 +333,12 @@ export function applyFluidOptionsTxt(
   }
 
   // Universal zero-visual-loss engine, input latency, and Borderless F11 DPI smoothness
+  if (enablePotatoShaderBoost) {
+    const simCur = parseInt(map.get('simulationDistance') ?? '8', 10)
+    if (!Number.isFinite(simCur) || simCur > 6) map.set('simulationDistance', '6')
+    const edsCur = parseFloat(map.get('entityDistanceScaling') ?? '1.0')
+    if (!Number.isFinite(edsCur) || edsCur > 0.75) map.set('entityDistanceScaling', '0.75')
+  }
   map.set('enableVsync', 'false')
   map.set('maxFps', '260')
   map.set('inactivityFpsLimit', '"minimized"')
@@ -398,6 +409,9 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
   const isPotatoMode = profile.fpsPreset === 'low-end-max'
   const shadersActive = hasActiveIrisShaders(profileDir)
   const shadersPresent = shadersActive
+  const enablePotatoShaderBoost =
+    shadersPresent &&
+    (isPotatoMode || profile.shaderPotatoBoost === true || (detectPotatoPc() && profile.shaderPotatoBoost !== false))
 
   try {
     // Clean up any prior corrupt Sodium Extra backup files so config stays clean
@@ -606,11 +620,11 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     fs.writeFileSync(ifPath, JSON.stringify(immediatelyFast, null, 2), 'utf-8')
 
     // 5. Iris Shaders & Shaderpack sidecars
-    // Outside Potato PC Turbo, NEVER cap shadow distance or override shader pack quality settings!
-    // Also clean up any older `#ObsidianShaderTurbo` sidecars from v4.1.x so shadows/reflections return in full.
+    // Smart Potato + Shaders Boost keeps REAL shadows ON (SHADOW_QUALITY=1, 1024px, 64m)
+    // while cutting heavy reflections, AO, SSAO, waving foliage, and cloud/shaft overhead.
     const irisPath = path.join(configDir, 'iris.properties')
-    if (isPotatoMode) {
-      const shadowCap = 4
+    if (enablePotatoShaderBoost || isPotatoMode) {
+      const shadowCap = enablePotatoShaderBoost ? 6 : 4
       if (fs.existsSync(irisPath)) {
         let irisTxt = fs.readFileSync(irisPath, 'utf-8')
         const mShadow = /^maxShadowRenderDistance=(\d+)/m.exec(irisTxt)
@@ -632,33 +646,41 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       }
     }
 
-    // Manage shaderpack .txt sidecars strictly for Potato PC Turbo; remove managed sidecars otherwise
+    // Manage shaderpack .txt sidecars for Potato + Shaders Boost; remove managed sidecars otherwise
     try {
       const spDir = path.join(profileDir, 'shaderpacks')
       if (fs.existsSync(spDir)) {
-        if (isPotatoMode) {
+        if (enablePotatoShaderBoost) {
           const potatoSidecar = [
-            '#ObsidianShaderTurbo v4.1 (Potato PC Shader Profile)',
-            'SHADOW_QUALITY=0',
-            'shadowMapResolution=512',
-            'shadowDistance=48.0',
+            '#ObsidianShaderTurbo v5.0 (Potato PC + Shaders Real-Shadow Profile)',
+            'SHADOW_QUALITY=1',
+            'shadowMapResolution=1024',
+            'shadowDistance=64.0',
             'DETAIL_QUALITY=1',
             'CLOUD_QUALITY=1',
             'LIGHTSHAFT_QUALI_DEFINE=1',
-            'BLOCK_REFLECT_QUALITY=1',
-            'WATER_REFLECT_QUALITY=1',
+            'LIGHT_SHAFT_QUALITY=1',
+            'BLOCK_REFLECT_QUALITY=0',
+            'WATER_REFLECT_QUALITY=0',
+            'REFLECTION_QUALITY=0',
+            'AMBIENT_OCCLUSION_LEVEL=0.5',
+            'SSAO_QUALI_I=0',
+            'BLOOM_QUALITY=1',
             'ENTITY_SHADOWS_DEFINE=-1',
-            'FXAA_DEFINE=-1'
+            'BLOCK_ENTITY_SHADOWS=false',
+            'FXAA_DEFINE=-1',
+            'TAA_MODE=0',
+            'WAVING_LEAVES=false',
+            'WAVING_GRASS=false'
           ].join('\n')
+          const supportedPacks = [
+            'complementary', 'solas', 'bliss', 'sildur', 'bsl',
+            'makeup', 'rethinking', 'nostalgia', 'photon', 'insanity', 'chocapic'
+          ]
           for (const entry of fs.readdirSync(spDir, { withFileTypes: true })) {
             if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.zip')) continue
             const lowName = entry.name.toLowerCase()
-            if (
-              !lowName.includes('complementary') &&
-              !lowName.includes('solas') &&
-              !lowName.includes('bliss') &&
-              !lowName.includes('sildur')
-            ) {
+            if (!supportedPacks.some((k) => lowName.includes(k))) {
               continue
             }
             const sidecarPath = path.join(spDir, `${entry.name}.txt`)
