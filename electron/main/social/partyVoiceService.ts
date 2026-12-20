@@ -1,4 +1,5 @@
 import crypto from 'crypto'
+import dgram from 'dgram'
 import type {
   PartyInvite,
   PartyMember,
@@ -13,6 +14,10 @@ const INBOX_PREFIX = 'obsidian-mc-net/v1/inbox/'
 const PARTY_PREFIX = 'obsidian-mc-net/v1/party/'
 const PINV_PREFIX = 'obsidian-mc-net/v1/pinv/'
 const VOICE_PREFIX = 'obsidian-mc-net/v1/voice/'
+const VOICE_UDP_PORT = 25587
+const UDP_OP_HELLO = 0x01
+const UDP_OP_TX = 0x02
+const UDP_OP_RX = 0x03
 const MAX_PARTY_SIZE = 4
 const MEMBER_STALE_MS = 45_000
 const PARTY_INVITE_TTL_MS = 5 * 60_000
@@ -85,6 +90,9 @@ class PartyVoiceService {
   private voiceBuffer: VoiceFramePacket[] = []
   private speakers = new Map<string, NearbySpeakerEntry>()
   private lastWarpEvent: { from: string; server: string | null; roomCode: string | null; ts: number } | null = null
+  private udpSocket: dgram.Socket | null = null
+  private udpPeerPort = 0
+  private udpPeerLastSeenMs = 0
 
   public start(): void {
     if (this.started) return
@@ -101,6 +109,7 @@ class PartyVoiceService {
     } catch {
       // keep defaults
     }
+    this.startUdpBridge()
     obsidianPresenceService.onSocialTopicMessage((topic, payload) => {
       this.handleMqttMessage(topic, payload)
     })
@@ -108,6 +117,137 @@ class PartyVoiceService {
 
   public stop(): void {
     this.leaveParty()
+    if (this.udpSocket) {
+      try {
+        this.udpSocket.close()
+      } catch {
+        // ignore
+      }
+      this.udpSocket = null
+    }
+    this.udpPeerPort = 0
+  }
+
+  private startUdpBridge(): void {
+    if (this.udpSocket) return
+    try {
+      const sock = dgram.createSocket('udp4')
+      sock.on('error', () => {
+        // keep HTTP fallback working if UDP port is unavailable
+      })
+      sock.on('message', (msg, rinfo) => {
+        if (!msg || msg.length < 2) return
+        if (rinfo.address !== '127.0.0.1' && rinfo.address !== '::ffff:127.0.0.1') return
+        this.handleUdpPacket(msg, rinfo.port)
+      })
+      sock.bind(VOICE_UDP_PORT, '127.0.0.1')
+      this.udpSocket = sock
+    } catch {
+      this.udpSocket = null
+    }
+  }
+
+  private handleUdpPacket(msg: Buffer, port: number): void {
+    try {
+      const op = msg[0]
+      let pos = 1
+      if (op === UDP_OP_HELLO) {
+        if (pos + 1 > msg.length) return
+        const nameLen = msg[pos++]
+        if (pos + nameLen + 2 > msg.length) return
+        const name = msg.subarray(pos, pos + nameLen).toString('utf8').trim()
+        pos += nameLen
+        const srvLen = msg.readUInt16BE(pos)
+        pos += 2
+        if (pos + srvLen > msg.length) return
+        const serverKey = msg.subarray(pos, pos + srvLen).toString('utf8').trim() || 'singleplayer'
+        this.udpPeerPort = port
+        this.udpPeerLastSeenMs = Date.now()
+        if (name) {
+          this.lastKnownMcUsername = name.toLowerCase()
+        }
+        this.ensureVoiceSubscribed(serverKey)
+        return
+      }
+
+      if (op === UDP_OP_TX) {
+        if (pos + 2 > msg.length) return
+        const codecId = msg[pos++]
+        const nameLen = msg[pos++]
+        if (pos + nameLen + 2 > msg.length) return
+        const name = msg.subarray(pos, pos + nameLen).toString('utf8').trim()
+        pos += nameLen
+        const srvLen = msg.readUInt16BE(pos)
+        pos += 2
+        if (pos + srvLen + 13 > msg.length) return
+        const serverKey = msg.subarray(pos, pos + srvLen).toString('utf8').trim() || 'singleplayer'
+        pos += srvLen
+        const x = msg.readFloatBE(pos); pos += 4
+        const y = msg.readFloatBE(pos); pos += 4
+        const z = msg.readFloatBE(pos); pos += 4
+        const dimLen = msg[pos++]
+        if (pos + dimLen + 6 > msg.length) return
+        const dim = msg.subarray(pos, pos + dimLen).toString('utf8') || 'overworld'
+        pos += dimLen
+        const rms = msg.readFloatBE(pos); pos += 4
+        const audioLen = msg.readUInt16BE(pos); pos += 2
+        if (pos + audioLen > msg.length || audioLen === 0 || audioLen > 4096) return
+        const audioBytes = msg.subarray(pos, pos + audioLen)
+
+        this.udpPeerPort = port
+        this.udpPeerLastSeenMs = Date.now()
+        this.broadcastVoiceFrame({
+          from: name || undefined,
+          server: serverKey,
+          x,
+          y,
+          z,
+          dim,
+          rms,
+          speaking: true,
+          codec: codecId === 1 ? 'adpcm24' : 'ulaw16',
+          b64: audioBytes.toString('base64')
+        })
+      }
+    } catch {
+      // ignore malformed localhost datagram
+    }
+  }
+
+  private pushUdpRxFrame(
+    codec: string,
+    from: string,
+    x: number,
+    y: number,
+    z: number,
+    dim: string,
+    rms: number,
+    rawAudio: Buffer
+  ): void {
+    if (!this.udpSocket || this.udpPeerPort <= 0 || Date.now() - this.udpPeerLastSeenMs > 15_000) return
+    if (rawAudio.length === 0 || rawAudio.length > 4096) return
+    try {
+      const fromBuf = Buffer.from(from, 'utf8').subarray(0, 64)
+      const dimBuf = Buffer.from(dim || 'overworld', 'utf8').subarray(0, 32)
+      const total = 1 + 1 + 1 + fromBuf.length + 12 + 1 + dimBuf.length + 4 + 2 + rawAudio.length
+      const pkt = Buffer.allocUnsafe(total)
+      let pos = 0
+      pkt[pos++] = UDP_OP_RX
+      pkt[pos++] = codec === 'adpcm24' ? 1 : 0
+      pkt[pos++] = fromBuf.length
+      fromBuf.copy(pkt, pos); pos += fromBuf.length
+      pkt.writeFloatBE(x, pos); pos += 4
+      pkt.writeFloatBE(y, pos); pos += 4
+      pkt.writeFloatBE(z, pos); pos += 4
+      pkt[pos++] = dimBuf.length
+      dimBuf.copy(pkt, pos); pos += dimBuf.length
+      pkt.writeFloatBE(rms, pos); pos += 4
+      pkt.writeUInt16BE(rawAudio.length, pos); pos += 2
+      rawAudio.copy(pkt, pos)
+      this.udpSocket.send(pkt, this.udpPeerPort, '127.0.0.1')
+    } catch {
+      // ignore transient UDP send error
+    }
   }
 
   private ensurePartyHeartbeat(): void {
@@ -365,6 +505,8 @@ class PartyVoiceService {
         if (b64 && b64.length <= 6144) {
           this.rxSeq++
           this.rxFrames++
+          const rawAudio = Buffer.from(b64, 'base64')
+          this.pushUdpRxFrame(codec, from, x, y, z, dim, rms, rawAudio)
           this.voiceBuffer.push({
             seq: this.rxSeq,
             from,

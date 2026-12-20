@@ -1,3 +1,17 @@
+# Obsidian Client v5.0.6
+
+## Correzioni v5.0.6
+- **Bridge vocale binario UDP localhost (zero calo FPS, 0% CPU a riposo)**:
+  - Eliminate le ~61 richieste HTTP/JSON/Base64 al secondo su localhost: la voce viaggia ora in binario puro su UDP `127.0.0.1:25587` con push istantaneo (`<1ms` di latenza) e sincronizzazione impostazioni ogni `2.5s`.
+  - Aggiunti snapshot thread-safe delle posizioni dei giocatori eseguiti solo sul main thread (nessun accesso concorrente a `mc.level.players()` dai thread audio, zero stutter o crash `ConcurrentModificationException`).
+  - Microfono chiuso automaticamente in Singleplayer in solitaria (CPU `0%` quando non sei in un server, in un Party o in Test Eco).
+- **Audio prossimita fluido con PLC (Packet-Loss Concealment)**:
+  - Risolto il taglio continuo e l'effetto tremolante sulle pause brevi MQTT: il buffer non si resetta piu quando la coda tocca `0` per un singolo frame; una coda morbida PLC di `16ms` copre qualsiasi micro-ritardo senza silenzi ne ri-buffering.
+  - Sostituito `Math.tanh` (96.000 chiamate/sec) con un soft-clipper lineare ultra-veloce (`< 0.85` trasparente) e AGC piu naturale (`0.85x - 2.2x`).
+- **Pipeline firma digitale Authenticode & SHA-256**:
+  - Rafforzati i metadati PE di Windows (`publisherName`, `requestedExecutionLevel: asInvoker`, `copyright`).
+  - La pipeline cloud firma automaticamente gli eseguibili con `osslsigncode` + timestamp RFC3161 appena vengono forniti un certificato `.pfx` (`WIN_CSC_LINK` e `WIN_CSC_KEY_PASSWORD`) e pubblica sempre `SHA256SUMS.txt` nella release.
+
 # Obsidian Client v5.0.5
 
 ## Correzioni v5.0.5
