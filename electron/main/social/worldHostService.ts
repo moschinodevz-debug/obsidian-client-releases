@@ -312,6 +312,11 @@ class WorldHostService {
     return { ...this.activeHost, connectedPeers: this.hostConns.size }
   }
 
+  public getActiveClientProxy(): { roomCode: string; localPort: number } | null {
+    if (!this.clientProxy) return null
+    return { roomCode: this.clientProxy.roomCode, localPort: this.clientProxy.localPort }
+  }
+
   public async startHosting(params: {
     lanPort: number
     worldName: string

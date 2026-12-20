@@ -62,7 +62,22 @@ export const FEATURE_MOD_SLUGS: { modIds: string[]; slugs: string[] }[] = [
   { modIds: ['3d-skin-layers'], slugs: ['3dskinlayers'] }
 ]
 
-const POTATO_HEAVY_SLUGS = new Set(['iris', 'continuity', '3dskinlayers'])
+const POTATO_HEAVY_SLUGS = new Set([
+  'iris',
+  'continuity',
+  '3dskinlayers',
+  'entitytexturefeatures',
+  'entity-model-features',
+  'lambdynamiclights',
+  'xaeros-world-map',
+  'c2me-fabric'
+])
+const LOW_SPEC_NO_SHADER_HEAVY_SLUGS = new Set([
+  'lambdynamiclights',
+  'entitytexturefeatures',
+  'entity-model-features',
+  'continuity'
+])
 export const VULKAN_INCOMPATIBLE_SLUGS = new Set([
   'sodium',
   'sodium-extra',
@@ -85,6 +100,7 @@ export function computeManagedRootSlugs(
     graphicsEngine?: GraphicsEngine
     enableWorldHost?: boolean
     autoOptifine?: boolean
+    isLowSpecHardware?: boolean
   }
 ): string[] {
   const enabledMap = new Map(mods.map((m) => [m.id, m.enabled]))
@@ -137,7 +153,7 @@ export function computeManagedRootSlugs(
     const minimapEngine = typeof minimapMod?.settings?.engine === 'string' ? minimapMod.settings.engine : 'xaero'
     if (minimapEnabled && minimapEngine !== 'obsidian') {
       roots.push('xaeros-minimap')
-      if (minimapMod?.settings?.includeWorldMap !== false) {
+      if (!isPotatoPreset && minimapMod?.settings?.includeWorldMap !== false) {
         roots.push('xaeros-world-map')
       }
     }
@@ -148,8 +164,8 @@ export function computeManagedRootSlugs(
     if (shadersMode && !roots.includes('continuity')) roots.push('continuity')
   }
 
-  // Auto-OptiFine: 1-click Fabric OptiFine parity stack (ETF, EMF, Dynamic Lights, Continuity, Iris)
-  if (opts.autoOptifine && !isVulkan) {
+  // Auto-OptiFine: opt-in 1-click Fabric OptiFine parity stack (skipped on Vulkan & Potato PC Turbo)
+  if (opts.autoOptifine && !isVulkan && !isPotatoPreset) {
     for (const optiSlug of [
       'iris',
       'entitytexturefeatures',
@@ -157,6 +173,9 @@ export function computeManagedRootSlugs(
       'lambdynamiclights',
       'continuity'
     ]) {
+      if (opts.isLowSpecHardware && !shadersMode && !opts.hasShaders && LOW_SPEC_NO_SHADER_HEAVY_SLUGS.has(optiSlug)) {
+        continue
+      }
       if (!roots.includes(optiSlug)) roots.push(optiSlug)
     }
   }
@@ -166,7 +185,23 @@ export function computeManagedRootSlugs(
   }
 
   roots.push('customskinloader')
-  return Array.from(new Set(roots))
+
+  // Final safety pass: never leave heavy dynamic lighting/entity-model mods on Potato PC Turbo
+  // or low-spec PCs running without shaders
+  return Array.from(new Set(roots)).filter((slug) => {
+    if (isPotatoPreset && POTATO_HEAVY_SLUGS.has(slug) && !(slug === 'iris' && opts.hasShaders)) {
+      return false
+    }
+    if (
+      opts.isLowSpecHardware &&
+      !shadersMode &&
+      !opts.hasShaders &&
+      LOW_SPEC_NO_SHADER_HEAVY_SLUGS.has(slug)
+    ) {
+      return false
+    }
+    return true
+  })
 }
 
 async function verifySha512(filePath: string, expected?: string): Promise<boolean> {

@@ -46,7 +46,9 @@ class PartyVoiceService {
   private members = new Map<string, PartyMember>()
   private pendingInvites: PartyInvite[] = []
   private subscribedPartyTopic: string | null = null
+  private subscribedPartyVoiceTopic: string | null = null
   private subscribedVoiceTopic: string | null = null
+  private recentVoiceDedup = new Map<string, number>()
 
   private voiceSettings: VoiceSettings = {
     enabled: true,
@@ -72,13 +74,41 @@ class PartyVoiceService {
     return obsidianPresenceService.getLocalPeer()?.username ?? ''
   }
 
-  private channelHashForServer(serverKey: string): string {
-    const clean = (serverKey || 'singleplayer').trim().toLowerCase()
-    return crypto.createHash('sha1').update(`obsidian-voice-v1:${clean}`).digest('hex').slice(0, 14)
+  private resolveVoiceChannelKey(rawServer: string): string {
+    let clean = (rawServer || '').trim().toLowerCase().replace(/\.+$/, '')
+    if (clean.endsWith(':25565')) {
+      clean = clean.slice(0, -6)
+    }
+    const activeHost = worldHostService.getActiveHost()
+    if (
+      activeHost &&
+      (!clean ||
+        clean === 'singleplayer' ||
+        clean.startsWith('127.0.0.1') ||
+        clean.startsWith('localhost'))
+    ) {
+      return `host:${activeHost.roomCode.toLowerCase()}`
+    }
+    const proxy = worldHostService.getActiveClientProxy()
+    if (
+      proxy &&
+      (clean === `127.0.0.1:${proxy.localPort}` || clean === `localhost:${proxy.localPort}`)
+    ) {
+      return `host:${proxy.roomCode.toLowerCase()}`
+    }
+    if (!clean || clean === 'singleplayer') {
+      return 'singleplayer'
+    }
+    return clean
   }
 
-  private ensureVoiceSubscribed(serverKey: string): string {
-    const hash = this.channelHashForServer(serverKey)
+  private channelHashForServer(serverKey: string): string {
+    const normalized = this.resolveVoiceChannelKey(serverKey)
+    return crypto.createHash('sha1').update(`obsidian-voice-v1:${normalized}`).digest('hex').slice(0, 14)
+  }
+
+  private ensureVoiceSubscribed(rawServer: string): string {
+    const hash = this.channelHashForServer(rawServer)
     const topicFilter = `${VOICE_PREFIX}${hash}`
     if (this.subscribedVoiceTopic !== topicFilter) {
       if (this.subscribedVoiceTopic) {
@@ -98,6 +128,14 @@ class PartyVoiceService {
       }
       this.subscribedPartyTopic = topicFilter
       obsidianPresenceService.subscribeTopic(topicFilter)
+    }
+    const voiceFilter = `${VOICE_PREFIX}p_${partyId}`
+    if (this.subscribedPartyVoiceTopic !== voiceFilter) {
+      if (this.subscribedPartyVoiceTopic) {
+        obsidianPresenceService.unsubscribeTopic(this.subscribedPartyVoiceTopic)
+      }
+      this.subscribedPartyVoiceTopic = voiceFilter
+      obsidianPresenceService.subscribeTopic(voiceFilter)
     }
   }
 
@@ -154,6 +192,18 @@ class PartyVoiceService {
       if (topic.startsWith(VOICE_PREFIX)) {
         const from = String(data.from ?? '').trim()
         if (!from || from.toLowerCase() === selfLow) return
+        const mid = typeof data.mid === 'string' ? data.mid : ''
+        const ts = Date.now()
+        if (mid) {
+          const seenAt = this.recentVoiceDedup.get(mid)
+          if (seenAt && ts - seenAt < 5000) return
+          this.recentVoiceDedup.set(mid, ts)
+          if (this.recentVoiceDedup.size > 200) {
+            for (const [k, t] of this.recentVoiceDedup.entries()) {
+              if (ts - t > 5000) this.recentVoiceDedup.delete(k)
+            }
+          }
+        }
         const b64 = typeof data.b64 === 'string' ? data.b64 : ''
         const rms = Math.max(0, Math.min(1, Number(data.rms ?? 0)))
         const speaking = Boolean(data.speaking)
@@ -161,7 +211,6 @@ class PartyVoiceService {
         const y = Number(data.y ?? 0)
         const z = Number(data.z ?? 0)
         const dim = String(data.dim ?? 'overworld')
-        const ts = Date.now()
 
         this.speakers.set(from.toLowerCase(), {
           username: from,
@@ -174,7 +223,7 @@ class PartyVoiceService {
           updatedAt: ts
         })
 
-        if (b64 && b64.length <= 4096) {
+        if (b64 && b64.length <= 6144) {
           this.rxSeq++
           this.voiceBuffer.push({
             seq: this.rxSeq,
@@ -323,6 +372,10 @@ class PartyVoiceService {
       obsidianPresenceService.unsubscribeTopic(this.subscribedPartyTopic)
       this.subscribedPartyTopic = null
     }
+    if (this.subscribedPartyVoiceTopic) {
+      obsidianPresenceService.unsubscribeTopic(this.subscribedPartyVoiceTopic)
+      this.subscribedPartyVoiceTopic = null
+    }
     this.partyId = null
     this.partyLeader = null
     this.members.clear()
@@ -422,8 +475,22 @@ class PartyVoiceService {
   }): boolean {
     const self = this.getSelfUsername()
     if (!self || !this.voiceSettings.enabled || this.voiceSettings.muted) return false
-    const topic = this.ensureVoiceSubscribed(input.server)
+    const channelKey = this.resolveVoiceChannelKey(input.server)
+    let topic: string
+    if (
+      this.partyId &&
+      (channelKey === 'singleplayer' ||
+        channelKey.startsWith('127.0.0.1') ||
+        channelKey.startsWith('localhost') ||
+        channelKey.endsWith('.e4mc.link'))
+    ) {
+      topic = `${VOICE_PREFIX}p_${this.partyId}`
+    } else {
+      topic = this.ensureVoiceSubscribed(input.server)
+    }
+    const ts = Date.now()
     const packet = JSON.stringify({
+      mid: `${self.toLowerCase()}:${ts}:${Math.random().toString(36).slice(2, 6)}`,
       from: self,
       x: Number(input.x.toFixed(2)),
       y: Number(input.y.toFixed(2)),
@@ -432,7 +499,7 @@ class PartyVoiceService {
       rms: Number(input.rms.toFixed(3)),
       speaking: Boolean(input.speaking),
       b64: input.b64,
-      ts: Date.now()
+      ts
     })
     return obsidianPresenceService.publishRaw(topic, packet, false)
   }
@@ -442,17 +509,20 @@ class PartyVoiceService {
     frames: VoiceFramePacket[]
     speakers: NearbySpeakerEntry[]
     settings: VoiceSettings
+    connected: boolean
+    channel: string
   } {
-    if (serverKey) {
-      this.ensureVoiceSubscribed(serverKey)
-    }
+    const channel = this.resolveVoiceChannelKey(serverKey)
+    this.ensureVoiceSubscribed(serverKey)
     this.prune()
     const frames = this.voiceBuffer.filter((f) => f.seq > sinceSeq)
     return {
       nextSeq: this.rxSeq,
       frames,
       speakers: Array.from(this.speakers.values()),
-      settings: this.voiceSettings
+      settings: this.voiceSettings,
+      connected: obsidianPresenceService.isConnected(),
+      channel
     }
   }
 

@@ -224,7 +224,7 @@ const DEFAULT_PROFILE: ClientProfile = {
   christmasEffects: false,
   skinPriority: 'server',
   autoSyncSkinsRestorer: true,
-  autoOptifine: true,
+  autoOptifine: false,
   shaderPotatoBoost: false
 }
 
@@ -375,7 +375,11 @@ export const useClientStore = create<ClientStoreState>()(
             : fpsPreset === 'competitive-pvp' || fpsPreset === 'low-end-max'
               ? 'g1gc-lunar'
               : 'balanced'
-        get().updateProfile({ fpsPreset, gcPreset })
+        if (fpsPreset === 'low-end-max') {
+          get().updateProfile({ fpsPreset, gcPreset, autoOptifine: false })
+        } else {
+          get().updateProfile({ fpsPreset, gcPreset })
+        }
       },
 
       setAvailableVersions: (versions) => {

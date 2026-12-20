@@ -54,6 +54,8 @@ const CLAIM_TOPIC_PREFIX = 'obsidian-mc-net/v1/claims/'
 const INBOX_TOPIC_PREFIX = 'obsidian-mc-net/v1/inbox/'
 const REQ_TOPIC_PREFIX = 'obsidian-mc-net/v1/req/'
 const ACC_TOPIC_PREFIX = 'obsidian-mc-net/v1/acc/'
+const PARTY_TOPIC_PREFIX = 'obsidian-mc-net/v1/party/'
+const VOICE_TOPIC_PREFIX = 'obsidian-mc-net/v1/voice/'
 const PRUNE_MS = 90 * 60 * 1000
 
 function encodeMqttString(str: string): Buffer {
@@ -119,6 +121,13 @@ function buildSubscribePacket(packetId: number, topicFilter: string): Buffer {
   return Buffer.concat([Buffer.from([0x82]), encodeRemainingLength(body.length), body])
 }
 
+function buildUnsubscribePacket(packetId: number, topicFilter: string): Buffer {
+  const pid = Buffer.alloc(2)
+  pid.writeUInt16BE(packetId & 0xffff, 0)
+  const body = Buffer.concat([pid, encodeMqttString(topicFilter)])
+  return Buffer.concat([Buffer.from([0xa2]), encodeRemainingLength(body.length), body])
+}
+
 function buildPublishPacket(topic: string, payloadStr: string, retain: boolean): Buffer {
   const headerByte = retain ? 0x31 : 0x30
   const topicBuf = encodeMqttString(topic)
@@ -165,6 +174,13 @@ class ObsidianPresenceService {
     const filter = topicFilter.trim()
     if (!filter) return
     this.customTopics.delete(filter)
+    if (this.ws && this.connected) {
+      try {
+        this.ws.send(buildUnsubscribePacket(this.packetCounter++, filter))
+      } catch {
+        // ignore
+      }
+    }
   }
 
   public onSocialTopicMessage(listener: (topic: string, payload: string) => void): () => void {
@@ -649,7 +665,9 @@ class ObsidianPresenceService {
     if (
       topic.startsWith(INBOX_TOPIC_PREFIX) ||
       topic.startsWith(REQ_TOPIC_PREFIX) ||
-      topic.startsWith(ACC_TOPIC_PREFIX)
+      topic.startsWith(ACC_TOPIC_PREFIX) ||
+      topic.startsWith(PARTY_TOPIC_PREFIX) ||
+      topic.startsWith(VOICE_TOPIC_PREFIX)
     ) {
       const payloadText = body.subarray(pos).toString('utf8').trim()
       for (const listener of this.socialListeners) {

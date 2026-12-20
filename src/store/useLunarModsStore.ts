@@ -1419,7 +1419,7 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
     description: 'Installa automaticamente la parity OptiFine moderna su Fabric: Iris Shaders, ETF, EMF, Dynamic Lights e Continuity.',
     category: 'performance',
     icon: 'Sparkles',
-    enabled: true,
+    enabled: false,
     isHud: false,
     color: '#A855F7',
     tags: ['optifine', 'iris', 'etf', 'emf', 'dynamic-lights', 'zoom'],

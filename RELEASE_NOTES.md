@@ -1,4 +1,16 @@
-# Obsidian Client v5.0.1
+# Obsidian Client v5.0.2
+
+## Correzioni v5.0.2
+- **Fix completo Proximity Voice Chat 3D**:
+  - Risolto il routing MQTT in `obsidianPresenceService` che scartava silenziosamente i topic `voice/` e `party/` e aggiunto pacchetto `UNSUBSCRIBE` reale.
+  - Normalizzato il canale vocale per indirizzi server con porta `:25565`, LAN, `e4mc`, mondi Self-Host (stanza condivisa host/ospiti) e chat vocale dedicata di Party con deduplica pacchetti.
+  - Riprogettato `ObsidianVoiceEngine` con probing multi-formato Windows (`16/48/44.1 kHz` mono/stereo + resampling lineare), coda FIFO per speaker (zero audio sovrapposto), soglia VAD con hangover, auto-chiusura del microfono quando mutato/inattivo e avviso `"Nessun Mic rilevato"` nella Dynamic Island.
+  - Ripristinato il Push-to-Talk reale tenendo premuto `V` e risolto il conflitto di sincronizzazione su Mute/PTT.
+  - Polling adattivo a bassissimo consumo CPU sia per Voice RX (`75ms / 350ms / 1500ms`) sia per Party Manager (`700ms / 2500ms` solo GET fuori dal party).
+- **Recupero e Boost FPS PC Patata senza shader**:
+  - `Auto-OptiFine` reso opt-in (`OFF` di default) ed escluso automaticamente su `Potato PC Turbo` e su PC con hardware leggero senza shader attive (eliminando il carico di `lambdynamiclights`, `ETF`, `EMF`, `continuity`, `iris`, `c2me-fabric` e `xaeros-world-map`).
+  - Potenziato il profilo `Potato PC Turbo`: `simulationDistance: 4`, `entityDistanceScaling: 0.5`, `mipmapLevels: 0`, `ao: false`, `biomeBlendRadius: 0`, `quad_splitting_mode: OFF`, limite thread chunk builder per CPU <=4 core, disattivazione animazioni superflue in `sodium-extra` e `tracingDistance: 48` in `entityculling`.
+  - Disattivato automaticamente il blur framebuffer/PostChain Kawase su `Potato PC Turbo` e su CPU `<= 4` core (usando vetro satinato a costo zero).
 
 ## Correzioni v5.0.1
 - **Fix controlli e pulsanti menu Schematics (`U`) e Dynamic Island espansa (`I` / `P`)**: risolto il mancato riconoscimento dei click sinistri su Minecraft 26.4 (migrato a SDL3 dove il tasto sinistro usa `isLeftMouse()` / `1` invece di `0`). Tutti i pulsanti di entrambi i menu ora rispondono immediatamente con feedback sonoro, stato hover e animazione alla pressione.

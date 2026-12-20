@@ -108,6 +108,10 @@ export const HomeView: React.FC = () => {
 
   const handleSelectFpsPreset = (presetId: FpsPreset) => {
     setFpsPreset(presetId)
+    if (presetId === 'low-end-max') {
+      updateProfile({ autoOptifine: false })
+      updateMod('auto-optifine', { enabled: false })
+    }
     if (presetId === 'balanced-shaders') {
       updateMod('perf-iris', { enabled: true })
       updateMod('perf-continuity', { enabled: true })
@@ -120,13 +124,14 @@ export const HomeView: React.FC = () => {
   }
 
   const activatePotatoTurbo = () => {
-    setFpsPreset('low-end-max')
+    updateProfile({ fpsPreset: 'low-end-max', gcPreset: 'g1gc-lunar', autoOptifine: false })
+    updateMod('auto-optifine', { enabled: false })
     applyPresetProfile('ultra-fps')
     pushToast({
       type: 'success',
       title: 'Potato PC Turbo Attivato!',
       description:
-        'Applicati Sodium + BadOptimizations + MoreCulling + EntityCulling + G1GC low-core e throttling automatico del launcher.'
+        'Applicati Sodium + BadOptimizations + MoreCulling + EntityCulling + G1GC low-core senza mod pesanti (Auto-OptiFine OFF).'
     })
   }
 
@@ -185,7 +190,7 @@ export const HomeView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-purple-500/25 text-purple-100 border border-purple-300/40 backdrop-blur-md">
                 <Sparkles className="w-3.5 h-3.5 text-purple-200" />
-                OBSIDIAN v5.0.1 • MC {profile.version}
+                OBSIDIAN v5.0.2 • MC {profile.version}
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold backdrop-blur-md border ${
@@ -339,7 +344,7 @@ export const HomeView: React.FC = () => {
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 onClick={() => {
-                  const next = profile.autoOptifine === false
+                  const next = profile.autoOptifine !== true
                   updateProfile({ autoOptifine: next })
                   updateMod('auto-optifine', { enabled: next })
                   pushToast({
@@ -351,12 +356,12 @@ export const HomeView: React.FC = () => {
                   })
                 }}
                 className={`rounded-xl border px-2.5 py-1.5 text-[10px] font-bold transition-all ${
-                  profile.autoOptifine !== false
+                  profile.autoOptifine === true
                     ? 'border-purple-400/50 bg-purple-600/25 text-white'
                     : 'border-white/10 bg-[#090514]/70 text-purple-200/60 hover:text-white'
                 }`}
               >
-                Auto-OptiFine: {profile.autoOptifine !== false ? 'ON' : 'OFF'}
+                Auto-OptiFine: {profile.autoOptifine === true ? 'ON' : 'OFF'}
               </button>
               <button
                 onClick={() => {

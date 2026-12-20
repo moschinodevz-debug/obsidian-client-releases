@@ -282,8 +282,8 @@ export function applyFluidOptionsTxt(
   if (isPotatoMode) {
     const potatoEnforced: Record<string, string> = {
       renderDistance: '6',
-      simulationDistance: '5',
-      entityDistanceScaling: '0.55',
+      simulationDistance: '4',
+      entityDistanceScaling: '0.5',
       graphicsMode: '0',
       graphicsPreset: '"fast"',
       cutoutLeaves: 'false',
@@ -291,10 +291,10 @@ export function applyFluidOptionsTxt(
       clouds: '"false"',
       renderClouds: '"false"',
       particles: '2',
-      biomeBlendRadius: '1',
-      mipmapLevels: '4',
+      biomeBlendRadius: '0',
+      mipmapLevels: '0',
       maxAnisotropyBit: '0',
-      ao: 'true',
+      ao: 'false',
       weatherRadius: '3',
       cloudRange: '4',
       entityShadows: 'false',
@@ -442,7 +442,10 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         pixel_filtering_mode: validPixelFilter
       },
       performance: {
-        chunk_builder_threads: 0,
+        chunk_builder_threads:
+          isPotatoMode || detectPotatoPc()
+            ? Math.max(1, Math.min(2, Math.floor(os.cpus().length / 2)))
+            : 0,
         // Sodium 0.9.4 DeferMode ONLY accepts ALWAYS | ONE_FRAME | ZERO_FRAMES
         chunk_build_defer_mode: shadersPresent ? 'ONE_FRAME' : 'ALWAYS',
         animate_only_visible_textures: true,
@@ -452,7 +455,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         use_block_face_culling: true,
         use_no_error_g_l_context: true,
         // Sodium 0.9.4 QuadSplittingMode ONLY accepts OFF | SAFE | UNLIMITED
-        quad_splitting_mode: 'SAFE'
+        quad_splitting_mode: isPotatoMode ? 'OFF' : 'SAFE'
       },
       advanced: {
         enable_memory_tracing: false
@@ -515,12 +518,12 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     const sodiumExtraOptions = {
       animation_settings: {
         animation: true,
-        water: true,
-        lava: true,
+        water: !isPotatoMode,
+        lava: !isPotatoMode,
         fire: true,
-        portal: true,
-        block_animations: true,
-        sculk_sensor: true
+        portal: !isPotatoMode,
+        block_animations: !isPotatoMode,
+        sculk_sensor: !isPotatoMode
       },
       particle_settings: {
         particles: true,
@@ -536,7 +539,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         sky: true,
         sun: true,
         moon: true,
-        stars: true,
+        stars: !isPotatoMode,
         rain_snow: !isPotatoMode,
         biome_colors: true,
         sky_colors: true
@@ -551,7 +554,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         beacon_beam: true,
         limit_beacon_beam_height: true,
         enchanting_table_book: !isPotatoMode,
-        item_frame_name_tag: true,
+        item_frame_name_tag: !isPotatoMode,
         player_name_tag: true
       },
       extra_settings: {
@@ -588,10 +591,10 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       configVersion: Number(existingEc.configVersion ?? 9),
       safeMode: true,
       renderNametagsThroughWalls: true,
-      tracingDistance: isPotatoMode ? 64 : 128,
+      tracingDistance: isPotatoMode ? 48 : 128,
       debugMode: false,
-      sleepDelay: 10,
-      hitboxLimit: 50,
+      sleepDelay: isPotatoMode ? 15 : 10,
+      hitboxLimit: isPotatoMode ? 32 : 50,
       captureRate: 5,
       tickCulling: true,
       disableF3: false,

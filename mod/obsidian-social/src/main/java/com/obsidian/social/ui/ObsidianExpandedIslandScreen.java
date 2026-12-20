@@ -549,8 +549,15 @@ public class ObsidianExpandedIslandScreen extends Screen {
         boolean muted = ObsidianVoiceEngine.isMuted();
         boolean ptt = ObsidianVoiceEngine.isPushToTalk();
         ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, ty, tw, 28, argb(alpha, 0x15151E));
-        String vTitle = !voiceOn ? "Voice Off" : (muted ? "Mic Mutato [V]" : (ptt ? "Push-to-Talk [V]" : "Mic Attivo [V]"));
-        int vColor = !voiceOn ? 0x9CA3AF : (muted ? 0xF87171 : 0x34D399);
+        boolean noMic = voiceOn && !muted && "no-mic".equals(ObsidianVoiceEngine.getMicStatus());
+        String vTitle = !voiceOn
+                ? "Voice Off"
+                : (muted
+                        ? "Mic Mutato [V]"
+                        : (noMic
+                                ? "Nessun Mic rilevato"
+                                : (ptt ? "Push-to-Talk [Tieni V]" : "Mic Attivo [V]")));
+        int vColor = !voiceOn ? 0x9CA3AF : (muted ? 0xF87171 : (noMic ? 0xFBBF24 : 0x34D399));
         g.text(this.font, vTitle, Math.round(tx + 9), Math.round(ty + 10), argb(alpha, vColor), false);
 
         // Quick Mute & PTT buttons

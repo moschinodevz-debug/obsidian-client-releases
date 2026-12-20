@@ -12,7 +12,8 @@ class LunarCoreBuilder {
     profileDir: string,
     mcVersion: string,
     mods: ModConfig[],
-    dropIngameOverrides = false
+    dropIngameOverrides = false,
+    potatoMode = false
   ): string {
     const configDir = path.join(profileDir, 'config', 'obsidian')
     fs.mkdirSync(configDir, { recursive: true })
@@ -62,6 +63,7 @@ class LunarCoreBuilder {
       updatedAt: Date.now(),
       launcherHash,
       enabledCount: mods.filter((m) => m.enabled).length,
+      potatoMode,
       ...(ingameOverrides && Object.keys(ingameOverrides).length > 0 ? { ingameOverrides } : {}),
       mods: mods.reduce<Record<string, unknown>>((acc, m) => {
         acc[m.id] = {
@@ -124,9 +126,10 @@ class LunarCoreBuilder {
   public buildAndInject(
     profileDir: string,
     mcVersion: string,
-    mods: ModConfig[]
+    mods: ModConfig[],
+    potatoMode = false
   ): { jarPath: string; configPath: string; enabledCount: number; sizeBytes: number } {
-    const configPath = this.writeConfigOnly(profileDir, mcVersion, mods)
+    const configPath = this.writeConfigOnly(profileDir, mcVersion, mods, false, potatoMode)
     const enabledMods = mods.filter((m) => m.enabled)
 
     const modsDir = path.join(profileDir, 'mods')

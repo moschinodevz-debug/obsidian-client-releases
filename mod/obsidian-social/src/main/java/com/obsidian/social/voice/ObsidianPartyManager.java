@@ -69,10 +69,12 @@ public final class ObsidianPartyManager {
     public static void tick(Minecraft mc) {
         if (mc == null || mc.player == null || mc.level == null) return;
         long now = System.currentTimeMillis();
-        if (syncInFlight || now - lastSyncMs < 500L) return;
+        long interval = inParty ? 700L : 2500L;
+        if (syncInFlight || now - lastSyncMs < interval) return;
         lastSyncMs = now;
         syncInFlight = true;
 
+        final boolean currentlyInParty = inParty;
         final int hp = Math.max(0, Math.round(mc.player.getHealth()));
         final int maxHp = Math.max(1, Math.round(mc.player.getMaxHealth()));
         ServerData srv = mc.getCurrentServer();
@@ -82,21 +84,23 @@ public final class ObsidianPartyManager {
 
         ObsidianSocialClient.IO_POOL.execute(() -> {
             try {
-                // 1. Push local HP / speaking state
-                JsonObject body = new JsonObject();
-                body.addProperty("hp", hp);
-                body.addProperty("maxHp", maxHp);
-                body.addProperty("server", serverIp);
-                body.addProperty("speaking", speaking);
-                body.addProperty("muted", muted);
+                // 1. Push local HP / speaking state only when actually inside a party
+                if (currentlyInParty) {
+                    JsonObject body = new JsonObject();
+                    body.addProperty("hp", hp);
+                    body.addProperty("maxHp", maxHp);
+                    body.addProperty("server", serverIp);
+                    body.addProperty("speaking", speaking);
+                    body.addProperty("muted", muted);
 
-                HttpRequest post = HttpRequest.newBuilder()
-                        .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/party/state"))
-                        .header("Content-Type", "application/json")
-                        .timeout(Duration.ofSeconds(2))
-                        .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(body)))
-                        .build();
-                HTTP.send(post, HttpResponse.BodyHandlers.discarding());
+                    HttpRequest post = HttpRequest.newBuilder()
+                            .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/party/state"))
+                            .header("Content-Type", "application/json")
+                            .timeout(Duration.ofSeconds(2))
+                            .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(body)))
+                            .build();
+                    HTTP.send(post, HttpResponse.BodyHandlers.discarding());
+                }
 
                 // 2. Pull party snapshot
                 HttpRequest get = HttpRequest.newBuilder()

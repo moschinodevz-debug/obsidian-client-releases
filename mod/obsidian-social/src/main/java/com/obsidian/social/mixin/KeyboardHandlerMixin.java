@@ -24,9 +24,27 @@ public abstract class KeyboardHandlerMixin {
 
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true, remap = false)
     private void obsidian$handleLunarHotkeys(long window, int action, KeyEvent keyEvent, CallbackInfo ci) {
-        if (action != 1 || keyEvent == null) return;
+        if (keyEvent == null) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.level == null) return;
+
+        // Key V: Push-to-Talk hold (action 1=press, 0=release) or toggle Proximity Voice Mic Mute
+        if (keyEvent.key() == InputConstants.KEY_V && mc.gui.screen() == null) {
+            if (ObsidianVoiceEngine.isPushToTalk()) {
+                if (action == 1) {
+                    ObsidianVoiceEngine.setPttHeld(true);
+                } else if (action == 0) {
+                    ObsidianVoiceEngine.setPttHeld(false);
+                }
+                return;
+            }
+            if (action == 1) {
+                ObsidianVoiceEngine.toggleMute();
+                return;
+            }
+        }
+
+        if (action != 1) return;
 
         // Right Shift (SDL3 InputConstants.KEY_RSHIFT = 229) opens in-game Lunar HUD Editor
         if (keyEvent.key() == InputConstants.KEY_RSHIFT && mc.gui.screen() == null) {
@@ -75,12 +93,6 @@ public abstract class KeyboardHandlerMixin {
             if (ObsidianDynamicIsland.tryAcceptPendingInvite(mc)) {
                 return;
             }
-        }
-
-        // Key V toggles Proximity Voice Microphone Mute
-        if (keyEvent.key() == InputConstants.KEY_V && mc.gui.screen() == null) {
-            ObsidianVoiceEngine.toggleMute();
-            return;
         }
 
         // Key P opens Expanded Dynamic Island directly on Party & Voice tab

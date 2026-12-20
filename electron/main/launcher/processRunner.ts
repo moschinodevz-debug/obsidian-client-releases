@@ -28,6 +28,7 @@ import {
   hasActiveIrisShaders,
   hasInstalledShaderPacks,
   isNativeVulkanMcVersion,
+  detectPotatoPc,
   type JvmOptimizationPlan
 } from './jvmOptimizer'
 import { syncAutoTexturePack } from './autoTexturePackBuilder'
@@ -414,6 +415,14 @@ class ProcessRunner {
               activeIrisShaders ||
               (profile.fpsPreset !== 'low-end-max' && mods.some((m) => m.id === 'perf-iris' && m.enabled)))
 
+          const isLowSpec = detectPotatoPc()
+          const isPotatoPreset = profile.fpsPreset === 'low-end-max'
+          const wantsAutoOptifine = Boolean(
+            profile.autoOptifine === true &&
+              !isPotatoPreset &&
+              !(isLowSpec && !activeIrisShaders && profile.fpsPreset !== 'balanced-shaders')
+          )
+
           const rootSlugs = computeManagedRootSlugs(mods, {
             fpsStack: profile.autoInjectFpsStack,
             featureMods: profile.autoInjectLunarCore !== false,
@@ -421,9 +430,8 @@ class ProcessRunner {
             hasShaders: keepIrisLoaded,
             graphicsEngine: effectiveEngine,
             enableWorldHost: profile.enableWorldHost !== false,
-            autoOptifine:
-              profile.autoOptifine !== false ||
-              mods.some((m) => m.id === 'auto-optifine' && m.enabled)
+            autoOptifine: wantsAutoOptifine,
+            isLowSpecHardware: isLowSpec
           })
           const syncRes = await fpsBoostDownloader.syncManagedMods({
             profileDir,
@@ -478,8 +486,9 @@ class ProcessRunner {
         makeLog('INFO', 'SkinServer', `CustomSkinLoader + Skin/Cape sincronizzati su ${skinSync.skinUrl}`)
       )
 
+      const isPotatoConfig = profile.fpsPreset === 'low-end-max'
       if (fabricJson && profile.autoInjectLunarCore) {
-        const coreRes = lunarCoreBuilder.buildAndInject(profileDir, mcVersion, mods)
+        const coreRes = lunarCoreBuilder.buildAndInject(profileDir, mcVersion, mods, isPotatoConfig)
         hooks.onLog(
           makeLog(
             'SUCCESS',
@@ -488,7 +497,7 @@ class ProcessRunner {
           )
         )
       } else {
-        lunarCoreBuilder.writeConfigOnly(profileDir, mcVersion, mods)
+        lunarCoreBuilder.writeConfigOnly(profileDir, mcVersion, mods, false, isPotatoConfig)
       }
 
       // Ensure enabled procedural auto-mods are freshly packaged into this version profile

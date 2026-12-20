@@ -24,6 +24,7 @@ public final class ObsidianBlurController {
     private static final Identifier BLUR_POST_CHAIN_ID = Identifier.withDefaultNamespace("blur");
     private static final boolean VULKAN_LOADED = FabricLoader.getInstance().isModLoaded("vulkanmod");
     private static final boolean IRIS_LOADED = FabricLoader.getInstance().isModLoaded("iris");
+    private static final boolean LOW_CORE_CPU = Runtime.getRuntime().availableProcessors() <= 4;
 
     private static volatile boolean fullScreenBlurIssuedThisFrame = false;
     private static volatile boolean hudRegionBlurRequestedThisFrame = false;
@@ -39,7 +40,8 @@ public final class ObsidianBlurController {
     private static boolean cachedFastPathSkipHudCopy = VULKAN_LOADED;
 
     private static boolean shouldSkipHudFramebufferCopy() {
-        if (VULKAN_LOADED || blurCaptureDisabledDueToError) return true;
+        if (VULKAN_LOADED || LOW_CORE_CPU || blurCaptureDisabledDueToError) return true;
+        if (ObsidianHudConfig.isPotatoMode()) return true;
         if (IrisBridge.isShaderPackInUse()) return true;
         long now = System.currentTimeMillis();
         if (now - lastBackendCheckMs > 1500L) {
@@ -71,7 +73,7 @@ public final class ObsidianBlurController {
     }
 
     public static void requestFullScreenMenuBlur(GuiGraphicsExtractor g) {
-        if (g == null || VULKAN_LOADED) return;
+        if (g == null || VULKAN_LOADED || ObsidianHudConfig.isPotatoMode()) return;
         if (!ObsidianHudConfig.isKawaseBlurEnabled() || !ObsidianHudConfig.isKawaseBlurMenus()) return;
         if (fullScreenBlurIssuedThisFrame) return;
         try {
