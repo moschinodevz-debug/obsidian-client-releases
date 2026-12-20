@@ -166,7 +166,7 @@ public class ObsidianFriendsScreen extends Screen {
                                 } catch (Throwable ignored) {}
                                 ObsidianDynamicIsland.pushQuickNotice(
                                         "Host Attivo • " + code,
-                                        "Codice stanza copiato e scritto in chat",
+                                        "Codice stanza copiato • Salvataggio auto attivo",
                                         0x30D158,
                                         5200L
                                 );
@@ -197,6 +197,7 @@ public class ObsidianFriendsScreen extends Screen {
             activeRoomCode = null;
             activeWorldLabel = null;
             clearChatAnnouncedCode();
+            ObsidianHostWorldSaver.flushAsync(srv, true);
             try {
                 srv.unpublishServer();
             } catch (Throwable ignored) {}
@@ -210,7 +211,7 @@ public class ObsidianFriendsScreen extends Screen {
                     HTTP.send(req, HttpResponse.BodyHandlers.discarding());
                 } catch (Throwable ignored) {}
                 mc.execute(() -> {
-                    ObsidianDynamicIsland.pushQuickNotice("HOST WORLD FERMATO", "Tunnel chiuso correttamente", 0xF43F5E, 3500L);
+                    ObsidianDynamicIsland.pushQuickNotice("HOST WORLD FERMATO", "Mondo e progressi salvati correttamente", 0xF43F5E, 3500L);
                     if (onDone != null) onDone.run();
                 });
             });
@@ -269,6 +270,7 @@ public class ObsidianFriendsScreen extends Screen {
                         String code = h.has("roomCode") ? h.get("roomCode").getAsString() : "";
                         activeRoomCode = code;
                         activeWorldLabel = finalWorld;
+                        ObsidianHostWorldSaver.flushAsync(srv, false);
                         announceHostRoomCodeInChat(mc, code, finalWorld);
                         mc.execute(() -> {
                             try {
@@ -276,7 +278,7 @@ public class ObsidianFriendsScreen extends Screen {
                             } catch (Throwable ignored) {}
                             ObsidianDynamicIsland.pushQuickNotice(
                                     "Host Attivo • " + code,
-                                    "Codice copiato e scritto in chat",
+                                    "Codice copiato • Salvataggio auto attivo",
                                     0x30D158,
                                     5500L
                             );

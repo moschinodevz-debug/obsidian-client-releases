@@ -12,6 +12,7 @@ import { partyVoiceService } from '../social/partyVoiceService'
 import { worldHostService } from '../social/worldHostService'
 import { systemMediaService } from '../media/systemMediaService'
 import { authService } from './authService'
+import { configManager } from '../store/configManager'
 
 // Minimal CRC32 + PNG generator so capes always have real valid PNG textures on disk
 const CRC_TABLE = (() => {
@@ -238,6 +239,7 @@ class SkinCapeServer {
     string,
     { exists: boolean; sha256: string | null; variant: 'classic' | 'slim'; expiresAt: number }
   >()
+  private activeSessionAlias: string | null = null
 
   public setSkinPriority(priority: 'server' | 'obsidian'): void {
     this.skinPriority = priority === 'obsidian' ? 'obsidian' : 'server'
@@ -619,21 +621,26 @@ class SkinCapeServer {
     const { skinsDir, capesDir } = this.ensureDirs()
     let preferredCapeUrl: string | null = null
 
-    // 1. Local active Obsidian account custom skin/cape
-    if (this.activeLocalAccount && this.activeLocalAccount.username.toLowerCase() === key) {
-      const localSkinFile = path.join(skinsDir, `${key}.png`)
-      const localCapeFile = path.join(capesDir, `${key}.png`)
+    // 1. Local active Obsidian account custom skin/cape (also matched when using a per-server SP alias)
+    const matchesLocalOrAlias =
+      this.activeLocalAccount &&
+      (this.activeLocalAccount.username.toLowerCase() === key ||
+        (this.activeSessionAlias && this.activeSessionAlias.toLowerCase() === key))
+    if (matchesLocalOrAlias && this.activeLocalAccount) {
+      const localKey = this.activeLocalAccount.username.toLowerCase()
+      const localSkinFile = path.join(skinsDir, `${localKey}.png`)
+      const localCapeFile = path.join(capesDir, `${localKey}.png`)
       const hasCustomSkin = Boolean(this.activeLocalAccount.skinDataUrl && fs.existsSync(localSkinFile))
       const hasCape = Boolean(this.activeLocalAccount.cosmetics?.capeId && fs.existsSync(localCapeFile))
       if (hasCape) {
-        preferredCapeUrl = `http://127.0.0.1:${this.port}/capes/${encodeURIComponent(key)}.png`
+        preferredCapeUrl = `http://127.0.0.1:${this.port}/capes/${encodeURIComponent(localKey)}.png`
       }
       if (hasCustomSkin) {
         const model: 'SLIM' | 'WIDE' = this.activeLocalAccount.skinModel === 'slim' ? 'SLIM' : 'WIDE'
         const skinHash = crypto.createHash('sha256').update(fs.readFileSync(localSkinFile)).digest('hex').slice(0, 16)
         return {
           found: true,
-          skinUrl: `http://127.0.0.1:${this.port}/skins/${encodeURIComponent(key)}.png?h=${skinHash}`,
+          skinUrl: `http://127.0.0.1:${this.port}/skins/${encodeURIComponent(localKey)}.png?h=${skinHash}`,
           capeUrl: preferredCapeUrl,
           model,
           hash: skinHash
@@ -861,6 +868,18 @@ class SkinCapeServer {
                 emoteStartedAt: obsidianPresenceService.getLocalPeer()?.emoteStartedAt ?? 0,
                 skinModel: localAcc.skinModel
               })
+            }
+            // Also duplicate local peer cosmetics/badge under active per-server SP alias (e.g. MrMainnn_)
+            if (
+              this.activeLocalAccount &&
+              this.activeSessionAlias &&
+              !list.some((p) => p.username.toLowerCase() === this.activeSessionAlias!.toLowerCase())
+            ) {
+              const base =
+                list.find((p) => p.username.toLowerCase() === this.activeLocalAccount!.username.toLowerCase())
+              if (base) {
+                list.push({ ...base, username: this.activeSessionAlias })
+              }
             }
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
             const activeSelfSync =
@@ -1210,6 +1229,58 @@ class SkinCapeServer {
             return
           }
 
+          // Register or clear active per-server SP session alias so skin/cape/cosmetics stay mapped
+          if (urlPath === '/obsidian/session-alias') {
+            const alias = (parsedUrl.searchParams.get('alias') ?? '').trim()
+            if (alias && /^[A-Za-z0-9_]{3,16}$/.test(alias)) {
+              this.activeSessionAlias = alias
+              this.resolveCache.delete(alias.toLowerCase())
+            } else {
+              this.activeSessionAlias = null
+            }
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+            res.end(JSON.stringify({ ok: true, alias: this.activeSessionAlias }))
+            return
+          }
+
+          // Live Microsoft OAuth2 token refresh for in-game expired session recovery
+          if (urlPath === '/obsidian/refresh-ms-session') {
+            const remoteAddr = req.socket?.remoteAddress || ''
+            const isLocal =
+              remoteAddr === '127.0.0.1' ||
+              remoteAddr === '::1' ||
+              remoteAddr === '::ffff:127.0.0.1'
+            if (!isLocal) {
+              res.writeHead(403, { 'Content-Type': 'application/json' })
+              res.end(JSON.stringify({ ok: false }))
+              return
+            }
+            if (!this.activeLocalAccount || this.activeLocalAccount.type !== 'microsoft') {
+              res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+              res.end(JSON.stringify({ ok: false, error: 'Nessun account Microsoft attivo.' }))
+              return
+            }
+            const refreshedRes = await authService.ensureFreshMicrosoftSession(this.activeLocalAccount)
+            if (refreshedRes.ok && refreshedRes.refreshed) {
+              this.activeLocalAccount = refreshedRes.account
+              const accs = configManager.get<Account[]>('accounts', [])
+              const nextAccs = accs.map((a) => (a.id === refreshedRes.account.id ? refreshedRes.account : a))
+              configManager.set('accounts', nextAccs)
+            }
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+            res.end(
+              JSON.stringify({
+                ok: refreshedRes.ok,
+                username: refreshedRes.account.username,
+                uuid: refreshedRes.account.uuid,
+                accessToken: refreshedRes.account.accessToken,
+                xuid: refreshedRes.account.xuid ?? '',
+                error: refreshedRes.error ?? null
+              })
+            )
+            return
+          }
+
           // Localhost-only Obsidian AuthGuard endpoint for silent server /login or /register
           if (urlPath === '/obsidian/authguard-cmd') {
             const remoteAddr = req.socket?.remoteAddress || ''
@@ -1277,7 +1348,10 @@ class SkinCapeServer {
 
           // Skin texture endpoint: /skins/<username>.png
           if (urlPath.startsWith('/skins/') && urlPath.endsWith('.png')) {
-            const name = decodeURIComponent(urlPath.slice(7, -4)).toLowerCase()
+            let name = decodeURIComponent(urlPath.slice(7, -4)).toLowerCase()
+            if (this.activeSessionAlias && name === this.activeSessionAlias.toLowerCase() && this.activeLocalAccount) {
+              name = this.activeLocalAccount.username.toLowerCase()
+            }
             const skinFile = path.join(skinsDir, `${name}.png`)
             if (fs.existsSync(skinFile)) {
               res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-cache' })
@@ -1288,7 +1362,10 @@ class SkinCapeServer {
 
           // Cape texture endpoint: /capes/<capeOrUser>.png
           if (urlPath.startsWith('/capes/') && urlPath.endsWith('.png')) {
-            const name = decodeURIComponent(urlPath.slice(7, -4)).toLowerCase()
+            let name = decodeURIComponent(urlPath.slice(7, -4)).toLowerCase()
+            if (this.activeSessionAlias && name === this.activeSessionAlias.toLowerCase() && this.activeLocalAccount) {
+              name = this.activeLocalAccount.username.toLowerCase()
+            }
             const capeFile = path.join(capesDir, `${name}.png`)
             if (fs.existsSync(capeFile)) {
               res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-cache' })

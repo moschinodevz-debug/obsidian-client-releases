@@ -1,3 +1,18 @@
+# Obsidian Client v5.0.9
+
+## Correzioni v5.0.9
+- **HUD Cibo minimale & info in stile armatura nell'inventario**:
+  - Rimossi tutti i riquadri ingombranti attorno alla hotbar (`-N usati`, pillola del cibo in mano e footer staccato sotto i tooltip).
+  - Mantenuto esclusivamente il **contorno d'oro della saturazione** direttamente sopra la barra dei cosciotti (con anteprima discreta quando tieni un cibo in mano).
+  - Le info di quanti cosciotti sfama un cibo e della sua durata (evidenziata in **oro** per Carote d'oro, Bistecca e simili) compaiono ora direttamente **dentro il tooltip dell'inventario**, pulite nello stile classico delle statistiche armatura.
+- **Risolto `Failed to log in: Invalid session` su CoralMC e server SP/ibridi**:
+  - Quando un nickname Cracked collide con un account Minecraft Premium ufficiale (come su CoralMC), appare automaticamente una schermata dedicata **in-game** che suggerisce e verifica in tempo reale un nick SP libero su Mojang (es. `Nick_`), permettendo di entrare **con 1 click senza riavviare** e salvando il nick solo per quel server (`sp-server-nicks.json`).
+  - Su Aternos, Host World e Singleplayer il tuo nickname originale rimane invariato, e la tua **skin Obsidian, il mantello e i cosmetici 3D restano attivi** anche col nick SP tramite alias automatico.
+  - Per gli account Microsoft con token scaduto e stato aggiunto il pulsante di rinnovo sessione 1-click direttamente in-game.
+- **Salvataggio automatico completo di Mondi & Progressi (Host World e cambio versione)**:
+  - La cartella `saves` e ora condivisa tra tutte le versioni di Minecraft (`26.3`, `26.4`, `26.4.1`, ecc.) con migrazione sicura che preserva i mondi piu recenti senza mescolare o perdere mondi omonimi.
+  - Nuovo salvataggio automatico silenzioso ogni `45s` durante l'Host World, salvataggio immediato ogni volta che un ospite entra o esce, alla chiusura di `STOP HOST` e allo spegnimento di Minecraft.
+
 # Obsidian Client v5.0.8
 
 ## Correzioni v5.0.8

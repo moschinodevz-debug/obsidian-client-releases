@@ -66,7 +66,7 @@ public class ObsidianOptionsScreen extends Screen {
         this.toggles.add(new Toggle("smooth-zoom", null,
                 "Smooth Zoom", ObsidianHudConfig::isSmoothZoomEnabled));
         this.toggles.add(new Toggle("food-material-hud", null,
-                "HUD Cibo & Materiali", ObsidianHudConfig::isFoodMaterialHudEnabled));
+                "Saturazione Oro & Info Cibo", ObsidianHudConfig::isFoodMaterialHudEnabled));
 
         int cols = this.width >= 560 ? 3 : 2;
         int gap = 8;
@@ -159,7 +159,7 @@ public class ObsidianOptionsScreen extends Screen {
         String footer = "Obsidian Client v" + net.fabricmc.loader.api.FabricLoader.getInstance()
                 .getModContainer("obsidian_social")
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.0.8");
+                .orElse("5.0.9");
         g.text(this.font, footer, px + 14, py + ph - 16, 0x8094A3B8, false);
         String hint = "Le modifiche si applicano subito";
         g.text(this.font, hint, px + pw - 14 - this.font.width(hint), py + ph - 16, 0x8094A3B8, false);

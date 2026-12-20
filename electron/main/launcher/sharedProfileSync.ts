@@ -1,7 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 
-const SHARED_FOLDERS = ['shaderpacks', 'resourcepacks', 'screenshots'] as const
+const SHARED_FOLDERS = ['saves', 'shaderpacks', 'resourcepacks', 'screenshots'] as const
 
 const PORTABLE_OPTION_EXACT = new Set([
   'fov',
@@ -147,20 +147,79 @@ function findNewestExistingFile(gameDir: string, relPath: string, minBytes = 1):
   return bestPath
 }
 
+function mergeSavesIntoShared(srcSavesDir: string, sharedSavesDir: string, profileLabel: string): void {
+  if (!fs.existsSync(srcSavesDir)) return
+  fs.mkdirSync(sharedSavesDir, { recursive: true })
+  let entries: fs.Dirent[]
+  try {
+    entries = fs.readdirSync(srcSavesDir, { withFileTypes: true })
+  } catch {
+    return
+  }
+  for (const ent of entries) {
+    if (!ent.isDirectory()) continue
+    const sWorld = path.join(srcSavesDir, ent.name)
+    let dWorld = path.join(sharedSavesDir, ent.name)
+    if (fs.existsSync(dWorld)) {
+      const sLevel = path.join(sWorld, 'level.dat')
+      const dLevel = path.join(dWorld, 'level.dat')
+      if (fs.existsSync(sLevel) && fs.existsSync(dLevel)) {
+        // Avoid mixing chunks of two different worlds with the same folder name (e.g. "New World")
+        let candidate = path.join(sharedSavesDir, `${ent.name} (${profileLabel})`)
+        let idx = 2
+        while (fs.existsSync(candidate)) {
+          candidate = path.join(sharedSavesDir, `${ent.name} (${profileLabel} #${idx++})`)
+        }
+        dWorld = candidate
+      }
+    }
+    copyMissingRecursive(sWorld, dWorld)
+  }
+}
+
+function getFolderMtimeMs(dirPath: string): number {
+  try {
+    if (!fs.existsSync(dirPath)) return 0
+    let max = fs.statSync(dirPath).mtimeMs
+    for (const ent of fs.readdirSync(dirPath, { withFileTypes: true })) {
+      try {
+        const st = fs.statSync(path.join(dirPath, ent.name))
+        if (st.mtimeMs > max) max = st.mtimeMs
+      } catch {
+        // ignore
+      }
+    }
+    return max
+  } catch {
+    return 0
+  }
+}
+
 function ensureSharedFolderLink(gameDir: string, profileDir: string, folderName: string): void {
   const sharedDir = path.join(gameDir, 'shared')
   const sharedSub = path.join(sharedDir, folderName)
   fs.mkdirSync(sharedSub, { recursive: true })
 
-  // One-time migration from all existing profiles into shared/<folderName> so nothing is lost
+  // One-time migration from all existing profiles into shared/<folderName> so nothing is lost.
+  // For "saves", migrate newest profile FIRST and preserve older same-named worlds with a version suffix.
   const marker = path.join(sharedDir, `.migrated-${folderName}`)
   if (!fs.existsSync(marker)) {
-    for (const pDir of listExistingProfileDirs(gameDir)) {
+    const profileDirs = listExistingProfileDirs(gameDir)
+    if (folderName === 'saves') {
+      profileDirs.sort(
+        (a, b) => getFolderMtimeMs(path.join(b, folderName)) - getFolderMtimeMs(path.join(a, folderName))
+      )
+    }
+    for (const pDir of profileDirs) {
       const pSub = path.join(pDir, folderName)
       try {
         if (!fs.existsSync(pSub)) continue
         if (fs.lstatSync(pSub).isSymbolicLink()) continue
-        copyMissingRecursive(pSub, sharedSub)
+        if (folderName === 'saves') {
+          mergeSavesIntoShared(pSub, sharedSub, path.basename(pDir))
+        } else {
+          copyMissingRecursive(pSub, sharedSub)
+        }
       } catch {
         // ignore
       }
@@ -186,7 +245,11 @@ function ensureSharedFolderLink(gameDir: string, profileDir: string, folderName:
         }
         fs.unlinkSync(targetSub)
       } else {
-        copyMissingRecursive(targetSub, sharedSub)
+        if (folderName === 'saves') {
+          mergeSavesIntoShared(targetSub, sharedSub, path.basename(profileDir))
+        } else {
+          copyMissingRecursive(targetSub, sharedSub)
+        }
         fs.rmSync(targetSub, { recursive: true, force: true })
       }
     }
@@ -194,7 +257,11 @@ function ensureSharedFolderLink(gameDir: string, profileDir: string, folderName:
     fs.symlinkSync(sharedSub, targetSub, process.platform === 'win32' ? 'junction' : 'dir')
   } catch {
     // Fallback if junctions are unsupported on this filesystem: mirror missing files
-    copyMissingRecursive(sharedSub, targetSub)
+    if (folderName === 'saves') {
+      mergeSavesIntoShared(sharedSub, targetSub, path.basename(profileDir))
+    } else {
+      copyMissingRecursive(sharedSub, targetSub)
+    }
   }
 }
 
@@ -344,10 +411,15 @@ export function syncSharedProfileBeforeLaunch(gameDir: string, profileDir: strin
       syncNewestPair(sharedCfg, profileCfg, true)
     }
 
-    // 4b. Sync active Obsidian schematic across Minecraft versions
+    // 4b. Sync active Obsidian schematic & per-server SP aliases across Minecraft versions
     syncNewestPair(
       path.join(sharedDir, 'config', 'obsidian', 'active-schematic.json'),
       path.join(profileDir, 'config', 'obsidian', 'active-schematic.json'),
+      true
+    )
+    syncNewestPair(
+      path.join(sharedDir, 'config', 'obsidian', 'sp-server-nicks.json'),
+      path.join(profileDir, 'config', 'obsidian', 'sp-server-nicks.json'),
       true
     )
 
@@ -438,10 +510,15 @@ export function syncSharedProfileAfterExit(gameDir: string, profileDir: string):
       )
     }
 
-    // 3. Save Iris shader choice & Xaero minimap config
+    // 3. Save Iris shader choice, Xaero minimap config & per-server SP aliases
     for (const relCfg of [path.join('config', 'iris.properties'), path.join('config', 'xaerominimap.txt')]) {
       syncNewestPair(path.join(sharedDir, path.basename(relCfg)), path.join(profileDir, relCfg), false)
     }
+    syncNewestPair(
+      path.join(sharedDir, 'config', 'obsidian', 'sp-server-nicks.json'),
+      path.join(profileDir, 'config', 'obsidian', 'sp-server-nicks.json'),
+      false
+    )
 
     // 4. Save Obsidian Options in-game overrides
     const lunarCfgPath = path.join(profileDir, 'config', 'obsidian', 'lunar-client-config.json')

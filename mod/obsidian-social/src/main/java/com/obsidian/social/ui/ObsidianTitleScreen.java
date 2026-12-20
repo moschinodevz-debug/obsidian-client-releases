@@ -33,6 +33,7 @@ public class ObsidianTitleScreen extends Screen {
     protected void init() {
         super.init();
         Minecraft mc = Minecraft.getInstance();
+        com.obsidian.social.auth.ObsidianSpSessionManager.restoreOriginalUser(mc);
 
         if (mc != null && mc.getSkinManager() != null && mc.getGameProfile() != null) {
             this.selfSkinLookup = mc.getSkinManager().createLookup(mc.getGameProfile(), false);

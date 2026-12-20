@@ -526,6 +526,13 @@ public class ObsidianSocialClient implements ClientModInitializer {
         if (username == null || username.isBlank()) return null;
         PeerInfo found = PEERS.get(username.toLowerCase(Locale.ROOT));
         if (found != null) return found;
+        if (com.obsidian.social.auth.ObsidianSpSessionManager.isActiveAlias(username)) {
+            String origLow = com.obsidian.social.auth.ObsidianSpSessionManager.getOriginalUsernameLower();
+            if (!origLow.isEmpty()) {
+                PeerInfo origPeer = PEERS.get(origLow);
+                if (origPeer != null) return origPeer;
+            }
+        }
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.getUser() != null && username.equalsIgnoreCase(mc.getUser().getName())) {
             return new PeerInfo(

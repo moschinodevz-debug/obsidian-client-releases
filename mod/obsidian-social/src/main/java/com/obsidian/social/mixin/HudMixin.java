@@ -132,6 +132,7 @@ public abstract class HudMixin {
             ObsidianVoiceEngine.tick();
             ObsidianPartyManager.tick(mc);
             ObsidianSchematicManager.tick(mc);
+            com.obsidian.social.ui.ObsidianHostWorldSaver.tick(mc);
         } catch (Throwable ignored) {}
     }
 }

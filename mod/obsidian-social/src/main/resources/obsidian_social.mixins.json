@@ -32,7 +32,11 @@
     "GuiGraphicsTooltipMixin",
     "TooltipRenderUtilMixin",
     "ChatComponentMixin",
-    "ChatScreenMixin"
+    "ChatScreenMixin",
+    "ItemStackTooltipMixin",
+    "MinecraftUserAccessor",
+    "ConnectScreenMixin",
+    "DisconnectedScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 0
