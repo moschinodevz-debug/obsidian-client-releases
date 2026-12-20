@@ -20,7 +20,7 @@ export async function GET() {
       status: 200,
       headers: {
         ...CORS_HEADERS,
-        'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=300'
+        'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60'
       }
     }
   )

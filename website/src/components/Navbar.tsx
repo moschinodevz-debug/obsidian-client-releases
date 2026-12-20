@@ -36,7 +36,7 @@ export function Navbar({ downloadUrl = '/#download', version }: NavbarProps) {
             Funzionalita
           </Link>
           <Link href="/#changelog" className="transition-colors hover:text-white">
-            Changelog
+            Aggiornamenti
           </Link>
           <Link href="/account" className="transition-colors hover:text-white">
             Account

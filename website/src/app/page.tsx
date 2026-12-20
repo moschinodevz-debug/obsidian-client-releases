@@ -12,9 +12,10 @@ import {
 } from 'lucide-react'
 import { Navbar } from '@/components/Navbar'
 import { ScreenshotGallery } from '@/components/ScreenshotGallery'
-import { fetchLatestRelease, formatBytes } from '@/lib/releases'
+import { UpdatesFeed } from '@/components/UpdatesFeed'
+import { fetchAllReleases, fetchLatestRelease, formatBytes } from '@/lib/releases'
 
-export const revalidate = 120
+export const revalidate = 30
 
 const FEATURES = [
   {
@@ -49,26 +50,11 @@ const FEATURES = [
   }
 ]
 
-function cleanReleaseLines(notes: string): string[] {
-  if (!notes.trim()) {
-    return [
-      'Proximity Voice Chat 3D e Party Mode con HUD dedicato.',
-      'Nuova mod Obsidian Schematics per costruire farm e pixel-art passo passo.',
-      'Auto-OptiFine 1-click e profilo Shader Boost per PC leggeri.',
-      'Copertine album nella Dynamic Island e menu espanso ridisegnato.',
-      'Sistema Obsidian ID con registrazione, login e cambio password reali.'
-    ]
-  }
-  return notes
-    .split(/\r?\n/)
-    .map((line) => line.replace(/^[-*#>\s]+/, '').trim())
-    .filter((line) => line.length > 0)
-    .slice(0, 12)
-}
-
 export default async function HomePage() {
-  const release = await fetchLatestRelease()
-  const version = release?.version ?? '5.0.0'
+  const releases = await fetchAllReleases(15)
+  const release = releases[0] ?? (await fetchLatestRelease())
+  const feedReleases = releases.length > 0 ? releases : release ? [release] : []
+  const version = release?.version ?? '5.0.6'
   const downloadUrl =
     release?.downloadUrl ??
     'https://github.com/moschinodevz-debug/obsidian-client-releases/releases/latest'
@@ -77,6 +63,7 @@ export default async function HomePage() {
   const releaseUrl =
     release?.releaseUrl ??
     'https://github.com/moschinodevz-debug/obsidian-client-releases/releases/latest'
+  const sha256Url = release?.sha256Url ?? null
   const publishedDate = release?.publishedAt
     ? new Date(release.publishedAt).toLocaleDateString('it-IT', {
         day: '2-digit',
@@ -84,7 +71,6 @@ export default async function HomePage() {
         year: 'numeric'
       })
     : 'Ultima build'
-  const notes = cleanReleaseLines(release?.notes ?? '')
 
   return (
     <div className="min-h-screen bg-[#09090B] text-[#FAFAFA]">
@@ -187,37 +173,28 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Changelog / Latest Release */}
+        {/* Changelog / Updates Feed */}
         <section id="changelog" className="border-t border-[#1A1A20] py-16">
-          <div className="grid gap-6 lg:grid-cols-3">
-            <div className="lg:col-span-2 rounded-lg border border-[#1E1E24] bg-[#111114] p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E1E24] pb-4">
-                <div>
-                  <h2 className="text-lg font-semibold text-white">
-                    Note di rilascio &middot; v{version}
-                  </h2>
-                  <p className="mt-0.5 text-xs text-[#71717A]">{publishedDate}</p>
-                </div>
-                <a
-                  href={releaseUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs text-[#A1A1AA] hover:text-white"
-                >
-                  <span>Vedi su GitHub</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              </div>
-
-              <ul className="mt-4 space-y-2.5 text-sm text-[#D4D4D8]">
-                {notes.map((line, i) => (
-                  <li key={`${i}-${line.slice(0, 12)}`} className="flex gap-2.5">
-                    <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#7C3AED]" />
-                    <span className="leading-relaxed">{line}</span>
-                  </li>
-                ))}
-              </ul>
+          <div className="mb-8 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight text-white">Aggiornamenti</h2>
+              <p className="mt-1 text-sm text-[#A1A1AA]">
+                Ogni nuova versione pubblicata compare qui automaticamente con note di rilascio e download diretto.
+              </p>
             </div>
+            <a
+              href={releaseUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 font-mono text-xs text-[#A1A1AA] hover:text-white"
+            >
+              <span>Tutte su GitHub</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
+            <UpdatesFeed initialReleases={feedReleases} />
 
             <div className="flex flex-col justify-between rounded-lg border border-[#1E1E24] bg-[#111114] p-6">
               <div>
@@ -244,6 +221,21 @@ export default async function HomePage() {
                     <dt className="text-[#71717A]">Java</dt>
                     <dd className="font-mono text-[#E4E4E7]">Automatico</dd>
                   </div>
+                  {sha256Url ? (
+                    <div className="flex justify-between">
+                      <dt className="text-[#71717A]">Integrita</dt>
+                      <dd>
+                        <a
+                          href={sha256Url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-mono text-emerald-400 hover:underline"
+                        >
+                          SHA256SUMS.txt
+                        </a>
+                      </dd>
+                    </div>
+                  ) : null}
                 </dl>
               </div>
 
