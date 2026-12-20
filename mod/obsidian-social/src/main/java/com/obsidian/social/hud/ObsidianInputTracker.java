@@ -1,5 +1,6 @@
 package com.obsidian.social.hud;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.player.LocalPlayer;
 
 import java.util.ArrayDeque;
@@ -24,10 +25,10 @@ public final class ObsidianInputTracker {
     public static synchronized void onMouseButton(int button, int action) {
         long now = System.currentTimeMillis();
         boolean pressed = action == 1;
-        if (button == 0) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             leftPressed = pressed;
             if (pressed) LEFT_CLICKS.addLast(now);
-        } else if (button == 1) {
+        } else if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
             rightPressed = pressed;
             if (pressed) RIGHT_CLICKS.addLast(now);
         }

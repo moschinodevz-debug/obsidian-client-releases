@@ -326,10 +326,14 @@ public final class ObsidianDynamicIsland {
                         .GET()
                         .build();
                 HTTP.send(req, HttpResponse.BodyHandlers.discarding());
-                Thread.sleep(220L);
+                Thread.sleep(550L);
             } catch (Throwable ignored) {}
             Minecraft mc = Minecraft.getInstance();
             forcePollNow(mc, onDone);
+            try {
+                Thread.sleep(900L);
+            } catch (Throwable ignored) {}
+            forcePollNow(mc, null);
         });
     }
 

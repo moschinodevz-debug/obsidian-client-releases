@@ -344,6 +344,13 @@ export function syncSharedProfileBeforeLaunch(gameDir: string, profileDir: strin
       syncNewestPair(sharedCfg, profileCfg, true)
     }
 
+    // 4b. Sync active Obsidian schematic across Minecraft versions
+    syncNewestPair(
+      path.join(sharedDir, 'config', 'obsidian', 'active-schematic.json'),
+      path.join(profileDir, 'config', 'obsidian', 'active-schematic.json'),
+      true
+    )
+
     // 5. Sync Obsidian in-game options overrides across versions
     const sharedOverridesPath = path.join(sharedDir, 'ingame-overrides.json')
     const lunarCfgPath = path.join(profileDir, 'config', 'obsidian', 'lunar-client-config.json')

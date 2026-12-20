@@ -152,9 +152,31 @@ $ok = $false
 try {
   $mgr = Await-WinRT ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
   $sess = $mgr.GetCurrentSession()
+  $pickPlaying = $false
   if ($null -eq $sess) {
-    $all = $mgr.GetSessions()
-    if ($null -ne $all -and $all.Count -gt 0) { $sess = $all[0] }
+    $pickPlaying = $true
+  } else {
+    try {
+      $cinfo = $sess.GetPlaybackInfo()
+      if ($null -eq $cinfo -or $cinfo.PlaybackStatus.ToString() -ne 'Playing') { $pickPlaying = $true }
+    } catch { $pickPlaying = $true }
+  }
+  if ($pickPlaying) {
+    try {
+      $all = $mgr.GetSessions()
+      if ($null -ne $all) {
+        foreach ($s in $all) {
+          try {
+            $si = $s.GetPlaybackInfo()
+            if ($null -ne $si -and $si.PlaybackStatus.ToString() -eq 'Playing') {
+              $sess = $s
+              break
+            }
+          } catch {}
+        }
+        if ($null -eq $sess -and $all.Count -gt 0) { $sess = $all[0] }
+      }
+    } catch {}
   }
   if ($null -ne $sess) {
     $ok = [bool](Await-WinRT ($sess.${winrtCall}()) ([bool]))

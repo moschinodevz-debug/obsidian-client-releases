@@ -1,6 +1,12 @@
-# Obsidian Client v5.0.0
+# Obsidian Client v5.0.1
 
-## Novita principali
+## Correzioni v5.0.1
+- **Fix controlli e pulsanti menu Schematics (`U`) e Dynamic Island espansa (`I` / `P`)**: risolto il mancato riconoscimento dei click sinistri su Minecraft 26.4 (migrato a SDL3 dove il tasto sinistro usa `isLeftMouse()` / `1` invece di `0`). Tutti i pulsanti di entrambi i menu ora rispondono immediatamente con feedback sonoro, stato hover e animazione alla pressione.
+- **Miglioramenti menu Obsidian Schematics (`U`)**: ricaricamento automatico all apertura, pulsante `Ricarica` se nessuna schematica e attiva, pulsante `x` sempre visibile, coordinate ancora in vista, notifiche Dynamic Island quando la posizione e bloccata o al cambio livello con `PgUp`/`PgDn`, scorciatoie rapide in-menu (`N`, `PgUp`, `PgDn`, `R`, `L`, `H`) e sincronizzazione della schematica attiva tra versioni diverse di Minecraft.
+- **Miglioramenti Dynamic Island espansa (`I` / `P`) e controlli media**: click sull intera barra di risposta DM per focalizzare la scrittura, chiusura con `ESC`, `I` o `P`, chip di invito rapido `+ <amico>` nel tab `Party & Voice`, doppio aggiornamento automatico dopo `Next`/`Previous`/`PlayPause` e selezione intelligente della sessione Windows attualmente in riproduzione.
+- **Fix tracciamento CPS e Keystrokes su MC 26.4 (SDL3)**: aggiornato `ObsidianInputTracker` a `InputConstants.MOUSE_BUTTON_LEFT` e `MOUSE_BUTTON_RIGHT`.
+
+## Novita incluse da v5.0.0
 - **Proximity Voice Chat 3D e Party Mode**: voce spaziale in tempo reale con attenuazione sulla distanza e panning stereo, waveform animata sopra la testa dei giocatori e HUD in vetro dedicato (`PROSSIMITA` in alto a sinistra e `PARTY` in alto a destra con corona leader, cuori HP e `+ Invita [P]`). Tasto `V` per mutare il microfono, tasto `P` per gestire Party & Voice dalla Dynamic Island.
 - **Nuova mod Obsidian Schematics (3D Hologram Builder)**: trasforma qualsiasi immagine in una build Survival oppure scegli una delle 10 farm e costruzioni incluse (Iron Farm, Sugar Cane, Super Smelter, Mob Grinder, Villager Trading Hall e altro). Supporta importazione `.schem` e `.json`, vista ologramma livello per livello, controllo automatico blocchi errati in rosso e lista materiali live. Comandi rapidi: `U` menu, `N` ancora davanti a te, `PgUp`/`PgDn` cambia livello Y.
 - **Dynamic Island con copertine album e layout ridisegnato**: fix estrazione copertine musicali su Windows con fallback automatico, bagliore dinamico dal colore dell album e pannello espanso a 3 schede (`DM`, `Party & Voice`, `Inviti`).

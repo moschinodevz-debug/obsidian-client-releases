@@ -113,11 +113,27 @@ public abstract class KeyboardHandlerMixin {
         // PageUp / PageDown adjusts active schematic Y layer on the fly
         if (keyEvent.key() == InputConstants.KEY_PAGEUP && mc.gui.screen() == null && ObsidianSchematicManager.hasActiveSchematic()) {
             ObsidianSchematicManager.stepLayer(1);
+            ObsidianSchematicManager.ActiveSchematic active = ObsidianSchematicManager.getActive();
+            if (active != null) {
+                ObsidianDynamicIsland.showNotice(
+                        "Livello Schematica",
+                        "Livello Y " + (ObsidianSchematicManager.getCurrentLayerY() + 1) + "/" + active.height,
+                        0x06B6D4
+                );
+            }
             ci.cancel();
             return;
         }
         if (keyEvent.key() == InputConstants.KEY_PAGEDOWN && mc.gui.screen() == null && ObsidianSchematicManager.hasActiveSchematic()) {
             ObsidianSchematicManager.stepLayer(-1);
+            ObsidianSchematicManager.ActiveSchematic active = ObsidianSchematicManager.getActive();
+            if (active != null) {
+                ObsidianDynamicIsland.showNotice(
+                        "Livello Schematica",
+                        "Livello Y " + (ObsidianSchematicManager.getCurrentLayerY() + 1) + "/" + active.height,
+                        0x06B6D4
+                );
+            }
             ci.cancel();
             return;
         }

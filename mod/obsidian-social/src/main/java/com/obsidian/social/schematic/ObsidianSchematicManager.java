@@ -110,18 +110,36 @@ public final class ObsidianSchematicManager {
     public static List<MaterialCount> getLayerMaterials() { return layerMaterials; }
     public static List<MaterialCount> getTotalMaterials() { return totalMaterials; }
 
+    public static void forceReload(Minecraft mc) {
+        if (mc == null || mc.level == null || mc.player == null) return;
+        lastFileCheckMs = 0L;
+        lastFileMtime = -1L;
+        reloadIfChanged(mc);
+        if (active != null && anchored) {
+            lastScanTick = 6;
+        }
+    }
+
     public static void rotate90() {
-        if (locked) return;
+        if (locked) {
+            ObsidianDynamicIsland.showNotice("Posizione Bloccata", "Premi Sblocca Pos. nel menu [U]", 0xF59E0B);
+            return;
+        }
         rotationDeg = (rotationDeg + 90) % 360;
+        lastScanTick = 6;
         saveState();
     }
 
     public static void nudge(int dx, int dy, int dz) {
-        if (locked) return;
+        if (locked) {
+            ObsidianDynamicIsland.showNotice("Posizione Bloccata", "Premi Sblocca Pos. nel menu [U]", 0xF59E0B);
+            return;
+        }
         originX += dx;
         originY += dy;
         originZ += dz;
         anchored = true;
+        lastScanTick = 6;
         saveState();
     }
 
@@ -129,8 +147,11 @@ public final class ObsidianSchematicManager {
         ActiveSchematic s = active;
         if (s == null) return;
         int next = Math.max(0, Math.min(Math.max(0, s.height - 1), currentLayerY + delta));
-        currentLayerY = next;
-        saveState();
+        if (next != currentLayerY) {
+            currentLayerY = next;
+            lastScanTick = 6;
+            saveState();
+        }
     }
 
     public static void clearSchematic() {
@@ -149,7 +170,11 @@ public final class ObsidianSchematicManager {
     }
 
     public static void anchorInFrontOfPlayer(Minecraft mc) {
-        if (mc == null || mc.player == null || active == null || locked) return;
+        if (mc == null || mc.player == null || active == null) return;
+        if (locked) {
+            ObsidianDynamicIsland.showNotice("Posizione Bloccata", "Premi Sblocca Pos. nel menu [U]", 0xF59E0B);
+            return;
+        }
         Direction dir = mc.player.getDirection();
         int dist = 2;
         originX = mc.player.getBlockX() + dir.getStepX() * dist;
@@ -164,6 +189,7 @@ public final class ObsidianSchematicManager {
         };
         anchored = true;
         visible = true;
+        lastScanTick = 6;
         saveState();
         ObsidianDynamicIsland.showNotice("Schematica Ancorata", active.name + " posizionata davanti a te", 0x06B6D4);
     }
