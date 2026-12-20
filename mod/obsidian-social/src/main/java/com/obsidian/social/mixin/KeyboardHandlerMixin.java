@@ -10,6 +10,7 @@ import com.obsidian.social.schematic.ObsidianSchematicScreen;
 import com.obsidian.social.ui.ObsidianDynamicIsland;
 import com.obsidian.social.ui.ObsidianExpandedIslandScreen;
 import com.obsidian.social.ui.ObsidianFriendsScreen;
+import com.obsidian.social.voice.ObsidianPartyManager;
 import com.obsidian.social.voice.ObsidianVoiceEngine;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
@@ -88,9 +89,9 @@ public abstract class KeyboardHandlerMixin {
             return;
         }
 
-        // Key J accepts a pending Host World Invite shown on the Dynamic Island
+        // Key J accepts a pending Host World Invite or Party Invite shown on the Dynamic Island
         if (keyEvent.key() == InputConstants.KEY_J && mc.gui.screen() == null) {
-            if (ObsidianDynamicIsland.tryAcceptPendingInvite(mc)) {
+            if (ObsidianDynamicIsland.tryAcceptPendingInvite(mc) || ObsidianPartyManager.tryAcceptLatestPartyInvite()) {
                 return;
             }
         }

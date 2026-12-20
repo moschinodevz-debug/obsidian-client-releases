@@ -236,6 +236,22 @@ export interface VoiceSettings {
   pushToTalk: boolean
   volume: number
   maxRange: number
+  partyGlobalVoice?: boolean
+  inputDevice?: string
+  vadThreshold?: number
+  loopback?: boolean
+}
+
+export interface VoiceTelemetryStats {
+  micStatus: string
+  micName: string
+  availableMics: string[]
+  micLevel: number
+  loopback: boolean
+  txFrames: number
+  rxFrames: number
+  connected: boolean
+  channel: string
 }
 
 export interface PartySnapshot {
@@ -245,7 +261,9 @@ export interface PartySnapshot {
   maxSize: number
   members: PartyMember[]
   pendingInvites: PartyInvite[]
+  sentInvites?: Array<{ username: string; timestamp: number }>
   voiceSettings: VoiceSettings
+  voiceStats?: VoiceTelemetryStats
 }
 
 export interface HostedWorldInfo {

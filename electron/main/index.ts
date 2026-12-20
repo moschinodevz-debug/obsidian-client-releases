@@ -11,6 +11,7 @@ import { partyVoiceService } from './social/partyVoiceService'
 import { systemMediaService } from './media/systemMediaService'
 import { registerIpcHandlers } from './ipcHandlers'
 import { initAutoUpdater } from './updater'
+import type { Account } from '../../src/types/client'
 
 // Ensure Windows 10/11 Taskbar, Start Menu & Desktop shortcuts always bind to Obsidian Client's icon
 if (process.platform === 'win32') {
@@ -163,7 +164,20 @@ if (!gotSingleLock) {
     friendsService.start()
     partyVoiceService.start()
     systemMediaService.start()
-    const savedProfile = configManager.get<{ discordRpcEnabled?: boolean }>('profile', {})
+    const savedProfile = configManager.get<{ version?: string; gameDirectory?: string; discordRpcEnabled?: boolean }>('profile', {})
+    const savedAccounts = configManager.get<Account[]>('accounts', [])
+    const savedActiveId = configManager.get<string>('activeAccountId', '')
+    const activeAccount = savedAccounts.find((a) => a.id === savedActiveId) ?? savedAccounts[0]
+    if (activeAccount) {
+      const mcVer = savedProfile.version || '26.4'
+      const profileDir = configManager.getProfileDirectory(savedProfile.gameDirectory || '', mcVer)
+      try {
+        skinCapeServer.syncAccountTextures(activeAccount, profileDir)
+      } catch {
+        // non-fatal
+      }
+      obsidianPresenceService.announceLocalAccount(activeAccount, mcVer)
+    }
     rpcManager.setEnabled(savedProfile.discordRpcEnabled !== false)
     registerIpcHandlers(() => mainWindow)
     createWindow()
@@ -184,6 +198,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  partyVoiceService.stop()
   friendsService.stop()
   systemMediaService.stop()
   obsidianPresenceService.stop()

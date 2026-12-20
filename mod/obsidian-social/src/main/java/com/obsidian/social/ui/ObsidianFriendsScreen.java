@@ -5,6 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.obsidian.social.ObsidianSocialClient;
+import com.obsidian.social.voice.ObsidianPartyManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -505,16 +506,39 @@ public class ObsidianFriendsScreen extends Screen {
         int maxFriends = Math.min(6, friends.size());
         for (int i = 0; i < maxFriends; i++) {
             final FriendRow f = friends.get(i);
+            int rowBtnY = y + 14 + i * 24;
             if (f.hostRoom != null && !f.hostRoom.isBlank()) {
                 this.addRenderableWidget(Button.builder(
                         Component.literal("ENTRA").withColor(0x6EE7B7),
                         b -> joinHostedWorldAsync(mc, f.hostRoom, f.hostDirect, f.hostWorld)
-                ).bounds(px + panelW - 72, y + 14 + i * 24, 58, 18).build());
+                ).bounds(px + panelW - 72, rowBtnY, 58, 18).build());
+                this.addRenderableWidget(Button.builder(
+                        Component.literal("PARTY").withColor(0xC084FC),
+                        b -> {
+                            ObsidianPartyManager.invitePlayerAsync(f.username);
+                            ObsidianDynamicIsland.pushQuickNotice("INVITO PARTY", "Invito inviato a " + f.username, 0xA855F7, 3000L);
+                        }
+                ).bounds(px + panelW - 122, rowBtnY, 46, 18).build());
             } else if (hosting && f.online) {
                 this.addRenderableWidget(Button.builder(
                         Component.literal("INVITA").withColor(0xE9D5FF),
                         b -> sendActionAsync("invite", f.username)
-                ).bounds(px + panelW - 72, y + 14 + i * 24, 58, 18).build());
+                ).bounds(px + panelW - 72, rowBtnY, 58, 18).build());
+                this.addRenderableWidget(Button.builder(
+                        Component.literal("PARTY").withColor(0xC084FC),
+                        b -> {
+                            ObsidianPartyManager.invitePlayerAsync(f.username);
+                            ObsidianDynamicIsland.pushQuickNotice("INVITO PARTY", "Invito inviato a " + f.username, 0xA855F7, 3000L);
+                        }
+                ).bounds(px + panelW - 122, rowBtnY, 46, 18).build());
+            } else {
+                this.addRenderableWidget(Button.builder(
+                        Component.literal("PARTY").withColor(0xC084FC),
+                        b -> {
+                            ObsidianPartyManager.invitePlayerAsync(f.username);
+                            ObsidianDynamicIsland.pushQuickNotice("INVITO PARTY", "Invito inviato a " + f.username, 0xA855F7, 3000L);
+                        }
+                ).bounds(px + panelW - 60, rowBtnY, 46, 18).build());
             }
         }
 

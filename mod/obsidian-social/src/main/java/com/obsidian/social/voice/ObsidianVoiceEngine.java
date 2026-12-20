@@ -13,6 +13,7 @@ import net.minecraft.world.entity.player.Player;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.DataLine;
+import javax.sound.sampled.Mixer;
 import javax.sound.sampled.SourceDataLine;
 import javax.sound.sampled.TargetDataLine;
 import java.net.URI;
@@ -25,26 +26,31 @@ import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Pure-Java 3D Proximity Voice Chat engine (zero native DLLs, zero port forwarding):
- * - Probes multiple mic/speaker formats (16/48/44.1 kHz, mono/stereo) for Windows compatibility
- * - 80ms frames at 16kHz mono G.711 mu-law (1280 samples) with VAD hangover & PTT support
- * - Per-speaker FIFO jitter queue (prevents overlapping/distorted frames) + 3D stereo panning
- * - Adaptive RX polling (75ms active / 350ms multiplayer idle / 1500ms solo idle) for low CPU overhead
+ * Pure-Java 3D Proximity & Party Voice Chat engine (3-thread pipeline, zero native DLLs):
+ * - TX thread: non-blocking capture from selected/best Windows Mixer, VAD/PTT, G.711 mu-law, loopback self-test
+ * - RX thread: adaptive HTTP polling, sequence reset recovery, telemetry push, settings hot-sync
+ * - PLAY thread: dedicated smooth 80ms stereo mixer (3D distance + pan + Party Global Voice + loopback)
  */
 public final class ObsidianVoiceEngine {
     private static final int SAMPLE_RATE = 16000;
     private static final int FRAME_MS = 80;
     private static final int FRAME_SAMPLES = (SAMPLE_RATE * FRAME_MS) / 1000; // 1280 samples
-    private static final int MAX_QUEUE_PER_SPEAKER = 6;
-    private static final long VAD_HANGOVER_MS = 280L;
-    private static final long MIC_IDLE_CLOSE_MS = 3000L;
+    private static final int MAX_QUEUE_PER_SPEAKER = 8;
+    private static final long VAD_HANGOVER_MS = 300L;
+    private static final long MIC_IDLE_CLOSE_MS = 4000L;
+    private static final long LOOPBACK_MAX_MS = 20_000L;
+    private static final String SELF_LOOPBACK_ID = "__self_test__";
 
     private static final AudioFormat[] MIC_CANDIDATES = {
             new AudioFormat(16000, 16, 1, true, false),
@@ -63,10 +69,17 @@ public final class ObsidianVoiceEngine {
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(2))
             .build();
+    private static final ExecutorService TX_SENDER = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "Obsidian-Voice-TX-HTTP");
+        t.setDaemon(true);
+        return t;
+    });
+    private static final AtomicBoolean TX_IN_FLIGHT = new AtomicBoolean(false);
+    private static final Object PLAY_LOCK = new Object();
 
     public record ProximitySpeaker(String username, boolean isSelf, double distance, float level, boolean speaking) {}
 
-    private record QueuedFrame(String from, double x, double y, double z, String dim, byte[] ulaw) {}
+    private record QueuedFrame(String from, double x, double y, double z, String dim, byte[] ulaw, boolean loopback) {}
 
     private static final class SpeakerData {
         final String username;
@@ -87,15 +100,28 @@ public final class ObsidianVoiceEngine {
     private static volatile boolean muted = false;
     private static volatile boolean pushToTalk = false;
     private static volatile boolean pttHeld = false;
+    private static volatile boolean partyGlobalVoice = true;
+    private static volatile boolean loopbackEnabled = false;
+    private static volatile long loopbackStartedAtMs = 0L;
     private static volatile float volume = 1.0f;
-    private static volatile float maxRange = 32.0f;
-    private static volatile String micStatus = "ok";
+    private static volatile float maxRange = 48.0f;
+    private static volatile float vadThreshold = 0.032f;
+    private static volatile String preferredInputDevice = "default";
+    private static volatile String activeMicName = "default";
+    private static volatile List<String> availableMics = Collections.emptyList();
+    private static volatile String micStatus = "idle";
+    private static volatile String lastLoggedMicStatus = "";
+    private static volatile boolean mqttConnected = false;
+    private static volatile String activeChannel = "singleplayer";
+    private static volatile boolean forceMicReopen = false;
 
     private static volatile boolean selfSpeaking = false;
     private static volatile float selfLevel = 0.0f;
     private static volatile long lastRxSeq = 0L;
     private static volatile long lastLocalControlMs = 0L;
     private static volatile long lastRemoteActivityMs = 0L;
+    private static volatile long lastTelemetryMs = 0L;
+    private static volatile List<String> lastSentMics = Collections.emptyList();
     private static long lastTickMs = 0L;
 
     private static final Map<String, SpeakerData> SPEAKERS = new ConcurrentHashMap<>();
@@ -106,31 +132,39 @@ public final class ObsidianVoiceEngine {
     public static synchronized void start() {
         if (started) return;
         started = true;
+        refreshAvailableMics();
 
         Thread captureThread = new Thread(ObsidianVoiceEngine::runCaptureLoop, "Obsidian-Voice-TX");
         captureThread.setDaemon(true);
         captureThread.start();
 
-        Thread playbackThread = new Thread(ObsidianVoiceEngine::runReceiveLoop, "Obsidian-Voice-RX");
-        playbackThread.setDaemon(true);
-        playbackThread.start();
+        Thread rxThread = new Thread(ObsidianVoiceEngine::runReceiveLoop, "Obsidian-Voice-RX");
+        rxThread.setDaemon(true);
+        rxThread.start();
+
+        Thread playThread = new Thread(ObsidianVoiceEngine::runPlaybackLoop, "Obsidian-Voice-PLAY");
+        playThread.setDaemon(true);
+        playThread.start();
     }
 
-    public static boolean isVoiceEnabled() {
-        return voiceEnabled;
-    }
-
+    public static boolean isVoiceEnabled() { return voiceEnabled; }
     public static void setVoiceEnabled(boolean enabled) {
         voiceEnabled = enabled;
+        lastLocalControlMs = System.currentTimeMillis();
+        sendVoiceAction("voiceEnabled&enabled=" + enabled);
     }
 
-    public static boolean isMuted() {
-        return muted;
-    }
-
-    public static String getMicStatus() {
-        return micStatus;
-    }
+    public static boolean isMuted() { return muted; }
+    public static String getMicStatus() { return micStatus; }
+    public static String getActiveMicName() { return activeMicName; }
+    public static List<String> getAvailableMics() { return availableMics; }
+    public static boolean isPushToTalk() { return pushToTalk; }
+    public static boolean isPartyGlobalVoice() { return partyGlobalVoice; }
+    public static boolean isLoopbackEnabled() { return loopbackEnabled; }
+    public static boolean isMqttConnected() { return mqttConnected; }
+    public static String getActiveChannel() { return activeChannel; }
+    public static float getSelfLevel() { return selfLevel; }
+    public static float getMaxRange() { return maxRange; }
 
     public static void toggleMute() {
         muted = !muted;
@@ -141,10 +175,6 @@ public final class ObsidianVoiceEngine {
                 muted ? 0xF87171 : 0x34D399
         );
         sendVoiceAction("voiceMute&muted=" + muted);
-    }
-
-    public static boolean isPushToTalk() {
-        return pushToTalk;
     }
 
     public static void togglePushToTalk() {
@@ -159,16 +189,68 @@ public final class ObsidianVoiceEngine {
         sendVoiceAction("voicePtt&ptt=" + pushToTalk);
     }
 
+    public static void togglePartyGlobalVoice() {
+        partyGlobalVoice = !partyGlobalVoice;
+        lastLocalControlMs = System.currentTimeMillis();
+        ObsidianDynamicIsland.showNotice(
+                "Voce Party",
+                partyGlobalVoice ? "Membri Party sempre udibili" : "Solo prossimita ravvicinata",
+                0xA855F7
+        );
+        sendVoiceAction("voiceGlobal&enabled=" + partyGlobalVoice);
+    }
+
+    public static void toggleLoopback() {
+        loopbackEnabled = !loopbackEnabled;
+        loopbackStartedAtMs = loopbackEnabled ? System.currentTimeMillis() : 0L;
+        lastLocalControlMs = System.currentTimeMillis();
+        ObsidianDynamicIsland.showNotice(
+                "Test Microfono",
+                loopbackEnabled ? "Eco locale attivo per 20s" : "Test eco disattivato",
+                loopbackEnabled ? 0x22D3EE : 0x9CA3AF
+        );
+        sendVoiceAction("voiceLoopback&enabled=" + loopbackEnabled);
+    }
+
+    public static void cycleInputDevice() {
+        refreshAvailableMics();
+        List<String> list = availableMics;
+        if (list.isEmpty()) {
+            ObsidianDynamicIsland.showNotice("Microfono", "Nessun dispositivo trovato", 0xFBBF24);
+            return;
+        }
+        String next;
+        if ("default".equalsIgnoreCase(preferredInputDevice)) {
+            next = list.get(0);
+        } else {
+            int idx = -1;
+            for (int i = 0; i < list.size(); i++) {
+                if (list.get(i).equalsIgnoreCase(preferredInputDevice)) {
+                    idx = i;
+                    break;
+                }
+            }
+            if (idx < 0 || idx + 1 >= list.size()) {
+                next = "default";
+            } else {
+                next = list.get(idx + 1);
+            }
+        }
+        preferredInputDevice = next;
+        forceMicReopen = true;
+        lastLocalControlMs = System.currentTimeMillis();
+        String label = "default".equalsIgnoreCase(next) ? "Predefinito Windows" : next;
+        if (label.length() > 28) label = label.substring(0, 26) + "..";
+        ObsidianDynamicIsland.showNotice("Microfono", label, 0xA855F7);
+        sendVoiceAction("voiceDevice&device=" + URLEncoder.encode(next, StandardCharsets.UTF_8));
+    }
+
     public static void setPttHeld(boolean held) {
         pttHeld = held;
     }
 
     public static boolean isSpeakingSelf() {
         return voiceEnabled && !muted && selfSpeaking;
-    }
-
-    public static float getMaxRange() {
-        return maxRange;
     }
 
     public static float getSpeakerLevel(String username) {
@@ -190,6 +272,12 @@ public final class ObsidianVoiceEngine {
         long now = System.currentTimeMillis();
         if (now - lastTickMs < 50L) return;
         lastTickMs = now;
+
+        if (loopbackEnabled && loopbackStartedAtMs > 0L && now - loopbackStartedAtMs > LOOPBACK_MAX_MS) {
+            loopbackEnabled = false;
+            loopbackStartedAtMs = 0L;
+            sendVoiceAction("voiceLoopback&enabled=false");
+        }
 
         for (Map.Entry<String, SpeakerData> e : SPEAKERS.entrySet()) {
             SpeakerData sd = e.getValue();
@@ -225,14 +313,15 @@ public final class ObsidianVoiceEngine {
                 }
             }
             double dist = Math.sqrt(mc.player.distanceToSqr(sx, sy, sz));
-            if (dist <= maxRange) {
+            boolean isParty = ObsidianPartyManager.isMember(sd.username);
+            if (dist <= maxRange || (partyGlobalVoice && isParty)) {
                 list.add(new ProximitySpeaker(sd.username, false, dist, Math.max(0.08f, sd.smoothLevel), sd.speaking));
             }
         }
 
         list.sort(Comparator.comparingDouble(ProximitySpeaker::distance));
 
-        if (!muted && (selfSpeaking || !list.isEmpty())) {
+        if (!muted && (selfSpeaking || loopbackEnabled || !list.isEmpty())) {
             String selfName = mc.player.getGameProfile() != null ? mc.player.getGameProfile().name() : "Tu";
             list.add(new ProximitySpeaker(selfName, true, 0.0, selfSpeaking ? Math.max(0.25f, selfLevel) : 0.08f, selfSpeaking));
         }
@@ -274,14 +363,115 @@ public final class ObsidianVoiceEngine {
                         .GET()
                         .build();
                 HTTP.send(req, HttpResponse.BodyHandlers.discarding());
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                ObsidianSocialClient.LOGGER.debug("[ObsidianVoice] action failed ({}): {}", query, t.getMessage());
+            }
         });
     }
 
-    private record OpenMic(TargetDataLine line, AudioFormat format, int inFrames) {}
+    private static void logMicStatusOnce(String status, String msg, boolean warn) {
+        if (status.equals(lastLoggedMicStatus)) return;
+        lastLoggedMicStatus = status;
+        if (warn) {
+            ObsidianSocialClient.LOGGER.warn("[ObsidianVoice] {}", msg);
+        } else {
+            ObsidianSocialClient.LOGGER.info("[ObsidianVoice] {}", msg);
+        }
+    }
+
+    private static void refreshAvailableMics() {
+        List<String> found = new ArrayList<>();
+        try {
+            for (Mixer.Info mi : AudioSystem.getMixerInfo()) {
+                String name = mi.getName() != null ? mi.getName().trim() : "";
+                if (name.isEmpty()) continue;
+                if (name.toLowerCase(Locale.ROOT).startsWith("port ")) continue;
+                try {
+                    Mixer m = AudioSystem.getMixer(mi);
+                    boolean supportsCapture = false;
+                    for (AudioFormat fmt : MIC_CANDIDATES) {
+                        if (m.isLineSupported(new DataLine.Info(TargetDataLine.class, fmt))) {
+                            supportsCapture = true;
+                            break;
+                        }
+                    }
+                    if (supportsCapture && !found.contains(name)) {
+                        found.add(name);
+                    }
+                } catch (Throwable ignored) {}
+            }
+        } catch (Throwable t) {
+            ObsidianSocialClient.LOGGER.warn("[ObsidianVoice] Impossibile enumerare microfoni: {}", t.getMessage());
+        }
+        availableMics = Collections.unmodifiableList(found);
+    }
+
+    private record OpenMic(TargetDataLine line, AudioFormat format, int inFrames, String name) {}
     private record OpenSpeaker(SourceDataLine line, AudioFormat format) {}
 
-    private static OpenMic openBestMic() {
+    private static OpenMic tryOpenMicFromMixer(Mixer mixer, String name) {
+        for (AudioFormat fmt : MIC_CANDIDATES) {
+            try {
+                DataLine.Info info = new DataLine.Info(TargetDataLine.class, fmt);
+                if (!mixer.isLineSupported(info)) continue;
+                TargetDataLine line = (TargetDataLine) mixer.getLine(info);
+                int inFrames = Math.max(1, Math.round(fmt.getSampleRate() * (FRAME_MS / 1000.0f)));
+                int bytesPerFrame = fmt.getChannels() * 2;
+                line.open(fmt, inFrames * bytesPerFrame * 4);
+                line.start();
+                return new OpenMic(line, fmt, inFrames, name);
+            } catch (Throwable ignored) {
+                // try next candidate format
+            }
+        }
+        return null;
+    }
+
+    private static OpenMic openBestMic(String preferred) {
+        refreshAvailableMics();
+
+        // 1. User-selected specific capture mixer
+        if (preferred != null && !preferred.isBlank() && !"default".equalsIgnoreCase(preferred)) {
+            for (Mixer.Info mi : AudioSystem.getMixerInfo()) {
+                String name = mi.getName() != null ? mi.getName().trim() : "";
+                if (name.toLowerCase(Locale.ROOT).startsWith("port ")) continue;
+                if (name.equalsIgnoreCase(preferred) || name.toLowerCase(Locale.ROOT).contains(preferred.toLowerCase(Locale.ROOT))) {
+                    try {
+                        OpenMic om = tryOpenMicFromMixer(AudioSystem.getMixer(mi), name);
+                        if (om != null) {
+                            activeMicName = om.name;
+                            micStatus = "ok";
+                            logMicStatusOnce("ok:" + om.name, "Mic aperto (scelto): " + om.name + " (" + (int) om.format.getSampleRate() + "Hz " + om.format.getChannels() + "ch)", false);
+                            return om;
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            }
+        }
+
+        // 2. Try real hardware-named mixers first (avoids silent virtual capture drivers on Windows)
+        List<Mixer.Info> mixers = new ArrayList<>();
+        for (Mixer.Info mi : AudioSystem.getMixerInfo()) {
+            String name = mi.getName() != null ? mi.getName().trim() : "";
+            if (name.isEmpty() || name.toLowerCase(Locale.ROOT).startsWith("port ")) continue;
+            mixers.add(mi);
+        }
+        mixers.sort((a, b) -> Integer.compare(micPriorityScore(b.getName()), micPriorityScore(a.getName())));
+
+        for (Mixer.Info mi : mixers) {
+            if (micPriorityScore(mi.getName()) <= 0) continue;
+            try {
+                OpenMic om = tryOpenMicFromMixer(AudioSystem.getMixer(mi), mi.getName().trim());
+                if (om != null) {
+                    activeMicName = om.name;
+                    micStatus = "ok";
+                    logMicStatusOnce("ok:" + om.name, "Mic aperto: " + om.name + " (" + (int) om.format.getSampleRate() + "Hz " + om.format.getChannels() + "ch)", false);
+                    return om;
+                }
+            } catch (Throwable ignored) {}
+        }
+
+        // 3. Fallback to system default TargetDataLine
         for (AudioFormat fmt : MIC_CANDIDATES) {
             try {
                 DataLine.Info info = new DataLine.Info(TargetDataLine.class, fmt);
@@ -291,14 +481,40 @@ public final class ObsidianVoiceEngine {
                 int bytesPerFrame = fmt.getChannels() * 2;
                 line.open(fmt, inFrames * bytesPerFrame * 4);
                 line.start();
+                activeMicName = "default";
                 micStatus = "ok";
-                return new OpenMic(line, fmt, inFrames);
-            } catch (Throwable ignored) {
-                // try next candidate format
-            }
+                logMicStatusOnce("ok:default", "Mic aperto (default): " + (int) fmt.getSampleRate() + "Hz " + fmt.getChannels() + "ch", false);
+                return new OpenMic(line, fmt, inFrames, "default");
+            } catch (Throwable ignored) {}
         }
+
+        // 4. Last fallback: any remaining non-port mixer
+        for (Mixer.Info mi : mixers) {
+            try {
+                OpenMic om = tryOpenMicFromMixer(AudioSystem.getMixer(mi), mi.getName().trim());
+                if (om != null) {
+                    activeMicName = om.name;
+                    micStatus = "ok";
+                    logMicStatusOnce("ok:" + om.name, "Mic aperto (fallback): " + om.name + " (" + (int) om.format.getSampleRate() + "Hz " + om.format.getChannels() + "ch)", false);
+                    return om;
+                }
+            } catch (Throwable ignored) {}
+        }
+
         micStatus = "no-mic";
+        logMicStatusOnce("no-mic", "Nessun microfono compatibile trovato (mixer disponibili: " + availableMics.size() + ")", true);
         return null;
+    }
+
+    private static int micPriorityScore(String name) {
+        if (name == null) return 0;
+        String low = name.toLowerCase(Locale.ROOT);
+        if (low.contains("primary sound capture") || low.contains("driver primario")) return 0;
+        int score = 0;
+        if (low.contains("headset") || low.contains("cuffie") || low.contains("usb")) score += 4;
+        if (low.contains("micro") || low.contains("array") || low.contains("gruppo")) score += 3;
+        if (low.contains("realtek") || low.contains("intel") || low.contains("input")) score += 1;
+        return score;
     }
 
     private static OpenSpeaker openBestSpeaker() {
@@ -308,13 +524,13 @@ public final class ObsidianVoiceEngine {
                 if (!AudioSystem.isLineSupported(info)) continue;
                 SourceDataLine line = (SourceDataLine) AudioSystem.getLine(info);
                 int outFrames = Math.max(1, Math.round(fmt.getSampleRate() * (FRAME_MS / 1000.0f)));
-                line.open(fmt, outFrames * 4 * 6);
+                line.open(fmt, outFrames * 4 * 8);
                 line.start();
+                ObsidianSocialClient.LOGGER.info("[ObsidianVoice] Speaker aperto: {}Hz stereo", (int) fmt.getSampleRate());
                 return new OpenSpeaker(line, fmt);
-            } catch (Throwable ignored) {
-                // try next candidate format
-            }
+            } catch (Throwable ignored) {}
         }
+        ObsidianSocialClient.LOGGER.warn("[ObsidianVoice] Nessun dispositivo audio di uscita compatibile");
         return null;
     }
 
@@ -324,6 +540,19 @@ public final class ObsidianVoiceEngine {
             om.line.stop();
             om.line.close();
         } catch (Throwable ignored) {}
+    }
+
+    private static void enqueueFrame(String key, QueuedFrame frame) {
+        ArrayDeque<QueuedFrame> q = PLAYBACK_QUEUES.computeIfAbsent(key, k -> new ArrayDeque<>());
+        synchronized (q) {
+            while (q.size() >= MAX_QUEUE_PER_SPEAKER) {
+                q.pollFirst();
+            }
+            q.addLast(frame);
+        }
+        synchronized (PLAY_LOCK) {
+            PLAY_LOCK.notifyAll();
+        }
     }
 
     private static void runCaptureLoop() {
@@ -338,22 +567,29 @@ public final class ObsidianVoiceEngine {
             try {
                 Minecraft mc = Minecraft.getInstance();
                 boolean shouldListen = mc != null && mc.player != null && mc.level != null
-                        && voiceEnabled && !muted && (!pushToTalk || pttHeld);
+                        && voiceEnabled && !muted && (!pushToTalk || pttHeld || loopbackEnabled);
 
                 if (!shouldListen) {
                     selfSpeaking = false;
-                    if (mic != null && System.currentTimeMillis() - lastMicActiveMs > MIC_IDLE_CLOSE_MS) {
+                    if (mic != null && (forceMicReopen || System.currentTimeMillis() - lastMicActiveMs > MIC_IDLE_CLOSE_MS)) {
                         closeMicQuietly(mic);
                         mic = null;
+                        forceMicReopen = false;
                     }
-                    Thread.sleep(pushToTalk ? 40L : 110L);
+                    Thread.sleep(pushToTalk ? 35L : 100L);
                     continue;
                 }
 
+                if (forceMicReopen && mic != null) {
+                    closeMicQuietly(mic);
+                    mic = null;
+                    forceMicReopen = false;
+                }
+
                 if (mic == null || !mic.line.isOpen()) {
-                    mic = openBestMic();
+                    mic = openBestMic(preferredInputDevice);
                     if (mic == null) {
-                        Thread.sleep(5000L);
+                        Thread.sleep(3500L);
                         continue;
                     }
                     int bytesPerFrame = mic.format.getChannels() * 2;
@@ -387,7 +623,6 @@ public final class ObsidianVoiceEngine {
                     }
                 }
 
-                // Linear resample to 16kHz mono FRAME_SAMPLES and encode G.711 mu-law
                 double sumSq = 0.0;
                 double ratio = (double) inFrames / FRAME_SAMPLES;
                 for (int i = 0; i < FRAME_SAMPLES; i++) {
@@ -404,35 +639,64 @@ public final class ObsidianVoiceEngine {
 
                 float rms = (float) Math.min(1.0, Math.sqrt(sumSq / FRAME_SAMPLES) * 4.2);
                 long now = System.currentTimeMillis();
-                if (rms > 0.020f) {
+                if (rms > vadThreshold) {
                     lastVoiceDetectedMs = now;
                 }
-                boolean speakingNow = (pushToTalk && pttHeld) || (now - lastVoiceDetectedMs < VAD_HANGOVER_MS);
+                boolean speakingNow = loopbackEnabled || (pushToTalk && pttHeld) || (now - lastVoiceDetectedMs < VAD_HANGOVER_MS);
                 selfSpeaking = speakingNow;
-                selfLevel = selfLevel * 0.4f + rms * 0.6f;
+                selfLevel = selfLevel * 0.35f + rms * 0.65f;
 
-                if (speakingNow) {
-                    JsonObject body = new JsonObject();
-                    body.addProperty("server", resolveServerKey(mc));
-                    body.addProperty("x", mc.player.getX());
-                    body.addProperty("y", mc.player.getY());
-                    body.addProperty("z", mc.player.getZ());
-                    body.addProperty("dim", resolveDim(mc));
-                    body.addProperty("rms", rms);
-                    body.addProperty("speaking", true);
-                    body.addProperty("b64", Base64.getEncoder().encodeToString(ulawBuf));
-
-                    HttpRequest req = HttpRequest.newBuilder()
-                            .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/voice/tx"))
-                            .header("Content-Type", "application/json")
-                            .timeout(Duration.ofSeconds(2))
-                            .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(body)))
-                            .build();
-                    HTTP.send(req, HttpResponse.BodyHandlers.discarding());
+                if (loopbackEnabled) {
+                    byte[] copy = ulawBuf.clone();
+                    enqueueFrame(SELF_LOOPBACK_ID, new QueuedFrame(SELF_LOOPBACK_ID, 0, 0, 0, resolveDim(mc), copy, true));
+                    continue;
                 }
-            } catch (Throwable ignored) {
+
+                if (speakingNow && TX_IN_FLIGHT.compareAndSet(false, true)) {
+                    String selfName = mc.player.getGameProfile() != null ? mc.player.getGameProfile().name() : "";
+                    String serverKey = resolveServerKey(mc);
+                    double px = mc.player.getX();
+                    double py = mc.player.getY();
+                    double pz = mc.player.getZ();
+                    String dim = resolveDim(mc);
+                    String b64 = Base64.getEncoder().encodeToString(ulawBuf);
+                    TX_SENDER.execute(() -> {
+                        try {
+                            JsonObject body = new JsonObject();
+                            if (!selfName.isBlank()) body.addProperty("from", selfName);
+                            body.addProperty("server", serverKey);
+                            body.addProperty("x", px);
+                            body.addProperty("y", py);
+                            body.addProperty("z", pz);
+                            body.addProperty("dim", dim);
+                            body.addProperty("rms", rms);
+                            body.addProperty("speaking", true);
+                            body.addProperty("b64", b64);
+
+                            HttpRequest req = HttpRequest.newBuilder()
+                                    .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/voice/tx"))
+                                    .header("Content-Type", "application/json")
+                                    .timeout(Duration.ofSeconds(2))
+                                    .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(body)))
+                                    .build();
+                            HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+                            if (resp.statusCode() == 200 && resp.body() != null) {
+                                JsonObject o = GSON.fromJson(resp.body(), JsonObject.class);
+                                if (o != null && o.has("connected")) {
+                                    mqttConnected = o.get("connected").getAsBoolean();
+                                }
+                            }
+                        } catch (Throwable t) {
+                            ObsidianSocialClient.LOGGER.debug("[ObsidianVoice] TX HTTP error: {}", t.getMessage());
+                        } finally {
+                            TX_IN_FLIGHT.set(false);
+                        }
+                    });
+                }
+            } catch (Throwable t) {
                 selfSpeaking = false;
                 micStatus = "error";
+                logMicStatusOnce("err:" + t.getClass().getSimpleName(), "Errore cattura microfono: " + t.getMessage(), true);
                 closeMicQuietly(mic);
                 mic = null;
                 try { Thread.sleep(1500L); } catch (InterruptedException ie) { break; }
@@ -440,16 +704,40 @@ public final class ObsidianVoiceEngine {
         }
     }
 
-    private static void runReceiveLoop() {
-        OpenSpeaker speaker = null;
-        float[] mixL = new float[FRAME_SAMPLES];
-        float[] mixR = new float[FRAME_SAMPLES];
-        byte[] outStereo = new byte[0];
+    private static void pushTelemetryIfDue() {
+        long now = System.currentTimeMillis();
+        boolean micsChanged = !availableMics.equals(lastSentMics);
+        if (!micsChanged && now - lastTelemetryMs < 1500L) return;
+        lastTelemetryMs = now;
+        lastSentMics = availableMics;
 
+        try {
+            JsonObject body = new JsonObject();
+            body.addProperty("micStatus", micStatus);
+            body.addProperty("micName", activeMicName);
+            JsonArray arr = new JsonArray();
+            for (String m : availableMics) arr.add(m);
+            body.add("availableMics", arr);
+            body.addProperty("micLevel", Math.round(selfLevel * 1000.0f) / 1000.0f);
+            body.addProperty("loopback", loopbackEnabled);
+
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/voice/telemetry"))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofSeconds(2))
+                    .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(body)))
+                    .build();
+            HTTP.send(req, HttpResponse.BodyHandlers.discarding());
+        } catch (Throwable ignored) {}
+    }
+
+    private static void runReceiveLoop() {
         while (true) {
             try {
+                pushTelemetryIfDue();
+
                 Minecraft mc = Minecraft.getInstance();
-                if (mc == null || mc.player == null || mc.level == null || !voiceEnabled) {
+                if (mc == null || mc.player == null || mc.level == null) {
                     PLAYBACK_QUEUES.clear();
                     Thread.sleep(500L);
                     continue;
@@ -466,7 +754,7 @@ public final class ObsidianVoiceEngine {
                         .build();
                 HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
                 if (resp.statusCode() != 200 || resp.body() == null) {
-                    Thread.sleep(400L);
+                    Thread.sleep(350L);
                     continue;
                 }
 
@@ -477,18 +765,50 @@ public final class ObsidianVoiceEngine {
                 }
 
                 long now = System.currentTimeMillis();
+                if (root.has("connected") && !root.get("connected").isJsonNull()) {
+                    mqttConnected = root.get("connected").getAsBoolean();
+                }
+                if (root.has("channel") && !root.get("channel").isJsonNull()) {
+                    activeChannel = root.get("channel").getAsString();
+                }
                 if (root.has("nextSeq") && !root.get("nextSeq").isJsonNull()) {
-                    lastRxSeq = Math.max(lastRxSeq, root.get("nextSeq").getAsLong());
+                    long nextSeq = root.get("nextSeq").getAsLong();
+                    if (nextSeq < lastRxSeq) {
+                        ObsidianSocialClient.LOGGER.info("[ObsidianVoice] RX sequence reset {} -> {} (Electron restart)", lastRxSeq, nextSeq);
+                    }
+                    lastRxSeq = nextSeq;
                 }
                 if (root.has("settings") && root.get("settings").isJsonObject()) {
                     JsonObject st = root.getAsJsonObject("settings");
-                    if (st.has("enabled")) voiceEnabled = st.get("enabled").getAsBoolean();
                     if (now - lastLocalControlMs > 1800L) {
+                        if (st.has("enabled")) voiceEnabled = st.get("enabled").getAsBoolean();
                         if (st.has("muted")) muted = st.get("muted").getAsBoolean();
                         if (st.has("pushToTalk")) pushToTalk = st.get("pushToTalk").getAsBoolean();
+                        if (st.has("partyGlobalVoice")) partyGlobalVoice = st.get("partyGlobalVoice").getAsBoolean();
+                        if (st.has("loopback")) {
+                            boolean lb = st.get("loopback").getAsBoolean();
+                            if (lb != loopbackEnabled) {
+                                loopbackEnabled = lb;
+                                loopbackStartedAtMs = lb ? now : 0L;
+                            }
+                        }
+                        if (st.has("inputDevice") && !st.get("inputDevice").isJsonNull()) {
+                            String dev = st.get("inputDevice").getAsString().trim();
+                            if (!dev.isEmpty() && !dev.equalsIgnoreCase(preferredInputDevice)) {
+                                preferredInputDevice = dev;
+                                forceMicReopen = true;
+                            }
+                        }
                     }
                     if (st.has("volume")) volume = st.get("volume").getAsFloat();
                     if (st.has("maxRange")) maxRange = st.get("maxRange").getAsFloat();
+                    if (st.has("vadThreshold")) vadThreshold = Math.max(0.008f, Math.min(0.25f, st.get("vadThreshold").getAsFloat()));
+                }
+
+                if (!voiceEnabled) {
+                    PLAYBACK_QUEUES.clear();
+                    Thread.sleep(450L);
+                    continue;
                 }
 
                 boolean hasActiveSpeakers = false;
@@ -527,12 +847,7 @@ public final class ObsidianVoiceEngine {
                         double sz = fo.has("z") ? fo.get("z").getAsDouble() : mc.player.getZ();
                         String dim = fo.has("dim") ? fo.get("dim").getAsString() : resolveDim(mc);
 
-                        String key = from.toLowerCase(Locale.ROOT);
-                        ArrayDeque<QueuedFrame> q = PLAYBACK_QUEUES.computeIfAbsent(key, k -> new ArrayDeque<>());
-                        while (q.size() >= MAX_QUEUE_PER_SPEAKER) {
-                            q.pollFirst();
-                        }
-                        q.addLast(new QueuedFrame(from, sx, sy, sz, dim, ulaw));
+                        enqueueFrame(from.toLowerCase(Locale.ROOT), new QueuedFrame(from, sx, sy, sz, dim, ulaw, false));
                         gotFrames = true;
                     }
                 }
@@ -541,101 +856,160 @@ public final class ObsidianVoiceEngine {
                     lastRemoteActivityMs = now;
                 }
 
-                // Drain 1 frame per speaker per cycle so consecutive frames play sequentially without overlapping
-                if (!PLAYBACK_QUEUES.isEmpty()) {
-                    if (speaker == null || !speaker.line.isOpen()) {
-                        speaker = openBestSpeaker();
-                        if (speaker != null) {
-                            int outFrames = Math.max(1, Math.round(speaker.format.getSampleRate() * (FRAME_MS / 1000.0f)));
-                            outStereo = new byte[outFrames * 4];
-                        }
-                    }
-
-                    if (speaker != null && speaker.line.isOpen()) {
-                        double px = mc.player.getX();
-                        double py = mc.player.getY();
-                        double pz = mc.player.getZ();
-                        double yawRad = Math.toRadians(mc.player.getYRot());
-                        double rightX = Math.cos(yawRad);
-                        double rightZ = Math.sin(yawRad);
-                        String myDim = resolveDim(mc);
-
-                        int outFrames = outStereo.length / 4;
-                        double upRatio = (double) FRAME_SAMPLES / Math.max(1, outFrames);
-
-                        // Drain up to 2 queued slices if backlog grew, otherwise 1 clean 80ms slice
-                        int maxSlices = gotFrames ? 2 : 1;
-                        for (int slice = 0; slice < maxSlices; slice++) {
-                            boolean anyAudible = false;
-                            int maxSamplesThisSlice = 0;
-                            for (int i = 0; i < FRAME_SAMPLES; i++) {
-                                mixL[i] = 0.0f;
-                                mixR[i] = 0.0f;
-                            }
-
-                            for (Map.Entry<String, ArrayDeque<QueuedFrame>> e : PLAYBACK_QUEUES.entrySet()) {
-                                ArrayDeque<QueuedFrame> q = e.getValue();
-                                QueuedFrame qf = q.pollFirst();
-                                if (qf == null) {
-                                    PLAYBACK_QUEUES.remove(e.getKey(), q);
-                                    continue;
-                                }
-                                if (!qf.dim.equalsIgnoreCase(myDim)) continue;
-
-                                double dx = qf.x - px;
-                                double dy = qf.y - py;
-                                double dz = qf.z - pz;
-                                double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                                if (dist > maxRange) continue;
-
-                                double att = Math.pow(Math.max(0.0, 1.0 - dist / maxRange), 1.35) * volume;
-                                if (att < 0.01) continue;
-
-                                double horizLen = Math.max(0.001, Math.hypot(dx, dz));
-                                double pan = Math.max(-1.0, Math.min(1.0, (dx * rightX + dz * rightZ) / horizLen));
-                                float gainL = (float) (att * Math.min(1.0, 1.0 - pan * 0.55));
-                                float gainR = (float) (att * Math.min(1.0, 1.0 + pan * 0.55));
-
-                                int len = Math.min(FRAME_SAMPLES, qf.ulaw.length);
-                                if (len > maxSamplesThisSlice) maxSamplesThisSlice = len;
-                                for (int i = 0; i < len; i++) {
-                                    float s = ulawToLinear(qf.ulaw[i]) / 32768.0f;
-                                    mixL[i] += s * gainL;
-                                    mixR[i] += s * gainR;
-                                }
-                                anyAudible = true;
-                            }
-
-                            if (!anyAudible) break;
-
-                            for (int i = 0; i < outFrames; i++) {
-                                double srcPos = i * upRatio;
-                                int i0 = Math.min(FRAME_SAMPLES - 1, (int) srcPos);
-                                int i1 = Math.min(FRAME_SAMPLES - 1, i0 + 1);
-                                float frac = (float) (srcPos - i0);
-                                float lVal = mixL[i0] + (mixL[i1] - mixL[i0]) * frac;
-                                float rVal = mixR[i0] + (mixR[i1] - mixR[i0]) * frac;
-                                short sl = (short) Math.max(-32767, Math.min(32767, Math.round(Math.tanh(lVal) * 32767.0)));
-                                short sr = (short) Math.max(-32767, Math.min(32767, Math.round(Math.tanh(rVal) * 32767.0)));
-                                int o = i * 4;
-                                outStereo[o] = (byte) (sl & 0xFF);
-                                outStereo[o + 1] = (byte) ((sl >> 8) & 0xFF);
-                                outStereo[o + 2] = (byte) (sr & 0xFF);
-                                outStereo[o + 3] = (byte) ((sr >> 8) & 0xFF);
-                            }
-                            speaker.line.write(outStereo, 0, outStereo.length);
-                        }
-                    }
-                }
-
-                // Adaptive sleep interval to eliminate unnecessary CPU/HTTP load on low-end PCs
                 boolean recentlyActive = (System.currentTimeMillis() - lastRemoteActivityMs < 4000L)
                         || !PLAYBACK_QUEUES.isEmpty();
                 boolean multiplayerOrParty = !"singleplayer".equals(serverKey) || ObsidianPartyManager.isInParty();
-                long sleepMs = recentlyActive ? 75L : (multiplayerOrParty ? 350L : 1500L);
+                long sleepMs = recentlyActive ? 50L : (multiplayerOrParty ? 250L : 1200L);
                 Thread.sleep(sleepMs);
-            } catch (Throwable ignored) {
-                try { Thread.sleep(400L); } catch (InterruptedException ie) { break; }
+            } catch (Throwable t) {
+                ObsidianSocialClient.LOGGER.debug("[ObsidianVoice] RX loop error: {}", t.getMessage());
+                try { Thread.sleep(350L); } catch (InterruptedException ie) { break; }
+            }
+        }
+    }
+
+    private static void runPlaybackLoop() {
+        OpenSpeaker speaker = null;
+        float[] mixL = new float[FRAME_SAMPLES];
+        float[] mixR = new float[FRAME_SAMPLES];
+        byte[] outStereo = new byte[0];
+
+        while (true) {
+            try {
+                if (PLAYBACK_QUEUES.isEmpty()) {
+                    synchronized (PLAY_LOCK) {
+                        PLAY_LOCK.wait(60L);
+                    }
+                    continue;
+                }
+
+                Minecraft mc = Minecraft.getInstance();
+                if (mc == null || mc.player == null || mc.level == null || !voiceEnabled) {
+                    PLAYBACK_QUEUES.clear();
+                    Thread.sleep(200L);
+                    continue;
+                }
+
+                if (speaker == null || !speaker.line.isOpen()) {
+                    speaker = openBestSpeaker();
+                    if (speaker == null) {
+                        PLAYBACK_QUEUES.clear();
+                        Thread.sleep(3000L);
+                        continue;
+                    }
+                    int outFrames = Math.max(1, Math.round(speaker.format.getSampleRate() * (FRAME_MS / 1000.0f)));
+                    outStereo = new byte[outFrames * 4];
+                }
+
+                double px = mc.player.getX();
+                double py = mc.player.getY();
+                double pz = mc.player.getZ();
+                double yawRad = Math.toRadians(mc.player.getYRot());
+                double rightX = Math.cos(yawRad);
+                double rightZ = Math.sin(yawRad);
+                String myDim = resolveDim(mc);
+
+                int outFrames = outStereo.length / 4;
+                double upRatio = (double) FRAME_SAMPLES / Math.max(1, outFrames);
+
+                for (int i = 0; i < FRAME_SAMPLES; i++) {
+                    mixL[i] = 0.0f;
+                    mixR[i] = 0.0f;
+                }
+                boolean anyAudible = false;
+
+                for (Map.Entry<String, ArrayDeque<QueuedFrame>> e : PLAYBACK_QUEUES.entrySet()) {
+                    ArrayDeque<QueuedFrame> q = e.getValue();
+                    QueuedFrame qf;
+                    synchronized (q) {
+                        qf = q.pollFirst();
+                    }
+                    if (qf == null) {
+                        PLAYBACK_QUEUES.remove(e.getKey(), q);
+                        continue;
+                    }
+
+                    float gainL;
+                    float gainR;
+                    if (qf.loopback) {
+                        float lg = Math.min(1.0f, 0.80f * volume);
+                        gainL = lg;
+                        gainR = lg;
+                    } else {
+                        boolean isParty = ObsidianPartyManager.isMember(qf.from);
+                        double sx = qf.x, sy = qf.y, sz = qf.z;
+                        for (Player p : mc.level.players()) {
+                            if (p.getGameProfile() != null && p.getGameProfile().name().equalsIgnoreCase(qf.from)) {
+                                sx = p.getX();
+                                sy = p.getY();
+                                sz = p.getZ();
+                                break;
+                            }
+                        }
+                        boolean sameDim = qf.dim.equalsIgnoreCase(myDim);
+                        double dx = sx - px;
+                        double dy = sy - py;
+                        double dz = sz - pz;
+                        double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+                        if (sameDim && dist <= maxRange) {
+                            double att = Math.pow(Math.max(0.0, 1.0 - dist / maxRange), 1.35) * volume;
+                            if (att < 0.01 && !(partyGlobalVoice && isParty)) continue;
+                            if (partyGlobalVoice && isParty && att < 0.50 * volume) {
+                                att = 0.50 * volume;
+                            }
+                            double horizLen = Math.max(0.001, Math.hypot(dx, dz));
+                            double pan = Math.max(-1.0, Math.min(1.0, (dx * rightX + dz * rightZ) / horizLen));
+                            gainL = (float) (att * Math.min(1.0, 1.0 - pan * 0.55));
+                            gainR = (float) (att * Math.min(1.0, 1.0 + pan * 0.55));
+                        } else if (partyGlobalVoice && isParty) {
+                            float pg = 0.50f * volume;
+                            gainL = pg;
+                            gainR = pg;
+                        } else {
+                            continue;
+                        }
+                    }
+
+                    int len = Math.min(FRAME_SAMPLES, qf.ulaw.length);
+                    for (int i = 0; i < len; i++) {
+                        float s = ulawToLinear(qf.ulaw[i]) / 32768.0f;
+                        mixL[i] += s * gainL;
+                        mixR[i] += s * gainR;
+                    }
+                    anyAudible = true;
+                }
+
+                if (!anyAudible) {
+                    Thread.sleep(20L);
+                    continue;
+                }
+
+                for (int i = 0; i < outFrames; i++) {
+                    double srcPos = i * upRatio;
+                    int i0 = Math.min(FRAME_SAMPLES - 1, (int) srcPos);
+                    int i1 = Math.min(FRAME_SAMPLES - 1, i0 + 1);
+                    float frac = (float) (srcPos - i0);
+                    float lVal = mixL[i0] + (mixL[i1] - mixL[i0]) * frac;
+                    float rVal = mixR[i0] + (mixR[i1] - mixR[i0]) * frac;
+                    short sl = (short) Math.max(-32767, Math.min(32767, Math.round(Math.tanh(lVal) * 32767.0)));
+                    short sr = (short) Math.max(-32767, Math.min(32767, Math.round(Math.tanh(rVal) * 32767.0)));
+                    int o = i * 4;
+                    outStereo[o] = (byte) (sl & 0xFF);
+                    outStereo[o + 1] = (byte) ((sl >> 8) & 0xFF);
+                    outStereo[o + 2] = (byte) (sr & 0xFF);
+                    outStereo[o + 3] = (byte) ((sr >> 8) & 0xFF);
+                }
+                speaker.line.write(outStereo, 0, outStereo.length);
+            } catch (InterruptedException ie) {
+                break;
+            } catch (Throwable t) {
+                ObsidianSocialClient.LOGGER.debug("[ObsidianVoice] PLAY error: {}", t.getMessage());
+                if (speaker != null) {
+                    try { speaker.line.stop(); speaker.line.close(); } catch (Throwable ignored) {}
+                    speaker = null;
+                }
+                try { Thread.sleep(250L); } catch (InterruptedException ie) { break; }
             }
         }
     }

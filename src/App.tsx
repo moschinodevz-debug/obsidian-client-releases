@@ -2,6 +2,7 @@ import React, { useEffect } from 'react'
 import { MotionConfig, AnimatePresence, motion } from 'framer-motion'
 import { CheckCircle2, AlertTriangle, Info, XCircle, X } from 'lucide-react'
 import { useClientStore } from '@/store/useClientStore'
+import { useAuthStore } from '@/store/useAuthStore'
 import { Titlebar } from '@/components/layout/Titlebar'
 import { UpdateBanner } from '@/components/layout/UpdateBanner'
 import { Sidebar } from '@/components/layout/Sidebar'
@@ -43,6 +44,15 @@ export const App: React.FC = () => {
   useEffect(() => {
     const api = window.clientAPI
     if (!api) return
+
+    // Sync renderer persisted accounts to Electron main on boot so MQTT presence & inbox subscriptions are live before launching MC
+    const { accounts, activeAccountId } = useAuthStore.getState()
+    if (accounts.length > 0) {
+      api.configSet('accounts', accounts).catch(() => {})
+      if (activeAccountId) {
+        api.configSet('activeAccountId', activeAccountId).catch(() => {})
+      }
+    }
 
     const unsubProgress = api.onLaunchProgress((payload) => setLaunchProgress(payload))
     const unsubLogs = api.onConsoleLog((entry) => appendLog(entry))

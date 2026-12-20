@@ -7,12 +7,15 @@ import type {
 } from '../../../src/types/client'
 import { obsidianPresenceService } from './obsidianPresenceService'
 import { worldHostService } from './worldHostService'
+import { configManager } from '../store/configManager'
 
 const INBOX_PREFIX = 'obsidian-mc-net/v1/inbox/'
 const PARTY_PREFIX = 'obsidian-mc-net/v1/party/'
+const PINV_PREFIX = 'obsidian-mc-net/v1/pinv/'
 const VOICE_PREFIX = 'obsidian-mc-net/v1/voice/'
 const MAX_PARTY_SIZE = 4
-const MEMBER_STALE_MS = 20_000
+const MEMBER_STALE_MS = 45_000
+const PARTY_INVITE_TTL_MS = 5 * 60_000
 const SPEAKER_STALE_MS = 4_500
 
 export interface VoiceFramePacket {
@@ -45,19 +48,37 @@ class PartyVoiceService {
   private partyLeader: string | null = null
   private members = new Map<string, PartyMember>()
   private pendingInvites: PartyInvite[] = []
+  private sentInvites: Array<{ username: string; timestamp: number }> = []
+  private declinedPartyIds = new Set<string>()
   private subscribedPartyTopic: string | null = null
   private subscribedPartyVoiceTopic: string | null = null
   private subscribedVoiceTopic: string | null = null
   private recentVoiceDedup = new Map<string, number>()
+  private partyHeartbeatTimer: NodeJS.Timeout | null = null
+  private lastAutoReplyMs = 0
 
   private voiceSettings: VoiceSettings = {
     enabled: true,
     muted: false,
     pushToTalk: false,
     volume: 1.0,
-    maxRange: 32
+    maxRange: 48,
+    partyGlobalVoice: true,
+    inputDevice: 'default',
+    vadThreshold: 0.032,
+    loopback: false
   }
   private rxSeq = 0
+  private txFrames = 0
+  private rxFrames = 0
+  private lastVoiceChannel = 'singleplayer'
+  private micTelemetry = {
+    micStatus: 'idle',
+    micName: 'default',
+    availableMics: [] as string[],
+    micLevel: 0,
+    loopback: false
+  }
   private voiceBuffer: VoiceFramePacket[] = []
   private speakers = new Map<string, NearbySpeakerEntry>()
   private lastWarpEvent: { from: string; server: string | null; roomCode: string | null; ts: number } | null = null
@@ -65,9 +86,64 @@ class PartyVoiceService {
   public start(): void {
     if (this.started) return
     this.started = true
+    try {
+      const saved = configManager.get<Partial<VoiceSettings>>('voiceSettings', {})
+      if (saved && typeof saved === 'object') {
+        this.voiceSettings = {
+          ...this.voiceSettings,
+          ...saved,
+          loopback: false
+        }
+      }
+    } catch {
+      // keep defaults
+    }
     obsidianPresenceService.onSocialTopicMessage((topic, payload) => {
       this.handleMqttMessage(topic, payload)
     })
+  }
+
+  public stop(): void {
+    this.leaveParty()
+  }
+
+  private ensurePartyHeartbeat(): void {
+    if (this.partyId) {
+      if (!this.partyHeartbeatTimer) {
+        this.partyHeartbeatTimer = setInterval(() => {
+          if (!this.partyId) {
+            if (this.partyHeartbeatTimer) {
+              clearInterval(this.partyHeartbeatTimer)
+              this.partyHeartbeatTimer = null
+            }
+            return
+          }
+          const self = this.getSelfUsername()
+          if (!self) return
+          const low = self.toLowerCase()
+          const cur = this.members.get(low)
+          if (cur) {
+            this.members.set(low, { ...cur, updatedAt: Date.now() })
+          }
+          this.publishLocalMemberState()
+          const now = Date.now()
+          for (const inv of this.sentInvites) {
+            if (now - inv.timestamp < 90_000) {
+              const payload = JSON.stringify({
+                type: 'party_invite',
+                partyId: this.partyId,
+                from: self,
+                timestamp: inv.timestamp
+              })
+              obsidianPresenceService.publishRaw(`${INBOX_PREFIX}${inv.username.toLowerCase()}`, payload, false)
+            }
+          }
+        }, 5000)
+      }
+    } else if (this.partyHeartbeatTimer) {
+      clearInterval(this.partyHeartbeatTimer)
+      this.partyHeartbeatTimer = null
+    }
   }
 
   private getSelfUsername(): string {
@@ -95,6 +171,13 @@ class PartyVoiceService {
       (clean === `127.0.0.1:${proxy.localPort}` || clean === `localhost:${proxy.localPort}`)
     ) {
       return `host:${proxy.roomCode.toLowerCase()}`
+    }
+    const joinedDirect = worldHostService.getLastJoinedDirect()
+    if (
+      joinedDirect &&
+      (clean === joinedDirect.address || clean === joinedDirect.address.replace(/:25565$/, ''))
+    ) {
+      return `host:${joinedDirect.roomCode.toLowerCase()}`
     }
     if (!clean || clean === 'singleplayer') {
       return 'singleplayer'
@@ -152,15 +235,60 @@ class PartyVoiceService {
         this.speakers.delete(k)
       }
     }
-    this.pendingInvites = this.pendingInvites.filter((i) => now - i.timestamp < 5 * 60_000)
+    this.pendingInvites = this.pendingInvites.filter((i) => now - i.timestamp < PARTY_INVITE_TTL_MS)
+    this.sentInvites = this.sentInvites.filter((i) => now - i.timestamp < PARTY_INVITE_TTL_MS)
   }
 
   private handleMqttMessage(topic: string, payload: string): void {
-    if (!payload) return
     try {
-      const data = JSON.parse(payload) as Record<string, unknown>
       const self = this.getSelfUsername()
       const selfLow = self.toLowerCase()
+
+      // Retained party invites: obsidian-mc-net/v1/pinv/<targetLow>/<partyId>
+      if (topic.startsWith(PINV_PREFIX)) {
+        const parts = topic.slice(PINV_PREFIX.length).split('/')
+        if (parts.length !== 2) return
+        const [targetLow, pid] = parts
+        if (!selfLow || targetLow !== selfLow || !pid) return
+        if (!payload) {
+          this.pendingInvites = this.pendingInvites.filter((i) => i.partyId !== pid)
+          return
+        }
+        const inv = JSON.parse(payload) as Record<string, unknown>
+        const from = String(inv.from ?? '').trim()
+        const ts = Number(inv.timestamp ?? Date.now())
+        if (!from || from.toLowerCase() === selfLow || this.partyId === pid || this.declinedPartyIds.has(pid) || Date.now() - ts > PARTY_INVITE_TTL_MS) {
+          obsidianPresenceService.publishRaw(topic, '', true)
+          return
+        }
+        const existingIdx = this.pendingInvites.findIndex((i) => i.partyId === pid)
+        const entry: PartyInvite = {
+          id: existingIdx >= 0 ? this.pendingInvites[existingIdx].id : `pi-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          partyId: pid,
+          from,
+          timestamp: ts
+        }
+        if (existingIdx >= 0) {
+          this.pendingInvites[existingIdx] = entry
+        } else {
+          this.pendingInvites.unshift(entry)
+          this.pendingInvites = this.pendingInvites.slice(0, 8)
+        }
+        return
+      }
+
+      if (!payload) {
+        // Empty retained payload on party member topic means member left / disconnected
+        if (topic.startsWith(PARTY_PREFIX) && this.partyId && topic.startsWith(`${PARTY_PREFIX}${this.partyId}/`)) {
+          const memberLow = topic.slice(`${PARTY_PREFIX}${this.partyId}/`.length).toLowerCase()
+          if (memberLow && memberLow !== selfLow) {
+            this.members.delete(memberLow)
+          }
+        }
+        return
+      }
+
+      const data = JSON.parse(payload) as Record<string, unknown>
 
       // Party member state updates
       if (topic.startsWith(PARTY_PREFIX) && this.partyId && topic.startsWith(`${PARTY_PREFIX}${this.partyId}/`)) {
@@ -171,6 +299,7 @@ class PartyVoiceService {
           this.members.delete(low)
           return
         }
+        const wasKnown = this.members.has(low)
         const member: PartyMember = {
           username: uname,
           role: data.role === 'leader' ? 'leader' : 'member',
@@ -185,6 +314,11 @@ class PartyVoiceService {
           this.partyLeader = uname
         }
         this.members.set(low, member)
+        this.sentInvites = this.sentInvites.filter((si) => si.username.toLowerCase() !== low)
+        if (!wasKnown && low !== selfLow && Date.now() - this.lastAutoReplyMs > 900) {
+          this.lastAutoReplyMs = Date.now()
+          this.publishLocalMemberState()
+        }
         return
       }
 
@@ -225,6 +359,7 @@ class PartyVoiceService {
 
         if (b64 && b64.length <= 6144) {
           this.rxSeq++
+          this.rxFrames++
           this.voiceBuffer.push({
             seq: this.rxSeq,
             from,
@@ -250,7 +385,7 @@ class PartyVoiceService {
         if (kind === 'party_invite') {
           const from = String(data.from ?? '').trim()
           const pid = String(data.partyId ?? '').trim()
-          if (!from || !pid || from.toLowerCase() === selfLow) return
+          if (!from || !pid || from.toLowerCase() === selfLow || this.partyId === pid || this.declinedPartyIds.has(pid)) return
           if (!this.pendingInvites.some((i) => i.partyId === pid)) {
             this.pendingInvites.unshift({
               id: `pi-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -285,6 +420,7 @@ class PartyVoiceService {
     this.partyId = pid
     this.partyLeader = self
     this.members.clear()
+    this.sentInvites = []
     this.members.set(self.toLowerCase(), {
       username: self,
       role: 'leader',
@@ -297,6 +433,7 @@ class PartyVoiceService {
     })
     this.ensurePartySubscribed(pid)
     this.publishLocalMemberState()
+    this.ensurePartyHeartbeat()
     return { ok: true, snapshot: this.getPartySnapshot() }
   }
 
@@ -304,29 +441,49 @@ class PartyVoiceService {
     const target = username.trim()
     if (!target) return { ok: false, error: 'Username non valido.' }
     const self = this.getSelfUsername()
-    if (!self) return { ok: false, error: 'Nessun account attivo.' }
+    if (!self) return { ok: false, error: 'Nessun account attivo nel launcher.' }
+    if (target.toLowerCase() === self.toLowerCase()) {
+      return { ok: false, error: 'Non puoi invitare te stesso nel party.' }
+    }
     if (!this.partyId) {
       this.createParty()
     }
     if (this.members.size >= MAX_PARTY_SIZE) {
       return { ok: false, error: `Il party e pieno (${MAX_PARTY_SIZE}/${MAX_PARTY_SIZE}).` }
     }
+    const targetLow = target.toLowerCase()
     const payload = JSON.stringify({
       type: 'party_invite',
       partyId: this.partyId,
       from: self,
       timestamp: Date.now()
     })
-    const ok = obsidianPresenceService.publishRaw(`${INBOX_PREFIX}${target.toLowerCase()}`, payload, false)
-    return ok ? { ok: true } : { ok: false, error: 'Connessione social non disponibile.' }
+    const okRetained = obsidianPresenceService.publishRaw(`${PINV_PREFIX}${targetLow}/${this.partyId}`, payload, true)
+    const okInbox = obsidianPresenceService.publishRaw(`${INBOX_PREFIX}${targetLow}`, payload, false)
+    if (!okRetained && !okInbox) {
+      return { ok: false, error: 'Connessione rete Obsidian in corso, riprova tra un attimo.' }
+    }
+    this.sentInvites = [
+      { username: target, timestamp: Date.now() },
+      ...this.sentInvites.filter((i) => i.username.toLowerCase() !== targetLow)
+    ].slice(0, 8)
+    return { ok: true }
   }
 
   public acceptPartyInvite(partyId: string, from: string): { ok: boolean; snapshot: PartySnapshot } {
     const self = this.getSelfUsername() || 'Player'
+    const selfLow = self.toLowerCase()
     this.pendingInvites = this.pendingInvites.filter((i) => i.partyId !== partyId)
+    if (selfLow && partyId) {
+      obsidianPresenceService.publishRaw(`${PINV_PREFIX}${selfLow}/${partyId}`, '', true)
+    }
+    if (this.partyId && this.partyId !== partyId) {
+      this.leaveParty()
+    }
     this.partyId = partyId
     this.partyLeader = from || null
     this.members.clear()
+    this.sentInvites = []
     if (from) {
       this.members.set(from.toLowerCase(), {
         username: from,
@@ -339,7 +496,7 @@ class PartyVoiceService {
         updatedAt: Date.now()
       })
     }
-    this.members.set(self.toLowerCase(), {
+    this.members.set(selfLow, {
       username: self,
       role: 'member',
       hp: 20,
@@ -351,22 +508,41 @@ class PartyVoiceService {
     })
     this.ensurePartySubscribed(partyId)
     this.publishLocalMemberState()
+    this.ensurePartyHeartbeat()
     return { ok: true, snapshot: this.getPartySnapshot() }
   }
 
   public declinePartyInvite(partyId: string): { ok: boolean } {
+    const selfLow = this.getSelfUsername().toLowerCase()
     this.pendingInvites = this.pendingInvites.filter((i) => i.partyId !== partyId)
+    if (partyId) {
+      this.declinedPartyIds.add(partyId)
+      if (this.declinedPartyIds.size > 64) {
+        const first = this.declinedPartyIds.values().next().value
+        if (first) this.declinedPartyIds.delete(first)
+      }
+    }
+    if (selfLow && partyId) {
+      obsidianPresenceService.publishRaw(`${PINV_PREFIX}${selfLow}/${partyId}`, '', true)
+    }
     return { ok: true }
   }
 
   public leaveParty(): { ok: boolean } {
     const self = this.getSelfUsername()
-    if (this.partyId && self) {
+    const oldPid = this.partyId
+    if (oldPid && self) {
       obsidianPresenceService.publishRaw(
-        `${PARTY_PREFIX}${this.partyId}/${self.toLowerCase()}`,
+        `${PARTY_PREFIX}${oldPid}/${self.toLowerCase()}`,
         JSON.stringify({ username: self, left: true, updatedAt: Date.now() }),
         false
       )
+      obsidianPresenceService.publishRaw(`${PARTY_PREFIX}${oldPid}/${self.toLowerCase()}`, '', true)
+    }
+    if (oldPid) {
+      for (const inv of this.sentInvites) {
+        obsidianPresenceService.publishRaw(`${PINV_PREFIX}${inv.username.toLowerCase()}/${oldPid}`, '', true)
+      }
     }
     if (this.subscribedPartyTopic) {
       obsidianPresenceService.unsubscribeTopic(this.subscribedPartyTopic)
@@ -379,6 +555,8 @@ class PartyVoiceService {
     this.partyId = null
     this.partyLeader = null
     this.members.clear()
+    this.sentInvites = []
+    this.ensurePartyHeartbeat()
     return { ok: true }
   }
 
@@ -422,13 +600,14 @@ class PartyVoiceService {
   }
 
   public updateLocalPlayerState(state: {
+    from?: string
     hp?: number
     maxHp?: number
     server?: string | null
     speaking?: boolean
     muted?: boolean
   }): void {
-    const self = this.getSelfUsername()
+    const self = this.getSelfUsername() || (state.from ?? '').trim()
     if (!self) return
     if (state.server) {
       this.ensureVoiceSubscribed(state.server)
@@ -459,11 +638,32 @@ class PartyVoiceService {
     obsidianPresenceService.publishRaw(
       `${PARTY_PREFIX}${this.partyId}/${self.toLowerCase()}`,
       JSON.stringify(mem),
-      false
+      true
     )
   }
 
+  public updateVoiceTelemetry(t: {
+    micStatus?: string
+    micName?: string
+    availableMics?: string[]
+    micLevel?: number
+    loopback?: boolean
+  }): void {
+    this.micTelemetry = {
+      micStatus: typeof t.micStatus === 'string' && t.micStatus ? t.micStatus : this.micTelemetry.micStatus,
+      micName: typeof t.micName === 'string' && t.micName ? t.micName : this.micTelemetry.micName,
+      availableMics: Array.isArray(t.availableMics)
+        ? t.availableMics.filter((s) => typeof s === 'string' && s.trim().length > 0).slice(0, 16)
+        : this.micTelemetry.availableMics,
+      micLevel: Number.isFinite(Number(t.micLevel))
+        ? Math.max(0, Math.min(1, Number(t.micLevel)))
+        : this.micTelemetry.micLevel,
+      loopback: typeof t.loopback === 'boolean' ? t.loopback : this.micTelemetry.loopback
+    }
+  }
+
   public broadcastVoiceFrame(input: {
+    from?: string
     server: string
     x: number
     y: number
@@ -473,21 +673,10 @@ class PartyVoiceService {
     speaking: boolean
     b64: string
   }): boolean {
-    const self = this.getSelfUsername()
+    const self = this.getSelfUsername() || (input.from ?? '').trim()
     if (!self || !this.voiceSettings.enabled || this.voiceSettings.muted) return false
     const channelKey = this.resolveVoiceChannelKey(input.server)
-    let topic: string
-    if (
-      this.partyId &&
-      (channelKey === 'singleplayer' ||
-        channelKey.startsWith('127.0.0.1') ||
-        channelKey.startsWith('localhost') ||
-        channelKey.endsWith('.e4mc.link'))
-    ) {
-      topic = `${VOICE_PREFIX}p_${this.partyId}`
-    } else {
-      topic = this.ensureVoiceSubscribed(input.server)
-    }
+    this.lastVoiceChannel = channelKey
     const ts = Date.now()
     const packet = JSON.stringify({
       mid: `${self.toLowerCase()}:${ts}:${Math.random().toString(36).slice(2, 6)}`,
@@ -501,7 +690,20 @@ class PartyVoiceService {
       b64: input.b64,
       ts
     })
-    return obsidianPresenceService.publishRaw(topic, packet, false)
+    let ok = false
+    if (this.partyId) {
+      ok = obsidianPresenceService.publishRaw(`${VOICE_PREFIX}p_${this.partyId}`, packet, false) || ok
+    }
+    const isLocalOnly =
+      channelKey === 'singleplayer' ||
+      channelKey.startsWith('127.0.0.1') ||
+      channelKey.startsWith('localhost')
+    if (!this.partyId || !isLocalOnly) {
+      const serverTopic = this.ensureVoiceSubscribed(input.server)
+      ok = obsidianPresenceService.publishRaw(serverTopic, packet, false) || ok
+    }
+    if (ok) this.txFrames++
+    return ok
   }
 
   public getVoiceRx(sinceSeq: number, serverKey: string): {
@@ -513,6 +715,7 @@ class PartyVoiceService {
     channel: string
   } {
     const channel = this.resolveVoiceChannelKey(serverKey)
+    this.lastVoiceChannel = channel
     this.ensureVoiceSubscribed(serverKey)
     this.prune()
     const frames = this.voiceBuffer.filter((f) => f.seq > sinceSeq)
@@ -537,7 +740,28 @@ class PartyVoiceService {
       maxRange:
         patch.maxRange !== undefined
           ? Math.max(8, Math.min(64, Math.round(Number(patch.maxRange))))
-          : this.voiceSettings.maxRange
+          : this.voiceSettings.maxRange,
+      vadThreshold:
+        patch.vadThreshold !== undefined
+          ? Math.max(0.008, Math.min(0.25, Number(patch.vadThreshold)))
+          : (this.voiceSettings.vadThreshold ?? 0.032),
+      inputDevice:
+        typeof patch.inputDevice === 'string' && patch.inputDevice.trim()
+          ? patch.inputDevice.trim().slice(0, 120)
+          : (this.voiceSettings.inputDevice ?? 'default'),
+      partyGlobalVoice:
+        patch.partyGlobalVoice !== undefined
+          ? Boolean(patch.partyGlobalVoice)
+          : (this.voiceSettings.partyGlobalVoice ?? true),
+      loopback:
+        patch.loopback !== undefined
+          ? Boolean(patch.loopback)
+          : (this.voiceSettings.loopback ?? false)
+    }
+    try {
+      configManager.set('voiceSettings', { ...this.voiceSettings, loopback: false })
+    } catch {
+      // ignore
     }
     return this.voiceSettings
   }
@@ -566,7 +790,15 @@ class PartyVoiceService {
       maxSize: MAX_PARTY_SIZE,
       members: list,
       pendingInvites: [...this.pendingInvites],
-      voiceSettings: { ...this.voiceSettings }
+      sentInvites: [...this.sentInvites],
+      voiceSettings: { ...this.voiceSettings },
+      voiceStats: {
+        ...this.micTelemetry,
+        txFrames: this.txFrames,
+        rxFrames: this.rxFrames,
+        connected: obsidianPresenceService.isConnected(),
+        channel: this.lastVoiceChannel
+      }
     }
   }
 }

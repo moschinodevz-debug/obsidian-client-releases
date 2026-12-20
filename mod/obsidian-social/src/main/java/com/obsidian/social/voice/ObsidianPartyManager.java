@@ -66,27 +66,49 @@ public final class ObsidianPartyManager {
         return pendingInvites;
     }
 
+    public static boolean isMember(String username) {
+        if (!inParty || username == null || username.isBlank()) return false;
+        for (PartyMemberState m : members) {
+            if (m.username() != null && m.username().equalsIgnoreCase(username)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean tryAcceptLatestPartyInvite() {
+        List<PartyInviteState> list = pendingInvites;
+        if (list == null || list.isEmpty()) return false;
+        PartyInviteState inv = list.get(0);
+        acceptInviteAsync(inv.partyId(), inv.from());
+        ObsidianDynamicIsland.showNotice("Party Accettato", "Entrato nel party di " + inv.from(), 0x34D399);
+        return true;
+    }
+
     public static void tick(Minecraft mc) {
-        if (mc == null || mc.player == null || mc.level == null) return;
+        if (mc == null) return;
         long now = System.currentTimeMillis();
-        long interval = inParty ? 700L : 2500L;
+        boolean hasPlayer = mc.player != null && mc.level != null;
+        long interval = hasPlayer ? (inParty ? 700L : 2500L) : 3000L;
         if (syncInFlight || now - lastSyncMs < interval) return;
         lastSyncMs = now;
         syncInFlight = true;
 
-        final boolean currentlyInParty = inParty;
-        final int hp = Math.max(0, Math.round(mc.player.getHealth()));
-        final int maxHp = Math.max(1, Math.round(mc.player.getMaxHealth()));
+        final boolean currentlyInParty = inParty && hasPlayer;
+        final String selfName = hasPlayer && mc.player.getGameProfile() != null ? mc.player.getGameProfile().name() : "";
+        final int hp = hasPlayer ? Math.max(0, Math.round(mc.player.getHealth())) : 20;
+        final int maxHp = hasPlayer ? Math.max(1, Math.round(mc.player.getMaxHealth())) : 20;
         ServerData srv = mc.getCurrentServer();
         final String serverIp = srv != null && srv.ip != null ? srv.ip : "";
-        final boolean speaking = ObsidianVoiceEngine.isSpeakingSelf();
+        final boolean speaking = hasPlayer && ObsidianVoiceEngine.isSpeakingSelf();
         final boolean muted = ObsidianVoiceEngine.isMuted();
 
         ObsidianSocialClient.IO_POOL.execute(() -> {
             try {
-                // 1. Push local HP / speaking state only when actually inside a party
+                // 1. Push local HP / speaking state when inside a party & world
                 if (currentlyInParty) {
                     JsonObject body = new JsonObject();
+                    if (!selfName.isBlank()) body.addProperty("from", selfName);
                     body.addProperty("hp", hp);
                     body.addProperty("maxHp", maxHp);
                     body.addProperty("server", serverIp);
@@ -212,7 +234,16 @@ public final class ObsidianPartyManager {
                         .timeout(Duration.ofSeconds(3))
                         .GET()
                         .build();
-                HTTP.send(req, HttpResponse.BodyHandlers.discarding());
+                HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+                if (resp.statusCode() == 200 && resp.body() != null) {
+                    JsonObject obj = GSON.fromJson(resp.body(), JsonObject.class);
+                    if (obj != null && obj.has("ok") && !obj.get("ok").getAsBoolean() && obj.has("error") && !obj.get("error").isJsonNull()) {
+                        String err = obj.get("error").getAsString();
+                        if (!err.isBlank()) {
+                            ObsidianDynamicIsland.showNotice("Party", err, 0xF87171);
+                        }
+                    }
+                }
                 lastSyncMs = 0L;
             } catch (Throwable ignored) {}
         });

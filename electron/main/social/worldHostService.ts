@@ -7,8 +7,8 @@ import axios from 'axios'
 import type { HostedWorldInfo } from '../../../src/types/client'
 
 const BROKERS = [
-  'wss://broker.emqx.io:8084/mqtt',
-  'wss://broker.hivemq.com:8884/mqtt'
+  'wss://broker.hivemq.com:8884/mqtt',
+  'wss://broker.emqx.io:8084/mqtt'
 ]
 const WH_PREFIX = 'obsidian-mc-net/v1/wh/'
 const MAX_CHUNK_BYTES = 14 * 1024 // 14 KB binary chunks (safe across all public MQTT brokers)
@@ -302,6 +302,7 @@ class WorldHostService {
 
   // Client join proxy state
   private clientProxy: ClientProxyState | null = null
+  private lastJoinedDirect: { address: string; roomCode: string } | null = null
 
   public setHostChangeListener(fn: (host: HostedWorldInfo | null) => void): void {
     this.onHostChanged = fn
@@ -315,6 +316,10 @@ class WorldHostService {
   public getActiveClientProxy(): { roomCode: string; localPort: number } | null {
     if (!this.clientProxy) return null
     return { roomCode: this.clientProxy.roomCode, localPort: this.clientProxy.localPort }
+  }
+
+  public getLastJoinedDirect(): { address: string; roomCode: string } | null {
+    return this.lastJoinedDirect
   }
 
   public async startHosting(params: {
@@ -412,9 +417,11 @@ class WorldHostService {
 
     // 1. Try direct address first if provided (zero-relay latency!)
     if (params.directAddress && params.directAddress.includes(':')) {
-      const reachable = await probeTcpReachable(params.directAddress.trim(), 1300)
+      const cleanDirect = params.directAddress.trim()
+      const reachable = await probeTcpReachable(cleanDirect, 1300)
       if (reachable) {
-        return { ok: true, connectAddress: params.directAddress.trim(), mode: 'direct' }
+        this.lastJoinedDirect = { address: cleanDirect.toLowerCase(), roomCode: cleanCode }
+        return { ok: true, connectAddress: cleanDirect, mode: 'direct' }
       }
     }
 
@@ -497,11 +504,13 @@ class WorldHostService {
       // ignore
     }
     this.clientProxy = null
+    this.lastJoinedDirect = null
   }
 
   public stopAll(): void {
     this.stopHosting()
     this.closeClientProxy()
+    this.lastJoinedDirect = null
     if (this.pingTimer) {
       clearInterval(this.pingTimer)
       this.pingTimer = null

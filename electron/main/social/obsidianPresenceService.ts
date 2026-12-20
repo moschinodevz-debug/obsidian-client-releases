@@ -46,8 +46,8 @@ export interface ObsidianPeer {
 }
 
 const BROKERS = [
-  'wss://broker.emqx.io:8084/mqtt',
-  'wss://broker.hivemq.com:8884/mqtt'
+  'wss://broker.hivemq.com:8884/mqtt',
+  'wss://broker.emqx.io:8084/mqtt'
 ]
 const TOPIC_PREFIX = 'obsidian-mc-net/v1/peers/'
 const CLAIM_TOPIC_PREFIX = 'obsidian-mc-net/v1/claims/'
@@ -55,6 +55,7 @@ const INBOX_TOPIC_PREFIX = 'obsidian-mc-net/v1/inbox/'
 const REQ_TOPIC_PREFIX = 'obsidian-mc-net/v1/req/'
 const ACC_TOPIC_PREFIX = 'obsidian-mc-net/v1/acc/'
 const PARTY_TOPIC_PREFIX = 'obsidian-mc-net/v1/party/'
+const PINV_TOPIC_PREFIX = 'obsidian-mc-net/v1/pinv/'
 const VOICE_TOPIC_PREFIX = 'obsidian-mc-net/v1/voice/'
 const PRUNE_MS = 90 * 60 * 1000
 
@@ -141,6 +142,7 @@ class ObsidianPresenceService {
   private connected = false
   private stopped = true
   private brokerIndex = 0
+  private consecutivePrimaryFailures = 0
   private retryDelayMs = 2000
   private pingTimer: NodeJS.Timeout | null = null
   private reconnectTimer: NodeJS.Timeout | null = null
@@ -203,12 +205,20 @@ class ObsidianPresenceService {
   private ensureInboxSubscribed(username: string): void {
     const clean = username.trim().toLowerCase()
     if (!clean) return
+    const prev = this.subscribedInboxUser
     this.subscribedInboxUser = clean
     if (this.ws && this.connected) {
       try {
+        if (prev && prev !== clean) {
+          this.ws.send(buildUnsubscribePacket(this.packetCounter++, `${INBOX_TOPIC_PREFIX}${prev}`))
+          this.ws.send(buildUnsubscribePacket(this.packetCounter++, `${REQ_TOPIC_PREFIX}${prev}/+`))
+          this.ws.send(buildUnsubscribePacket(this.packetCounter++, `${ACC_TOPIC_PREFIX}${prev}/+`))
+          this.ws.send(buildUnsubscribePacket(this.packetCounter++, `${PINV_TOPIC_PREFIX}${prev}/+`))
+        }
         this.ws.send(buildSubscribePacket(this.packetCounter++, `${INBOX_TOPIC_PREFIX}${clean}`))
         this.ws.send(buildSubscribePacket(this.packetCounter++, `${REQ_TOPIC_PREFIX}${clean}/+`))
         this.ws.send(buildSubscribePacket(this.packetCounter++, `${ACC_TOPIC_PREFIX}${clean}/+`))
+        this.ws.send(buildSubscribePacket(this.packetCounter++, `${PINV_TOPIC_PREFIX}${clean}/+`))
       } catch {
         // ignore
       }
@@ -314,6 +324,10 @@ class ObsidianPresenceService {
 
   public isConnected(): boolean {
     return this.connected
+  }
+
+  public getActiveBrokerUrl(): string {
+    return BROKERS[this.brokerIndex % BROKERS.length]
   }
 
   public announceLocalAccount(account: Account, mcVersion: string): void {
@@ -573,7 +587,15 @@ class ObsidianPresenceService {
     }
     if (this.stopped || this.reconnectTimer) return
 
-    this.brokerIndex = (this.brokerIndex + 1) % BROKERS.length
+    if (this.brokerIndex === 0) {
+      this.consecutivePrimaryFailures++
+      if (this.consecutivePrimaryFailures >= 3) {
+        this.brokerIndex = 1
+      }
+    } else {
+      this.brokerIndex = 0
+      this.consecutivePrimaryFailures = 0
+    }
     const delay = this.retryDelayMs
     this.retryDelayMs = Math.min(30_000, this.retryDelayMs * 2)
     this.reconnectTimer = setTimeout(() => {
@@ -605,6 +627,9 @@ class ObsidianPresenceService {
         // CONNACK accepted
         this.connected = true
         this.retryDelayMs = 2000
+        if (this.brokerIndex === 0) {
+          this.consecutivePrimaryFailures = 0
+        }
         try {
           this.ws?.send(buildSubscribePacket(1, `${TOPIC_PREFIX}+`))
           this.ws?.send(buildSubscribePacket(2, `${CLAIM_TOPIC_PREFIX}+`))
@@ -612,6 +637,7 @@ class ObsidianPresenceService {
             this.ws?.send(buildSubscribePacket(this.packetCounter++, `${INBOX_TOPIC_PREFIX}${this.subscribedInboxUser}`))
             this.ws?.send(buildSubscribePacket(this.packetCounter++, `${REQ_TOPIC_PREFIX}${this.subscribedInboxUser}/+`))
             this.ws?.send(buildSubscribePacket(this.packetCounter++, `${ACC_TOPIC_PREFIX}${this.subscribedInboxUser}/+`))
+            this.ws?.send(buildSubscribePacket(this.packetCounter++, `${PINV_TOPIC_PREFIX}${this.subscribedInboxUser}/+`))
           }
           for (const extra of this.customTopics) {
             this.ws?.send(buildSubscribePacket(this.packetCounter++, extra))
@@ -667,6 +693,7 @@ class ObsidianPresenceService {
       topic.startsWith(REQ_TOPIC_PREFIX) ||
       topic.startsWith(ACC_TOPIC_PREFIX) ||
       topic.startsWith(PARTY_TOPIC_PREFIX) ||
+      topic.startsWith(PINV_TOPIC_PREFIX) ||
       topic.startsWith(VOICE_TOPIC_PREFIX)
     ) {
       const payloadText = body.subarray(pos).toString('utf8').trim()

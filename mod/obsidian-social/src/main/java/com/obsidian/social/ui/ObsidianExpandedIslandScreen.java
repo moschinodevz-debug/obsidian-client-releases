@@ -12,6 +12,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.player.Player;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -39,12 +40,13 @@ public class ObsidianExpandedIslandScreen extends Screen {
     }
 
     private static final float EXPANDED_W = 352.0f;
-    private static final float EXPANDED_H = 238.0f;
+    private static final float EXPANDED_H = 266.0f;
 
     private Tab activeTab = Tab.DM;
     private String initialTabRequest = null;
     private String selectedFriend = "";
     private EditBox replyBox;
+    private EditBox partyInviteBox;
 
     // Spring physics
     private float curW;
@@ -64,6 +66,10 @@ public class ObsidianExpandedIslandScreen extends Screen {
     private float dmInputY0 = 0.0f;
     private float dmInputX1 = 0.0f;
     private float dmInputY1 = 0.0f;
+    private float partyInputX0 = 0.0f;
+    private float partyInputY0 = 0.0f;
+    private float partyInputX1 = 0.0f;
+    private float partyInputY1 = 0.0f;
 
     private void playClickSound() {
         try {
@@ -136,6 +142,18 @@ public class ObsidianExpandedIslandScreen extends Screen {
         this.replyBox.setValue(prevText);
         updateReplyHint();
         this.addRenderableWidget(this.replyBox);
+
+        String prevPartyInv = this.partyInviteBox != null ? this.partyInviteBox.getValue() : "";
+        int pBoxW = panelW - 88;
+        int pBoxY = panelH - 46;
+        this.partyInviteBox = new EditBox(this.font, boxX, pBoxY, pBoxW, 14, Component.literal("Invita nickname"));
+        this.partyInviteBox.setBordered(false);
+        this.partyInviteBox.setMaxLength(32);
+        this.partyInviteBox.setTextColor(0xFFFFFFFF);
+        this.partyInviteBox.setHint(Component.literal("Invita nickname...").withColor(0xFF7C7C86));
+        this.partyInviteBox.setValue(prevPartyInv);
+        this.addRenderableWidget(this.partyInviteBox);
+
         syncReplyBoxVisibility();
 
         if (this.minecraft != null) {
@@ -152,14 +170,17 @@ public class ObsidianExpandedIslandScreen extends Screen {
     }
 
     private void syncReplyBoxVisibility() {
-        if (this.replyBox == null) return;
-        boolean show = !this.closing
-                && this.activeTab == Tab.DM
-                && this.tabSlide < 0.35f
-                && this.curH > Math.min(EXPANDED_H, this.height - 20.0f) - 24.0f
-                && !this.selectedFriend.isBlank();
-        this.replyBox.setVisible(show);
-        this.replyBox.active = show;
+        boolean fullyOpen = !this.closing && this.curH > Math.min(EXPANDED_H, this.height - 20.0f) - 24.0f;
+        if (this.replyBox != null) {
+            boolean showDm = fullyOpen && this.activeTab == Tab.DM && this.tabSlide < 0.35f && !this.selectedFriend.isBlank();
+            this.replyBox.setVisible(showDm);
+            this.replyBox.active = showDm;
+        }
+        if (this.partyInviteBox != null) {
+            boolean showParty = fullyOpen && this.activeTab == Tab.PARTY && Math.abs(this.tabSlide - 1.0f) < 0.35f;
+            this.partyInviteBox.setVisible(showParty);
+            this.partyInviteBox.active = showParty;
+        }
     }
 
     private void startClosing() {
@@ -170,6 +191,21 @@ public class ObsidianExpandedIslandScreen extends Screen {
             this.replyBox.setVisible(false);
             this.replyBox.active = false;
         }
+        if (this.partyInviteBox != null) {
+            this.partyInviteBox.setFocused(false);
+            this.partyInviteBox.setVisible(false);
+            this.partyInviteBox.active = false;
+        }
+    }
+
+    private void submitPartyInvite() {
+        if (this.partyInviteBox == null) return;
+        String target = this.partyInviteBox.getValue().trim();
+        if (target.isEmpty()) return;
+        this.partyInviteBox.setValue("");
+        this.pressMap.put("p_inv_send", System.currentTimeMillis());
+        ObsidianPartyManager.invitePlayerAsync(target);
+        ObsidianDynamicIsland.showNotice("Invito Party Inviato", "Invito inviato a " + target, 0xA855F7);
     }
 
     private List<String> getOrderedFriends() {
@@ -367,6 +403,10 @@ public class ObsidianExpandedIslandScreen extends Screen {
         float bodyY = 117;
         float bodyH = Math.max(40, h - bodyY - 8);
         if (this.activeTab == Tab.DM) {
+            this.partyInputX0 = 0.0f;
+            this.partyInputY0 = 0.0f;
+            this.partyInputX1 = 0.0f;
+            this.partyInputY1 = 0.0f;
             renderDmTab(g, x + 12, bodyY, w - 24, bodyH, alpha, now, dt, mx, my);
         } else {
             this.dmInputX0 = 0.0f;
@@ -376,6 +416,10 @@ public class ObsidianExpandedIslandScreen extends Screen {
             if (this.activeTab == Tab.PARTY) {
                 renderPartyVoiceTab(g, x + 12, bodyY, w - 24, bodyH, alpha, now, dt, mx, my);
             } else {
+                this.partyInputX0 = 0.0f;
+                this.partyInputY0 = 0.0f;
+                this.partyInputX1 = 0.0f;
+                this.partyInputY1 = 0.0f;
                 renderInvitesTab(g, x + 12, bodyY, w - 24, bodyH, alpha, now, dt, mx, my);
             }
         }
@@ -544,82 +588,182 @@ public class ObsidianExpandedIslandScreen extends Screen {
             GuiGraphicsExtractor g, float tx, float ty, float tw, float th,
             int alpha, long now, float dt, double mx, double my
     ) {
-        // Proximity Voice bar
+        // 1. Proximity Voice Control Card (height 44px)
         boolean voiceOn = ObsidianVoiceEngine.isVoiceEnabled();
         boolean muted = ObsidianVoiceEngine.isMuted();
         boolean ptt = ObsidianVoiceEngine.isPushToTalk();
-        ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, ty, tw, 28, argb(alpha, 0x15151E));
+        boolean loopback = ObsidianVoiceEngine.isLoopbackEnabled();
+        boolean connected = ObsidianVoiceEngine.isMqttConnected();
         boolean noMic = voiceOn && !muted && "no-mic".equals(ObsidianVoiceEngine.getMicStatus());
+        ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, ty, tw, 44, argb(alpha, 0x15151E));
+
+        // Status dot (emerald if MQTT connected, amber if reconnecting)
+        int dotRgb = !voiceOn ? 0x6B7280 : (connected ? 0x34D399 : 0xFBBF24);
+        ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx + 8, ty + 8, 6, 6, argb(alpha, dotRgb));
+
         String vTitle = !voiceOn
                 ? "Voice Off"
-                : (muted
-                        ? "Mic Mutato [V]"
-                        : (noMic
-                                ? "Nessun Mic rilevato"
-                                : (ptt ? "Push-to-Talk [Tieni V]" : "Mic Attivo [V]")));
-        int vColor = !voiceOn ? 0x9CA3AF : (muted ? 0xF87171 : (noMic ? 0xFBBF24 : 0x34D399));
-        g.text(this.font, vTitle, Math.round(tx + 9), Math.round(ty + 10), argb(alpha, vColor), false);
+                : (loopback
+                        ? "Test Eco ON"
+                        : (muted
+                                ? "Mic Mutato [V]"
+                                : (noMic
+                                        ? "Nessun Mic rilevato"
+                                        : (ptt ? "PTT [Tieni V]" : "Mic Attivo [V]"))));
+        int vColor = !voiceOn ? 0x9CA3AF : (loopback ? 0x22D3EE : (muted ? 0xF87171 : (noMic ? 0xFBBF24 : 0x34D399)));
+        g.text(this.font, vTitle, Math.round(tx + 18), Math.round(ty + 7), argb(alpha, vColor), false);
 
-        // Quick Mute & PTT buttons
-        drawSmallActionPill(g, "v_mute", tx + tw - 118, ty + 6, 54, 16, muted ? "Attiva" : "Muta", muted ? 0x7F1D1D : 0x272732, alpha, now, dt, mx, my,
+        // Live 10-segment mic level meter on top-right
+        float lvl = ObsidianVoiceEngine.getSelfLevel();
+        int barX = Math.round(tx + tw - 52);
+        int barY = Math.round(ty + 8);
+        for (int s = 0; s < 10; s++) {
+            float thresh = (s + 1) * 0.09f;
+            boolean lit = !muted && voiceOn && lvl >= thresh;
+            int segCol = lit ? (s >= 7 ? 0xF59E0B : (loopback ? 0x22D3EE : 0xA855F7)) : 0x272732;
+            g.fill(barX + s * 4, barY, barX + s * 4 + 3, barY + 6, argb(alpha, segCol));
+        }
+
+        // Action pills row: Muta, PTT, Test Eco, Mic cycle
+        float btnY = ty + 22;
+        drawSmallActionPill(g, "v_mute", tx + 8, btnY, 44, 16, muted ? "Attiva" : "Muta", muted ? 0x7F1D1D : 0x272732, alpha, now, dt, mx, my,
                 ObsidianVoiceEngine::toggleMute);
-        drawSmallActionPill(g, "v_ptt", tx + tw - 60, ty + 6, 54, 16, ptt ? "PTT ON" : "Auto", ptt ? 0x6D28D9 : 0x272732, alpha, now, dt, mx, my,
+        drawSmallActionPill(g, "v_ptt", tx + 55, btnY, 46, 16, ptt ? "PTT ON" : "Auto", ptt ? 0x6D28D9 : 0x272732, alpha, now, dt, mx, my,
                 ObsidianVoiceEngine::togglePushToTalk);
+        drawSmallActionPill(g, "v_loop", tx + 104, btnY, 54, 16, loopback ? "Stop Eco" : "Test Eco", loopback ? 0x0891B2 : 0x272732, alpha, now, dt, mx, my,
+                ObsidianVoiceEngine::toggleLoopback);
+        String micRaw = ObsidianVoiceEngine.getActiveMicName();
+        String micLabel = (micRaw == null || micRaw.isBlank() || "default".equalsIgnoreCase(micRaw))
+                ? "Mic: Default"
+                : "Mic: " + ObsidianDynamicIsland.truncate(this.font, micRaw, Math.round(tw - 196));
+        drawSmallActionPill(g, "v_dev", tx + 161, btnY, Math.max(68, tw - 169), 16, micLabel, 0x1F2030, alpha, now, dt, mx, my,
+                ObsidianVoiceEngine::cycleInputDevice);
 
-        // Party section
-        float py = ty + 34;
+        // 2. Pending Party Invite Banner (if any)
+        float rowY = ty + 49;
+        List<ObsidianPartyManager.PartyInviteState> pInvs = ObsidianPartyManager.getPendingInvites();
+        if (!pInvs.isEmpty()) {
+            ObsidianPartyManager.PartyInviteState pi = pInvs.get(0);
+            ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, rowY, tw, 20, argb(alpha, 0x2E1065));
+            g.text(this.font, ObsidianDynamicIsland.truncate(this.font, "Invito da " + pi.from(), Math.round(tw - 108)),
+                    Math.round(tx + 8), Math.round(rowY + 6), argb(alpha, 0xE9D5FF), false);
+            drawSmallActionPill(g, "p_acc_top", tx + tw - 96, rowY + 2, 46, 16, "Entra", 0x059669, alpha, now, dt, mx, my,
+                    () -> ObsidianPartyManager.acceptInviteAsync(pi.partyId(), pi.from()));
+            drawSmallActionPill(g, "p_dec_top", tx + tw - 46, rowY + 2, 40, 16, "No", 0x3F3F46, alpha, now, dt, mx, my,
+                    () -> ObsidianPartyManager.declineInviteAsync(pi.partyId()));
+            rowY += 23;
+        }
+
+        // 3. Party Members / Create Section
         boolean inParty = ObsidianPartyManager.isInParty();
         List<ObsidianPartyManager.PartyMemberState> members = ObsidianPartyManager.getPartyMembers();
+        float inpY = ty + th - 38;
+        float footY = ty + th - 17;
+
         if (!inParty) {
-            ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, py, tw, 44, argb(alpha, 0x15151E));
-            g.text(this.font, "Nessun party attivo", Math.round(tx + 10), Math.round(py + 10), argb(alpha, 0xFFFFFF), false);
-            g.text(this.font, "Crea un party e invita gli amici", Math.round(tx + 10), Math.round(py + 23), argb(alpha, 0x9CA3AF), false);
-            drawSmallActionPill(g, "p_create", tx + tw - 76, py + 13, 68, 18, "Crea Party", 0x7C3AED, alpha, now, dt, mx, my,
+            ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, rowY, tw, 26, argb(alpha, 0x15151E));
+            g.text(this.font, "Nessun party attivo", Math.round(tx + 10), Math.round(rowY + 9), argb(alpha, 0xE2E8F0), false);
+            drawSmallActionPill(g, "p_create", tx + tw - 74, rowY + 5, 68, 16, "Crea Party", 0x7C3AED, alpha, now, dt, mx, my,
                     ObsidianPartyManager::createPartyAsync);
+            rowY += 30;
         } else {
-            int rowY = Math.round(py);
-            int maxRows = Math.min(4, members.size());
-            for (int i = 0; i < maxRows; i++) {
+            int maxRows = Math.min(3, members.size());
+            for (int i = 0; i < maxRows && rowY + 16 < inpY - 18; i++) {
                 ObsidianPartyManager.PartyMemberState m = members.get(i);
-                ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, rowY, tw, 17, argb(alpha, 0x171722));
+                ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, rowY, tw, 15, argb(alpha, 0x171722));
                 String roleTag = "leader".equalsIgnoreCase(m.role()) ? "Leader" : "Membro";
-                g.text(this.font, m.username() + "  •  " + roleTag, Math.round(tx + 8), rowY + 4, argb(alpha, 0xFFFFFF), false);
+                g.text(this.font, m.username() + " \u2022 " + roleTag, Math.round(tx + 8), Math.round(rowY + 3), argb(alpha, 0xFFFFFF), false);
                 String hp = m.hp() + " HP";
-                g.text(this.font, hp, Math.round(tx + tw - this.font.width(hp) - 8), rowY + 4, argb(alpha, 0xFB7185), false);
-                rowY += 20;
+                g.text(this.font, hp, Math.round(tx + tw - this.font.width(hp) - 8), Math.round(rowY + 3), argb(alpha, 0xFB7185), false);
+                rowY += 17;
             }
-            if (members.size() <= 3) {
-                Set<String> memberNames = new LinkedHashSet<>();
-                for (ObsidianPartyManager.PartyMemberState m : members) {
-                    memberNames.add(m.username().toLowerCase(Locale.ROOT));
-                }
-                List<String> candidates = new ArrayList<>();
-                for (ObsidianDynamicIsland.FriendItem f : ObsidianDynamicIsland.getCachedFriends()) {
-                    if (f.online() && !memberNames.contains(f.username().toLowerCase(Locale.ROOT))) {
-                        candidates.add(f.username());
-                        if (candidates.size() >= 3) break;
-                    }
-                }
-                if (!candidates.isEmpty()) {
-                    float ix = tx;
-                    for (int i = 0; i < candidates.size(); i++) {
-                        final String target = candidates.get(i);
-                        String lbl = "+ " + ObsidianDynamicIsland.truncate(this.font, target, 58);
-                        float cw = Math.min(96, this.font.width(lbl) + 12);
-                        if (ix + cw > tx + tw) break;
-                        drawSmallActionPill(g, "p_inv_" + i, ix, rowY, cw, 16, lbl, 0x2E1065, alpha, now, dt, mx, my, () -> {
-                            ObsidianPartyManager.invitePlayerAsync(target);
-                            ObsidianDynamicIsland.showNotice("Invito Party Inviato", "Invito inviato a " + target, 0xA855F7);
-                        });
-                        ix += cw + 4;
-                    }
+        }
+
+        // 4. Quick-invite chips (online friends + nearby MC players + remaining friends, works even before creating a party!)
+        Set<String> excluded = new LinkedHashSet<>();
+        String selfName = ObsidianDynamicIsland.getSelfUsername();
+        if (selfName != null && !selfName.isBlank()) excluded.add(selfName.toLowerCase(Locale.ROOT));
+        if (this.minecraft != null && this.minecraft.player != null && this.minecraft.player.getGameProfile() != null) {
+            excluded.add(this.minecraft.player.getGameProfile().name().toLowerCase(Locale.ROOT));
+        }
+        for (ObsidianPartyManager.PartyMemberState m : members) {
+            excluded.add(m.username().toLowerCase(Locale.ROOT));
+        }
+        List<String> candidates = new ArrayList<>();
+        Set<String> addedLow = new LinkedHashSet<>();
+        for (ObsidianDynamicIsland.FriendItem f : ObsidianDynamicIsland.getCachedFriends()) {
+            String fl = f.username().toLowerCase(Locale.ROOT);
+            if (f.online() && !excluded.contains(fl) && addedLow.add(fl)) {
+                candidates.add(f.username());
+                if (candidates.size() >= 3) break;
+            }
+        }
+        if (candidates.size() < 3 && this.minecraft != null && this.minecraft.level != null) {
+            for (Player p : this.minecraft.level.players()) {
+                if (p.getGameProfile() == null) continue;
+                String pn = p.getGameProfile().name();
+                String pl = pn.toLowerCase(Locale.ROOT);
+                if (!excluded.contains(pl) && addedLow.add(pl)) {
+                    candidates.add(pn);
+                    if (candidates.size() >= 3) break;
                 }
             }
-            float footY = ty + th - 20;
-            drawSmallActionPill(g, "p_warp", tx, footY, 72, 17, "Warp Party", 0x6D28D9, alpha, now, dt, mx, my,
+        }
+        if (candidates.size() < 3) {
+            for (ObsidianDynamicIsland.FriendItem f : ObsidianDynamicIsland.getCachedFriends()) {
+                String fl = f.username().toLowerCase(Locale.ROOT);
+                if (!excluded.contains(fl) && addedLow.add(fl)) {
+                    candidates.add(f.username());
+                    if (candidates.size() >= 3) break;
+                }
+            }
+        }
+        if (!candidates.isEmpty() && rowY + 15 <= inpY - 2) {
+            float ix = tx;
+            for (int i = 0; i < candidates.size(); i++) {
+                final String target = candidates.get(i);
+                String lbl = "+ " + ObsidianDynamicIsland.truncate(this.font, target, 58);
+                float cw = Math.min(96, this.font.width(lbl) + 12);
+                if (ix + cw > tx + tw) break;
+                drawSmallActionPill(g, "p_inv_" + i, ix, rowY, cw, 15, lbl, 0x2E1065, alpha, now, dt, mx, my, () -> {
+                    ObsidianPartyManager.invitePlayerAsync(target);
+                    ObsidianDynamicIsland.showNotice("Invito Party Inviato", "Invito inviato a " + target, 0xA855F7);
+                });
+                ix += cw + 4;
+            }
+        }
+
+        // 5. Direct Party Invite Input + Invita Button
+        float sendW = 54;
+        float inpW = tw - sendW - 6;
+        this.partyInputX0 = tx;
+        this.partyInputY0 = inpY;
+        this.partyInputX1 = tx + inpW;
+        this.partyInputY1 = inpY + 18;
+        if (this.partyInviteBox != null) {
+            this.partyInviteBox.setX(Math.round(tx + 6));
+            this.partyInviteBox.setY(Math.round(inpY + 5));
+            this.partyInviteBox.setWidth(Math.round(inpW - 12));
+        }
+        boolean focused = this.partyInviteBox != null && this.partyInviteBox.isFocused();
+        ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, inpY, inpW, 18, argb(alpha, focused ? 0x22222E : 0x181820));
+        if (focused) {
+            g.fill(Math.round(tx + 6), Math.round(inpY + 17), Math.round(tx + inpW - 6), Math.round(inpY + 18), argb(alpha, 0x7C3AED));
+        }
+        drawSmallActionPill(g, "p_inv_send", tx + tw - sendW, inpY, sendW, 18, "+ Invita", 0x7C3AED, alpha, now, dt, mx, my, this::submitPartyInvite);
+
+        // 6. Footer controls
+        if (inParty) {
+            drawSmallActionPill(g, "p_warp", tx, footY, 72, 16, "Warp Party", 0x6D28D9, alpha, now, dt, mx, my,
                     ObsidianPartyManager::warpPartyAsync);
-            drawSmallActionPill(g, "p_leave", tx + tw - 56, footY, 56, 17, "Esci", 0x7F1D1D, alpha, now, dt, mx, my,
+            drawSmallActionPill(g, "p_leave", tx + tw - 56, footY, 56, 16, "Esci", 0x7F1D1D, alpha, now, dt, mx, my,
                     ObsidianPartyManager::leavePartyAsync);
+        } else {
+            boolean globalOn = ObsidianVoiceEngine.isPartyGlobalVoice();
+            drawSmallActionPill(g, "p_global", tx, footY, 128, 16,
+                    globalOn ? "Voce Party Ovunque: ON" : "Solo Prossimita",
+                    globalOn ? 0x2E1065 : 0x272732, alpha, now, dt, mx, my,
+                    ObsidianVoiceEngine::togglePartyGlobalVoice);
         }
     }
 
@@ -729,6 +873,14 @@ public class ObsidianExpandedIslandScreen extends Screen {
                 super.mouseClicked(event, doubled);
                 return true;
             }
+            if (this.activeTab == Tab.PARTY && this.partyInviteBox != null && this.partyInviteBox.isVisible()
+                    && mx >= this.partyInputX0 && mx <= this.partyInputX1
+                    && my >= this.partyInputY0 && my <= this.partyInputY1) {
+                this.setFocused(this.partyInviteBox);
+                this.partyInviteBox.setFocused(true);
+                super.mouseClicked(event, doubled);
+                return true;
+            }
             float panelW = Math.min(EXPANDED_W, this.width - 24.0f);
             float panelH = Math.min(EXPANDED_H, this.height - 20.0f);
             float left = (this.width - panelW) * 0.5f;
@@ -744,16 +896,22 @@ public class ObsidianExpandedIslandScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         if (event != null) {
             int k = event.key();
-            boolean boxFocused = this.replyBox != null && this.replyBox.isFocused();
+            boolean boxFocused = (this.replyBox != null && this.replyBox.isFocused())
+                    || (this.partyInviteBox != null && this.partyInviteBox.isFocused());
             if (k == InputConstants.KEY_ESCAPE
                     || ((k == InputConstants.KEY_I || k == InputConstants.KEY_P) && !boxFocused)) {
                 startClosing();
                 return true;
             }
-            if ((k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER)
-                    && boxFocused && this.activeTab == Tab.DM) {
-                submitDmReply();
-                return true;
+            if (k == InputConstants.KEY_RETURN || k == InputConstants.KEY_NUMPADENTER) {
+                if (this.replyBox != null && this.replyBox.isFocused() && this.activeTab == Tab.DM) {
+                    submitDmReply();
+                    return true;
+                }
+                if (this.partyInviteBox != null && this.partyInviteBox.isFocused() && this.activeTab == Tab.PARTY) {
+                    submitPartyInvite();
+                    return true;
+                }
             }
         }
         return super.keyPressed(event);

@@ -43,17 +43,27 @@ public final class ObsidianPartyVoiceHud {
     }
 
     private static void renderProximityList(GuiGraphicsExtractor g, Minecraft mc, Font font, long now) {
+        if (!ObsidianVoiceEngine.isVoiceEnabled()) return;
         List<ObsidianVoiceEngine.ProximitySpeaker> speakers = ObsidianVoiceEngine.getActiveProximitySpeakers(mc);
-        if (speakers.isEmpty()) return;
+        boolean muted = ObsidianVoiceEngine.isMuted();
+        boolean loopback = ObsidianVoiceEngine.isLoopbackEnabled();
+        boolean showIdleBadge = muted || loopback || ObsidianPartyManager.isInParty()
+                || (mc.getCurrentServer() != null && ObsidianVoiceEngine.isSpeakingSelf());
+        if (speakers.isEmpty() && !showIdleBadge) return;
 
         int x = 8;
         int y = 8;
 
-        // Header Pill: mic dot + PROSSIMITA • N
-        String hdr = "PROSSIMITA \u2022 " + speakers.size();
-        int hw = Math.max(88, font.width(hdr) + 24);
+        // Header Pill: mic dot + PROSSIMITA • status/count
+        String hdr = loopback
+                ? "PROSSIMITA \u2022 TEST ECO"
+                : (muted
+                        ? "PROSSIMITA \u2022 MUTATO"
+                        : ("PROSSIMITA \u2022 " + speakers.size()));
+        int micCol = muted ? 0xFFF87171 : (loopback ? 0xFF22D3EE : 0xFFC084FC);
+        int hw = Math.max(96, font.width(hdr) + 24);
         drawGlassPill(g, x, y, hw, 16);
-        drawMicGlyph(g, x + 7, y + 4, ObsidianVoiceEngine.isMuted() ? 0xFFF87171 : 0xFFC084FC);
+        drawMicGlyph(g, x + 7, y + 4, micCol);
         g.text(font, hdr, x + 17, y + 4, TEXT_WHITE, true);
         y += 20;
 

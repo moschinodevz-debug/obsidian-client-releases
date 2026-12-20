@@ -19,9 +19,11 @@ import {
   MessageSquare,
   Share2,
   Play,
-  Square
+  Square,
+  Volume2,
+  Headphones
 } from 'lucide-react'
-import type { PartySnapshot, SocialSnapshot } from '@/types/client'
+import type { PartySnapshot, SocialSnapshot, VoiceSettings } from '@/types/client'
 import { useClientStore } from '@/store/useClientStore'
 
 const EMPTY_PARTY: PartySnapshot = {
@@ -31,12 +33,17 @@ const EMPTY_PARTY: PartySnapshot = {
   maxSize: 4,
   members: [],
   pendingInvites: [],
+  sentInvites: [],
   voiceSettings: {
     enabled: true,
     muted: false,
     pushToTalk: false,
     volume: 1.0,
-    maxRange: 32
+    maxRange: 48,
+    partyGlobalVoice: true,
+    inputDevice: 'default',
+    vadThreshold: 0.032,
+    loopback: false
   }
 }
 
@@ -48,6 +55,7 @@ export const FriendsHostView: React.FC = () => {
   const [party, setParty] = useState<PartySnapshot>(EMPTY_PARTY)
   const [search, setSearch] = useState('')
   const [addInput, setAddInput] = useState('')
+  const [partyInviteInput, setPartyInviteInput] = useState('')
   const [selectedFriend, setSelectedFriend] = useState<string>('')
   const [dmInput, setDmInput] = useState('')
 
@@ -138,13 +146,28 @@ export const FriendsHostView: React.FC = () => {
   }
 
   const handleInviteParty = async (username: string) => {
-    if (!window.clientAPI) return
-    const res = await window.clientAPI.socialInviteParty(username)
+    const clean = username.trim()
+    if (!clean || !window.clientAPI) return
+    const res = await window.clientAPI.socialInviteParty(clean)
     if (res.ok) {
-      pushToast({ type: 'success', title: `Invito Party inviato a ${username}` })
+      setPartyInviteInput('')
+      pushToast({ type: 'success', title: `Invito Party inviato a ${clean}`, description: 'Consegna persistente attiva anche se il tuo amico sta entrando.' })
       void refreshAll()
     } else {
       pushToast({ type: 'error', title: 'Invito fallito', description: res.error })
+    }
+  }
+
+  const handleSubmitPartyInvite = (e: React.FormEvent) => {
+    e.preventDefault()
+    void handleInviteParty(partyInviteInput)
+  }
+
+  const handlePatchVoice = async (patch: Partial<VoiceSettings>) => {
+    if (!window.clientAPI) return
+    const res = await window.clientAPI.socialSetVoiceSettings(patch)
+    if (res.ok && res.voiceSettings) {
+      setParty((p) => ({ ...p, voiceSettings: res.voiceSettings! }))
     }
   }
 
@@ -158,23 +181,8 @@ export const FriendsHostView: React.FC = () => {
     }
   }
 
-  const handleToggleVoiceMute = async () => {
-    if (!window.clientAPI) return
-    const next = !party.voiceSettings.muted
-    const res = await window.clientAPI.socialSetVoiceSettings({ muted: next })
-    if (res.ok && res.voiceSettings) {
-      setParty((p) => ({ ...p, voiceSettings: res.voiceSettings! }))
-    }
-  }
-
-  const handleToggleVoicePtt = async () => {
-    if (!window.clientAPI) return
-    const next = !party.voiceSettings.pushToTalk
-    const res = await window.clientAPI.socialSetVoiceSettings({ pushToTalk: next })
-    if (res.ok && res.voiceSettings) {
-      setParty((p) => ({ ...p, voiceSettings: res.voiceSettings! }))
-    }
-  }
+  const handleToggleVoiceMute = () => void handlePatchVoice({ muted: !party.voiceSettings.muted })
+  const handleToggleVoicePtt = () => void handlePatchVoice({ pushToTalk: !party.voiceSettings.pushToTalk })
 
   const handleStartHost = async () => {
     if (!window.clientAPI) return
@@ -252,10 +260,50 @@ export const FriendsHostView: React.FC = () => {
         </div>
       </div>
 
+      {/* Top-level prominent Party Invite banner */}
+      {party.pendingInvites.length > 0 && (
+        <div className="rounded-2xl border border-purple-400/45 bg-purple-600/15 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Crown className="h-4 w-4 text-amber-400 shrink-0" />
+            <span className="text-xs font-semibold text-white">
+              Invito Party ricevuto da <strong className="text-purple-200">{party.pendingInvites[0].from}</strong>
+              {party.pendingInvites.length > 1 ? ` (+${party.pendingInvites.length - 1} altri)` : ''}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() =>
+                window.clientAPI
+                  ?.socialAcceptPartyInvite(party.pendingInvites[0].partyId, party.pendingInvites[0].from)
+                  .then(() => {
+                    pushToast({ type: 'success', title: `Entrato nel party di ${party.pendingInvites[0].from}` })
+                    void refreshAll()
+                  })
+              }
+              className="inline-flex h-7 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-[11px] font-semibold text-white hover:bg-emerald-500"
+            >
+              <Check className="h-3.5 w-3.5" />
+              <span>Accetta</span>
+            </button>
+            <button
+              onClick={() =>
+                window.clientAPI
+                  ?.socialDeclinePartyInvite(party.pendingInvites[0].partyId)
+                  .then(refreshAll)
+              }
+              className="inline-flex h-7 items-center gap-1 rounded-lg bg-white/10 px-2.5 text-[11px] font-semibold text-slate-200 hover:bg-white/20"
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>Rifiuta</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* LEFT COLUMN: Party Mode + Proximity Voice + Friends List + Pending */}
         <div className="lg:col-span-5 space-y-4">
-          {/* Party & Proximity Voice Card */}
+          {/* Party Mode Card */}
           <div className="rounded-2xl border border-purple-400/25 bg-[#100D1E]/90 p-4 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -265,47 +313,20 @@ export const FriendsHostView: React.FC = () => {
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={handleToggleVoiceMute}
-                  title="Attiva/Disattiva microfono (tasto V in gioco)"
-                  className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition-colors ${
-                    party.voiceSettings.muted
-                      ? 'border-red-400/40 bg-red-500/15 text-red-300'
-                      : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
-                  }`}
-                >
-                  {party.voiceSettings.muted ? <MicOff className="h-3 w-3" /> : <Mic className="h-3 w-3" />}
-                  <span>{party.voiceSettings.muted ? 'Mutato' : 'Mic ON'}</span>
-                </button>
-                <button
-                  onClick={handleToggleVoicePtt}
-                  className={`h-7 rounded-lg border px-2 text-[10px] font-semibold transition-colors ${
-                    party.voiceSettings.pushToTalk
-                      ? 'border-purple-400/50 bg-purple-600/25 text-purple-200'
-                      : 'border-white/10 bg-white/5 text-slate-300'
-                  }`}
-                >
-                  {party.voiceSettings.pushToTalk ? 'PTT' : 'Auto'}
-                </button>
-              </div>
-            </div>
-
-            {!party.inParty ? (
-              <div className="flex items-center justify-between rounded-xl border border-white/8 bg-black/25 px-3.5 py-3">
-                <div>
-                  <p className="text-xs font-semibold text-white">Nessun party attivo</p>
-                  <p className="text-[11px] text-slate-400">
-                    Vedi HP live, chatta in prossimita e usa Party Warp
-                  </p>
-                </div>
+              {!party.inParty && (
                 <button
                   onClick={handleCreateParty}
-                  className="h-8 rounded-lg bg-purple-600 px-3 text-xs font-semibold text-white hover:bg-purple-500 shrink-0"
+                  className="h-7 rounded-lg bg-purple-600 px-3 text-[11px] font-semibold text-white hover:bg-purple-500 shrink-0"
                 >
                   Crea Party
                 </button>
-              </div>
+              )}
+            </div>
+
+            {!party.inParty ? (
+              <p className="text-[11px] text-slate-400 rounded-xl border border-white/8 bg-black/25 px-3.5 py-2.5">
+                Nessun party attivo. Crea un party o invita direttamente un amico per nickname qui sotto.
+              </p>
             ) : (
               <div className="space-y-2">
                 {party.members.map((m) => {
@@ -370,6 +391,169 @@ export const FriendsHostView: React.FC = () => {
                   </button>
                 </div>
               </div>
+            )}
+
+            {/* Direct nickname invite inside Party card */}
+            <form onSubmit={handleSubmitPartyInvite} className="flex gap-2 pt-1">
+              <input
+                type="text"
+                value={partyInviteInput}
+                onChange={(e) => setPartyInviteInput(e.target.value)}
+                placeholder="Invita nel party per nickname..."
+                className="flex-1 h-8 rounded-lg border border-white/10 bg-black/40 px-2.5 text-xs text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="inline-flex h-8 items-center gap-1 rounded-lg bg-purple-600 px-3 text-[11px] font-semibold text-white hover:bg-purple-500 shrink-0"
+              >
+                <Crown className="h-3 w-3" />
+                <span>Invita</span>
+              </button>
+            </form>
+
+            {party.sentInvites && party.sentInvites.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {party.sentInvites.map((si) => (
+                  <span
+                    key={si.username}
+                    className="inline-flex items-center gap-1 rounded-full border border-purple-400/30 bg-purple-500/10 px-2 py-0.5 text-[10px] font-medium text-purple-200"
+                  >
+                    In attesa: {si.username}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Proximity Voice Chat Diagnostics & Controls Card */}
+          <div className="rounded-2xl border border-cyan-400/20 bg-[#0D111C]/90 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Headphones className="h-4 w-4 text-cyan-400 shrink-0" />
+                <span className="text-xs font-bold uppercase tracking-wider text-white truncate">
+                  Proximity Voice
+                </span>
+              </div>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold shrink-0 ${
+                  party.voiceStats?.connected
+                    ? 'border-emerald-400/30 bg-emerald-500/12 text-emerald-300'
+                    : 'border-amber-400/30 bg-amber-500/12 text-amber-300'
+                }`}
+              >
+                {party.voiceStats?.connected ? 'Rete OK' : 'Offline'}
+                {party.voiceStats && (party.voiceStats.txFrames > 0 || party.voiceStats.rxFrames > 0)
+                  ? ` • TX ${party.voiceStats.txFrames} / RX ${party.voiceStats.rxFrames}`
+                  : ''}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                onClick={handleToggleVoiceMute}
+                title="Attiva/Disattiva microfono (tasto V in gioco)"
+                className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors ${
+                  party.voiceSettings.muted
+                    ? 'border-red-400/40 bg-red-500/15 text-red-300'
+                    : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+                }`}
+              >
+                {party.voiceSettings.muted ? <MicOff className="h-3 w-3" /> : <Mic className="h-3 w-3" />}
+                <span>{party.voiceSettings.muted ? 'Mutato' : 'Mic ON'}</span>
+              </button>
+              <button
+                onClick={handleToggleVoicePtt}
+                className={`h-7 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors ${
+                  party.voiceSettings.pushToTalk
+                    ? 'border-purple-400/50 bg-purple-600/25 text-purple-200'
+                    : 'border-white/10 bg-white/5 text-slate-300'
+                }`}
+              >
+                {party.voiceSettings.pushToTalk ? 'PTT [V]' : 'Auto VAD'}
+              </button>
+              <button
+                onClick={() => void handlePatchVoice({ loopback: !party.voiceSettings.loopback })}
+                className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors ${
+                  party.voiceSettings.loopback
+                    ? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200'
+                    : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                }`}
+              >
+                <Volume2 className="h-3 w-3" />
+                <span>{party.voiceSettings.loopback ? 'Stop Eco' : 'Test Eco'}</span>
+              </button>
+              <button
+                onClick={() => void handlePatchVoice({ partyGlobalVoice: party.voiceSettings.partyGlobalVoice === false })}
+                className={`h-7 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors ${
+                  party.voiceSettings.partyGlobalVoice !== false
+                    ? 'border-purple-400/40 bg-purple-500/15 text-purple-200'
+                    : 'border-white/10 bg-white/5 text-slate-400'
+                }`}
+              >
+                Party Globale: {party.voiceSettings.partyGlobalVoice !== false ? 'ON' : 'OFF'}
+              </button>
+            </div>
+
+            {/* Mic live level meter */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10px] text-slate-400">
+                <span className="truncate">
+                  Mic attivo: <strong className="text-slate-200">{party.voiceStats?.micName || 'in attesa del gioco'}</strong>
+                </span>
+                <span className="font-mono shrink-0">
+                  {party.voiceStats?.micStatus === 'no-mic' ? 'Nessun mic' : `${Math.round((party.voiceStats?.micLevel ?? 0) * 100)}%`}
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-black/45 overflow-hidden border border-white/10">
+                <div
+                  className={`h-full transition-all duration-100 ${
+                    party.voiceSettings.loopback ? 'bg-cyan-400' : 'bg-purple-500'
+                  }`}
+                  style={{ width: `${Math.min(100, Math.round((party.voiceStats?.micLevel ?? 0) * 100))}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Microphone Device selector */}
+            <div className="space-y-1">
+              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                Dispositivo Microfono
+              </label>
+              <select
+                value={party.voiceSettings.inputDevice || 'default'}
+                onChange={(e) => void handlePatchVoice({ inputDevice: e.target.value })}
+                className="w-full h-8 rounded-lg border border-white/10 bg-black/45 px-2.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
+              >
+                <option value="default">Predefinito Windows (Auto)</option>
+                {(party.voiceStats?.availableMics ?? []).map((mic) => (
+                  <option key={mic} value={mic}>
+                    {mic}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* VAD Threshold slider */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10px] text-slate-400">
+                <span>Soglia Attivazione Voce (VAD)</span>
+                <span className="font-mono text-slate-200">{(party.voiceSettings.vadThreshold ?? 0.032).toFixed(3)}</span>
+              </div>
+              <input
+                type="range"
+                min={0.008}
+                max={0.18}
+                step={0.002}
+                value={party.voiceSettings.vadThreshold ?? 0.032}
+                onChange={(e) => void handlePatchVoice({ vadThreshold: parseFloat(e.target.value) })}
+                className="w-full accent-purple-500 h-1.5"
+              />
+            </div>
+
+            {party.voiceStats?.channel && (
+              <p className="text-[10px] font-mono text-slate-500 truncate">
+                Canale: {party.voiceStats.channel}
+              </p>
             )}
           </div>
 

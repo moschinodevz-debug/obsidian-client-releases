@@ -1071,6 +1071,7 @@ class SkinCapeServer {
             req.on('end', () => {
               try {
                 const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+                  from?: string
                   server?: string
                   x?: number
                   y?: number
@@ -1081,6 +1082,7 @@ class SkinCapeServer {
                   b64?: string
                 }
                 const ok = partyVoiceService.broadcastVoiceFrame({
+                  from: typeof body.from === 'string' ? body.from : undefined,
                   server: String(body.server || 'singleplayer'),
                   x: Number(body.x || 0),
                   y: Number(body.y || 0),
@@ -1091,7 +1093,31 @@ class SkinCapeServer {
                   b64: String(body.b64 || '')
                 })
                 res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-                res.end(JSON.stringify({ ok }))
+                res.end(JSON.stringify({ ok, connected: obsidianPresenceService.isConnected() }))
+              } catch {
+                res.writeHead(400, { 'Content-Type': 'application/json' })
+                res.end(JSON.stringify({ ok: false }))
+              }
+            })
+            return
+          }
+
+          // Proximity Voice Chat Mic telemetry (Java -> Launcher UI)
+          if (urlPath === '/obsidian/voice/telemetry' && req.method === 'POST') {
+            const chunks: Buffer[] = []
+            req.on('data', (c: Buffer) => chunks.push(c))
+            req.on('end', () => {
+              try {
+                const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+                  micStatus?: string
+                  micName?: string
+                  availableMics?: string[]
+                  micLevel?: number
+                  loopback?: boolean
+                }
+                partyVoiceService.updateVoiceTelemetry(body)
+                res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+                res.end(JSON.stringify({ ok: true }))
               } catch {
                 res.writeHead(400, { 'Content-Type': 'application/json' })
                 res.end(JSON.stringify({ ok: false }))
@@ -1117,6 +1143,7 @@ class SkinCapeServer {
             req.on('end', () => {
               try {
                 const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+                  from?: string
                   hp?: number
                   maxHp?: number
                   server?: string | null
@@ -1160,6 +1187,18 @@ class SkinCapeServer {
             } else if (op === 'voicePtt') {
               const val = parsedUrl.searchParams.get('ptt') === 'true'
               out = { ok: true, voiceSettings: partyVoiceService.setVoiceSettings({ pushToTalk: val }) }
+            } else if (op === 'voiceDevice') {
+              const dev = (parsedUrl.searchParams.get('device') ?? 'default').trim() || 'default'
+              out = { ok: true, voiceSettings: partyVoiceService.setVoiceSettings({ inputDevice: dev }) }
+            } else if (op === 'voiceLoopback') {
+              const val = parsedUrl.searchParams.get('enabled') === 'true'
+              out = { ok: true, voiceSettings: partyVoiceService.setVoiceSettings({ loopback: val }) }
+            } else if (op === 'voiceGlobal') {
+              const val = parsedUrl.searchParams.get('enabled') !== 'false'
+              out = { ok: true, voiceSettings: partyVoiceService.setVoiceSettings({ partyGlobalVoice: val }) }
+            } else if (op === 'voiceEnabled') {
+              const val = parsedUrl.searchParams.get('enabled') !== 'false'
+              out = { ok: true, voiceSettings: partyVoiceService.setVoiceSettings({ enabled: val }) }
             }
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
             res.end(JSON.stringify(out))

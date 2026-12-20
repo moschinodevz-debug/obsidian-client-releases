@@ -1,3 +1,18 @@
+# Obsidian Client v5.0.4
+
+## Correzioni v5.0.4
+- **Fix completo Proximity Voice Chat 3D (pipeline a 3 thread + selezione microfono + eco test)**:
+  - Pipeline audio completamente disaccoppiata: `Obsidian-Voice-TX` (cattura non bloccante), `Obsidian-Voice-RX` (polling adattivo con recovery automatico se `nextSeq < lastRxSeq` dopo un riavvio) e `Obsidian-Voice-PLAY` (mixer stereo 3D dedicato a 80ms continui, zero underrun).
+  - Rilevamento e selezione esplicita dei mixer microfono Windows reali (escludendo `Port` e driver virtuali silenziosi) con logging diagnostico chiaro in console.
+  - Nuovo **Test Eco locale (`Test Eco`)**, **barra livello microfono live**, **menu scelta microfono** e **slider soglia VAD** sia nel Launcher che nella Dynamic Island espansa (`I` / `P`).
+  - Dual-publish della voce su canale Party dedicato (`voice/p_<partyId>`) e canale Server/Host condiviso (inclusa mappatura per join diretti World Host) con opzione **Voce Party Ovunque** (membri party udibili anche oltre la distanza o in un altra dimensione).
+  - Pill `PROSSIMITA` sempre visibile quando mutato, in Test Eco o in Party.
+- **Fix completo Inviti & Sincronizzazione Party**:
+  - Inviti Party migrati su topic MQTT **retained** (`obsidian-mc-net/v1/pinv/<target>/<partyId>`) + ping live `inbox/` con pulizia automatica su accetta/rifiuta/uscita (gli inviti non vanno piu persi durante il cambio broker, il caricamento di MC o il riavvio).
+  - Heartbeat Party ogni `5s` + stati membro `retained` e risposta automatica immediata quando un nuovo membro entra (nessun membro sparisce piu dopo 20 secondi).
+  - Annuncio immediato dell account locale su Electron all avvio (sync anche da renderer) e broker primario passato a HiveMQ (`wss://broker.hivemq.com:8884/mqtt`) per consegna retained completa e burst voce 80ms al 100%, con re-ping periodico degli inviti su `inbox/` e fallback automatico su EMQX.
+  - Nuovo campo **Invita per nickname** e chip di invito rapido sia nel Launcher che nella Dynamic Island espansa (`P`, funzionanti anche prima di creare il party), tasto rapido `PARTY` in `ObsidianFriendsScreen` (`O`), banner inviti in alto nel Launcher e accettazione rapida con `J`.
+
 # Obsidian Client v5.0.3
 
 ## Correzioni v5.0.3
