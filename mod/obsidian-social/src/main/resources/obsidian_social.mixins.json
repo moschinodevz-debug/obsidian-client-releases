@@ -34,6 +34,7 @@
     "ChatComponentMixin",
     "ChatScreenMixin",
     "ItemStackTooltipMixin",
+    "ClientTooltipComponentMixin",
     "MinecraftUserAccessor",
     "ConnectScreenMixin",
     "DisconnectedScreenMixin",

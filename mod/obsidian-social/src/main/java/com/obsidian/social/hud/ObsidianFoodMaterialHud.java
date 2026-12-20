@@ -2,7 +2,9 @@ package com.obsidian.social.hud;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.food.FoodProperties;
@@ -11,12 +13,17 @@ import net.minecraft.world.item.ItemStack;
 import java.util.Locale;
 
 /**
- * Minimal Golden Saturation Outline overlay over the vanilla hunger bar (AppleSkin-style):
- * - Zero extra HUD pills, zero clutter on the hotbar
- * - Subtle pulsing preview when holding food
- * - Food nutrition & golden duration info is displayed cleanly inside the inventory tooltip
+ * Pixel-exact AppleSkin-style Golden Drumstick Saturation Outline overlay on the hunger bar:
+ * - Zero rectangular boxes, zero extra HUD pills
+ * - 4-stage 9x9 golden silhouette outline tracing the exact vanilla drumstick mask
+ * - Subtle pulsing preview (vanilla drumstick + golden outline) when holding food
  */
 public final class ObsidianFoodMaterialHud {
+    public static final Identifier TEX_APPLESKIN_SAT =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/appleskin_sat.png");
+    public static final Identifier SPRITE_FOOD_EMPTY = Identifier.withDefaultNamespace("hud/food_empty");
+    public static final Identifier SPRITE_FOOD_HALF = Identifier.withDefaultNamespace("hud/food_half");
+    public static final Identifier SPRITE_FOOD_FULL = Identifier.withDefaultNamespace("hud/food_full");
 
     private ObsidianFoodMaterialHud() {}
 
@@ -31,6 +38,12 @@ public final class ObsidianFoodMaterialHud {
 
         ItemStack heldFood = findHeldFood(player.getMainHandItem(), player.getOffhandItem());
         renderHungerSaturationOverlay(g, player, heldFood);
+    }
+
+    public static void drawSaturationIcon(GuiGraphicsExtractor g, int x, int y, float slotSat, int tintArgb) {
+        if (slotSat <= 0.01f) return;
+        int stage = slotSat >= 1.5f ? 3 : (slotSat >= 1.0f ? 2 : (slotSat >= 0.5f ? 1 : 0));
+        g.blit(GuiPipeline.TEXTURED, TEX_APPLESKIN_SAT, x, y, (float) (stage * 9), 0.0f, 9, 9, 9, 9, 36, 9, tintArgb);
     }
 
     public static ItemStack findHeldFood(ItemStack main, ItemStack off) {
@@ -73,52 +86,41 @@ public final class ObsidianFoodMaterialHud {
         int rightX = g.guiWidth() / 2 + 91;
         int barY = g.guiHeight() - 39;
 
-        // 1. Current golden saturation outline (AppleSkin-style slots along the 10 drumsticks, right-to-left)
+        // 1. Active golden drumstick outlines tracing the exact vanilla hunger bar (right-to-left)
         for (int i = 0; i < 10; i++) {
             float slotSat = satLevel - (i * 2.0f);
             if (slotSat <= 0.01f) break;
             int sx = rightX - i * 8 - 9;
-            float frac = Math.min(1.0f, slotSat / 2.0f);
-            int fillW = Math.max(1, Math.round(frac * 9.0f));
-            int gold = slotSat >= 1.5f ? 0xFFFACC15 : 0xFFEAB308;
-            g.fill(sx + (9 - fillW), barY + 8, sx + 9, barY + 9, gold);
-            g.fill(sx + (9 - fillW), barY, sx + 9, barY + 1, 0xCCFEF08A);
-            if (fillW >= 9) {
-                g.fill(sx, barY, sx + 1, barY + 9, 0xAAFACC15);
-            }
-            if (i == 0 || slotSat >= 2.0f) {
-                g.fill(sx + 8, barY, sx + 9, barY + 9, 0xAAFACC15);
-            }
+            drawSaturationIcon(g, sx, barY, Math.min(2.0f, slotSat), 0xFFFFFFFF);
         }
 
-        // 2. Subtle pulsing golden preview when holding food
+        // 2. Subtle pulsing preview when holding food
         if (heldFood != null && !heldFood.isEmpty()) {
             FoodProperties fp = heldFood.get(DataComponents.FOOD);
             if (fp != null) {
-                float pulse = 0.45f + 0.40f * (float) (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 260.0));
-                int alpha = Math.max(40, Math.min(230, Math.round(pulse * 255.0f)));
+                float pulse = 0.35f + 0.50f * (float) (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 280.0));
+                int alpha = Math.max(35, Math.min(220, Math.round(pulse * 255.0f)));
+                int tint = (alpha << 24) | 0xFFFFFF;
                 int newFood = Math.min(20, foodLevel + fp.nutrition());
                 float newSat = Math.min((float) newFood, satLevel + fp.saturation());
 
+                // Projected vanilla drumsticks
                 for (int i = 0; i < 10; i++) {
                     int slotStart = i * 2;
                     if (newFood <= slotStart) break;
                     if (foodLevel >= slotStart + 2) continue;
                     int sx = rightX - i * 8 - 9;
-                    boolean fullGain = (newFood >= slotStart + 2);
-                    int x0 = fullGain ? sx + 1 : sx + 4;
-                    g.fill(x0, barY + 2, sx + 8, barY + 7, (alpha << 24) | 0xFB923C);
+                    Identifier sprite = (newFood >= slotStart + 2) ? SPRITE_FOOD_FULL : SPRITE_FOOD_HALF;
+                    g.blitSprite(GuiPipeline.TEXTURED, sprite, sx, barY, 9, 9, tint);
                 }
 
+                // Projected golden saturation drumstick outlines
                 for (int i = 0; i < 10; i++) {
                     float slotStart = i * 2.0f;
                     if (newSat <= slotStart + 0.01f) break;
                     if (satLevel >= slotStart + 1.99f) continue;
                     int sx = rightX - i * 8 - 9;
-                    float frac = Math.min(1.0f, (newSat - slotStart) / 2.0f);
-                    int fillW = Math.max(2, Math.round(frac * 9.0f));
-                    g.fill(sx + (9 - fillW), barY + 7, sx + 9, barY + 9, (alpha << 24) | 0xFACC15);
-                    g.fill(sx + (9 - fillW), barY, sx + 9, barY + 1, (alpha << 24) | 0xFEF08A);
+                    drawSaturationIcon(g, sx, barY, Math.min(2.0f, newSat - slotStart), tint);
                 }
             }
         }

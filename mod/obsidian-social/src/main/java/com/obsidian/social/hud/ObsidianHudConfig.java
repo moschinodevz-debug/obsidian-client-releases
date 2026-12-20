@@ -172,7 +172,7 @@ public final class ObsidianHudConfig {
         list.add(new WidgetConfig("coordinates-hud", "Coordinate", true, 2.0, 17.0, 0.95, 0xE2E8F0, false, 0.55, true, true));
         list.add(new WidgetConfig("speedometer-bps", "Velocita", false, 2.0, 29.0, 0.95, 0x34D399, false, 0.55, true, true));
         list.add(new WidgetConfig("potion-effects", "Pozioni", true, 2.0, 38.0, 0.95, 0xA855F7, false, 0.55, true, true));
-        list.add(new WidgetConfig("armor-status", "Armatura", true, 2.0, 66.0, 1.0, 0xF59E0B, false, 0.55, true, true));
+        list.add(new WidgetConfig("armor-status", "Armatura", true, 96.0, 96.0, 1.0, 0xFFFFFF, false, 0.0, false, true));
         list.add(new WidgetConfig("togglesprint-sneak", "ToggleSprint", true, 2.0, 88.0, 0.95, 0x06B6D4, false, 0.55, true, true));
         list.add(new WidgetConfig("minimap-xaero", "Minimappa", true, 80.0, 2.0, 1.0, 0x10B981, false, 0.55, true, true));
         list.add(new WidgetConfig("keystrokes", "Keystrokes", true, 84.0, 26.0, 1.0, 0x7C3AED, true, 0.55, true, true));
@@ -455,6 +455,16 @@ public final class ObsidianHudConfig {
                         w.scale = clamp(hud.get("scale").getAsDouble(), 0.5, 2.5);
                     }
                 }
+                if ("armor-status".equals(w.id)
+                        && !hasIngameOverrideFor(root, "armor-status")
+                        && Math.abs(w.xPercent - 2.0) < 0.1
+                        && Math.abs(w.yPercent - 66.0) < 0.1) {
+                    w.xPercent = 96.0;
+                    w.yPercent = 96.0;
+                    w.bgOpacity = 0.0;
+                    w.borderEnabled = false;
+                    w.colorRgb = 0xFFFFFF;
+                }
                 if ("minimap-xaero".equals(w.id) && m.has("settings") && m.get("settings").isJsonObject()) {
                     JsonObject s = m.getAsJsonObject("settings");
                     if (s.has("engine") && !s.get("engine").isJsonNull()) {
@@ -668,6 +678,13 @@ public final class ObsidianHudConfig {
             }
             modsObj.add(modId, target);
         }
+    }
+
+    private static boolean hasIngameOverrideFor(JsonObject root, String modId) {
+        if (root == null || modId == null) return false;
+        if (!root.has("ingameOverrides") || !root.get("ingameOverrides").isJsonObject()) return false;
+        JsonObject ov = root.getAsJsonObject("ingameOverrides");
+        return ov.has(modId) && ov.get(modId).isJsonObject();
     }
 
     private static JsonObject getModObj(JsonObject modsObj, String id) {

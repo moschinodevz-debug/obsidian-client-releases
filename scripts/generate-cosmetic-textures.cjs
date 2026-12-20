@@ -1254,6 +1254,33 @@ function main() {
     return Math.min(s1, s2)
   })
 
+  // Pixel-exact AppleSkin golden drumstick saturation outline sprite sheet (36x9, 4 stages of 9x9)
+  const APPLESKIN_RING_MASK = [
+    '..GG.....',
+    '.G..G....',
+    'G....G...',
+    'G.....G..',
+    '.G....G..',
+    '..G...G..',
+    '...GGG.GG',
+    '......G.G',
+    '......GG.'
+  ]
+  const stageMaxDiag = [0.34, 0.56, 0.78, 1.05]
+  writePng('appleskin_sat.png', 36, 9, (_u, _v, x, y) => {
+    const stage = Math.floor(x / 9)
+    const lx = x % 9
+    const ch = APPLESKIN_RING_MASK[y]?.[lx]
+    if (ch !== 'G') return [0, 0, 0, 0]
+    const diag = ((8 - lx) + (8 - y)) / 16.0
+    if (diag > stageMaxDiag[stage]) return [0, 0, 0, 0]
+    const sum = lx + y
+    if (sum <= 4) return [255, 240, 92, 255]   // #FFF05C top-left highlight
+    if (sum <= 9) return [255, 206, 26, 255]   // #FFCE1A bright gold
+    if (sum <= 13) return [238, 158, 12, 255]  // #EE9E0C warm gold
+    return [212, 128, 6, 255]                  // #D48006 deep bone-end gold
+  }, UI_OUT_DIR)
+
   console.log(`[generate-cosmetic-textures] Generated anti-aliased segmented wheel, nametag logo & 16 pose icons in ${UI_OUT_DIR}`)
 }
 

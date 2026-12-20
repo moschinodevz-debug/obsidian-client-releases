@@ -1,3 +1,13 @@
+# Obsidian Client v5.0.11
+
+## Correzioni v5.0.11
+- **HUD Cibo identico ad AppleSkin (outline d'oro pixel-perfect sui cosciotti)**:
+  - Generato lo sprite `appleskin_sat.png` (`36x9`, 4 livelli da `9x9`) sulla maschera esatta della silhouette vanilla di Minecraft: contorno d'oro nitido attorno ai cosciotti sulla barra fame e anteprima pulsante discreta (cosciotto vanilla + contorno oro) quando tieni un cibo in mano.
+- **Tooltip Cibo grafico nativo nell'inventario**:
+  - Sostituite le righe di testo nel tooltip con due righe grafiche native stile AppleSkin posizionate subito sotto il nome del cibo (sopra la categoria `Food & Drinks`): cosciotti vanilla per la fame e sagome cave dorate per la saturazione/durata (`ObsidianFoodTooltipComponent` + `ObsidianClientFoodTooltip` + `ClientTooltipComponentMixin`).
+- **Armor & Tool Durability HUD minimale in basso a destra (stile Lunar Client)**:
+  - Spostato in basso a destra senza alcun riquadro o bordo: solo numero bianco allineato a destra della durabilita residua (`363`, `528`, `495`, `429`, `1561`) accanto all'icona `16x16` di elmo, corazza, gambali, stivali e strumento/oggetto danneggiabile in mano principale o secondaria (con colore giallo/rosso solo sotto il 15%/7%).
+
 # Obsidian Client v5.0.10
 
 ## Correzioni v5.0.10

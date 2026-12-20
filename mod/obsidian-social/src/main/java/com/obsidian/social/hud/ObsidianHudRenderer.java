@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.awt.Color;
 import java.time.LocalTime;
@@ -93,6 +94,7 @@ public final class ObsidianHudRenderer {
             int[] size = measureWidget(cfg, font, mc, editorPreview);
             int rawW = size[0];
             int rawH = size[1];
+            if (rawW <= 0 || rawH <= 0) continue;
             double scale = cfg.scale;
             int scaledW = Math.max(8, (int) Math.round(rawW * scale));
             int scaledH = Math.max(8, (int) Math.round(rawH * scale));
@@ -181,8 +183,18 @@ public final class ObsidianHudRenderer {
             }
             case "keystrokes":
                 return new int[]{82, 74};
-            case "armor-status":
-                return new int[]{74, 72};
+            case "armor-status": {
+                List<ItemStack> rows = collectArmorAndToolRows(mc, preview);
+                if (rows.isEmpty()) return new int[]{0, 0};
+                int maxNumW = 12;
+                for (ItemStack st : rows) {
+                    String txt = getDurabilityPointsText(st);
+                    if (!txt.isEmpty()) {
+                        maxNumW = Math.max(maxNumW, font.width(txt));
+                    }
+                }
+                return new int[]{maxNumW + 22, rows.size() * 17};
+            }
             case "potion-effects": {
                 List<String> lines = buildPotionLines(mc, preview);
                 int maxW = 76;
@@ -262,7 +274,7 @@ public final class ObsidianHudRenderer {
                 break;
             }
             case "armor-status": {
-                drawArmorStatus(g, font, mc, cfg, w, h);
+                drawArmorStatus(g, font, mc, cfg, w, h, preview);
                 break;
             }
             case "potion-effects": {
@@ -327,27 +339,56 @@ public final class ObsidianHudRenderer {
         g.text(font, label, x + (w - tw) / 2, y + (h - 8) / 2, textCol, !active && cfg.textShadow);
     }
 
-    private static void drawArmorStatus(GuiGraphicsExtractor g, Font font, Minecraft mc, ObsidianHudConfig.WidgetConfig cfg, int w, int h) {
-        int bgAlpha = (int) Math.round(cfg.bgOpacity * 255.0);
-        drawGlassPanel(g, w, h, bgAlpha, 0x66A855F7, cfg.borderEnabled);
-
-        EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-        int y = 4;
-        for (EquipmentSlot slot : slots) {
-            ItemStack stack = mc.player != null ? mc.player.getItemBySlot(slot) : ItemStack.EMPTY;
-            if (!stack.isEmpty()) {
-                g.item(stack, 4, y);
-                if (stack.isDamageableItem()) {
-                    int max = Math.max(1, stack.getMaxDamage());
-                    int pct = Math.max(0, Math.min(100, (int) Math.round(((max - stack.getDamageValue()) * 100.0) / max)));
-                    int col = pct > 50 ? 0xFF10B981 : pct > 20 ? 0xFFF59E0B : 0xFFF43F5E;
-                    g.text(font, pct + "%", 24, y + 4, col, cfg.textShadow);
-                } else {
-                    g.text(font, "100%", 24, y + 4, 0xFFE2E8F0, cfg.textShadow);
-                }
-            } else {
-                g.text(font, "--", 24, y + 4, 0xFF64748B, false);
+    private static List<ItemStack> collectArmorAndToolRows(Minecraft mc, boolean preview) {
+        List<ItemStack> rows = new ArrayList<>(6);
+        if (mc != null && mc.player != null) {
+            EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+            for (EquipmentSlot slot : slots) {
+                ItemStack st = mc.player.getItemBySlot(slot);
+                if (st != null && !st.isEmpty()) rows.add(st);
             }
+            ItemStack main = mc.player.getMainHandItem();
+            if (main != null && !main.isEmpty() && main.isDamageableItem()) {
+                rows.add(main);
+            }
+            ItemStack off = mc.player.getOffhandItem();
+            if (off != null && !off.isEmpty() && off.isDamageableItem()) {
+                rows.add(off);
+            }
+        }
+        if (rows.isEmpty() && preview) {
+            rows.add(new ItemStack(Items.DIAMOND_HELMET));
+            rows.add(new ItemStack(Items.DIAMOND_CHESTPLATE));
+            rows.add(new ItemStack(Items.DIAMOND_LEGGINGS));
+            rows.add(new ItemStack(Items.DIAMOND_BOOTS));
+            rows.add(new ItemStack(Items.DIAMOND_PICKAXE));
+        }
+        return rows;
+    }
+
+    private static String getDurabilityPointsText(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || !stack.isDamageableItem()) return "";
+        return String.valueOf(Math.max(0, stack.getMaxDamage() - stack.getDamageValue()));
+    }
+
+    private static void drawArmorStatus(GuiGraphicsExtractor g, Font font, Minecraft mc, ObsidianHudConfig.WidgetConfig cfg, int w, int h, boolean preview) {
+        List<ItemStack> rows = collectArmorAndToolRows(mc, preview);
+        if (rows.isEmpty()) return;
+
+        // Clean transparent Lunar Client bottom-right stack: right-aligned durability integer + 16x16 icon
+        int iconX = w - 17;
+        int y = 0;
+        for (ItemStack stack : rows) {
+            String numText = getDurabilityPointsText(stack);
+            if (!numText.isEmpty()) {
+                int max = Math.max(1, stack.getMaxDamage());
+                int rem = Math.max(0, max - stack.getDamageValue());
+                float ratio = rem / (float) max;
+                int col = ratio < 0.07f ? 0xFFF43F5E : (ratio < 0.15f ? 0xFFFACC15 : 0xFFFFFFFF);
+                int tx = iconX - 4 - font.width(numText);
+                g.text(font, numText, tx, y + 4, col, true);
+            }
+            g.item(stack, iconX, y);
             y += 17;
         }
     }

@@ -19,7 +19,7 @@ public class MinecraftTitleMixin {
         String clientVer = FabricLoader.getInstance()
                 .getModContainer("obsidian_social")
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.0.10");
+                .orElse("5.0.11");
         cir.setReturnValue("Obsidian Client v" + clientVer + "  |  Minecraft " + (ver != null ? ver : "26.4"));
     }
 

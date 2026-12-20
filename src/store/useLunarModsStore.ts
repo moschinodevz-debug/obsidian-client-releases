@@ -196,10 +196,12 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
     icon: 'Shield',
     enabled: true,
     isHud: true,
-    hud: { x: 2, y: 66, scale: 1, anchor: 'bottom-left' },
-    color: '#F59E0B',
+    hud: { x: 96, y: 96, scale: 1, anchor: 'bottom-right' },
+    color: '#FFFFFF',
+    backgroundOpacity: 0,
+    borderEnabled: false,
     tags: ['armor', 'durability', 'pvp', 'hud'],
-    settings: { orientation: 'vertical', durabilityMode: 'percent', showHeldItem: true, lowAlertThreshold: 20 },
+    settings: { orientation: 'vertical', durabilityMode: 'points', showHeldItem: true, lowAlertThreshold: 15 },
     schema: [
       {
         key: 'orientation',
