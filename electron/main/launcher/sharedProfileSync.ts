@@ -433,16 +433,25 @@ export function syncSharedProfileBeforeLaunch(gameDir: string, profileDir: strin
           launcherHash?: string
           overrides?: Record<string, unknown>
         }
-        if (sharedOv.overrides && typeof sharedOv.overrides === 'object') {
+        if (sharedOv.overrides && typeof sharedOv.overrides === 'object' && Object.keys(sharedOv.overrides).length > 0) {
           if (fs.existsSync(lunarCfgPath)) {
             const lunarCfg = JSON.parse(fs.readFileSync(lunarCfgPath, 'utf-8')) as Record<string, unknown>
+            const localOv =
+              lunarCfg.ingameOverrides && typeof lunarCfg.ingameOverrides === 'object'
+                ? (lunarCfg.ingameOverrides as Record<string, unknown>)
+                : {}
             const lTime = typeof lunarCfg.updatedAt === 'number' ? lunarCfg.updatedAt : 0
             const sTime = typeof sharedOv.updatedAt === 'number' ? sharedOv.updatedAt : 0
-            if (sTime > lTime) {
+            // Always populate missing overrides; otherwise merge with newer timestamp winning per-key
+            if (Object.keys(localOv).length === 0) {
               lunarCfg.ingameOverrides = sharedOv.overrides
-              if (sharedOv.launcherHash) lunarCfg.launcherHash = sharedOv.launcherHash
-              fs.writeFileSync(lunarCfgPath, JSON.stringify(lunarCfg, null, 2), 'utf-8')
+            } else if (sTime >= lTime) {
+              lunarCfg.ingameOverrides = { ...localOv, ...sharedOv.overrides }
+            } else {
+              lunarCfg.ingameOverrides = { ...sharedOv.overrides, ...localOv }
             }
+            if (sharedOv.launcherHash && sTime >= lTime) lunarCfg.launcherHash = sharedOv.launcherHash
+            fs.writeFileSync(lunarCfgPath, JSON.stringify(lunarCfg, null, 2), 'utf-8')
           } else {
             fs.mkdirSync(path.dirname(lunarCfgPath), { recursive: true })
             fs.writeFileSync(
@@ -529,7 +538,7 @@ export function syncSharedProfileAfterExit(gameDir: string, profileDir: string):
           launcherHash?: string
           ingameOverrides?: Record<string, unknown>
         }
-        if (lunarCfg?.ingameOverrides && typeof lunarCfg.ingameOverrides === 'object') {
+        if (lunarCfg?.ingameOverrides && typeof lunarCfg.ingameOverrides === 'object' && Object.keys(lunarCfg.ingameOverrides).length > 0) {
           fs.writeFileSync(
             path.join(sharedDir, 'ingame-overrides.json'),
             JSON.stringify(

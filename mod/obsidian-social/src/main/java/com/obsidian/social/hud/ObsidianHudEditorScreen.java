@@ -67,6 +67,7 @@ public class ObsidianHudEditorScreen extends Screen {
                     Button.builder(buildToggleLabel(w), btn -> {
                         w.enabled = !w.enabled;
                         btn.setMessage(buildToggleLabel(w));
+                        ObsidianHudConfig.save();
                     }).bounds(bx, by, btnW, 18).build()
             );
         }
@@ -146,6 +147,7 @@ public class ObsidianHudEditorScreen extends Screen {
             if (mx >= wb.x && mx <= wb.x + wb.width && my >= wb.y && my <= wb.y + wb.height) {
                 if (event.isRightMouse()) {
                     wb.config.chroma = !wb.config.chroma;
+                    ObsidianHudConfig.save();
                     return true;
                 }
                 if (event.isLeftMouse()) {
@@ -185,6 +187,7 @@ public class ObsidianHudEditorScreen extends Screen {
             this.draggingWidget = null;
             this.snapXCenter = false;
             this.snapYCenter = false;
+            ObsidianHudConfig.save();
             return true;
         }
         return super.mouseReleased(event);
@@ -198,6 +201,7 @@ public class ObsidianHudEditorScreen extends Screen {
             if (mx >= wb.x && mx <= wb.x + wb.width && my >= wb.y && my <= wb.y + wb.height) {
                 double delta = scrollY > 0 ? 0.08 : -0.08;
                 wb.config.scale = Math.max(0.5, Math.min(2.5, wb.config.scale + delta));
+                ObsidianHudConfig.save();
                 return true;
             }
         }

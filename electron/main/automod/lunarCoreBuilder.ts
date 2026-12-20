@@ -20,10 +20,8 @@ class LunarCoreBuilder {
     fs.mkdirSync(configDir, { recursive: true })
 
     const configPath = path.join(configDir, 'lunar-client-config.json')
+    const sharedOverridesPath = path.resolve(profileDir, '..', '..', 'shared', 'ingame-overrides.json')
 
-    // Hash of the launcher-side mod state. In-game overrides are only valid while
-    // this hash matches: changing a mod in the launcher Mods page invalidates
-    // them so the launcher UI stays authoritative.
     const launcherHash = crypto
       .createHash('sha1')
       .update(
@@ -36,25 +34,99 @@ class LunarCoreBuilder {
       .digest('hex')
       .slice(0, 16)
 
-    // Keep the in-game Obsidian Options choices written by the mod.
-    let ingameOverrides: Record<string, unknown> | undefined
-    if (!dropIngameOverrides && fs.existsSync(configPath)) {
-      try {
-        const existing = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as {
-          launcherHash?: string
-          ingameOverrides?: Record<string, unknown>
+    const applyOverridesToModEntry = (
+      base: Record<string, unknown>,
+      ov: Record<string, unknown>
+    ): Record<string, unknown> => {
+      const merged: Record<string, unknown> = { ...base }
+      for (const k of ['enabled', 'chroma', 'backgroundOpacity', 'borderEnabled', 'textShadow', 'color', 'isHud'] as const) {
+        if (ov[k] !== undefined && ov[k] !== null) merged[k] = ov[k]
+      }
+      if (ov.hud && typeof ov.hud === 'object') {
+        const baseHud = base.hud && typeof base.hud === 'object' ? (base.hud as Record<string, unknown>) : {}
+        merged.hud = { ...baseHud, ...(ov.hud as Record<string, unknown>) }
+      }
+      if (ov.settings && typeof ov.settings === 'object') {
+        const baseSet = base.settings && typeof base.settings === 'object' ? (base.settings as Record<string, unknown>) : {}
+        merged.settings = { ...baseSet, ...(ov.settings as Record<string, unknown>) }
+      }
+      return merged
+    }
+
+    // Load & merge in-game Obsidian Options/HUD overrides across both shared and local files.
+    // Do NOT wipe overrides when launcherHash differs — only drop them when the user explicitly
+    // saves from the Launcher Mods page (dropIngameOverrides = true).
+    let ingameOverrides: Record<string, Record<string, unknown>> = {}
+    if (dropIngameOverrides) {
+      if (fs.existsSync(sharedOverridesPath)) {
+        try {
+          fs.unlinkSync(sharedOverridesPath)
+        } catch {
+          // ignore
         }
-        if (
-          existing.launcherHash === launcherHash &&
-          existing.ingameOverrides &&
-          typeof existing.ingameOverrides === 'object'
-        ) {
-          ingameOverrides = existing.ingameOverrides
+      }
+    } else {
+      let localOv: Record<string, Record<string, unknown>> = {}
+      let localTs = 0
+      if (fs.existsSync(configPath)) {
+        try {
+          const existing = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as {
+            updatedAt?: number
+            ingameOverrides?: Record<string, Record<string, unknown>>
+          }
+          localTs = typeof existing.updatedAt === 'number' ? existing.updatedAt : 0
+          if (existing.ingameOverrides && typeof existing.ingameOverrides === 'object') {
+            localOv = existing.ingameOverrides
+          }
+        } catch {
+          // corrupt file: it will be replaced below
         }
-      } catch {
-        // corrupt file: it will be replaced below
+      }
+      let sharedOv: Record<string, Record<string, unknown>> = {}
+      let sharedTs = 0
+      if (fs.existsSync(sharedOverridesPath)) {
+        try {
+          const existing = JSON.parse(fs.readFileSync(sharedOverridesPath, 'utf-8')) as {
+            updatedAt?: number
+            overrides?: Record<string, Record<string, unknown>>
+          }
+          sharedTs = typeof existing.updatedAt === 'number' ? existing.updatedAt : 0
+          if (existing.overrides && typeof existing.overrides === 'object') {
+            sharedOv = existing.overrides
+          }
+        } catch {
+          // ignore
+        }
+      }
+      const primary = sharedTs >= localTs ? localOv : sharedOv
+      const winner = sharedTs >= localTs ? sharedOv : localOv
+      const allKeys = new Set([...Object.keys(primary), ...Object.keys(winner)])
+      for (const id of allKeys) {
+        const pEntry = primary[id] && typeof primary[id] === 'object' ? primary[id] : {}
+        const wEntry = winner[id] && typeof winner[id] === 'object' ? winner[id] : {}
+        ingameOverrides[id] = applyOverridesToModEntry(pEntry, wEntry)
       }
     }
+
+    const modsMap = mods.reduce<Record<string, Record<string, unknown>>>((acc, m) => {
+      const base: Record<string, unknown> = {
+        name: m.name,
+        category: m.category,
+        enabled: m.enabled,
+        isHud: m.isHud,
+        hud: m.hud ?? null,
+        color: m.color,
+        backgroundColor: m.backgroundColor,
+        backgroundOpacity: m.backgroundOpacity,
+        borderEnabled: m.borderEnabled,
+        textShadow: m.textShadow,
+        chroma: m.chroma,
+        keybind: m.keybind,
+        settings: m.settings
+      }
+      acc[m.id] = ingameOverrides[m.id] ? applyOverridesToModEntry(base, ingameOverrides[m.id]) : base
+      return acc
+    }, {})
 
     const serialized = {
       schemaVersion: 2,
@@ -63,36 +135,19 @@ class LunarCoreBuilder {
       bridgeWebSocket: 'ws://127.0.0.1:25585',
       updatedAt: Date.now(),
       launcherHash,
-      enabledCount: mods.filter((m) => m.enabled).length,
+      enabledCount: Object.values(modsMap).filter((m) => Boolean(m.enabled)).length,
       potatoMode,
       lowEndGpu,
-      ...(ingameOverrides && Object.keys(ingameOverrides).length > 0 ? { ingameOverrides } : {}),
-      mods: mods.reduce<Record<string, unknown>>((acc, m) => {
-        acc[m.id] = {
-          name: m.name,
-          category: m.category,
-          enabled: m.enabled,
-          isHud: m.isHud,
-          hud: m.hud ?? null,
-          color: m.color,
-          backgroundColor: m.backgroundColor,
-          backgroundOpacity: m.backgroundOpacity,
-          borderEnabled: m.borderEnabled,
-          textShadow: m.textShadow,
-          chroma: m.chroma,
-          keybind: m.keybind,
-          settings: m.settings
-        }
-        return acc
-      }, {})
+      ...(Object.keys(ingameOverrides).length > 0 ? { ingameOverrides } : {}),
+      mods: modsMap
     }
 
     fs.writeFileSync(configPath, JSON.stringify(serialized, null, 2), 'utf-8')
 
-    // Write clean Lunar-styled default config for Xaero's Minimap if enabled and not yet customized
-    const minimapMod = mods.find((m) => m.id === 'minimap-xaero')
+    // Write clean Lunar-styled default config for Xaero's Minimap if effective enabled state is true and not yet customized
+    const minimapEffectiveEnabled = Boolean(modsMap['minimap-xaero']?.enabled)
     const xaeroCfgPath = path.join(profileDir, 'config', 'xaerominimap.txt')
-    if (minimapMod?.enabled && !fs.existsSync(xaeroCfgPath)) {
+    if (minimapEffectiveEnabled && !fs.existsSync(xaeroCfgPath)) {
       const xaeroLines = [
         '# Obsidian Client - Lunar Style Xaero Minimap Defaults',
         'minimap:true',

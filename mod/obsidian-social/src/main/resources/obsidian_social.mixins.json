@@ -36,7 +36,8 @@
     "ItemStackTooltipMixin",
     "MinecraftUserAccessor",
     "ConnectScreenMixin",
-    "DisconnectedScreenMixin"
+    "DisconnectedScreenMixin",
+    "RegistryDataCollectorMixin"
   ],
   "injectors": {
     "defaultRequire": 0

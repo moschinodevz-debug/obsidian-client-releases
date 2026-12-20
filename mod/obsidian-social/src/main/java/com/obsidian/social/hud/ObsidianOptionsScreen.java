@@ -37,6 +37,8 @@ public class ObsidianOptionsScreen extends Screen {
         // Interfaccia
         this.toggles.add(new Toggle("obsidian-dynamic-island", null,
                 "Dynamic Island", ObsidianHudConfig::isDynamicIslandEnabled));
+        this.toggles.add(new Toggle("minimap-xaero", null,
+                "Minimappa", () -> ObsidianHudConfig.isEnabled("minimap-xaero")));
         this.toggles.add(new Toggle("liquid-glass-chat", null,
                 "Chat Compatta", ObsidianHudConfig::isLiquidGlassChatEnabled));
         this.toggles.add(new Toggle("liquid-glass-chat", "compact",
@@ -159,7 +161,7 @@ public class ObsidianOptionsScreen extends Screen {
         String footer = "Obsidian Client v" + net.fabricmc.loader.api.FabricLoader.getInstance()
                 .getModContainer("obsidian_social")
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("5.0.9");
+                .orElse("5.0.10");
         g.text(this.font, footer, px + 14, py + ph - 16, 0x8094A3B8, false);
         String hint = "Le modifiche si applicano subito";
         g.text(this.font, hint, px + pw - 14 - this.font.width(hint), py + ph - 16, 0x8094A3B8, false);

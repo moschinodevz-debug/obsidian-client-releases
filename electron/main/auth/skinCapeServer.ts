@@ -1281,6 +1281,101 @@ class SkinCapeServer {
             return
           }
 
+          // Localhost-only real-time persistence of in-game Obsidian Options & HUD overrides
+          if (urlPath === '/obsidian/save-overrides' && req.method === 'POST') {
+            const remoteAddr = req.socket?.remoteAddress || ''
+            const isLocal =
+              remoteAddr === '127.0.0.1' ||
+              remoteAddr === '::1' ||
+              remoteAddr === '::ffff:127.0.0.1'
+            if (!isLocal) {
+              res.writeHead(403, { 'Content-Type': 'application/json' })
+              res.end(JSON.stringify({ ok: false }))
+              return
+            }
+            const chunks: Buffer[] = []
+            req.on('data', (c: Buffer) => chunks.push(c))
+            req.on('end', () => {
+              try {
+                const payload = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+                  updatedAt?: number
+                  overrides?: Record<string, Record<string, unknown>>
+                }
+                if (payload?.overrides && typeof payload.overrides === 'object') {
+                  const prof = configManager.get<{ gameDirectory?: string }>('profile', {})
+                  const gameDir = configManager.resolveGameDirectory(prof?.gameDirectory)
+                  const sharedDir = path.join(gameDir, 'shared')
+                  fs.mkdirSync(sharedDir, { recursive: true })
+                  const target = path.join(sharedDir, 'ingame-overrides.json')
+                  let prevOverrides: Record<string, Record<string, unknown>> = {}
+                  if (fs.existsSync(target)) {
+                    try {
+                      const prev = JSON.parse(fs.readFileSync(target, 'utf8')) as {
+                        overrides?: Record<string, Record<string, unknown>>
+                      }
+                      if (prev?.overrides && typeof prev.overrides === 'object') {
+                        prevOverrides = prev.overrides
+                      }
+                    } catch {
+                      prevOverrides = {}
+                    }
+                  }
+                  const merged: Record<string, Record<string, unknown>> = { ...prevOverrides }
+                  for (const [k, v] of Object.entries(payload.overrides)) {
+                    if (v && typeof v === 'object') {
+                      const oldEntry = prevOverrides[k] && typeof prevOverrides[k] === 'object' ? prevOverrides[k] : {}
+                      merged[k] = {
+                        ...oldEntry,
+                        ...v,
+                        ...(oldEntry.hud || v.hud
+                          ? {
+                              hud: {
+                                ...(oldEntry.hud && typeof oldEntry.hud === 'object'
+                                  ? (oldEntry.hud as Record<string, unknown>)
+                                  : {}),
+                                ...(v.hud && typeof v.hud === 'object'
+                                  ? (v.hud as Record<string, unknown>)
+                                  : {})
+                              }
+                            }
+                          : {}),
+                        ...(oldEntry.settings || v.settings
+                          ? {
+                              settings: {
+                                ...(oldEntry.settings && typeof oldEntry.settings === 'object'
+                                  ? (oldEntry.settings as Record<string, unknown>)
+                                  : {}),
+                                ...(v.settings && typeof v.settings === 'object'
+                                  ? (v.settings as Record<string, unknown>)
+                                  : {})
+                              }
+                            }
+                          : {})
+                      }
+                    }
+                  }
+                  const tmpPath = `${target}.tmp`
+                  fs.writeFileSync(
+                    tmpPath,
+                    JSON.stringify(
+                      { updatedAt: payload.updatedAt ?? Date.now(), overrides: merged },
+                      null,
+                      2
+                    ),
+                    'utf-8'
+                  )
+                  fs.renameSync(tmpPath, target)
+                }
+                res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+                res.end(JSON.stringify({ ok: true }))
+              } catch {
+                res.writeHead(400, { 'Content-Type': 'application/json' })
+                res.end(JSON.stringify({ ok: false }))
+              }
+            })
+            return
+          }
+
           // Localhost-only Obsidian AuthGuard endpoint for silent server /login or /register
           if (urlPath === '/obsidian/authguard-cmd') {
             const remoteAddr = req.socket?.remoteAddress || ''

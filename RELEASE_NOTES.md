@@ -1,3 +1,15 @@
+# Obsidian Client v5.0.10
+
+## Correzioni v5.0.10
+- **Fix definitivo salvataggio Obsidian Options, HUD e Minimappa**:
+  - `ObsidianHudConfig.save()` salva ora ogni modifica (stato attivo/disattivo, posizione X/Y, scala, chroma, ombra e bordi di tutti i widget tra cui la **Minimappa**) sia dentro `ingameOverrides` in `lunar-client-config.json` sia istantaneamente nel file condiviso `shared/ingame-overrides.json` tramite endpoint locale `/obsidian/save-overrides`.
+  - L'editor HUD (`ObsidianHudEditorScreen`) salva immediatamente a ogni spostamento, ridimensionamento, toggle e cambio chroma, non solo alla chiusura.
+  - Rimosso il blocco `launcherHash` in `lunarCoreBuilder.ts` che cancellava silenziosamente tutte le opzioni in-game al riavvio successivo.
+  - Aggiunto il toggle rapido **`Minimappa`** direttamente dentro **Obsidian Options**.
+- **Fix `Network Protocol Error` entrando su CoralMC e server ViaVersion con MC 26.4.1**:
+  - Dopo il login SP automatico (`MrMainnn_`), il proxy ViaVersion di CoralMC ometteva 9 registri obbligatori di Minecraft 26.4.1 (`cat_sound_variant`, `cat_variant`, `chicken_sound_variant`, `chicken_variant`, `cow_sound_variant`, `painting_variant`, `pig_sound_variant`, `wolf_sound_variant`, `wolf_variant`), causando la disconnessione immediata con `Registry must be non-empty`.
+  - Aggiunti `RegistryDataCollectorMixin` e `ObsidianRegistryFallback`, che rilevano e ripristinano automaticamente eventuali registri vanilla mancanti leggendoli dal pacchetto dati vanilla integrato nel client (solo su server multiplayer, zero impatto su Singleplayer / Host World).
+
 # Obsidian Client v5.0.9
 
 ## Correzioni v5.0.9

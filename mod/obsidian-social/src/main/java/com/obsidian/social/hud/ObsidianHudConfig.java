@@ -4,12 +4,18 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.obsidian.social.ObsidianSocialClient;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,6 +23,9 @@ import java.util.Map;
 
 public final class ObsidianHudConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final HttpClient HTTP = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(2))
+            .build();
     private static final Map<String, WidgetConfig> WIDGETS = new LinkedHashMap<>();
     private static volatile long lastReloadCheckMs = 0L;
     private static volatile long lastFileModifiedMs = -1L;
@@ -208,6 +217,10 @@ public final class ObsidianHudConfig {
 
             if (settingKey == null || settingKey.isBlank()) {
                 mod.addProperty("enabled", value);
+                WidgetConfig w = WIDGETS.get(modId);
+                if (w != null) {
+                    w.enabled = value;
+                }
             } else {
                 JsonObject settings = mod.has("settings") && mod.get("settings").isJsonObject()
                         ? mod.getAsJsonObject("settings")
@@ -243,10 +256,30 @@ public final class ObsidianHudConfig {
             root.addProperty("updatedAt", System.currentTimeMillis());
             Files.writeString(path, GSON.toJson(root), StandardCharsets.UTF_8);
 
+            pushOverridesToElectronAsync(overrides);
             lastFileModifiedMs = -1L;
             reloadIfChanged(true);
         } catch (Exception ignored) {
         }
+    }
+
+    private static void pushOverridesToElectronAsync(JsonObject overrides) {
+        if (overrides == null) return;
+        JsonObject payload = new JsonObject();
+        payload.addProperty("updatedAt", System.currentTimeMillis());
+        payload.add("overrides", overrides.deepCopy());
+        String body = GSON.toJson(payload);
+        ObsidianSocialClient.IO_POOL.execute(() -> {
+            try {
+                HttpRequest req = HttpRequest.newBuilder()
+                        .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/save-overrides"))
+                        .header("Content-Type", "application/json")
+                        .timeout(Duration.ofSeconds(2))
+                        .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                        .build();
+                HTTP.send(req, HttpResponse.BodyHandlers.discarding());
+            } catch (Throwable ignored) {}
+        });
     }
 
     public static synchronized void resetToDefaults() {
@@ -465,6 +498,9 @@ public final class ObsidianHudConfig {
             JsonObject modsObj = root.has("mods") && root.get("mods").isJsonObject()
                     ? root.getAsJsonObject("mods")
                     : new JsonObject();
+            JsonObject overrides = root.has("ingameOverrides") && root.get("ingameOverrides").isJsonObject()
+                    ? root.getAsJsonObject("ingameOverrides")
+                    : new JsonObject();
 
             for (WidgetConfig w : WIDGETS.values()) {
                 JsonElement el = modsObj.get(w.id);
@@ -485,11 +521,26 @@ public final class ObsidianHudConfig {
                 m.add("hud", hud);
 
                 modsObj.add(w.id, m);
+
+                // Mirror every widget state into ingameOverrides so launcher restarts keep it permanently
+                JsonObject ov = overrides.has(w.id) && overrides.get(w.id).isJsonObject()
+                        ? overrides.getAsJsonObject(w.id)
+                        : new JsonObject();
+                ov.addProperty("enabled", w.enabled);
+                ov.addProperty("chroma", w.chroma);
+                ov.addProperty("backgroundOpacity", w.bgOpacity);
+                ov.addProperty("borderEnabled", w.borderEnabled);
+                ov.addProperty("textShadow", w.textShadow);
+                ov.addProperty("isHud", true);
+                ov.add("hud", hud.deepCopy());
+                overrides.add(w.id, ov);
             }
             root.add("mods", modsObj);
+            root.add("ingameOverrides", overrides);
 
             Files.writeString(path, GSON.toJson(root), StandardCharsets.UTF_8);
             lastFileModifiedMs = Files.getLastModifiedTime(path).toMillis();
+            pushOverridesToElectronAsync(overrides);
         } catch (Exception ignored) {
         }
     }
@@ -580,6 +631,31 @@ public final class ObsidianHudConfig {
 
             if (src.has("enabled") && !src.get("enabled").isJsonNull()) {
                 target.addProperty("enabled", src.get("enabled").getAsBoolean());
+            }
+            if (src.has("chroma") && !src.get("chroma").isJsonNull()) {
+                target.addProperty("chroma", src.get("chroma").getAsBoolean());
+            }
+            if (src.has("backgroundOpacity") && !src.get("backgroundOpacity").isJsonNull()) {
+                target.addProperty("backgroundOpacity", src.get("backgroundOpacity").getAsDouble());
+            }
+            if (src.has("borderEnabled") && !src.get("borderEnabled").isJsonNull()) {
+                target.addProperty("borderEnabled", src.get("borderEnabled").getAsBoolean());
+            }
+            if (src.has("textShadow") && !src.get("textShadow").isJsonNull()) {
+                target.addProperty("textShadow", src.get("textShadow").getAsBoolean());
+            }
+            if (src.has("color") && !src.get("color").isJsonNull()) {
+                target.addProperty("color", src.get("color").getAsString());
+            }
+            if (src.has("hud") && src.get("hud").isJsonObject()) {
+                JsonObject targetHud = target.has("hud") && target.get("hud").isJsonObject()
+                        ? target.getAsJsonObject("hud")
+                        : new JsonObject();
+                JsonObject srcHud = src.getAsJsonObject("hud");
+                for (Map.Entry<String, JsonElement> hEntry : srcHud.entrySet()) {
+                    targetHud.add(hEntry.getKey(), hEntry.getValue());
+                }
+                target.add("hud", targetHud);
             }
             if (src.has("settings") && src.get("settings").isJsonObject()) {
                 JsonObject targetSettings = target.has("settings") && target.get("settings").isJsonObject()
