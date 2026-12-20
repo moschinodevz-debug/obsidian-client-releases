@@ -1,4 +1,13 @@
-# Obsidian Client v5.0.2
+# Obsidian Client v5.0.3
+
+## Correzioni v5.0.3
+- **Fix drastico FPS con "Shader & Qualita" su PC mediocri / GPU integrate** (risolve i 12 FPS senza shader e 10 FPS con shader):
+  - Aggiunto rilevamento automatico istantaneo della GPU Windows (`detectHardwareTier()` via registro di sistema): distingue correttamente PC `potato`, `mediocre` (Intel UHD / Iris Xe / AMD Vega / MX / GT / GTX 1050 / RX 560) e `strong` (RTX / RX 570+ / Arc A580+).
+  - Corretto il bug in `jvmOptimizer.ts` che lasciava `shaderPotatoBoost` disattivo anche sui PC deboli e sovrascriveva `maxShadowRenderDistance` a `32` chunk.
+  - Sostituiti i valori pesanti di `options.txt` su `Shader & Qualita` per PC mediocri (`biomeBlendRadius: 5` -> `1`, `cloudRange: 128` -> `32`, `renderDistance` -> max `8`, `simulationDistance` -> max `5`, `mipmapLevels` -> `2`, `clouds: fast`, `weatherRadius` -> `5`) mantenendo `Fancy` e smooth lighting attivi.
+  - Aggiornato il profilo shader `#ObsidianShaderTurbo v5.0.3` (supporto sia `.zip` che cartelle estratte): ombre reali mantenute ON (`SHADOW_QUALITY=1`, `768px` su iGPU / `1024px` su entry-level dGPU, `shadowDistance=56.0`, `maxShadowRenderDistance=5`) eliminando caustiche, lightshafts, riflessi pesanti, SSAO, bloom e foglie animate.
+  - Su MC 26.4 con **GPU esclusivamente integrata** e Iris attivo, switch automatico a **OpenGL + Sodium + Iris** per evitare i gravi cali di FPS dei driver Vulkan integrati; le GPU dedicate NVIDIA/AMD restano su Vulkan nativo.
+  - Rimossi automaticamente `continuity`, `c2me-fabric`, `xaeros-world-map`, `3dskinlayers`, `lambdynamiclights`, `ETF` ed `EMF` sui PC mediocri/integrati (Iris resta sempre attivo per le shader), disattivato `ONE_FRAME` defer e `quad_splitting_mode` in Sodium, e disattivato il blur framebuffer/PostChain Kawase tramite flag `lowEndGpu`.
 
 ## Correzioni v5.0.2
 - **Fix completo Proximity Voice Chat 3D**:

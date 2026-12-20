@@ -78,6 +78,15 @@ const LOW_SPEC_NO_SHADER_HEAVY_SLUGS = new Set([
   'entity-model-features',
   'continuity'
 ])
+const MEDIOCRE_HEAVY_SLUGS = new Set([
+  'continuity',
+  'c2me-fabric',
+  'xaeros-world-map',
+  '3dskinlayers',
+  'lambdynamiclights',
+  'entitytexturefeatures',
+  'entity-model-features'
+])
 export const VULKAN_INCOMPATIBLE_SLUGS = new Set([
   'sodium',
   'sodium-extra',
@@ -153,7 +162,7 @@ export function computeManagedRootSlugs(
     const minimapEngine = typeof minimapMod?.settings?.engine === 'string' ? minimapMod.settings.engine : 'xaero'
     if (minimapEnabled && minimapEngine !== 'obsidian') {
       roots.push('xaeros-minimap')
-      if (!isPotatoPreset && minimapMod?.settings?.includeWorldMap !== false) {
+      if (!isPotatoPreset && !opts.isLowSpecHardware && minimapMod?.settings?.includeWorldMap !== false) {
         roots.push('xaeros-world-map')
       }
     }
@@ -161,7 +170,9 @@ export function computeManagedRootSlugs(
 
   if (!isVulkan && (shadersMode || opts.hasShaders)) {
     if (!roots.includes('iris')) roots.push('iris')
-    if (shadersMode && !roots.includes('continuity')) roots.push('continuity')
+    if (shadersMode && !opts.isLowSpecHardware && !roots.includes('continuity')) {
+      roots.push('continuity')
+    }
   }
 
   // Auto-OptiFine: opt-in 1-click Fabric OptiFine parity stack (skipped on Vulkan & Potato PC Turbo)
@@ -176,6 +187,9 @@ export function computeManagedRootSlugs(
       if (opts.isLowSpecHardware && !shadersMode && !opts.hasShaders && LOW_SPEC_NO_SHADER_HEAVY_SLUGS.has(optiSlug)) {
         continue
       }
+      if (opts.isLowSpecHardware && MEDIOCRE_HEAVY_SLUGS.has(optiSlug)) {
+        continue
+      }
       if (!roots.includes(optiSlug)) roots.push(optiSlug)
     }
   }
@@ -186,10 +200,13 @@ export function computeManagedRootSlugs(
 
   roots.push('customskinloader')
 
-  // Final safety pass: never leave heavy dynamic lighting/entity-model mods on Potato PC Turbo
-  // or low-spec PCs running without shaders
+  // Final safety pass: never leave heavy dynamic lighting/entity-model/chunk-thread mods on
+  // Potato PC Turbo or mediocre/integrated GPUs (even when Shader & Qualita is selected — Iris stays!)
   return Array.from(new Set(roots)).filter((slug) => {
     if (isPotatoPreset && POTATO_HEAVY_SLUGS.has(slug) && !(slug === 'iris' && opts.hasShaders)) {
+      return false
+    }
+    if (opts.isLowSpecHardware && MEDIOCRE_HEAVY_SLUGS.has(slug)) {
       return false
     }
     if (

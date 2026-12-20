@@ -28,7 +28,7 @@ import {
   hasActiveIrisShaders,
   hasInstalledShaderPacks,
   isNativeVulkanMcVersion,
-  detectPotatoPc,
+  detectHardwareTier,
   type JvmOptimizationPlan
 } from './jvmOptimizer'
 import { syncAutoTexturePack } from './autoTexturePackBuilder'
@@ -360,6 +360,21 @@ class ProcessRunner {
 
       const activeIrisShaders = hasActiveIrisShaders(profileDir)
       const shaderPacksInstalled = hasInstalledShaderPacks(profileDir)
+      const hw = detectHardwareTier()
+      const isWeakOrMediocre = hw.tier !== 'strong'
+      let keepIrisLoadedForBackend =
+        profile.fpsPreset === 'balanced-shaders' ||
+        shaderPacksInstalled ||
+        activeIrisShaders ||
+        (profile.fpsPreset !== 'low-end-max' && mods.some((m) => m.id === 'perf-iris' && m.enabled))
+
+      hooks.onLog(
+        makeLog(
+          'INFO',
+          'FPSOptimizer',
+          `Hardware: ${hw.tier.toUpperCase()} | GPU: ${hw.gpuNames.join(', ') || 'n/d'} | CPU: ${hw.cpuCores} thread | RAM: ${hw.totalRamMB} MB`
+        )
+      )
 
       // STEP 5: Auto-inject Managed Stack (FPS Boost + HUD/Feature Mods + CustomSkinLoader) from Modrinth API v2
       if (fabricJson) {
@@ -415,13 +430,13 @@ class ProcessRunner {
               activeIrisShaders ||
               (profile.fpsPreset !== 'low-end-max' && mods.some((m) => m.id === 'perf-iris' && m.enabled)))
 
-          const isLowSpec = detectPotatoPc()
           const isPotatoPreset = profile.fpsPreset === 'low-end-max'
           const wantsAutoOptifine = Boolean(
             profile.autoOptifine === true &&
               !isPotatoPreset &&
-              !(isLowSpec && !activeIrisShaders && profile.fpsPreset !== 'balanced-shaders')
+              !(isWeakOrMediocre && !activeIrisShaders && profile.fpsPreset !== 'balanced-shaders')
           )
+          keepIrisLoadedForBackend = keepIrisLoaded
 
           const rootSlugs = computeManagedRootSlugs(mods, {
             fpsStack: profile.autoInjectFpsStack,
@@ -431,7 +446,7 @@ class ProcessRunner {
             graphicsEngine: effectiveEngine,
             enableWorldHost: profile.enableWorldHost !== false,
             autoOptifine: wantsAutoOptifine,
-            isLowSpecHardware: isLowSpec
+            isLowSpecHardware: isWeakOrMediocre
           })
           const syncRes = await fpsBoostDownloader.syncManagedMods({
             profileDir,
@@ -488,7 +503,13 @@ class ProcessRunner {
 
       const isPotatoConfig = profile.fpsPreset === 'low-end-max'
       if (fabricJson && profile.autoInjectLunarCore) {
-        const coreRes = lunarCoreBuilder.buildAndInject(profileDir, mcVersion, mods, isPotatoConfig)
+        const coreRes = lunarCoreBuilder.buildAndInject(
+          profileDir,
+          mcVersion,
+          mods,
+          isPotatoConfig,
+          isWeakOrMediocre
+        )
         hooks.onLog(
           makeLog(
             'SUCCESS',
@@ -497,7 +518,14 @@ class ProcessRunner {
           )
         )
       } else {
-        lunarCoreBuilder.writeConfigOnly(profileDir, mcVersion, mods, false, isPotatoConfig)
+        lunarCoreBuilder.writeConfigOnly(
+          profileDir,
+          mcVersion,
+          mods,
+          false,
+          isPotatoConfig,
+          isWeakOrMediocre
+        )
       }
 
       // Ensure enabled procedural auto-mods are freshly packaged into this version profile
@@ -561,7 +589,18 @@ class ProcessRunner {
       }
 
       // Apply fluid options.txt tuning & FPS mod configurations (Sodium, Sodium Extra, EntityCulling, ImmediatelyFast, MoreCulling)
-      applyFluidOptionsTxt(profileDir, profile)
+      const optionsOverrides: Record<string, string> = {}
+      if (isNativeVulkanMcVersion(mcVersion) && hw.isIntegratedOnlyGpu && keepIrisLoadedForBackend) {
+        optionsOverrides.preferredGraphicsBackend = '"opengl"'
+        hooks.onLog(
+          makeLog(
+            'INFO',
+            'VulkanEngine',
+            `GPU integrata (${hw.gpuNames.join(', ')}) rilevata con Iris Shaders: uso OpenGL + Sodium + Iris per evitare cali FPS Vulkan su driver integrati.`
+          )
+        )
+      }
+      applyFluidOptionsTxt(profileDir, profile, optionsOverrides)
       syncAutoTexturePack(profileDir, mods)
       writeFpsModConfigs(profileDir, profile)
       if (profile.fpsPreset === 'low-end-max') {
@@ -570,6 +609,14 @@ class ProcessRunner {
             'INFO',
             'FPSOptimizer',
             'Modalità Potato PC Turbo attiva: applicata riduzione grafica massima per FPS estremi.'
+          )
+        )
+      } else if (isWeakOrMediocre && (profile.fpsPreset === 'balanced-shaders' || activeIrisShaders)) {
+        hooks.onLog(
+          makeLog(
+            'SUCCESS',
+            'FPSOptimizer',
+            'Auto-Tuning GPU mediocre/integrata attivo: RD 8, Sim 5, Ombre shader fluide, Blur GPU spento e mod pesanti rimosse.'
           )
         )
       } else {

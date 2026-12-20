@@ -1,12 +1,115 @@
 import os from 'os'
 import fs from 'fs'
 import path from 'path'
+import { execFileSync } from 'child_process'
 import type { ClientProfile, JvmGcPreset } from '../../../src/types/client'
 
 export interface JvmOptimizationPlan {
   args: string[]
   effectiveRamMB: number
   gcLabel: string
+}
+
+export interface HardwareTierInfo {
+  tier: 'potato' | 'mediocre' | 'strong'
+  gpuNames: string[]
+  hasStrongDedicatedGpu: boolean
+  isIntegratedOnlyGpu: boolean
+  isMediocreOrWeakGpu: boolean
+  cpuCores: number
+  totalRamMB: number
+}
+
+let cachedHardwareTier: HardwareTierInfo | null = null
+
+function queryWindowsGpuNames(): string[] {
+  if (process.platform !== 'win32') return []
+  try {
+    const out = execFileSync(
+      'reg.exe',
+      [
+        'query',
+        'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}',
+        '/s',
+        '/v',
+        'DriverDesc'
+      ],
+      { encoding: 'utf8', windowsHide: true, timeout: 1500 }
+    )
+    const names: string[] = []
+    for (const line of out.split(/\r?\n/)) {
+      const m = /DriverDesc\s+REG_SZ\s+(.+)/i.exec(line)
+      if (!m) continue
+      const name = m[1].trim()
+      if (!name) continue
+      if (/microsoft basic|parsec|virtual|citrix|remote display|spacedesk|mirror/i.test(name)) {
+        continue
+      }
+      if (!names.includes(name)) names.push(name)
+    }
+    return names
+  } catch {
+    return []
+  }
+}
+
+function isStrongDedicatedGpuName(name: string): boolean {
+  return (
+    /rtx\s*[2-9]\d{3}|gtx\s*(10[6-8]\d|166\d|9[78]\d)|quadro\s*rtx|titan/i.test(name) ||
+    /radeon\s*rx\s*(5[7-9]\d|[5-9]\d{3})|radeon\s*pro\s*w[6-9]/i.test(name) ||
+    /intel.*arc\s*(a[57]\d\d|b[57]\d\d)/i.test(name)
+  )
+}
+
+function isIntegratedGpuName(name: string): boolean {
+  return /intel.*(uhd|hd graphics|iris|graphics)|amd.*radeon\(tm\)\s*graphics|vega\s*[3-9]|vega\s*1[01]|radeon\s*r[2-7]\s*graphics/i.test(
+    name
+  )
+}
+
+/**
+ * Fast, cached hardware & GPU tier detector (Windows registry read <15ms, zero WMI/PowerShell stall).
+ * Distinguishes:
+ * - 'potato': <= 4 cores or <= 8 GB RAM without a strong dedicated GPU
+ * - 'mediocre': integrated GPU (Intel UHD/Iris Xe/AMD Vega) or entry-level GPU (MX/GT/GTX 1050/RX 560)
+ * - 'strong': RTX / RX 570+ / Arc A580+ class dedicated GPU
+ */
+export function detectHardwareTier(): HardwareTierInfo {
+  if (cachedHardwareTier) return cachedHardwareTier
+  const cpuCores = os.cpus().length
+  const totalRamMB = Math.floor(os.totalmem() / 1024 / 1024)
+  const gpuNames = queryWindowsGpuNames()
+  const hasStrongDedicatedGpu = gpuNames.some((g) => isStrongDedicatedGpuName(g))
+  const isIntegratedOnlyGpu =
+    gpuNames.length > 0 &&
+    !hasStrongDedicatedGpu &&
+    gpuNames.every((g) => isIntegratedGpuName(g))
+  const isMediocreOrWeakGpu =
+    gpuNames.length > 0
+      ? !hasStrongDedicatedGpu
+      : cpuCores <= 6 || totalRamMB <= 8192
+
+  let tier: HardwareTierInfo['tier'] = 'strong'
+  if ((cpuCores <= 4 || totalRamMB <= 8192) && !hasStrongDedicatedGpu) {
+    tier = 'potato'
+  } else if (!hasStrongDedicatedGpu && (gpuNames.length > 0 || cpuCores <= 6)) {
+    tier = 'mediocre'
+  }
+
+  cachedHardwareTier = {
+    tier,
+    gpuNames,
+    hasStrongDedicatedGpu,
+    isIntegratedOnlyGpu,
+    isMediocreOrWeakGpu,
+    cpuCores,
+    totalRamMB
+  }
+  return cachedHardwareTier
+}
+
+export function detectMediocreOrWeakGpu(): boolean {
+  return detectHardwareTier().tier !== 'strong'
 }
 
 /**
@@ -271,13 +374,16 @@ export function applyFluidOptionsTxt(
     }
   }
 
+  const hw = detectHardwareTier()
   const isPotatoMode = profile.fpsPreset === 'low-end-max'
+  const isShadersPreset = profile.fpsPreset === 'balanced-shaders'
+  const isMediocreHw = hw.tier !== 'strong'
   const prevState = readGraphicsPresetState(profileDir)
   const shadersActive = hasActiveIrisShaders(profileDir)
-  const enablePotatoShaderBoost =
+  const applyMediocreTuning =
     !isPotatoMode &&
-    shadersActive &&
-    (profile.shaderPotatoBoost === true || (detectPotatoPc() && profile.shaderPotatoBoost !== false))
+    (isMediocreHw || profile.shaderPotatoBoost === true) &&
+    (isShadersPreset || shadersActive || profile.shaderPotatoBoost === true)
 
   if (isPotatoMode) {
     const potatoEnforced: Record<string, string> = {
@@ -307,23 +413,26 @@ export function applyFluidOptionsTxt(
     }
   } else if (!prevState.restoredHighQualityV414 || prevState.lastPreset === 'low-end-max') {
     const prevRd = parseInt(map.get('renderDistance') ?? '', 10)
-    const prevSim = parseInt(map.get('simulationDistance') ?? '', 10)
     const cleanVisuals: Record<string, string> = {
-      renderDistance: Number.isFinite(prevRd) && prevRd >= 12 ? String(prevRd) : '12',
-      simulationDistance: Number.isFinite(prevSim) && prevSim >= 8 ? String(prevSim) : '8',
-      entityDistanceScaling: '1.0',
+      renderDistance: isMediocreHw
+        ? '8'
+        : Number.isFinite(prevRd) && prevRd >= 10
+          ? String(Math.min(prevRd, 16))
+          : '12',
+      simulationDistance: isMediocreHw ? '5' : '8',
+      entityDistanceScaling: isMediocreHw ? '0.75' : '1.0',
       graphicsMode: '1',
       graphicsPreset: '"fancy"',
       cutoutLeaves: 'true',
       improvedFog: 'true',
-      clouds: '"true"',
-      renderClouds: '"true"',
+      clouds: isMediocreHw ? '"fast"' : '"true"',
+      renderClouds: isMediocreHw ? '"fast"' : '"true"',
       particles: '0',
-      biomeBlendRadius: '5',
-      mipmapLevels: '4',
+      biomeBlendRadius: '2',
+      mipmapLevels: isMediocreHw ? '2' : '4',
       ao: 'true',
-      weatherRadius: '10',
-      cloudRange: '128',
+      weatherRadius: isMediocreHw ? '5' : '6',
+      cloudRange: isMediocreHw ? '32' : '48',
       entityShadows: 'true',
       vignette: 'true'
     }
@@ -333,11 +442,25 @@ export function applyFluidOptionsTxt(
   }
 
   // Universal zero-visual-loss engine, input latency, and Borderless F11 DPI smoothness
-  if (enablePotatoShaderBoost) {
-    const simCur = parseInt(map.get('simulationDistance') ?? '8', 10)
-    if (!Number.isFinite(simCur) || simCur > 6) map.set('simulationDistance', '6')
-    const edsCur = parseFloat(map.get('entityDistanceScaling') ?? '1.0')
+  // On mediocre/integrated PCs running Shader & Qualita (or active shaders), cap heavy vanilla
+  // distance/blend/cloud settings while keeping Fancy visuals & smooth lighting intact.
+  if (applyMediocreTuning) {
+    const rdCur = parseInt(map.get('renderDistance') ?? '8', 10)
+    if (!Number.isFinite(rdCur) || rdCur > 8) map.set('renderDistance', '8')
+    const simCur = parseInt(map.get('simulationDistance') ?? '5', 10)
+    if (!Number.isFinite(simCur) || simCur > 5) map.set('simulationDistance', '5')
+    const edsCur = parseFloat(map.get('entityDistanceScaling') ?? '0.75')
     if (!Number.isFinite(edsCur) || edsCur > 0.75) map.set('entityDistanceScaling', '0.75')
+    const bbCur = parseInt(map.get('biomeBlendRadius') ?? '1', 10)
+    if (!Number.isFinite(bbCur) || bbCur > 1) map.set('biomeBlendRadius', '1')
+    const crCur = parseInt(map.get('cloudRange') ?? '32', 10)
+    if (!Number.isFinite(crCur) || crCur > 32) map.set('cloudRange', '32')
+    map.set('renderClouds', '"fast"')
+    map.set('clouds', '"fast"')
+    const mmCur = parseInt(map.get('mipmapLevels') ?? '2', 10)
+    if (!Number.isFinite(mmCur) || mmCur > 2) map.set('mipmapLevels', '2')
+    const wrCur = parseInt(map.get('weatherRadius') ?? '5', 10)
+    if (!Number.isFinite(wrCur) || wrCur > 5) map.set('weatherRadius', '5')
   }
   map.set('enableVsync', 'false')
   map.set('maxFps', '260')
@@ -406,12 +529,15 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
   const configDir = path.join(profileDir, 'config')
   fs.mkdirSync(configDir, { recursive: true })
 
+  const hw = detectHardwareTier()
+  const isMediocreHw = hw.tier !== 'strong'
+  const isShadersPreset = profile.fpsPreset === 'balanced-shaders'
   const isPotatoMode = profile.fpsPreset === 'low-end-max'
   const shadersActive = hasActiveIrisShaders(profileDir)
   const shadersPresent = shadersActive
-  const enablePotatoShaderBoost =
-    shadersPresent &&
-    (isPotatoMode || profile.shaderPotatoBoost === true || (detectPotatoPc() && profile.shaderPotatoBoost !== false))
+  const enableMediocreShaderBoost =
+    (shadersPresent || isShadersPreset) &&
+    (isPotatoMode || profile.shaderPotatoBoost === true || isMediocreHw)
 
   try {
     // Clean up any prior corrupt Sodium Extra backup files so config stays clean
@@ -437,17 +563,18 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     const sodiumOptions = {
       quality: {
         hidden_fluid_culling: true,
-        improved_fluid_shaping: !isPotatoMode,
+        improved_fluid_shaping: !(isPotatoMode || isMediocreHw),
         use_closest_point_entity_sort: Boolean(existingQuality.use_closest_point_entity_sort ?? false),
         pixel_filtering_mode: validPixelFilter
       },
       performance: {
         chunk_builder_threads:
-          isPotatoMode || detectPotatoPc()
+          isPotatoMode || isMediocreHw
             ? Math.max(1, Math.min(2, Math.floor(os.cpus().length / 2)))
             : 0,
         // Sodium 0.9.4 DeferMode ONLY accepts ALWAYS | ONE_FRAME | ZERO_FRAMES
-        chunk_build_defer_mode: shadersPresent ? 'ONE_FRAME' : 'ALWAYS',
+        chunk_build_defer_mode:
+          shadersPresent && !isMediocreHw && !isPotatoMode ? 'ONE_FRAME' : 'ALWAYS',
         animate_only_visible_textures: true,
         use_entity_culling: true,
         use_fog_occlusion: true,
@@ -455,7 +582,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         use_block_face_culling: true,
         use_no_error_g_l_context: true,
         // Sodium 0.9.4 QuadSplittingMode ONLY accepts OFF | SAFE | UNLIMITED
-        quad_splitting_mode: isPotatoMode ? 'OFF' : 'SAFE'
+        quad_splitting_mode: isPotatoMode || isMediocreHw ? 'OFF' : 'SAFE'
       },
       advanced: {
         enable_memory_tracing: false
@@ -591,10 +718,10 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       configVersion: Number(existingEc.configVersion ?? 9),
       safeMode: true,
       renderNametagsThroughWalls: true,
-      tracingDistance: isPotatoMode ? 48 : 128,
+      tracingDistance: isPotatoMode ? 48 : isMediocreHw ? 72 : 128,
       debugMode: false,
       sleepDelay: isPotatoMode ? 15 : 10,
-      hitboxLimit: isPotatoMode ? 32 : 50,
+      hitboxLimit: isPotatoMode ? 32 : isMediocreHw ? 40 : 50,
       captureRate: 5,
       tickCulling: true,
       disableF3: false,
@@ -623,11 +750,11 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     fs.writeFileSync(ifPath, JSON.stringify(immediatelyFast, null, 2), 'utf-8')
 
     // 5. Iris Shaders & Shaderpack sidecars
-    // Smart Potato + Shaders Boost keeps REAL shadows ON (SHADOW_QUALITY=1, 1024px, 64m)
-    // while cutting heavy reflections, AO, SSAO, waving foliage, and cloud/shaft overhead.
+    // Mediocre / Potato + Shaders Boost keeps REAL shadows ON while cutting heavy reflections,
+    // AO, SSAO, caustics, lightshafts, waving foliage, and excessive shadow render distance.
     const irisPath = path.join(configDir, 'iris.properties')
-    if (enablePotatoShaderBoost || isPotatoMode) {
-      const shadowCap = enablePotatoShaderBoost ? 6 : 4
+    if (enableMediocreShaderBoost || isPotatoMode) {
+      const shadowCap = isPotatoMode ? 4 : 5
       if (fs.existsSync(irisPath)) {
         let irisTxt = fs.readFileSync(irisPath, 'utf-8')
         const mShadow = /^maxShadowRenderDistance=(\d+)/m.exec(irisTxt)
@@ -637,38 +764,41 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
           irisTxt = irisTxt.replace(/^maxShadowRenderDistance=.*$/m, `maxShadowRenderDistance=${shadowCap}`)
         }
         fs.writeFileSync(irisPath, irisTxt, 'utf-8')
-      } else if (shadersPresent) {
+      } else if (shadersPresent || isShadersPreset) {
         fs.writeFileSync(irisPath, `maxShadowRenderDistance=${shadowCap}\n`, 'utf-8')
       }
     } else if (fs.existsSync(irisPath)) {
       const irisTxt = fs.readFileSync(irisPath, 'utf-8')
       const mShadow = /^maxShadowRenderDistance=(\d+)/m.exec(irisTxt)
-      if (mShadow && parseInt(mShadow[1], 10) <= 8) {
-        const restoredIris = irisTxt.replace(/^maxShadowRenderDistance=.*$/m, 'maxShadowRenderDistance=32')
+      if (mShadow && parseInt(mShadow[1], 10) <= 6) {
+        const restoredIris = irisTxt.replace(/^maxShadowRenderDistance=.*$/m, 'maxShadowRenderDistance=12')
         fs.writeFileSync(irisPath, restoredIris, 'utf-8')
       }
     }
 
-    // Manage shaderpack .txt sidecars for Potato + Shaders Boost; remove managed sidecars otherwise
+    // Manage shaderpack .txt sidecars (both .zip archives and extracted folders)
     try {
       const spDir = path.join(profileDir, 'shaderpacks')
       if (fs.existsSync(spDir)) {
-        if (enablePotatoShaderBoost) {
+        if (enableMediocreShaderBoost) {
+          const shadowRes = isPotatoMode || hw.isIntegratedOnlyGpu ? 768 : 1024
           const potatoSidecar = [
-            '#ObsidianShaderTurbo v5.0 (Potato PC + Shaders Real-Shadow Profile)',
+            '#ObsidianShaderTurbo v5.0.3 (Mediocre/Potato PC Real-Shadow Fluid Profile)',
             'SHADOW_QUALITY=1',
-            'shadowMapResolution=1024',
-            'shadowDistance=64.0',
+            `shadowMapResolution=${shadowRes}`,
+            'shadowDistance=56.0',
+            'SHADOW_FILTERING=false',
             'DETAIL_QUALITY=1',
             'CLOUD_QUALITY=1',
-            'LIGHTSHAFT_QUALI_DEFINE=1',
-            'LIGHT_SHAFT_QUALITY=1',
+            'LIGHTSHAFT_QUALI_DEFINE=0',
+            'LIGHT_SHAFT_QUALITY=0',
             'BLOCK_REFLECT_QUALITY=0',
             'WATER_REFLECT_QUALITY=0',
             'REFLECTION_QUALITY=0',
+            'WATER_CAUSTICS=false',
             'AMBIENT_OCCLUSION_LEVEL=0.5',
             'SSAO_QUALI_I=0',
-            'BLOOM_QUALITY=1',
+            'BLOOM_QUALITY=0',
             'ENTITY_SHADOWS_DEFINE=-1',
             'BLOCK_ENTITY_SHADOWS=false',
             'FXAA_DEFINE=-1',
@@ -681,7 +811,9 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
             'makeup', 'rethinking', 'nostalgia', 'photon', 'insanity', 'chocapic'
           ]
           for (const entry of fs.readdirSync(spDir, { withFileTypes: true })) {
-            if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.zip')) continue
+            const isZip = entry.isFile() && entry.name.toLowerCase().endsWith('.zip')
+            const isExtractedDir = entry.isDirectory() && !entry.name.startsWith('.')
+            if (!isZip && !isExtractedDir) continue
             const lowName = entry.name.toLowerCase()
             if (!supportedPacks.some((k) => lowName.includes(k))) {
               continue

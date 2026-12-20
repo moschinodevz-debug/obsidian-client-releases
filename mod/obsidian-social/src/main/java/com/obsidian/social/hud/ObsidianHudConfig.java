@@ -64,12 +64,14 @@ public final class ObsidianHudConfig {
     private static volatile boolean proximityVoiceHudEnabled = true;
     private static volatile boolean partyHudEnabled = true;
     private static volatile boolean potatoMode = false;
+    private static volatile boolean lowEndGpu = false;
 
     public static boolean isProximityVoiceHudEnabled() { return proximityVoiceHudEnabled; }
     public static void setProximityVoiceHudEnabled(boolean v) { proximityVoiceHudEnabled = v; }
     public static boolean isPartyHudEnabled() { return partyHudEnabled; }
     public static void setPartyHudEnabled(boolean v) { partyHudEnabled = v; }
     public static boolean isPotatoMode() { return potatoMode; }
+    public static boolean isLowEndGpu() { return lowEndGpu; }
 
     public static final class WidgetConfig {
         public final String id;
@@ -284,6 +286,8 @@ public final class ObsidianHudConfig {
             JsonObject modsObj = root.getAsJsonObject("mods");
             potatoMode = root.has("potatoMode") && !root.get("potatoMode").isJsonNull()
                     && root.get("potatoMode").getAsBoolean();
+            lowEndGpu = root.has("lowEndGpu") && !root.get("lowEndGpu").isJsonNull()
+                    && root.get("lowEndGpu").getAsBoolean();
             applyIngameOverrides(root, modsObj);
             if (modsObj.has("smooth-zoom") && modsObj.get("smooth-zoom").isJsonObject()) {
                 JsonObject sz = modsObj.getAsJsonObject("smooth-zoom");

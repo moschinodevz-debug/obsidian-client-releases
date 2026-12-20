@@ -102,7 +102,7 @@ export const HomeView: React.FC = () => {
   const fpsPresets: { id: FpsPreset; title: string; subtitle: string; tag: string }[] = [
     { id: 'ultra-smooth', title: 'Ultra Fluido', subtitle: 'Java 25 ZGC + C2ME + Sodium/Vulkan (Grafica & Shader intatti)', tag: 'CONSIGLIATO' },
     { id: 'competitive-pvp', title: 'PvP Competitivo', subtitle: 'Input lag minimo + G1GC 35ms (Grafica & Shader intatti)', tag: 'ESPORTS' },
-    { id: 'balanced-shaders', title: 'Shader & Qualità', subtitle: 'Iris Shaders + Continuity + Ombre & Riflessi Completi', tag: 'VISUAL' },
+    { id: 'balanced-shaders', title: 'Shader & Qualità', subtitle: 'Iris Shaders + Auto-Tuning GPU (Ombre reali fluide anche su PC medi)', tag: 'VISUAL' },
     { id: 'low-end-max', title: 'Potato PC Turbo (+300% FPS)', subtitle: 'Grafica Fast/Minima + Vulkan/Sodium + BadOptimizations + C2ME', tag: 'POTATO BOOST' }
   ]
 
@@ -114,11 +114,11 @@ export const HomeView: React.FC = () => {
     }
     if (presetId === 'balanced-shaders') {
       updateMod('perf-iris', { enabled: true })
-      updateMod('perf-continuity', { enabled: true })
       pushToast({
         type: 'success',
         title: 'Shader & Qualità attivato!',
-        description: 'Iris Shaders, Continuity, Texture HD (mipmap 4x) e animazioni Fancy ripristinate.'
+        description:
+          'Iris Shaders attivo con ottimizzazione automatica in base alla tua GPU (ombre reali fluide senza cali FPS).'
       })
     }
   }
@@ -190,7 +190,7 @@ export const HomeView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-purple-500/25 text-purple-100 border border-purple-300/40 backdrop-blur-md">
                 <Sparkles className="w-3.5 h-3.5 text-purple-200" />
-                OBSIDIAN v5.0.2 • MC {profile.version}
+                OBSIDIAN v5.0.3 • MC {profile.version}
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold backdrop-blur-md border ${

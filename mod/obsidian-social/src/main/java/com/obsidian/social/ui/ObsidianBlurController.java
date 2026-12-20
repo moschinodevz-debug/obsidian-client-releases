@@ -41,7 +41,7 @@ public final class ObsidianBlurController {
 
     private static boolean shouldSkipHudFramebufferCopy() {
         if (VULKAN_LOADED || LOW_CORE_CPU || blurCaptureDisabledDueToError) return true;
-        if (ObsidianHudConfig.isPotatoMode()) return true;
+        if (ObsidianHudConfig.isPotatoMode() || ObsidianHudConfig.isLowEndGpu()) return true;
         if (IrisBridge.isShaderPackInUse()) return true;
         long now = System.currentTimeMillis();
         if (now - lastBackendCheckMs > 1500L) {
@@ -73,7 +73,7 @@ public final class ObsidianBlurController {
     }
 
     public static void requestFullScreenMenuBlur(GuiGraphicsExtractor g) {
-        if (g == null || VULKAN_LOADED || ObsidianHudConfig.isPotatoMode()) return;
+        if (g == null || VULKAN_LOADED || ObsidianHudConfig.isPotatoMode() || ObsidianHudConfig.isLowEndGpu()) return;
         if (!ObsidianHudConfig.isKawaseBlurEnabled() || !ObsidianHudConfig.isKawaseBlurMenus()) return;
         if (fullScreenBlurIssuedThisFrame) return;
         try {
