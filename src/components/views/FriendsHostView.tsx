@@ -38,11 +38,12 @@ const EMPTY_PARTY: PartySnapshot = {
     enabled: true,
     muted: false,
     pushToTalk: false,
-    volume: 1.0,
+    volume: 1.25,
     maxRange: 48,
     partyGlobalVoice: true,
     inputDevice: 'default',
-    vadThreshold: 0.032,
+    vadThreshold: 0.045,
+    echoCancellation: true,
     loopback: false
   }
 }
@@ -492,6 +493,16 @@ export const FriendsHostView: React.FC = () => {
               >
                 Party Globale: {party.voiceSettings.partyGlobalVoice !== false ? 'ON' : 'OFF'}
               </button>
+              <button
+                onClick={() => void handlePatchVoice({ echoCancellation: party.voiceSettings.echoCancellation === false })}
+                className={`h-7 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors ${
+                  party.voiceSettings.echoCancellation !== false
+                    ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                    : 'border-white/10 bg-white/5 text-slate-400'
+                }`}
+              >
+                Eco AEC: {party.voiceSettings.echoCancellation !== false ? 'ON' : 'OFF'}
+              </button>
             </div>
 
             {/* Mic live level meter */}
@@ -533,18 +544,52 @@ export const FriendsHostView: React.FC = () => {
               </select>
             </div>
 
+            {/* Volume Amici & Distanza sliders */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[10px] text-slate-400">
+                  <span>Volume Amici</span>
+                  <span className="font-mono text-slate-200">{Math.round((party.voiceSettings.volume ?? 1.25) * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={2}
+                  step={0.05}
+                  value={party.voiceSettings.volume ?? 1.25}
+                  onChange={(e) => void handlePatchVoice({ volume: parseFloat(e.target.value) })}
+                  className="w-full accent-cyan-400 h-1.5"
+                />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[10px] text-slate-400">
+                  <span>Distanza</span>
+                  <span className="font-mono text-slate-200">{party.voiceSettings.maxRange ?? 48}m</span>
+                </div>
+                <input
+                  type="range"
+                  min={8}
+                  max={64}
+                  step={2}
+                  value={party.voiceSettings.maxRange ?? 48}
+                  onChange={(e) => void handlePatchVoice({ maxRange: parseInt(e.target.value, 10) })}
+                  className="w-full accent-cyan-400 h-1.5"
+                />
+              </div>
+            </div>
+
             {/* VAD Threshold slider */}
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[10px] text-slate-400">
                 <span>Soglia Attivazione Voce (VAD)</span>
-                <span className="font-mono text-slate-200">{(party.voiceSettings.vadThreshold ?? 0.032).toFixed(3)}</span>
+                <span className="font-mono text-slate-200">{(party.voiceSettings.vadThreshold ?? 0.045).toFixed(3)}</span>
               </div>
               <input
                 type="range"
-                min={0.008}
-                max={0.18}
+                min={0.012}
+                max={0.20}
                 step={0.002}
-                value={party.voiceSettings.vadThreshold ?? 0.032}
+                value={party.voiceSettings.vadThreshold ?? 0.045}
                 onChange={(e) => void handlePatchVoice({ vadThreshold: parseFloat(e.target.value) })}
                 className="w-full accent-purple-500 h-1.5"
               />

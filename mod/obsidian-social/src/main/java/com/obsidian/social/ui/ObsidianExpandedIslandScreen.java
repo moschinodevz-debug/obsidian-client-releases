@@ -624,19 +624,22 @@ public class ObsidianExpandedIslandScreen extends Screen {
             g.fill(barX + s * 4, barY, barX + s * 4 + 3, barY + 6, argb(alpha, segCol));
         }
 
-        // Action pills row: Muta, PTT, Test Eco, Mic cycle
+        // Action pills row: Muta, PTT, Eco, AEC, Mic cycle
+        boolean aecOn = ObsidianVoiceEngine.isEchoCancellation();
         float btnY = ty + 22;
-        drawSmallActionPill(g, "v_mute", tx + 8, btnY, 44, 16, muted ? "Attiva" : "Muta", muted ? 0x7F1D1D : 0x272732, alpha, now, dt, mx, my,
+        drawSmallActionPill(g, "v_mute", tx + 8, btnY, 40, 16, muted ? "Attiva" : "Muta", muted ? 0x7F1D1D : 0x272732, alpha, now, dt, mx, my,
                 ObsidianVoiceEngine::toggleMute);
-        drawSmallActionPill(g, "v_ptt", tx + 55, btnY, 46, 16, ptt ? "PTT ON" : "Auto", ptt ? 0x6D28D9 : 0x272732, alpha, now, dt, mx, my,
+        drawSmallActionPill(g, "v_ptt", tx + 51, btnY, 40, 16, ptt ? "PTT" : "Auto", ptt ? 0x6D28D9 : 0x272732, alpha, now, dt, mx, my,
                 ObsidianVoiceEngine::togglePushToTalk);
-        drawSmallActionPill(g, "v_loop", tx + 104, btnY, 54, 16, loopback ? "Stop Eco" : "Test Eco", loopback ? 0x0891B2 : 0x272732, alpha, now, dt, mx, my,
+        drawSmallActionPill(g, "v_loop", tx + 94, btnY, 36, 16, loopback ? "Stop" : "Eco", loopback ? 0x0891B2 : 0x272732, alpha, now, dt, mx, my,
                 ObsidianVoiceEngine::toggleLoopback);
+        drawSmallActionPill(g, "v_aec", tx + 133, btnY, 46, 16, aecOn ? "AEC ON" : "AEC", aecOn ? 0x6D28D9 : 0x272732, alpha, now, dt, mx, my,
+                ObsidianVoiceEngine::toggleEchoCancellation);
         String micRaw = ObsidianVoiceEngine.getActiveMicName();
         String micLabel = (micRaw == null || micRaw.isBlank() || "default".equalsIgnoreCase(micRaw))
                 ? "Mic: Default"
-                : "Mic: " + ObsidianDynamicIsland.truncate(this.font, micRaw, Math.round(tw - 196));
-        drawSmallActionPill(g, "v_dev", tx + 161, btnY, Math.max(68, tw - 169), 16, micLabel, 0x1F2030, alpha, now, dt, mx, my,
+                : "Mic: " + ObsidianDynamicIsland.truncate(this.font, micRaw, Math.round(tw - 220));
+        drawSmallActionPill(g, "v_dev", tx + 182, btnY, Math.max(60, tw - 190), 16, micLabel, 0x1F2030, alpha, now, dt, mx, my,
                 ObsidianVoiceEngine::cycleInputDevice);
 
         // 2. Pending Party Invite Banner (if any)

@@ -1,3 +1,15 @@
+# Obsidian Client v5.0.5
+
+## Correzioni v5.0.5
+- **Eliminazione eco costante & loop audio (3 livelli anti-eco + AEC)**:
+  - **Self-Echo Lock #1/#2/#3**: il `mid` del pacchetto vocale viene registrato nella cache dedup *prima* del publish MQTT e viene salvato anche lo username Minecraft reale, cosi la propria voce non puo mai tornare indietro dal broker neppure con account/nome diversi.
+  - **Cancellazione Eco Acustico (AEC / Double-Talk Ducker)** integrata: alza automaticamente la soglia di apertura del microfono in base al livello reale dell'audio degli amici in cuffia/casse, spezzando i loop microfono-casse. Disponibile toggle **`AEC ON`** sia nella Dynamic Island espansa (`P`) sia nel Launcher.
+  - **DirectSound Clean Flush**: alla fine di una frase vengono scritti 2 frame di silenzio seguiti da `flush()` su inattivita, eliminando completamente la ripetizione/eco del ring buffer Windows.
+- **Qualita vocale HD Wideband 24 kHz IMA-ADPCM**:
+  - Sostituito il vecchio codec telefonico 8-bit 16 kHz G.711 mu-law (`80ms`, `1708` B) con **IMA-ADPCM 24 kHz (`40ms`, `484` B)**: voce molto piu nitida, meno rumore e latenza dimezzata (piena retrocompatibilita in ricezione con `ulaw16`).
+  - Nuova catena DSP: decimazione box-averaged (zero aliasing da 48 kHz), filtro passa-alto 110 Hz (taglia ventole e ronzii), noise floor adattivo, **Auto Gain Control (AGC)** per amici col microfono basso e coda TX non bloccante che non perde sillabe.
+  - Playback nativo **48 kHz stereo Windows** con pre-buffer jitter da 2 frame (`80ms`), fade-in/fade-out di `4ms` (zero click/pop), attenuazione di distanza piu morbida, pavimento **Voce Party Globale** alzato a `75%` e nuovi slider **Volume Amici** (`0%-200%`) e **Distanza** (`8m-64m`) nel Launcher.
+
 # Obsidian Client v5.0.4
 
 ## Correzioni v5.0.4

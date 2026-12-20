@@ -27,6 +27,7 @@ export interface VoiceFramePacket {
   dim: string
   rms: number
   speaking: boolean
+  codec?: string
   b64: string
   ts: number
 }
@@ -56,16 +57,18 @@ class PartyVoiceService {
   private recentVoiceDedup = new Map<string, number>()
   private partyHeartbeatTimer: NodeJS.Timeout | null = null
   private lastAutoReplyMs = 0
+  private lastKnownMcUsername = ''
 
   private voiceSettings: VoiceSettings = {
     enabled: true,
     muted: false,
     pushToTalk: false,
-    volume: 1.0,
+    volume: 1.25,
     maxRange: 48,
     partyGlobalVoice: true,
     inputDevice: 'default',
-    vadThreshold: 0.032,
+    vadThreshold: 0.045,
+    echoCancellation: true,
     loopback: false
   }
   private rxSeq = 0
@@ -325,20 +328,22 @@ class PartyVoiceService {
       // Proximity Voice audio frame
       if (topic.startsWith(VOICE_PREFIX)) {
         const from = String(data.from ?? '').trim()
-        if (!from || from.toLowerCase() === selfLow) return
+        const fromLow = from.toLowerCase()
+        if (!from || fromLow === selfLow || (this.lastKnownMcUsername && fromLow === this.lastKnownMcUsername)) return
         const mid = typeof data.mid === 'string' ? data.mid : ''
         const ts = Date.now()
         if (mid) {
           const seenAt = this.recentVoiceDedup.get(mid)
           if (seenAt && ts - seenAt < 5000) return
           this.recentVoiceDedup.set(mid, ts)
-          if (this.recentVoiceDedup.size > 200) {
+          if (this.recentVoiceDedup.size > 240) {
             for (const [k, t] of this.recentVoiceDedup.entries()) {
               if (ts - t > 5000) this.recentVoiceDedup.delete(k)
             }
           }
         }
         const b64 = typeof data.b64 === 'string' ? data.b64 : ''
+        const codec = typeof data.codec === 'string' && data.codec ? data.codec : 'ulaw16'
         const rms = Math.max(0, Math.min(1, Number(data.rms ?? 0)))
         const speaking = Boolean(data.speaking)
         const x = Number(data.x ?? 0)
@@ -346,7 +351,7 @@ class PartyVoiceService {
         const z = Number(data.z ?? 0)
         const dim = String(data.dim ?? 'overworld')
 
-        this.speakers.set(from.toLowerCase(), {
+        this.speakers.set(fromLow, {
           username: from,
           x,
           y,
@@ -369,6 +374,7 @@ class PartyVoiceService {
             dim,
             rms,
             speaking,
+            codec,
             b64,
             ts
           })
@@ -671,15 +677,29 @@ class PartyVoiceService {
     dim: string
     rms: number
     speaking: boolean
+    codec?: string
     b64: string
   }): boolean {
     const self = this.getSelfUsername() || (input.from ?? '').trim()
     if (!self || !this.voiceSettings.enabled || this.voiceSettings.muted) return false
+    if (input.from && input.from.trim()) {
+      this.lastKnownMcUsername = input.from.trim().toLowerCase()
+    } else {
+      this.lastKnownMcUsername = self.toLowerCase()
+    }
     const channelKey = this.resolveVoiceChannelKey(input.server)
     this.lastVoiceChannel = channelKey
     const ts = Date.now()
+    const mid = `${self.toLowerCase()}:${ts}:${Math.random().toString(36).slice(2, 6)}`
+    // Record our own outgoing mid BEFORE publishing so MQTT can NEVER echo our own voice back to us
+    this.recentVoiceDedup.set(mid, ts)
+    if (this.recentVoiceDedup.size > 240) {
+      for (const [k, t] of this.recentVoiceDedup.entries()) {
+        if (ts - t > 5000) this.recentVoiceDedup.delete(k)
+      }
+    }
     const packet = JSON.stringify({
-      mid: `${self.toLowerCase()}:${ts}:${Math.random().toString(36).slice(2, 6)}`,
+      mid,
       from: self,
       x: Number(input.x.toFixed(2)),
       y: Number(input.y.toFixed(2)),
@@ -687,6 +707,7 @@ class PartyVoiceService {
       dim: input.dim || 'overworld',
       rms: Number(input.rms.toFixed(3)),
       speaking: Boolean(input.speaking),
+      codec: input.codec || 'ulaw16',
       b64: input.b64,
       ts
     })
@@ -743,8 +764,12 @@ class PartyVoiceService {
           : this.voiceSettings.maxRange,
       vadThreshold:
         patch.vadThreshold !== undefined
-          ? Math.max(0.008, Math.min(0.25, Number(patch.vadThreshold)))
-          : (this.voiceSettings.vadThreshold ?? 0.032),
+          ? Math.max(0.012, Math.min(0.25, Number(patch.vadThreshold)))
+          : (this.voiceSettings.vadThreshold ?? 0.045),
+      echoCancellation:
+        patch.echoCancellation !== undefined
+          ? Boolean(patch.echoCancellation)
+          : (this.voiceSettings.echoCancellation ?? true),
       inputDevice:
         typeof patch.inputDevice === 'string' && patch.inputDevice.trim()
           ? patch.inputDevice.trim().slice(0, 120)

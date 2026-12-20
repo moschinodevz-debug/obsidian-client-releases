@@ -239,6 +239,7 @@ export interface VoiceSettings {
   partyGlobalVoice?: boolean
   inputDevice?: string
   vadThreshold?: number
+  echoCancellation?: boolean
   loopback?: boolean
 }
 

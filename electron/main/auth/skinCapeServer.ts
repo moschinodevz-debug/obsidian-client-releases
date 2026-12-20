@@ -1079,6 +1079,7 @@ class SkinCapeServer {
                   dim?: string
                   rms?: number
                   speaking?: boolean
+                  codec?: string
                   b64?: string
                 }
                 const ok = partyVoiceService.broadcastVoiceFrame({
@@ -1090,6 +1091,7 @@ class SkinCapeServer {
                   dim: String(body.dim || 'overworld'),
                   rms: Number(body.rms || 0),
                   speaking: Boolean(body.speaking),
+                  codec: typeof body.codec === 'string' ? body.codec : undefined,
                   b64: String(body.b64 || '')
                 })
                 res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
@@ -1199,6 +1201,9 @@ class SkinCapeServer {
             } else if (op === 'voiceEnabled') {
               const val = parsedUrl.searchParams.get('enabled') !== 'false'
               out = { ok: true, voiceSettings: partyVoiceService.setVoiceSettings({ enabled: val }) }
+            } else if (op === 'voiceAec') {
+              const val = parsedUrl.searchParams.get('enabled') !== 'false'
+              out = { ok: true, voiceSettings: partyVoiceService.setVoiceSettings({ echoCancellation: val }) }
             }
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
             res.end(JSON.stringify(out))
