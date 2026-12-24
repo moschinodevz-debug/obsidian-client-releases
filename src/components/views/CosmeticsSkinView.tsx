@@ -158,7 +158,9 @@ export const CosmeticsSkinView: React.FC = () => {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const viewerRef = useRef<skinview3d.SkinViewer | null>(null)
-  const cosmeticsGroupRef = useRef<THREE.Group | null>(null)
+  const rootCosmeticsRef = useRef<THREE.Group | null>(null)
+  const headCosmeticsRef = useRef<THREE.Group | null>(null)
+  const bodyCosmeticsRef = useRef<THREE.Group | null>(null)
   const cosmeticsHandleRef = useRef<Cosmetics3DHandle | null>(null)
 
   const [stealName, setStealName] = useState('')
@@ -184,16 +186,22 @@ export const CosmeticsSkinView: React.FC = () => {
         skin: activeAccount.skinDataUrl || buildProceduralSkinDataUrl(activeAccount.username)
       })
       viewer.fov = 52
-      viewer.zoom = 0.78
+      viewer.zoom = 0.72
       viewer.autoRotate = true
       viewer.autoRotateSpeed = 0.55
       viewer.animation = new skinview3d.WalkingAnimation()
       viewer.controls.enableZoom = true
       viewer.controls.enablePan = false
 
-      const group = new THREE.Group()
-      viewer.playerObject.add(group as unknown as Parameters<typeof viewer.playerObject.add>[0])
-      cosmeticsGroupRef.current = group
+      const rootGroup = new THREE.Group()
+      const headGroup = new THREE.Group()
+      const bodyGroup = new THREE.Group()
+      viewer.playerObject.add(rootGroup as unknown as Parameters<typeof viewer.playerObject.add>[0])
+      viewer.playerObject.skin.head.add(headGroup as unknown as Parameters<typeof viewer.playerObject.skin.head.add>[0])
+      viewer.playerObject.skin.body.add(bodyGroup as unknown as Parameters<typeof viewer.playerObject.skin.body.add>[0])
+      rootCosmeticsRef.current = rootGroup
+      headCosmeticsRef.current = headGroup
+      bodyCosmeticsRef.current = bodyGroup
       viewerRef.current = viewer
 
       let rafId = 0
@@ -213,7 +221,9 @@ export const CosmeticsSkinView: React.FC = () => {
         }
         viewer.dispose()
         viewerRef.current = null
-        cosmeticsGroupRef.current = null
+        rootCosmeticsRef.current = null
+        headCosmeticsRef.current = null
+        bodyCosmeticsRef.current = null
       }
     } catch {
       setWebglError(true)
@@ -231,11 +241,13 @@ export const CosmeticsSkinView: React.FC = () => {
       .catch(() => {})
   }, [activeAccount.skinDataUrl, activeAccount.skinModel, activeAccount.username])
 
-  // Update Cape & 3D Three.js Cosmetics (Wings, Halo, Bandana)
+  // Update Cape & 3D Three.js Cosmetics (Wings, Halo, Horns, Back, Pets, Bandana, Aura, Trail)
   useEffect(() => {
     const viewer = viewerRef.current
-    const group = cosmeticsGroupRef.current
-    if (!viewer || !group) return
+    const rootGroup = rootCosmeticsRef.current
+    const headGroup = headCosmeticsRef.current
+    const bodyGroup = bodyCosmeticsRef.current
+    if (!viewer || !rootGroup || !headGroup || !bodyGroup) return
 
     // Cape
     const capeObj = CAPE_CATALOG.find((c) => c.id === activeAccount.cosmetics.capeId)
@@ -245,21 +257,25 @@ export const CosmeticsSkinView: React.FC = () => {
       viewer.resetCape()
     }
 
-    // Clear previous 3D cosmetic meshes cleanly
+    // Clear previous 3D cosmetic meshes cleanly from all 3 bone containers
     if (cosmeticsHandleRef.current) {
-      group.remove(cosmeticsHandleRef.current.group)
+      rootGroup.remove(cosmeticsHandleRef.current.rootGroup)
+      headGroup.remove(cosmeticsHandleRef.current.headGroup)
+      bodyGroup.remove(cosmeticsHandleRef.current.bodyGroup)
       cosmeticsHandleRef.current.dispose()
       cosmeticsHandleRef.current = null
     }
-    while (group.children.length > 0) {
-      group.remove(group.children[0])
+    for (const c of [rootGroup, headGroup, bodyGroup]) {
+      while (c.children.length > 0) c.remove(c.children[0])
     }
 
-    // Build sculpted, textured, animated Three.js 3D models
+    // Build sculpted, textured, bone-parented Three.js 3D models
     const handle = buildCosmetics3DScene(activeAccount.cosmetics)
     handle.update(performance.now() / 1000)
     cosmeticsHandleRef.current = handle
-    group.add(handle.group)
+    rootGroup.add(handle.rootGroup)
+    headGroup.add(handle.headGroup)
+    bodyGroup.add(handle.bodyGroup)
     // Auto-broadcast cosmetics live over MQTT to all Obsidian players in-game
     if (window.clientAPI) {
       window.clientAPI

@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.obsidian.social.ObsidianSocialClient;
 import com.obsidian.social.hud.ObsidianHudConfig;
+import com.obsidian.social.voice.ObsidianVoiceEngine;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -57,6 +58,43 @@ public final class ObsidianDynamicIsland {
             Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/dynamic_ears_black.png");
     private static final Identifier PILL_WHITE_TEX_ID =
             Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/ui_pill_white.png");
+
+    // 21 Anti-Aliased 4x4-Supersampled Pure-White SDF Icons (64x64)
+    public static final Identifier TEX_CIRCLE = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_circle.png");
+    public static final Identifier TEX_MIC_ON = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_mic_on.png");
+    public static final Identifier TEX_MIC_OFF = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_mic_off.png");
+    public static final Identifier TEX_PLAY = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_play.png");
+    public static final Identifier TEX_PAUSE = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_pause.png");
+    public static final Identifier TEX_PREV = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_prev.png");
+    public static final Identifier TEX_NEXT = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_next.png");
+    public static final Identifier TEX_MUSIC = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_music.png");
+    public static final Identifier TEX_DM = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_dm.png");
+    public static final Identifier TEX_PARTY = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_party.png");
+    public static final Identifier TEX_BELL = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_bell.png");
+    public static final Identifier TEX_PTT = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_ptt.png");
+    public static final Identifier TEX_HEADPHONES = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_headphones.png");
+    public static final Identifier TEX_AEC = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_aec.png");
+    public static final Identifier TEX_MIC_SWITCH = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_mic_switch.png");
+    public static final Identifier TEX_GLOBE = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_globe.png");
+    public static final Identifier TEX_WARP = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_warp.png");
+    public static final Identifier TEX_LEAVE = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_leave.png");
+    public static final Identifier TEX_CLOSE = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_close.png");
+    public static final Identifier TEX_SEND = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_send.png");
+    public static final Identifier TEX_PLUS = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_plus.png");
+
+    public static void drawIcon(GuiGraphicsExtractor g, Identifier tex, float x, float y, float size, int argb) {
+        if (g == null || tex == null || size <= 0.1f || ((argb >>> 24) & 0xFF) == 0) return;
+        float s = size / 64.0f;
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(s, s);
+        g.blit(GuiPipeline.TEXTURED, tex, 0, 0, 0.0f, 0.0f, 64, 64, 64, 64, 64, 64, argb);
+        g.pose().popMatrix();
+    }
+
+    public static void drawSmoothCircle(GuiGraphicsExtractor g, float cx, float cy, float radius, int argb) {
+        drawIcon(g, TEX_CIRCLE, cx - radius, cy - radius, radius * 2.0f, argb);
+    }
 
     // Lazily created AFTER Minecraft binds item DataComponent holders (never in <clinit>)
     private static ItemStack pearlStackCache = null;
@@ -134,6 +172,9 @@ public final class ObsidianDynamicIsland {
     private static volatile boolean mediaPlayingNow = false;
     private static volatile String currentMediaTitle = "";
     private static volatile String currentMediaArtist = "";
+    private static volatile long mediaPositionMs = 0L;
+    private static volatile long mediaDurationMs = 0L;
+    private static volatile long mediaTimelineAtMs = 0L;
     private static volatile boolean hasMediaCover = false;
     private static volatile boolean wasLanPublished = false;
     private static final Set<String> SEEN_INVITES = new HashSet<>();
@@ -199,17 +240,42 @@ public final class ObsidianDynamicIsland {
     }
 
     public static float getCompactTargetWidth() {
-        if (mediaPlayingNow && ObsidianHudConfig.isIslandShowMedia()) {
-            return 88.0f;
-        }
+        boolean muted = ObsidianVoiceEngine.isVoiceEnabled() && ObsidianVoiceEngine.isMuted();
+        boolean music = mediaPlayingNow && ObsidianHudConfig.isIslandShowMedia();
+        if (music && muted) return 100.0f;
+        if (music) return 88.0f;
+        if (muted) return 74.0f;
         return 54.0f;
     }
 
     public static float getCompactTargetHeight() {
-        if (mediaPlayingNow && ObsidianHudConfig.isIslandShowMedia()) {
-            return 14.5f;
+        boolean muted = ObsidianVoiceEngine.isVoiceEnabled() && ObsidianVoiceEngine.isMuted();
+        boolean music = mediaPlayingNow && ObsidianHudConfig.isIslandShowMedia();
+        if (music && muted) return 16.0f;
+        if (music) return 15.5f;
+        if (muted) return 15.0f;
+        return 11.0f;
+    }
+
+    public static float getLiveMediaProgress() {
+        if (mediaDurationMs <= 0L) return -1.0f;
+        long pos = mediaPositionMs;
+        if (mediaPlayingNow && mediaTimelineAtMs > 0L) {
+            pos += Math.max(0L, System.currentTimeMillis() - mediaTimelineAtMs);
         }
-        return 10.5f;
+        return Math.max(0.0f, Math.min(1.0f, (float) pos / (float) mediaDurationMs));
+    }
+
+    public static long getMediaDurationMs() {
+        return mediaDurationMs;
+    }
+
+    public static long getLiveMediaPositionMs() {
+        long pos = mediaPositionMs;
+        if (mediaPlayingNow && mediaTimelineAtMs > 0L) {
+            pos += Math.max(0L, System.currentTimeMillis() - mediaTimelineAtMs);
+        }
+        return mediaDurationMs > 0L ? Math.min(mediaDurationMs, Math.max(0L, pos)) : Math.max(0L, pos);
     }
 
     /** Seamless hand-off back to the compact HUD notch when ObsidianExpandedIslandScreen finishes retracting. */
@@ -316,22 +382,30 @@ public final class ObsidianDynamicIsland {
         if (action == null || action.isBlank()) return;
         if ("playpause".equalsIgnoreCase(action) && mediaActiveNow) {
             mediaPlayingNow = !mediaPlayingNow;
+            mediaTimelineAtMs = System.currentTimeMillis();
         }
         ObsidianSocialClient.IO_POOL.execute(() -> {
+            Minecraft mc = Minecraft.getInstance();
             try {
                 String q = URLEncoder.encode(action.trim(), StandardCharsets.UTF_8);
                 HttpRequest req = HttpRequest.newBuilder()
                         .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/media/control?action=" + q))
-                        .timeout(Duration.ofSeconds(3))
+                        .timeout(Duration.ofSeconds(2))
                         .GET()
                         .build();
-                HTTP.send(req, HttpResponse.BodyHandlers.discarding());
-                Thread.sleep(550L);
+                HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+                if (resp.statusCode() == 200 && resp.body() != null) {
+                    JsonObject obj = GSON.fromJson(resp.body(), JsonObject.class);
+                    if (obj != null && obj.has("media") && obj.get("media").isJsonObject()) {
+                        applyMediaJson(mc, obj.getAsJsonObject("media"), false);
+                    }
+                }
             } catch (Throwable ignored) {}
-            Minecraft mc = Minecraft.getInstance();
-            forcePollNow(mc, onDone);
+            if (onDone != null && mc != null) {
+                mc.execute(onDone);
+            }
             try {
-                Thread.sleep(900L);
+                Thread.sleep(350L);
             } catch (Throwable ignored) {}
             forcePollNow(mc, null);
         });
@@ -428,28 +502,15 @@ public final class ObsidianDynamicIsland {
 
     private static void drawTabCollapse(GuiGraphicsExtractor g, long sinceMs) {
         if (tabPanelW < 6 || tabPanelH < 6) return;
-        // Keep the notch present underneath, so the panel visibly retracts into it.
-        renderNotchSilhouette(g);
-        float p = Math.max(0.0f, Math.min(1.0f, (sinceMs - 90.0f) / 250.0f));
+        // Retract the unified bezel-merged Dynamic Island silhouette straight upward at y = 0.
+        float p = Math.max(0.0f, Math.min(1.0f, (sinceMs - 70.0f) / 240.0f));
         float ease = 1.0f - (float) Math.pow(1.0f - p, 3.0);
-        float targetW = 54.0f;
-        float targetH = 10.5f;
-        float startCx = tabPanelX + tabPanelW * 0.5f;
-        float endCx = g.guiWidth() * 0.5f;
-        float cx = startCx + (endCx - startCx) * ease;
+        float targetW = getCompactTargetWidth();
+        float targetH = getCompactTargetHeight();
         float w = tabPanelW + (targetW - tabPanelW) * ease;
         float h = tabPanelH + (targetH - tabPanelH) * ease;
-        float y = tabPanelY * (1.0f - ease);
-        int alpha = Math.max(0, Math.min(255, Math.round((1.0f - p) * 205.0f)));
-        if (alpha <= 3 || w < 4.0f || h < 4.0f) return;
-        int x = Math.round(cx - w * 0.5f);
-        int iy = Math.round(y);
-        int iw = Math.max(4, Math.round(w));
-        int ih = Math.max(4, Math.round(h));
-        ObsidianThemeRenderer.drawSmoothGlassPanel(g, x, iy, iw, ih, (alpha << 24) | 0x0B071A);
-        if (iw > 20) {
-            g.fill(x + 8, iy, x + iw - 8, iy + 1, (Math.min(255, alpha + 25) << 24) | 0xA855F7);
-        }
+        float leftX = g.guiWidth() * 0.5f - w * 0.5f;
+        drawBezelMergedNotchSubpixel(g, leftX, w, h);
     }
 
     public static void onTotemPop() {
@@ -520,19 +581,20 @@ public final class ObsidianDynamicIsland {
 
         long now = System.currentTimeMillis();
 
-        // Tab List hand-off: while Tab is held the expanded glass panel replaces the island.
-        // When it closes, retract the panel back into the notch silhouette.
+        // Tab List hand-off: while Tab is held the unified bezel-merged Tab panel replaces the island.
+        // When released, retract straight upward into the resting notch with zero jump.
         if (tabPanelWasVisible) {
             long since = now - tabPanelSeenMs;
-            if (since < 90L) {
+            if (since < 70L) {
                 lastFrameNs = 0L;
                 return;
             }
-            if (since < 340L) {
+            if (since < 310L) {
                 lastFrameNs = 0L;
                 drawTabCollapse(g, since);
                 return;
             }
+            handOffFromExpanded(getCompactTargetWidth(), getCompactTargetHeight());
             tabPanelWasVisible = false;
         }
 
@@ -572,33 +634,39 @@ public final class ObsidianDynamicIsland {
         }
 
         boolean showPearl = (ev == null && pearlPct > 0.01f);
+        boolean voiceMuted = ObsidianVoiceEngine.isVoiceEnabled() && ObsidianVoiceEngine.isMuted();
         boolean showCompactMusic = (ev == null && !showPearl && mediaPlayingNow && ObsidianHudConfig.isIslandShowMedia());
         Font font = mc.font;
 
-        // Sleek, unobtrusive bezel-merged target dimensions (flush at y = 0)
+        // Sleek, unobtrusive bezel-merged target dimensions (flush at y = 0, exact 1.0f native text scale)
         float targetW;
         float targetH;
         int stateKey;
         if (ev != null) {
-            final float textScale = 0.80f;
-            int titleW = Math.round(font.width(truncate(font, ev.title, 180)) * textScale);
-            int subW = Math.round(font.width(truncate(font, ev.subtitle, 180)) * textScale);
+            int titleW = font.width(truncate(font, ev.title, 180));
+            int subW = font.width(truncate(font, ev.subtitle, 180));
             int contentW = Math.max(titleW, subW);
-            targetW = Math.max(154.0f, Math.min(218.0f, contentW + (ev.mode == Mode.MEDIA ? 62.0f : 44.0f)));
-            targetH = 27.0f;
-            stateKey = 100 + ev.mode.ordinal() + (ev.title.hashCode() & 0xFF);
+            float rightPad = (ev.mode == Mode.MEDIA || ev.mode == Mode.DM || ev.mode == Mode.INVITE || voiceMuted) ? 30.0f : 12.0f;
+            float muteExtra = (voiceMuted && (ev.mode == Mode.MEDIA || ev.mode == Mode.DM || ev.mode == Mode.INVITE)) ? 14.0f : 0.0f;
+            targetW = Math.max(170.0f, Math.min(256.0f, contentW + 36.0f + rightPad + muteExtra));
+            targetH = 31.0f;
+            stateKey = 100 + ev.mode.ordinal() + (ev.title.hashCode() & 0xFF) + (voiceMuted ? 1024 : 0);
         } else if (showPearl) {
-            targetW = 138.0f;
-            targetH = 19.5f;
-            stateKey = 3;
+            targetW = voiceMuted ? 168.0f : 154.0f;
+            targetH = 23.0f;
+            stateKey = voiceMuted ? 13 : 3;
         } else if (showCompactMusic) {
-            targetW = 86.0f;
-            targetH = 14.5f;
-            stateKey = 2;
+            targetW = voiceMuted ? 100.0f : 88.0f;
+            targetH = voiceMuted ? 16.0f : 15.5f;
+            stateKey = voiceMuted ? 12 : 2;
+        } else if (voiceMuted) {
+            targetW = 74.0f;
+            targetH = 15.0f;
+            stateKey = 11;
         } else {
             // Minimal bezel-merged camera notch resting at top edge (NO FPS, NO text)
             targetW = 54.0f;
-            targetH = 10.5f;
+            targetH = 11.0f;
             stateKey = 1;
         }
 
@@ -645,109 +713,123 @@ public final class ObsidianDynamicIsland {
 
         g.enableScissor(scLeft, 0, scRight, scBot);
         g.pose().pushMatrix();
-        g.pose().translate(bodyLeftX, 0.0f);
+        g.pose().translate(Math.round(bodyLeftX), 0.0f);
         try {
-            if (ev != null && curH >= 21.5f) {
-                int iconSize = 17;
-                float iconLeft = 7.5f;
-                float iconTop = (curH - iconSize) * 0.5f - 0.5f;
+            if (ev != null && curH >= 24.0f) {
+                int iconSize = 18;
+                int iconLeft = 8;
+                int iconTop = Math.round((curH - iconSize) * 0.5f - 0.5f);
 
                 if (ev.useMediaCover && hasMediaCover) {
-                    g.pose().pushMatrix();
-                    g.pose().translate(iconLeft, iconTop);
-                    g.blit(GuiPipeline.TEXTURED, COVER_TEX_ID, 0, 0, 0f, 0f, iconSize, iconSize, iconSize, iconSize, iconSize, iconSize, whiteCol);
-                    maskRoundedCornersBlack(g, 0, 0, iconSize, iconSize);
-                    g.pose().popMatrix();
+                    g.blit(GuiPipeline.TEXTURED, COVER_TEX_ID, iconLeft, iconTop, 0f, 0f, iconSize, iconSize, iconSize, iconSize, iconSize, iconSize, whiteCol);
+                    maskRoundedCornersBlack(g, iconLeft, iconTop, iconSize, iconSize);
                 } else if (ev.itemIcon != null && !ev.itemIcon.isEmpty()) {
-                    g.pose().pushMatrix();
-                    g.pose().translate(iconLeft, (curH - 13.5f) * 0.5f - 0.5f);
-                    g.pose().scale(0.84f, 0.84f);
-                    g.fakeItem(ev.itemIcon, 0, 0);
-                    g.pose().popMatrix();
+                    g.fakeItem(ev.itemIcon, iconLeft, Math.round((curH - 16.0f) * 0.5f - 0.5f));
                 } else {
-                    int dotCx = Math.round(iconLeft + 7.5f);
-                    int dotCy = Math.round(curH * 0.5f - 0.5f);
-                    drawFilledCircle(g, dotCx, dotCy, 5, (Math.min(72, alphaByte / 3) << 24) | (ev.accentRgb & 0xFFFFFF));
-                    drawFilledCircle(g, dotCx, dotCy, 2, (alphaByte << 24) | (ev.accentRgb & 0xFFFFFF));
+                    float badgeCx = iconLeft + 9.0f;
+                    float badgeCy = curH * 0.5f - 0.5f;
+                    drawSmoothCircle(g, badgeCx, badgeCy, 9.0f, (Math.min(72, alphaByte / 3) << 24) | (ev.accentRgb & 0xFFFFFF));
+                    Identifier modeTex = switch (ev.mode) {
+                        case MEDIA -> TEX_MUSIC;
+                        case DM -> TEX_DM;
+                        case INVITE -> TEX_PARTY;
+                        case FRIEND -> TEX_PARTY;
+                        default -> TEX_BELL;
+                    };
+                    drawIcon(g, modeTex, badgeCx - 5.0f, badgeCy - 5.0f, 10.0f, (alphaByte << 24) | (ev.accentRgb & 0xFFFFFF));
                 }
 
-                float textX = (ev.itemIcon == null && !(ev.useMediaCover && hasMediaCover)) ? 23.0f : (iconLeft + iconSize + 5.5f);
-                float rightReserve = (ev.mode == Mode.MEDIA || ev.mode == Mode.DM || ev.mode == Mode.INVITE) ? 26.0f : 9.0f;
-                float textScale = 0.80f;
-                int maxUnscaledW = Math.max(36, Math.round(((curW - rightReserve) - textX) / textScale));
+                int textX = iconLeft + iconSize + 6;
+                float muteReserve = voiceMuted ? 16.0f : 0.0f;
+                float rightReserve = ((ev.mode == Mode.MEDIA || ev.mode == Mode.DM || ev.mode == Mode.INVITE) ? 26.0f : 10.0f) + muteReserve;
+                int maxTextW = Math.max(40, Math.round(curW - rightReserve - textX));
 
-                g.pose().pushMatrix();
-                g.pose().translate(textX, (curH - 15.5f) * 0.5f - 0.5f);
-                g.pose().scale(textScale, textScale);
-                g.text(font, truncate(font, ev.title, maxUnscaledW), 0, 0, whiteCol, false);
-                g.text(font, truncate(font, ev.subtitle, maxUnscaledW), 0, 11, grayCol, false);
-                g.pose().popMatrix();
+                int textTop = Math.round((curH - 18.0f) * 0.5f - 0.5f);
+                g.text(font, truncate(font, ev.title, maxTextW), textX, textTop, whiteCol, false);
+                g.text(font, truncate(font, ev.subtitle, maxTextW), textX, textTop + 10, grayCol, false);
+
+                if (voiceMuted) {
+                    float mCx = curW - ((ev.mode == Mode.MEDIA || ev.mode == Mode.DM || ev.mode == Mode.INVITE) ? 33.0f : 15.0f);
+                    float mCy = curH * 0.5f - 0.5f;
+                    drawSmoothCircle(g, mCx, mCy, 6.5f, (Math.min(200, alphaByte) << 24) | 0x450A0A);
+                    drawIcon(g, TEX_MIC_OFF, mCx - 4.0f, mCy - 4.0f, 8.0f, (alphaByte << 24) | 0xF87171);
+                }
 
                 if (ev.mode == Mode.MEDIA) {
-                    drawIosWaveform(g, Math.round(curW - 20.0f), Math.round(curH * 0.5f - 0.5f), 4, 10, now,
+                    drawIosWaveform(g, Math.round(curW - 20.0f), Math.round(curH * 0.5f - 0.5f), 4, 11, now,
                             (alphaByte << 24) | (currentMediaAccentRgb & 0xFFFFFF), whiteCol);
                 } else if (ev.mode == Mode.DM) {
-                    int px = Math.round(curW - 22.0f);
-                    int py = Math.round((curH - 11.0f) * 0.5f);
-                    g.fill(px, py, px + 15, py + 11, (Math.min(220, alphaByte) << 24) | 0x1E1B4B);
-                    g.text(font, "[I]", px + 2, py + 2, (alphaByte << 24) | 0xC084FC, false);
+                    float bCx = curW - 14.0f;
+                    float bCy = curH * 0.5f - 0.5f;
+                    drawSmoothCircle(g, bCx, bCy, 7.5f, (Math.min(230, alphaByte) << 24) | 0x2E1065);
+                    drawIcon(g, TEX_DM, bCx - 4.5f, bCy - 4.5f, 9.0f, (alphaByte << 24) | 0xC084FC);
                 } else if (ev.mode == Mode.INVITE) {
-                    int px = Math.round(curW - 22.0f);
-                    int py = Math.round((curH - 11.0f) * 0.5f);
-                    g.fill(px, py, px + 15, py + 11, (Math.min(220, alphaByte) << 24) | 0x052E16);
-                    g.text(font, "[J]", px + 2, py + 2, (alphaByte << 24) | 0x6EE7B7, false);
+                    float bCx = curW - 14.0f;
+                    float bCy = curH * 0.5f - 0.5f;
+                    drawSmoothCircle(g, bCx, bCy, 7.5f, (Math.min(230, alphaByte) << 24) | 0x052E16);
+                    drawIcon(g, TEX_PARTY, bCx - 4.5f, bCy - 4.5f, 9.0f, (alphaByte << 24) | 0x6EE7B7);
                 }
-            } else if (showPearl && curH >= 16.0f) {
+            } else if (showPearl && curH >= 18.0f) {
                 if (pearlStack != null && !pearlStack.isEmpty()) {
-                    g.pose().pushMatrix();
-                    g.pose().translate(6.0f, (curH - 12.5f) * 0.5f - 0.5f);
-                    g.pose().scale(0.76f, 0.76f);
-                    g.fakeItem(pearlStack, 0, 0);
-                    g.pose().popMatrix();
+                    g.fakeItem(pearlStack, 7, Math.round((curH - 16.0f) * 0.5f - 0.5f));
                 }
                 float remSec = Math.max(0.1f, pearlPct * pearlMaxObservedSec);
                 String leftLbl = "Ender Pearl";
                 String rightLbl = String.format(Locale.ROOT, "%.1fs", remSec);
-
-                g.pose().pushMatrix();
-                g.pose().translate(21.5f, 3.5f);
-                g.pose().scale(0.76f, 0.76f);
-                g.text(font, leftLbl, 0, 0, whiteCol, false);
+                int rightMargin = voiceMuted ? 22 : 9;
+                g.text(font, leftLbl, 26, 4, whiteCol, false);
                 int rw = font.width(rightLbl);
-                int scaledSpan = Math.round((curW - 29.0f) / 0.76f);
-                g.text(font, rightLbl, Math.max(48, scaledSpan - rw), 0, grayCol, false);
-                g.pose().popMatrix();
+                g.text(font, rightLbl, Math.max(82, Math.round(curW) - rightMargin - rw), 4, grayCol, false);
+                if (voiceMuted) {
+                    drawIcon(g, TEX_MIC_OFF, curW - 16.5f, curH * 0.5f - 4.5f, 9.0f, (alphaByte << 24) | 0xF87171);
+                }
 
-                int trackX = 22;
-                int trackW = Math.max(20, Math.round(curW) - 30);
+                int trackX = 26;
+                int trackW = Math.max(24, Math.round(curW) - trackX - rightMargin);
                 int fillW = Math.max(1, Math.round(trackW * pearlPct));
-                int barY = Math.round(curH) - 5;
+                int barY = Math.round(curH) - 6;
                 g.fill(trackX, barY, trackX + trackW, barY + 2, (alphaByte << 24) | 0x2C2C2E);
                 g.fill(trackX, barY, trackX + fillW, barY + 2, (alphaByte << 24) | 0x30D158);
             } else if (showCompactMusic && curH >= 12.5f) {
-                int mini = 10;
+                int mini = 11;
                 int mLeft = 6;
                 int mTop = Math.max(1, Math.round((curH - mini) * 0.5f - 0.3f));
                 if (hasMediaCover) {
                     g.blit(GuiPipeline.TEXTURED, COVER_TEX_ID, mLeft, mTop, 0f, 0f, mini, mini, mini, mini, mini, mini, whiteCol);
                     maskRoundedCornersBlack(g, mLeft, mTop, mini, mini);
                 } else {
-                    drawFilledCircle(g, mLeft + 5, Math.round(curH * 0.5f), 3, (alphaByte << 24) | (currentMediaAccentRgb & 0xFFFFFF));
+                    drawSmoothCircle(g, mLeft + 5.5f, curH * 0.5f - 0.3f, 5.5f, (Math.min(180, alphaByte) << 24) | (currentMediaAccentRgb & 0xFFFFFF));
+                    drawIcon(g, TEX_MUSIC, mLeft + 2.0f, curH * 0.5f - 3.8f, 7.0f, whiteCol);
                 }
-                drawIosWaveform(g, Math.round(curW - 18.0f), Math.round(curH * 0.5f - 0.3f), 4, 7, now,
+                if (voiceMuted) {
+                    float mCx = curW - 29.0f;
+                    float mCy = curH * 0.5f - 0.3f;
+                    drawSmoothCircle(g, mCx, mCy, 5.5f, (Math.min(200, alphaByte) << 24) | 0x450A0A);
+                    drawIcon(g, TEX_MIC_OFF, mCx - 4.0f, mCy - 4.0f, 8.0f, (alphaByte << 24) | 0xF87171);
+                }
+                drawIosWaveform(g, Math.round(curW - 18.0f), Math.round(curH * 0.5f - 0.3f), 4, 8, now,
                         (alphaByte << 24) | (currentMediaAccentRgb & 0xFFFFFF), (alphaByte << 24) | 0xE9D5FF);
+            } else if (voiceMuted) {
+                float midY = curH * 0.5f - 0.4f;
+                drawSmoothCircle(g, 13.0f, midY, 5.6f, (Math.min(220, alphaByte) << 24) | 0x450A0A);
+                drawIcon(g, TEX_MIC_OFF, 8.5f, midY - 4.5f, 9.0f, (alphaByte << 24) | 0xF87171);
+                float camCx = curW - 10.5f;
+                drawSmoothCircle(g, camCx, midY, 2.8f, 0xFF0E1320);
+                drawSmoothCircle(g, camCx, midY, 1.5f, 0xFF1A2D54);
+                drawSmoothCircle(g, camCx - 0.4f, midY - 0.4f, 0.7f, 0x808AB4FF);
             } else {
-                // Sleek idle bezel-merged notch: discrete TrueDepth optical lens on right + subtle unread alert dot
-                boolean hasPending = unreadDmCount > 0 || !cachedInvites.isEmpty() || !cachedRequests.isEmpty();
-                if (hasPending) {
-                    int alertColor = unreadDmCount > 0 ? 0xFF0A84FF : 0xFF30D158;
-                    drawFilledCircle(g, 11, Math.max(4, Math.round(curH * 0.5f - 0.4f)), 2, alertColor);
+                // Sleek idle bezel-merged notch: discrete TrueDepth optical lens on right + subtle crisp icon if unread
+                boolean hasDm = unreadDmCount > 0;
+                boolean hasInv = !cachedInvites.isEmpty() || !cachedRequests.isEmpty();
+                float midY = Math.max(4.5f, curH * 0.5f - 0.4f);
+                if (hasDm || hasInv) {
+                    int alertColor = hasDm ? 0xFF60A5FA : 0xFF34D399;
+                    drawIcon(g, hasDm ? TEX_DM : TEX_BELL, 7.0f, midY - 3.8f, 7.6f, alertColor);
                 }
-                int camCx = Math.round(curW - 10.0f);
-                int camCy = Math.max(4, Math.round(curH * 0.5f - 0.4f));
-                drawFilledCircle(g, camCx, camCy, 2, 0xFF0E1320);
-                g.fill(camCx - 1, camCy - 1, camCx + 1, camCy + 1, 0xFF162442);
-                g.fill(camCx - 1, camCy - 1, camCx, camCy, 0x727CA4FF);
+                float camCx = curW - 10.0f;
+                drawSmoothCircle(g, camCx, midY, 2.6f, 0xFF0E1320);
+                drawSmoothCircle(g, camCx, midY, 1.4f, 0xFF1A2D54);
+                drawSmoothCircle(g, camCx - 0.4f, midY - 0.4f, 0.65f, 0x808AB4FF);
             }
         } finally {
             g.pose().popMatrix();
@@ -933,7 +1015,8 @@ public final class ObsidianDynamicIsland {
             wasLanPublished = false;
         }
 
-        if (pollInFlight || now - lastPollMs < 1100L) return;
+        long pollInterval = mediaActiveNow ? 450L : 750L;
+        if (pollInFlight || now - lastPollMs < pollInterval) return;
         lastPollMs = now;
         pollInFlight = true;
 
@@ -1008,71 +1091,12 @@ public final class ObsidianDynamicIsland {
 
         // 1. PC Media state & track change check (Windows SMTC)
         if (ObsidianHudConfig.isIslandShowMedia() && root.has("media") && root.get("media").isJsonObject()) {
-            JsonObject m = root.getAsJsonObject("media");
-            boolean active = m.has("active") && !m.get("active").isJsonNull() && m.get("active").getAsBoolean();
-            boolean playing = m.has("playing") && !m.get("playing").isJsonNull() && m.get("playing").getAsBoolean();
-            String title = str(m, "title");
-            String artist = str(m, "artist");
-            String thumbB64 = str(m, "thumbPngBase64");
-            String coverHash = str(m, "coverHash");
-            if (m.has("accentRgb") && !m.get("accentRgb").isJsonNull()) {
-                try {
-                    currentMediaAccentRgb = m.get("accentRgb").getAsInt() & 0xFFFFFF;
-                } catch (Throwable ignored) {}
-            }
-
-            mediaActiveNow = active && !title.isBlank();
-            mediaPlayingNow = mediaActiveNow && playing;
-            if (mediaActiveNow) {
-                currentMediaTitle = title;
-                currentMediaArtist = artist;
-                String key = title + "|" + artist;
-                boolean trackChanged = !key.equals(lastTrackKey);
-                if (trackChanged) {
-                    lastTrackKey = key;
-                    lastCoverHash = "";
-                    hasMediaCover = false;
-                }
-
-                // Always upload cover art when arriving late (e.g. cloud artwork fallback)
-                String effectiveHash = coverHash.isBlank()
-                        ? (thumbB64.length() > 0 ? Integer.toHexString(thumbB64.hashCode()) : "")
-                        : coverHash;
-                if (!thumbB64.isBlank() && (!effectiveHash.equals(lastCoverHash) || !hasMediaCover)) {
-                    lastCoverHash = effectiveHash;
-                    final String b64 = thumbB64;
-                    mc.execute(() -> {
-                        try {
-                            mc.getTextureManager().release(COVER_TEX_ID);
-                            mc.getTextureManager().registerProvider(COVER_TEX_ID, new Base64TextureProvider2d(b64));
-                            hasMediaCover = true;
-                        } catch (Throwable ignored) {
-                            hasMediaCover = false;
-                        }
-                    });
-                }
-
-                if (trackChanged && playing) {
-                    activeEvent = new BannerEvent(
-                            Mode.MEDIA,
-                            title,
-                            artist.isBlank() ? "In riproduzione" : artist,
-                            currentMediaAccentRgb,
-                            null,
-                            true,
-                            5000L
-                    );
-                }
-            } else {
-                currentMediaTitle = "";
-                currentMediaArtist = "";
-                hasMediaCover = false;
-                lastTrackKey = "";
-                lastCoverHash = "";
-            }
+            applyMediaJson(mc, root.getAsJsonObject("media"), true);
         } else {
             mediaActiveNow = false;
             mediaPlayingNow = false;
+            mediaPositionMs = 0L;
+            mediaDurationMs = 0L;
         }
 
         // 1b. Update cached social snapshot for Expanded Dynamic Island
@@ -1202,6 +1226,85 @@ public final class ObsidianDynamicIsland {
                     });
                 }
             }
+        }
+    }
+
+    private static void applyMediaJson(Minecraft mc, JsonObject m, boolean showBannerOnChange) {
+        if (m == null) return;
+        boolean active = m.has("active") && !m.get("active").isJsonNull() && m.get("active").getAsBoolean();
+        boolean playing = m.has("playing") && !m.get("playing").isJsonNull() && m.get("playing").getAsBoolean();
+        String title = str(m, "title");
+        String artist = str(m, "artist");
+        String thumbB64 = str(m, "thumbPngBase64");
+        String coverHash = str(m, "coverHash");
+        if (m.has("accentRgb") && !m.get("accentRgb").isJsonNull()) {
+            try {
+                currentMediaAccentRgb = m.get("accentRgb").getAsInt() & 0xFFFFFF;
+            } catch (Throwable ignored) {}
+        }
+        if (m.has("positionMs") && !m.get("positionMs").isJsonNull()) {
+            try {
+                mediaPositionMs = Math.max(0L, m.get("positionMs").getAsLong());
+            } catch (Throwable ignored) {}
+        }
+        if (m.has("durationMs") && !m.get("durationMs").isJsonNull()) {
+            try {
+                mediaDurationMs = Math.max(0L, m.get("durationMs").getAsLong());
+            } catch (Throwable ignored) {}
+        }
+        mediaTimelineAtMs = System.currentTimeMillis();
+
+        mediaActiveNow = active && !title.isBlank();
+        mediaPlayingNow = mediaActiveNow && playing;
+        if (mediaActiveNow) {
+            currentMediaTitle = title;
+            currentMediaArtist = artist;
+            String key = title + "|" + artist;
+            boolean trackChanged = !key.equals(lastTrackKey);
+            if (trackChanged) {
+                lastTrackKey = key;
+                lastCoverHash = "";
+                hasMediaCover = false;
+            }
+
+            String effectiveHash = coverHash.isBlank()
+                    ? (thumbB64.length() > 0 ? Integer.toHexString(thumbB64.hashCode()) : "")
+                    : coverHash;
+            if (!thumbB64.isBlank() && (!effectiveHash.equals(lastCoverHash) || !hasMediaCover)) {
+                lastCoverHash = effectiveHash;
+                final String b64 = thumbB64;
+                if (mc != null) {
+                    mc.execute(() -> {
+                        try {
+                            mc.getTextureManager().release(COVER_TEX_ID);
+                            mc.getTextureManager().registerProvider(COVER_TEX_ID, new Base64TextureProvider2d(b64));
+                            hasMediaCover = true;
+                        } catch (Throwable ignored) {
+                            hasMediaCover = false;
+                        }
+                    });
+                }
+            }
+
+            if (showBannerOnChange && trackChanged && playing) {
+                activeEvent = new BannerEvent(
+                        Mode.MEDIA,
+                        title,
+                        artist.isBlank() ? "In riproduzione" : artist,
+                        currentMediaAccentRgb,
+                        null,
+                        true,
+                        4800L
+                );
+            }
+        } else {
+            currentMediaTitle = "";
+            currentMediaArtist = "";
+            mediaPositionMs = 0L;
+            mediaDurationMs = 0L;
+            hasMediaCover = false;
+            lastTrackKey = "";
+            lastCoverHash = "";
         }
     }
 

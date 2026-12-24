@@ -169,8 +169,9 @@ export const ANIMATION_PACK_CATALOG: AnimationPackItem[] = [
 export function resetPlayerPoseForPreview(player: PlayerObject): void {
   player.position.set(0, 0, 0)
   player.rotation.set(0, 0, 0)
-  player.skin.position.set(0, 0, 0)
+  player.skin.position.set(0, 8, 0)
   player.skin.rotation.set(0, 0, 0)
+  player.cape.position.set(0, 8, -2)
   player.skin.head.rotation.set(0, 0, 0)
   player.skin.body.rotation.set(0, 0, 0)
   player.skin.rightArm.rotation.set(0, 0, 0)
@@ -185,26 +186,31 @@ export function applyEmotePoseToSkinViewer(player: PlayerObject, emoteId: string
 
   switch (emoteId) {
     case 'take_the_l': {
-      const omega = sec * 8.4
+      const omega = sec * 6.95
       const step = Math.sin(omega)
-      const bounce = Math.abs(step)
-      const kickR = Math.pow(Math.max(0, step), 1.3)
-      const kickL = Math.pow(Math.max(0, -step), 1.3)
-      player.position.y = bounce * 1.6
-      player.rotation.z = -step * 0.14
-      player.rotation.y = step * 0.12
-      s.head.rotation.z = step * 0.14
-      s.head.rotation.x = -0.10 + bounce * 0.09
-      s.rightArm.rotation.x = -2.42
-      s.rightArm.rotation.y = -0.58
-      s.rightArm.rotation.z = -0.34
-      s.leftArm.rotation.x = -0.42
-      s.leftArm.rotation.y = 0.38
-      s.leftArm.rotation.z = 0.64
-      s.rightLeg.rotation.x = -kickR * 0.96 + kickL * 0.14
-      s.leftLeg.rotation.x = -kickL * 0.96 + kickR * 0.14
-      s.rightLeg.rotation.z = -0.22 - kickR * 0.36
-      s.leftLeg.rotation.z = 0.22 + kickL * 0.36
+      const hop = Math.pow(Math.abs(step), 0.75)
+      const kickR = Math.pow(Math.max(0, step), 1.15)
+      const kickL = Math.pow(Math.max(0, -step), 1.15)
+      player.position.y = hop * 2.25
+      player.position.x = -step * 1.15
+      player.rotation.x = -0.14 - hop * 0.04
+      player.rotation.z = step * 0.17
+      player.rotation.y = step * 0.14
+      s.head.rotation.x = -0.10 + hop * 0.12
+      s.head.rotation.y = -step * 0.14
+      s.head.rotation.z = -step * 0.18
+      s.rightArm.rotation.x = -2.55 + hop * 0.06
+      s.rightArm.rotation.y = -0.52
+      s.rightArm.rotation.z = -0.22 - player.rotation.z * 0.35
+      s.leftArm.rotation.x = -0.14 - hop * 0.08
+      s.leftArm.rotation.y = 0.08
+      s.leftArm.rotation.z = -0.22 + hop * 0.06
+      s.rightLeg.rotation.x = -kickR * 1.08 + kickL * 0.24
+      s.rightLeg.rotation.y = kickR * 0.26
+      s.rightLeg.rotation.z = -0.10 - kickR * 0.30
+      s.leftLeg.rotation.x = -kickL * 1.08 + kickR * 0.24
+      s.leftLeg.rotation.y = -kickL * 0.26
+      s.leftLeg.rotation.z = 0.10 + kickL * 0.30
       break
     }
     case 'wave': {
@@ -265,20 +271,30 @@ export function applyEmotePoseToSkinViewer(player: PlayerObject, emoteId: string
       break
     }
     case 'floss': {
-      const omega = sec * 9.2
-      const hipSway = Math.sin(omega)
-      const frontBack = Math.sin(omega * 0.5)
-      player.rotation.z = -hipSway * 0.18
-      player.position.y = Math.abs(hipSway) * 0.55
-      s.head.rotation.z = hipSway * 0.08
-      const sweep = -hipSway * 0.92
-      const armDepth = frontBack >= 0 ? -0.36 : 0.40
-      s.rightArm.rotation.x = armDepth
-      s.leftArm.rotation.x = armDepth
-      s.rightArm.rotation.z = -0.18 - sweep
-      s.leftArm.rotation.z = 0.18 - sweep
-      s.rightLeg.rotation.z = -0.14 + hipSway * 0.20
-      s.leftLeg.rotation.z = 0.14 + hipSway * 0.20
+      // Continuous unbroken figure-8 pendulum (zero discontinuities)
+      const omega = sec * 8.2
+      const hip = Math.sin(omega)
+      const weave = Math.cos(omega)
+      player.position.x = hip * 1.55
+      player.position.y = -0.55 + Math.abs(hip) * 0.55
+      player.rotation.x = 0.04 * weave
+      player.rotation.y = -hip * 0.16
+      player.rotation.z = -hip * 0.22
+      s.head.rotation.x = -0.04 * weave
+      s.head.rotation.y = hip * 0.14
+      s.head.rotation.z = hip * 0.14
+      const sweep = -hip * 0.88
+      const depth = -0.48 * weave
+      s.rightArm.rotation.x = depth - 0.08 * hip
+      s.leftArm.rotation.x = depth + 0.08 * hip
+      s.rightArm.rotation.y = -0.12 * weave
+      s.leftArm.rotation.y = 0.12 * weave
+      s.rightArm.rotation.z = -0.16 - sweep
+      s.leftArm.rotation.z = 0.16 - sweep
+      s.rightLeg.rotation.x = 0.07 * weave
+      s.leftLeg.rotation.x = -0.07 * weave
+      s.rightLeg.rotation.z = -0.16 + hip * 0.20
+      s.leftLeg.rotation.z = 0.16 + hip * 0.20
       break
     }
     case 'griddy': {

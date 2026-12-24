@@ -74,11 +74,8 @@ public abstract class PlayerTabOverlayMixin {
         Scoreboard scoreboard = this.minecraft.level.getScoreboard();
         Objective objective = scoreboard.getDisplayObjective(DisplaySlot.LIST);
         boolean keyDown = this.minecraft.options != null && this.minecraft.options.keyPlayerList.isDown();
-        int onlineListed = this.minecraft.player.connection != null
-                ? this.minecraft.player.connection.getListedOnlinePlayers().size()
-                : 0;
 
-        if (!keyDown || (this.minecraft.isLocalServer() && onlineListed <= 1 && objective == null)) {
+        if (!keyDown) {
             this.setVisible(false);
             ci.cancel();
             return;
@@ -94,16 +91,16 @@ public abstract class PlayerTabOverlayMixin {
             return;
         }
 
-        // --- Expansion morph timing: the panel literally grows out of the Dynamic Island ---
+        // --- Expansion morph timing: the panel literally unfolds straight downward out of the Dynamic Island ---
         long nowMs = System.currentTimeMillis();
         if (nowMs - obsidian$tabLastSeenMs > 280L) {
             obsidian$tabShownAtMs = nowMs;
         }
         obsidian$tabLastSeenMs = nowMs;
-        float openRaw = Math.max(0.0f, Math.min(1.0f, (nowMs - obsidian$tabShownAtMs) / 230.0f));
-        // Ease-out quart: very fast take-off, silky settle (no bouncing).
+        float openRaw = Math.max(0.0f, Math.min(1.0f, (nowMs - obsidian$tabShownAtMs) / 250.0f));
+        // Ease-out quart: snappy launch out of the notch, silky settle flush at y = 0.
         float open = 1.0f - (float) Math.pow(1.0f - openRaw, 4.0);
-        float contentP = obsidian$smoothstep(0.34f, 0.92f, openRaw);
+        float contentP = obsidian$smoothstep(0.28f, 0.90f, openRaw);
 
         Font font = this.minecraft.font;
         int guiW = g.guiWidth();
@@ -155,9 +152,10 @@ public abstract class PlayerTabOverlayMixin {
         for (FormattedCharSequence s : headerLines) contentW = Math.max(contentW, font.width(s));
         for (FormattedCharSequence s : footerLines) contentW = Math.max(contentW, font.width(s));
 
-        // Compact Apple-like metrics (slim rows, small padding, no wasted vertical space).
-        int padX = 10;
-        int padY = 7;
+        // Compact Apple-like metrics anchored flush at y = 0 (unfolds downward out of the Dynamic Island notch).
+        int padX = 12;
+        int padTop = 10;
+        int padBot = 9;
         int topBrandH = 13;
         int rowH = 11;
         int rowGap = 1;
@@ -165,51 +163,29 @@ public abstract class PlayerTabOverlayMixin {
         int footerH = footerLines.isEmpty() ? 0 : (footerLines.size() * 9 + 5);
         int gridH = rowsPerCol * rowH + Math.max(0, rowsPerCol - 1) * rowGap;
 
-        int winW = Math.min(guiW - 16, contentW + padX * 2);
-        int winH = padY * 2 + topBrandH + headerH + gridH + footerH;
+        int winW = Math.min(guiW - 24, contentW + padX * 2);
+        int winH = padTop + topBrandH + headerH + gridH + footerH + padBot;
         int winX = (guiW - winW) / 2;
-        int winY = 26;
+        int winY = 0;
 
         // Source rect = live Dynamic Island silhouette (flush with the top edge, centered).
         float notchW = Math.max(46.0f, ObsidianDynamicIsland.getIslandWidth());
         float notchH = Math.max(9.5f, ObsidianDynamicIsland.getIslandHeight());
-        float startX = guiW * 0.5f - notchW * 0.5f;
 
-        float rectX = obsidian$lerp(startX, winX, open);
-        float rectY = obsidian$lerp(0.0f, winY, open);
         float rectW = obsidian$lerp(notchW, winW, open);
         float rectH = obsidian$lerp(notchH, winH, open);
+        float rectX = guiW * 0.5f - rectW * 0.5f;
 
         int panelX = Math.round(rectX);
-        int panelY = Math.round(rectY);
+        int panelY = 0;
         int panelW = Math.max(4, Math.round(rectW));
         int panelH = Math.max(4, Math.round(rectH));
 
-        // Keep the actual island notch visible behind the growing panel (the ears stick out).
-        ObsidianDynamicIsland.renderNotchSilhouette(g);
+        // Unified bezel-merged OLED Dynamic Island silhouette expanding straight downward from y = 0
+        ObsidianDynamicIsland.drawBezelMergedNotchSubpixel(g, rectX, rectW, rectH);
 
-        // Glass backdrop: blur only once the panel has real area, then it melts into the full window.
-        int backdropAlpha = Math.round(170 + 55 * Math.min(1.0f, openRaw * 1.4f));
-        if (panelW > 24 && panelH > 12) {
-            if (openRaw > 0.22f) {
-                ObsidianBlurController.drawHudBlurredBackdrop(
-                        g, panelX, panelY, panelW, panelH,
-                        (backdropAlpha << 24) | 0x0B071A
-                );
-            } else {
-                ObsidianThemeRenderer.drawSmoothGlassPanel(
-                        g, panelX, panelY, panelW, panelH,
-                        (backdropAlpha << 24) | 0x0B071A
-                );
-            }
-            int accentAlpha = Math.round(backdropAlpha * 0.9f);
-            int accentInset = Math.min(panelW / 3, 10);
-            g.fill(panelX + accentInset, panelY, panelX + panelW - accentInset, panelY + 1,
-                    (accentAlpha << 24) | 0xA855F7);
-        }
-
-        // Hand the currently visible rect to the island so it can retract on Tab release.
-        ObsidianDynamicIsland.captureTabPanel(panelX, panelY, panelW, panelH);
+        // Hand the currently visible rect to the island so it can retract straight upward on Tab release.
+        ObsidianDynamicIsland.captureTabPanel(panelX, 0, panelW, panelH);
 
         if (contentP <= 0.01f) {
             ci.cancel();
@@ -217,14 +193,14 @@ public abstract class PlayerTabOverlayMixin {
         }
 
         int ca = Math.max(0, Math.min(255, Math.round(contentP * 255.0f)));
-        int contentShift = Math.round((1.0f - contentP) * 7.0f);
+        int contentShift = Math.round(-10.0f * (1.0f - contentP));
 
-        g.enableScissor(panelX, panelY, panelX + panelW, panelY + panelH);
+        g.enableScissor(Math.max(0, panelX + 3), 0, Math.min(guiW, panelX + panelW - 3), Math.max(2, panelH - 3));
         g.pose().pushMatrix();
         g.pose().translate(0.0f, contentShift);
 
-        int y = winY + padY;
-        // Top Obsidian Client header bar inside Tab List
+        int y = winY + padTop;
+        // Top Obsidian Client header bar inside expanded Dynamic Island Tab List
         ObsidianThemeRenderer.renderLogoIcon(g, winX + padX, y, 10);
         g.text(font, "OBSIDIAN CLIENT", winX + padX + 14, y + 1,
                 obsidian$fade(0xFFE9D5FF, ca), true);
@@ -232,7 +208,7 @@ public abstract class PlayerTabOverlayMixin {
         g.text(font, onlineTxt, winX + winW - padX - font.width(onlineTxt), y + 1,
                 obsidian$fade(0xFF34D399, ca), true);
         y += topBrandH;
-        g.fill(winX + padX, y - 3, winX + winW - padX, y - 2, obsidian$fade(0x2EFFFFFF, ca));
+        g.fill(winX + padX, y - 3, winX + winW - padX, y - 2, obsidian$fade(0x66A855F7, ca));
 
         // Optional Server Header
         if (!headerLines.isEmpty()) {
@@ -291,18 +267,6 @@ public abstract class PlayerTabOverlayMixin {
                 g.disableScissor();
             } else {
                 g.text(font, displayName, cx, ry + 2, obsidian$fade(nameColor, ca), true);
-                // Optional Obsidian badge right next to name
-                if (isObsidian && showObsidianBadge
-                        && !"clean".equalsIgnoreCase(peer.nametagStyle)
-                        && peer.badgeId != null && !peer.badgeId.isBlank()) {
-                    int bx = cx + font.width(displayName) + 3;
-                    if (bx + 9 < rx + colW - pingColW - maxScoreW) {
-                        Identifier bTex = Identifier.fromNamespaceAndPath("obsidian_social",
-                                "textures/badges/" + peer.badgeId + ".png");
-                        g.blit(GuiPipeline.TEXTURED, bTex, bx, ry + 1, 0f, 0f, 8, 8, 8, 8, 8, 8,
-                                obsidian$fade(0xFFFFFFFF, ca));
-                    }
-                }
             }
 
             // Optional Objective Score
@@ -388,9 +352,6 @@ public abstract class PlayerTabOverlayMixin {
         if (original == null) return;
 
         var updated = Component.literal("   ").append(original);
-        if (!"clean".equalsIgnoreCase(peer.nametagStyle) && peer.badgeId != null && !peer.badgeId.isBlank()) {
-            updated = updated.append(Component.literal("   "));
-        }
         cir.setReturnValue(updated);
     }
 
@@ -418,23 +379,5 @@ public abstract class PlayerTabOverlayMixin {
         int tintArgb = 0xFF000000 | ObsidianSocialClient.resolveNametagIconRgb(peer.logoColor);
 
         g.blit(GuiPipeline.TEXTURED, OBSIDIAN_LOGO_BLOCK, iconX, y, 0.0f, 0.0f, 8, 8, 8, 8, 8, 8, tintArgb);
-
-        if (!"clean".equalsIgnoreCase(peer.nametagStyle)
-                && peer.badgeId != null
-                && !peer.badgeId.isBlank()
-                && this.minecraft != null
-                && this.minecraft.font != null) {
-            Component displayName = this.getNameForDisplay(playerInfo);
-            int fullTextW = displayName != null ? this.minecraft.font.width(displayName) : 48;
-            int maxBadgeX = slotLeft + slotWidth - 20;
-            int badgeX = Math.min(maxBadgeX, textStartX + fullTextW - 9);
-            if (badgeX > iconX + 10) {
-                Identifier badgeTex = Identifier.fromNamespaceAndPath(
-                        "obsidian_social",
-                        "textures/badges/" + peer.badgeId + ".png"
-                );
-                g.blit(GuiPipeline.TEXTURED, badgeTex, badgeX, y, 0.0f, 0.0f, 8, 8, 8, 8, 8, 8, 0xFFFFFFFF);
-            }
-        }
     }
 }

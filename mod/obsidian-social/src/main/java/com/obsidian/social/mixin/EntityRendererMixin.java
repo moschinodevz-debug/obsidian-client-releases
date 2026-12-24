@@ -29,19 +29,17 @@ public abstract class EntityRendererMixin {
         Component original = cir.getReturnValue();
         Component namePart = original != null ? original : player.getDisplayName();
         String style = peer.nametagStyle != null ? peer.nametagStyle : "minimal";
-        boolean hasBadge = !"clean".equalsIgnoreCase(style) && peer.badgeId != null && !peer.badgeId.isBlank();
         int logoRgb = ObsidianSocialClient.resolveNametagIconRgb(peer.logoColor);
 
-        // Native BitmapFont glyph (\uE900) from obsidian_social:icons renders reliably across
-        // Vanilla, Sodium, ImmediatelyFast, Iris Shaders, and Vulkan without negative-scale culling!
+        // Put only \uE900 inside obsidian_social:icons and the space in default font (no tofu box, no \u200B ZWSP).
         MutableComponent formatted = Component.empty()
-                .append(Component.literal("\uE900 ").withStyle(
+                .append(Component.literal("\uE900").withStyle(
                         Style.EMPTY
                                 .withFont(ObsidianSocialClient.OBSIDIAN_ICON_FONT)
                                 .withColor(logoRgb)
                                 .withBold(false)
                 ))
-                .append(Component.literal("\u200B").withStyle(Style.EMPTY.withBold(false)));
+                .append(Component.literal(" ").withStyle(Style.EMPTY.withBold(false)));
 
         if ("pill".equalsIgnoreCase(style)) {
             formatted.append(Component.literal(peer.badge).withStyle(Style.EMPTY.withColor(0xFFF3E8FF).withBold(true)))
@@ -49,10 +47,6 @@ public abstract class EntityRendererMixin {
         }
 
         formatted.append(namePart);
-
-        if (hasBadge) {
-            formatted.append(Component.literal("   ").withStyle(Style.EMPTY.withBold(false)));
-        }
 
         ObsidianSocialClient.rememberTagPeer(formatted.getString(), peer);
         cir.setReturnValue(formatted);

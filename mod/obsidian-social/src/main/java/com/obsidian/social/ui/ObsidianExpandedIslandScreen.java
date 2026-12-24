@@ -11,6 +11,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Player;
 
@@ -23,11 +24,14 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Redesigned iPhone 16 Pro Live Activity Expanded Dynamic Island (hotkey I / P):
- * - Flush pure-OLED bezel-merged squircle card with spring physics.
- * - Top Music Player featuring 52x52 rounded album cover art + ambient cover glow,
- *   live 5-bar accent equalizer, animated progress bar, and crisp transport controls.
- * - 3 Smooth Tabs: DM, Party & Voice, Inviti.
+ * Redesigned iPhone 16 Pro / Discord-style Expanded Dynamic Island (hotkey I / P):
+ * - Flush pure-OLED bezel-merged squircle card with elastic spring open/close morph
+ *   and staggered section reveal animations.
+ * - Top Music Player featuring 52x52 rounded album cover, live Spotify timeline bar,
+ *   5-bar accent equalizer, and crisp circular SDF transport buttons.
+ * - 3 Smooth Icon Tabs: DM, Voice & Party, Inviti.
+ * - Discord-style circular icon dock for Voice & Party controls with floating tooltips.
+ * - All text strictly rendered at integer coords and exact 1.0f native scale (zero pixelation).
  */
 public class ObsidianExpandedIslandScreen extends Screen {
 
@@ -39,8 +43,8 @@ public class ObsidianExpandedIslandScreen extends Screen {
         }
     }
 
-    private static final float EXPANDED_W = 352.0f;
-    private static final float EXPANDED_H = 266.0f;
+    private static final float EXPANDED_W = 368.0f;
+    private static final float EXPANDED_H = 278.0f;
 
     private Tab activeTab = Tab.DM;
     private String initialTabRequest = null;
@@ -58,10 +62,15 @@ public class ObsidianExpandedIslandScreen extends Screen {
     private long lastBgRefreshMs = 0L;
 
     // Micro-animations
-    private float tabSlide = 0.0f; // 0 = DM, 1 = PARTY, 2 = INVITES
+    private float tabSlide = 0.0f;
+    private float tabSlideVel = 0.0f;
     private final Map<String, Float> hoverMap = new ConcurrentHashMap<>();
     private final Map<String, Long> pressMap = new ConcurrentHashMap<>();
     private final List<ClickZone> clickZones = new ArrayList<>();
+    private String hoveredTooltip = null;
+    private float tipAnchorX = 0.0f;
+    private float tipAnchorY = 0.0f;
+
     private float dmInputX0 = 0.0f;
     private float dmInputY0 = 0.0f;
     private float dmInputX1 = 0.0f;
@@ -80,10 +89,17 @@ public class ObsidianExpandedIslandScreen extends Screen {
     }
 
     private static int brightenRgb(int rgb, int delta) {
-        int r = Math.min(255, ((rgb >> 16) & 0xFF) + delta);
-        int gr = Math.min(255, ((rgb >> 8) & 0xFF) + delta);
-        int b = Math.min(255, (rgb & 0xFF) + delta);
+        int r = Math.max(0, Math.min(255, ((rgb >> 16) & 0xFF) + delta));
+        int gr = Math.max(0, Math.min(255, ((rgb >> 8) & 0xFF) + delta));
+        int b = Math.max(0, Math.min(255, (rgb & 0xFF) + delta));
         return (r << 16) | (gr << 8) | b;
+    }
+
+    private static String formatMs(long ms) {
+        long totalSec = Math.max(0L, ms / 1000L);
+        long min = totalSec / 60L;
+        long sec = totalSec % 60L;
+        return min + ":" + (sec < 10 ? "0" : "") + sec;
     }
 
     public ObsidianExpandedIslandScreen() {
@@ -94,7 +110,7 @@ public class ObsidianExpandedIslandScreen extends Screen {
         super(Component.literal("Dynamic Island"));
         this.initialTabRequest = openTab;
         this.curW = Math.max(54.0f, ObsidianDynamicIsland.getIslandWidth());
-        this.curH = Math.max(10.5f, ObsidianDynamicIsland.getIslandHeight());
+        this.curH = Math.max(11.0f, ObsidianDynamicIsland.getIslandHeight());
     }
 
     @Override
@@ -127,12 +143,12 @@ public class ObsidianExpandedIslandScreen extends Screen {
         ObsidianDynamicIsland.clearUnreadDms();
         ensureSelectedFriend();
 
-        int left = Math.round((this.width - Math.min(EXPANDED_W, this.width - 24.0f)) * 0.5f);
         int panelW = Math.round(Math.min(EXPANDED_W, this.width - 24.0f));
-        int panelH = Math.round(Math.min(EXPANDED_H, this.height - 20.0f));
+        int panelH = Math.round(Math.min(EXPANDED_H, this.height - 16.0f));
+        int left = Math.round((this.width - panelW) * 0.5f);
         int boxX = left + 18;
-        int boxY = panelH - 27;
-        int boxW = panelW - 86;
+        int boxY = panelH - 25;
+        int boxW = panelW - 68;
 
         String prevText = this.replyBox != null ? this.replyBox.getValue() : "";
         this.replyBox = new EditBox(this.font, boxX, boxY, boxW, 14, Component.literal("Rispondi DM"));
@@ -144,13 +160,13 @@ public class ObsidianExpandedIslandScreen extends Screen {
         this.addRenderableWidget(this.replyBox);
 
         String prevPartyInv = this.partyInviteBox != null ? this.partyInviteBox.getValue() : "";
-        int pBoxW = panelW - 88;
-        int pBoxY = panelH - 46;
+        int pBoxW = panelW - 68;
+        int pBoxY = panelH - 25;
         this.partyInviteBox = new EditBox(this.font, boxX, pBoxY, pBoxW, 14, Component.literal("Invita nickname"));
         this.partyInviteBox.setBordered(false);
         this.partyInviteBox.setMaxLength(32);
         this.partyInviteBox.setTextColor(0xFFFFFFFF);
-        this.partyInviteBox.setHint(Component.literal("Invita nickname...").withColor(0xFF7C7C86));
+        this.partyInviteBox.setHint(Component.literal("Invita nickname nel party...").withColor(0xFF7C7C86));
         this.partyInviteBox.setValue(prevPartyInv);
         this.addRenderableWidget(this.partyInviteBox);
 
@@ -170,7 +186,8 @@ public class ObsidianExpandedIslandScreen extends Screen {
     }
 
     private void syncReplyBoxVisibility() {
-        boolean fullyOpen = !this.closing && this.curH > Math.min(EXPANDED_H, this.height - 20.0f) - 24.0f;
+        float targetH = Math.min(EXPANDED_H, this.height - 16.0f);
+        boolean fullyOpen = !this.closing && this.curH > targetH - 22.0f;
         if (this.replyBox != null) {
             boolean showDm = fullyOpen && this.activeTab == Tab.DM && this.tabSlide < 0.35f && !this.selectedFriend.isBlank();
             this.replyBox.setVisible(showDm);
@@ -250,7 +267,7 @@ public class ObsidianExpandedIslandScreen extends Screen {
     private float hover(String key, boolean isHovered, float dt) {
         float cur = this.hoverMap.getOrDefault(key, 0.0f);
         float target = isHovered ? 1.0f : 0.0f;
-        float next = cur + (target - cur) * Math.min(1.0f, dt * 16.0f);
+        float next = cur + (target - cur) * Math.min(1.0f, dt * 18.0f);
         this.hoverMap.put(key, next);
         return next;
     }
@@ -259,21 +276,28 @@ public class ObsidianExpandedIslandScreen extends Screen {
         Long ts = this.pressMap.get(key);
         if (ts == null) return 1.0f;
         long age = now - ts;
-        if (age >= 180L) return 1.0f;
-        return 1.0f - 0.11f * (float) Math.sin((age / 180.0) * Math.PI);
+        if (age >= 170L) return 1.0f;
+        return 1.0f - 0.14f * (float) Math.sin((age / 170.0) * Math.PI);
+    }
+
+    private void registerTooltip(String text, float cx, float topY) {
+        if (text == null || text.isBlank()) return;
+        this.hoveredTooltip = text;
+        this.tipAnchorX = cx;
+        this.tipAnchorY = topY;
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g) {
         if (g == null) return;
         long now = System.currentTimeMillis();
-        if (!this.closing && now - this.lastBgRefreshMs > 1200L && this.minecraft != null) {
+        if (!this.closing && now - this.lastBgRefreshMs > 450L && this.minecraft != null) {
             this.lastBgRefreshMs = now;
             ObsidianDynamicIsland.forcePollNow(this.minecraft, null);
         }
 
         float maxTargetW = Math.min(EXPANDED_W, this.width - 24.0f);
-        float maxTargetH = Math.min(EXPANDED_H, this.height - 20.0f);
+        float maxTargetH = Math.min(EXPANDED_H, this.height - 16.0f);
         float restW = ObsidianDynamicIsland.getCompactTargetWidth();
         float restH = ObsidianDynamicIsland.getCompactTargetHeight();
 
@@ -286,8 +310,9 @@ public class ObsidianExpandedIslandScreen extends Screen {
                 : Math.max(0.0005f, Math.min(0.05f, (nowNs - this.lastFrameNs) / 1_000_000_000.0f));
         this.lastFrameNs = nowNs;
 
-        float stiffness = this.closing ? 520.0f : 390.0f;
-        float damping = this.closing ? 38.0f : 27.0f;
+        // Silky iPhone 16 Pro elastic bloom on open, crisp fast retract on close
+        float stiffness = this.closing ? 620.0f : 440.0f;
+        float damping = this.closing ? 44.0f : 30.0f;
         float subDt = dt * 0.25f;
         for (int step = 0; step < 4; step++) {
             float accW = stiffness * (targetW - this.curW) - damping * this.velW;
@@ -301,25 +326,36 @@ public class ObsidianExpandedIslandScreen extends Screen {
         this.curH = Math.max(restH - 2.0f, this.curH);
 
         if (this.closing && Math.abs(this.curW - restW) < 4.5f && Math.abs(this.curH - restH) < 3.5f) {
-            ObsidianDynamicIsland.handOffFromExpanded(this.curW, this.curH);
+            ObsidianDynamicIsland.handOffFromExpanded(restW, restH);
             super.onClose();
             return;
         }
 
+        // Spring-driven tab pill indicator
+        float targetSlide = this.activeTab == Tab.DM ? 0.0f : (this.activeTab == Tab.PARTY ? 1.0f : 2.0f);
+        for (int step = 0; step < 4; step++) {
+            float accT = 460.0f * (targetSlide - this.tabSlide) - 32.0f * this.tabSlideVel;
+            this.tabSlideVel += accT * subDt;
+            this.tabSlide += this.tabSlideVel * subDt;
+        }
+
         float openP = clamp01((this.curH - restH) / Math.max(10.0f, maxTargetH - restH));
-        int dimAlpha = Math.round(openP * 76.0f);
+        int dimAlpha = Math.round(openP * 86.0f);
         if (dimAlpha > 1) {
             g.fill(0, 0, this.width, this.height, dimAlpha << 24);
         }
 
-        float targetSlide = this.activeTab == Tab.DM ? 0.0f : (this.activeTab == Tab.PARTY ? 1.0f : 2.0f);
-        this.tabSlide += (targetSlide - this.tabSlide) * Math.min(1.0f, dt * 15.0f);
+        // Snap X to integer pixel once settled so all bitmap fonts stay razor-sharp (zero pixelation)
+        float rawLeftX = this.width * 0.5f - this.curW * 0.5f;
+        float drawX = Math.abs(this.curW - maxTargetW) < 0.8f ? Math.round(rawLeftX) : rawLeftX;
+        float w = Math.abs(this.curW - maxTargetW) < 0.8f ? Math.round(maxTargetW) : this.curW;
+        float h = Math.abs(this.curH - maxTargetH) < 0.8f ? Math.round(maxTargetH) : this.curH;
 
-        float bodyLeftX = this.width * 0.5f - this.curW * 0.5f;
-        ObsidianDynamicIsland.drawBezelMergedNotchSubpixel(g, bodyLeftX, this.curW, this.curH);
+        ObsidianDynamicIsland.drawBezelMergedNotchSubpixel(g, drawX, w, h);
 
         syncReplyBoxVisibility();
         this.clickZones.clear();
+        this.hoveredTooltip = null;
 
         double mx = this.minecraft != null && this.minecraft.mouseHandler != null
                 ? this.minecraft.mouseHandler.getScaledXPos(this.minecraft.getWindow())
@@ -328,113 +364,146 @@ public class ObsidianExpandedIslandScreen extends Screen {
                 ? this.minecraft.mouseHandler.getScaledYPos(this.minecraft.getWindow())
                 : -1;
 
-        float contentP = clamp01((openP - 0.25f) / 0.72f);
-        if (contentP <= 0.04f) {
+        float musicP = smoothstep(0.18f, 0.72f, openP);
+        float tabsP = smoothstep(0.32f, 0.84f, openP);
+        float bodyP = smoothstep(0.42f, 0.96f, openP);
+        if (musicP <= 0.04f) {
             super.extractRenderState(g);
             return;
         }
-        int alpha = Math.min(255, Math.max(0, Math.round(contentP * 255.0f)));
+
+        int ix = Math.round(drawX);
+        int iw = Math.round(w);
         int accent = ObsidianDynamicIsland.getCurrentMediaAccentRgb() & 0xFFFFFF;
 
-        float x = bodyLeftX;
-        float w = this.curW;
-        float h = this.curH;
+        g.enableScissor(Math.max(0, ix + 2), 0, Math.min(this.width, ix + iw - 2), Math.min(this.height, Math.round(h - 2)));
 
-        g.enableScissor(Math.max(0, Math.round(x + 2)), 0, Math.min(this.width, Math.round(x + w - 2)), Math.min(this.height, Math.round(h - 2)));
+        // Top close circular icon button
+        int musicAlpha = Math.round(musicP * 255.0f);
+        float closeCx = ix + iw - 18.0f;
+        float closeCy = 19.0f;
+        drawCircleIconBtn(g, "close", closeCx, closeCy, 9.0f, 8.0f,
+                ObsidianDynamicIsland.TEX_CLOSE, 0x262632, 0x3F3F50, 0xE4E4E7,
+                musicAlpha, now, dt, mx, my, "Chiudi [ESC]", this::startClosing);
 
-        // Top close pill
-        float closeX = x + w - 24;
-        float closeY = 10;
-        boolean closeHov = mx >= closeX && mx <= closeX + 14 && my >= closeY && my <= closeY + 14;
-        float cHv = hover("close", closeHov, dt);
-        ObsidianDynamicIsland.drawSmoothRoundedPill(g, closeX, closeY, 14, 14,
-                argb(Math.round((0.14f + 0.16f * cHv) * alpha), 0xFFFFFF));
-        g.text(this.font, "x", Math.round(closeX + 4.5f), Math.round(closeY + 2.5f), argb(alpha, 0xD4D4D8), false);
-        this.clickZones.add(new ClickZone("close", closeX, closeY, closeX + 14, closeY + 14, this::startClosing));
+        // 1. Hero Music Player Card (staggered glide-in)
+        int musicShift = Math.round((1.0f - musicP) * -8.0f);
+        g.pose().pushMatrix();
+        g.pose().translate(0.0f, musicShift);
+        renderMusicPlayerCard(g, ix + 12, 12, iw - 24, 72, accent, musicAlpha, now, dt, mx, my);
+        g.pose().popMatrix();
 
-        // 1. Hero Music Player Card (y = 14 .. 84)
-        renderMusicPlayerCard(g, x + 12, 14, w - 24, 68, accent, alpha, now, dt, mx, my);
+        // 2. 3-Tab Segmented Switcher with crisp SDF icons
+        if (tabsP > 0.04f) {
+            int tabsAlpha = Math.round(tabsP * 255.0f);
+            int tabsShift = Math.round((1.0f - tabsP) * -6.0f);
+            g.pose().pushMatrix();
+            g.pose().translate(0.0f, tabsShift);
 
-        // 2. 3-Tab Segmented Switcher (y = 90 .. 110)
-        float segX = x + 12;
-        float segY = 90;
-        float segW = w - 24;
-        float segH = 20;
-        ObsidianDynamicIsland.drawSmoothRoundedPill(g, segX, segY, segW, segH, argb(Math.round(alpha * 0.92f), 0x18181D));
-        float tabW = (segW - 4) / 3.0f;
-        float pillX = segX + 2 + tabW * this.tabSlide;
-        ObsidianDynamicIsland.drawSmoothRoundedPill(g, pillX, segY + 2, tabW, segH - 4, argb(alpha, 0x2D2D36));
+            int segX = ix + 12;
+            int segY = 91;
+            int segW = iw - 24;
+            int segH = 22;
+            ObsidianDynamicIsland.drawSmoothRoundedPill(g, segX, segY, segW, segH, argb(Math.round(tabsAlpha * 0.95f), 0x16161E));
+            float tabW = (segW - 4.0f) / 3.0f;
+            float pillX = segX + 2.0f + tabW * this.tabSlide;
+            ObsidianDynamicIsland.drawSmoothRoundedPill(g, pillX, segY + 2, tabW, segH - 4, argb(tabsAlpha, 0x2E2E3C));
 
-        int invTotal = ObsidianDynamicIsland.getCachedInvites().size()
-                + ObsidianDynamicIsland.getCachedRequests().size()
-                + ObsidianPartyManager.getPendingInvites().size();
-        String[] labels = {
-                "DM" + (ObsidianDynamicIsland.getUnreadDmCount() > 0 ? " (" + ObsidianDynamicIsland.getUnreadDmCount() + ")" : ""),
-                "Party & Voice",
-                invTotal > 0 ? "Inviti (" + invTotal + ")" : "Inviti"
-        };
-        Tab[] tabs = { Tab.DM, Tab.PARTY, Tab.INVITES };
-        for (int i = 0; i < 3; i++) {
-            float tx = segX + 2 + tabW * i;
-            boolean sel = this.activeTab == tabs[i];
-            boolean tHov = mx >= tx && mx <= tx + tabW && my >= segY && my <= segY + segH;
-            float thv = hover("tab_" + i, tHov, dt);
-            if (!sel && thv > 0.05f) {
-                ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx + 1, segY + 2, tabW - 2, segH - 4,
-                        argb(Math.round(alpha * 0.16f * thv), 0xFFFFFF));
+            int invTotal = ObsidianDynamicIsland.getCachedInvites().size()
+                    + ObsidianDynamicIsland.getCachedRequests().size()
+                    + ObsidianPartyManager.getPendingInvites().size();
+            String[] labels = {
+                    ObsidianDynamicIsland.getUnreadDmCount() > 0 ? "DM (" + ObsidianDynamicIsland.getUnreadDmCount() + ")" : "DM",
+                    "Voice & Party",
+                    invTotal > 0 ? "Inviti (" + invTotal + ")" : "Inviti"
+            };
+            Identifier[] tabIcons = {
+                    ObsidianDynamicIsland.TEX_DM,
+                    ObsidianDynamicIsland.TEX_PARTY,
+                    ObsidianDynamicIsland.TEX_BELL
+            };
+            Tab[] tabs = { Tab.DM, Tab.PARTY, Tab.INVITES };
+            for (int i = 0; i < 3; i++) {
+                float tx = segX + 2.0f + tabW * i;
+                boolean sel = this.activeTab == tabs[i];
+                boolean tHov = mx >= tx && mx <= tx + tabW && my >= segY && my <= segY + segH;
+                float thv = hover("tab_" + i, tHov, dt);
+                if (!sel && thv > 0.05f) {
+                    ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx + 1, segY + 2, tabW - 2, segH - 4,
+                            argb(Math.round(tabsAlpha * 0.14f * thv), 0xFFFFFF));
+                }
+                int fgRgb = sel ? 0xFFFFFF : (tHov ? 0xE5E7EB : 0x9CA3AF);
+                int lw = this.font.width(labels[i]);
+                int groupW = 9 + 4 + lw;
+                int startX = Math.round(tx + (tabW - groupW) * 0.5f);
+                ObsidianDynamicIsland.drawIcon(g, tabIcons[i], startX, segY + 6.5f, 9.0f, argb(tabsAlpha, sel ? 0xC084FC : fgRgb));
+                g.text(this.font, labels[i], startX + 13, segY + 7, argb(tabsAlpha, fgRgb), false);
+                final Tab targetTab = tabs[i];
+                final int ti = i;
+                this.clickZones.add(new ClickZone("tab_" + i, tx, segY, tx + tabW, segY + segH, () -> {
+                    this.activeTab = targetTab;
+                    this.pressMap.put("tab_" + ti, System.currentTimeMillis());
+                    if (targetTab == Tab.DM) ObsidianDynamicIsland.clearUnreadDms();
+                    syncReplyBoxVisibility();
+                }));
             }
-            int lw = this.font.width(labels[i]);
-            g.text(this.font, labels[i],
-                    Math.round(tx + (tabW - lw) * 0.5f),
-                    Math.round(segY + 6),
-                    argb(alpha, sel ? 0xFFFFFF : (tHov ? 0xE5E7EB : 0x9CA3AF)),
-                    false);
-            final Tab targetTab = tabs[i];
-            final int ti = i;
-            this.clickZones.add(new ClickZone("tab_" + i, tx, segY, tx + tabW, segY + segH, () -> {
-                this.activeTab = targetTab;
-                this.pressMap.put("tab_" + ti, System.currentTimeMillis());
-                if (targetTab == Tab.DM) ObsidianDynamicIsland.clearUnreadDms();
-                syncReplyBoxVisibility();
-            }));
+            g.pose().popMatrix();
         }
 
-        // 3. Active Tab Content (y = 117 .. h - 10)
-        float bodyY = 117;
-        float bodyH = Math.max(40, h - bodyY - 8);
-        if (this.activeTab == Tab.DM) {
-            this.partyInputX0 = 0.0f;
-            this.partyInputY0 = 0.0f;
-            this.partyInputX1 = 0.0f;
-            this.partyInputY1 = 0.0f;
-            renderDmTab(g, x + 12, bodyY, w - 24, bodyH, alpha, now, dt, mx, my);
-        } else {
-            this.dmInputX0 = 0.0f;
-            this.dmInputY0 = 0.0f;
-            this.dmInputX1 = 0.0f;
-            this.dmInputY1 = 0.0f;
-            if (this.activeTab == Tab.PARTY) {
-                renderPartyVoiceTab(g, x + 12, bodyY, w - 24, bodyH, alpha, now, dt, mx, my);
-            } else {
+        // 3. Active Tab Body (staggered glide-in)
+        if (bodyP > 0.04f) {
+            int bodyAlpha = Math.round(bodyP * 255.0f);
+            int bodyShift = Math.round((1.0f - bodyP) * 8.0f);
+            int bodyY = 120;
+            int bodyH = Math.max(40, Math.round(h) - bodyY - 8);
+            g.pose().pushMatrix();
+            g.pose().translate(0.0f, bodyShift);
+            if (this.activeTab == Tab.DM) {
                 this.partyInputX0 = 0.0f;
                 this.partyInputY0 = 0.0f;
                 this.partyInputX1 = 0.0f;
                 this.partyInputY1 = 0.0f;
-                renderInvitesTab(g, x + 12, bodyY, w - 24, bodyH, alpha, now, dt, mx, my);
+                renderDmTab(g, ix + 12, bodyY, iw - 24, bodyH, bodyAlpha, now, dt, mx, my);
+            } else {
+                this.dmInputX0 = 0.0f;
+                this.dmInputY0 = 0.0f;
+                this.dmInputX1 = 0.0f;
+                this.dmInputY1 = 0.0f;
+                if (this.activeTab == Tab.PARTY) {
+                    renderPartyVoiceTab(g, ix + 12, bodyY, iw - 24, bodyH, bodyAlpha, now, dt, mx, my);
+                } else {
+                    this.partyInputX0 = 0.0f;
+                    this.partyInputY0 = 0.0f;
+                    this.partyInputX1 = 0.0f;
+                    this.partyInputY1 = 0.0f;
+                    renderInvitesTab(g, ix + 12, bodyY, iw - 24, bodyH, bodyAlpha, now, dt, mx, my);
+                }
             }
+            g.pose().popMatrix();
         }
 
         g.disableScissor();
+
+        // Floating crisp tooltip rendered unclipped above any hovered icon button
+        if (this.hoveredTooltip != null && !this.hoveredTooltip.isBlank() && openP > 0.8f) {
+            int tw = this.font.width(this.hoveredTooltip) + 12;
+            int th = 16;
+            int tx = Math.max(6, Math.min(this.width - tw - 6, Math.round(this.tipAnchorX - tw * 0.5f)));
+            int ty = Math.max(4, Math.round(this.tipAnchorY - th - 5));
+            ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, ty, tw, th, 0xF0111118);
+            g.fill(tx + 5, ty, tx + tw - 5, ty + 1, 0x66A855F7);
+            g.text(this.font, this.hoveredTooltip, tx + 6, ty + 4, 0xFFFFFFFF, false);
+        }
+
         super.extractRenderState(g);
     }
 
     private void renderMusicPlayerCard(
-            GuiGraphicsExtractor g, float cx, float cy, float cw, float ch,
+            GuiGraphicsExtractor g, int cx, int cy, int cw, int ch,
             int accent, int alpha, long now, float dt, double mx, double my
     ) {
-        // Subtle ambient cover glow behind card
-        ObsidianDynamicIsland.drawSmoothRoundedPill(g, cx, cy, cw, ch, argb(Math.round(alpha * 0.16f), accent));
-        ObsidianDynamicIsland.drawSmoothRoundedPill(g, cx + 1, cy + 1, cw - 2, ch - 2, argb(Math.round(alpha * 0.88f), 0x111116));
+        ObsidianDynamicIsland.drawSmoothRoundedPill(g, cx, cy, cw, ch, argb(Math.round(alpha * 0.14f), accent));
+        ObsidianDynamicIsland.drawSmoothRoundedPill(g, cx + 1, cy + 1, cw - 2, ch - 2, argb(Math.round(alpha * 0.90f), 0x101016));
 
         boolean active = ObsidianDynamicIsland.isMediaActive();
         boolean playing = ObsidianDynamicIsland.isMediaPlaying();
@@ -442,101 +511,143 @@ public class ObsidianExpandedIslandScreen extends Screen {
 
         // 52x52 Album Art
         int art = 52;
-        int ax = Math.round(cx + 8);
-        int ay = Math.round(cy + 8);
+        int ax = cx + 10;
+        int ay = cy + 10;
         if (active && hasCover) {
             ObsidianDynamicIsland.drawSmoothRoundedPill(g, ax - 1, ay - 1, art + 2, art + 2, argb(Math.round(alpha * 0.45f), accent));
             g.blit(GuiPipeline.TEXTURED, ObsidianDynamicIsland.getCoverTexId(), ax, ay, 0f, 0f, art, art, art, art, art, art, argb(alpha, 0xFFFFFF));
+            ObsidianDynamicIsland.maskRoundedCornersBlack(g, ax, ay, art, art);
         } else {
-            ObsidianDynamicIsland.drawSmoothRoundedPill(g, ax, ay, art, art, argb(Math.round(alpha * 0.30f), accent));
-            String glyph = active ? "♪" : "II";
-            int gw = this.font.width(glyph);
-            g.text(this.font, glyph, ax + (art - gw) / 2, ay + 22, argb(alpha, 0xE9D5FF), false);
+            ObsidianDynamicIsland.drawSmoothRoundedPill(g, ax, ay, art, art, argb(Math.round(alpha * 0.28f), accent));
+            ObsidianDynamicIsland.drawIcon(g, ObsidianDynamicIsland.TEX_MUSIC, ax + 14.0f, ay + 14.0f, 24.0f, argb(alpha, 0xE9D5FF));
         }
 
-        // Title, Artist & Live 5-Bar Equalizer
-        float tx = ax + art + 11;
-        float maxTextW = cw - art - 32 - 36;
+        // Title, Artist & Live 5-Bar Equalizer (integer-aligned 1.0f text)
+        int tx = ax + art + 11;
+        int maxTextW = Math.max(60, (cx + cw - 36) - tx);
         String title = active ? ObsidianDynamicIsland.getCurrentMediaTitle() : "Nessuna musica in corso";
         String artist = active
-                ? (ObsidianDynamicIsland.getCurrentMediaArtist().isBlank() ? "Media Windows" : ObsidianDynamicIsland.getCurrentMediaArtist())
+                ? (ObsidianDynamicIsland.getCurrentMediaArtist().isBlank() ? "Spotify / Media PC" : ObsidianDynamicIsland.getCurrentMediaArtist())
                 : "Avvia Spotify, YouTube o Browser";
-        g.text(this.font, ObsidianDynamicIsland.truncate(this.font, title, Math.round(maxTextW)), Math.round(tx), Math.round(cy + 13), argb(alpha, 0xFFFFFF), false);
-        g.text(this.font, ObsidianDynamicIsland.truncate(this.font, artist, Math.round(maxTextW)), Math.round(tx), Math.round(cy + 25), argb(alpha, 0x9CA3AF), false);
+        g.text(this.font, ObsidianDynamicIsland.truncate(this.font, title, maxTextW), tx, cy + 10, argb(alpha, 0xFFFFFF), false);
+        g.text(this.font, ObsidianDynamicIsland.truncate(this.font, artist, maxTextW), tx, cy + 21, argb(alpha, 0x9CA3AF), false);
 
         if (playing) {
-            ObsidianDynamicIsland.drawIosWaveform(g, Math.round(cx + cw - 28), Math.round(cy + 22), 5, 13, now,
+            ObsidianDynamicIsland.drawIosWaveform(g, cx + cw - 32, cy + 32, 5, 13, now,
                     argb(alpha, accent), argb(alpha, 0xFFFFFF));
         }
 
-        // Animated sleek progress track
-        float barX = tx;
-        float barY = cy + 40;
-        float barW = Math.max(40, cw - art - 40);
-        ObsidianDynamicIsland.drawSmoothRoundedPill(g, barX, barY, barW, 3, argb(Math.round(alpha * 0.25f), 0xFFFFFF));
-        float prog = playing ? (float) ((Math.sin(now * 0.0008) * 0.5 + 0.5) * 0.6 + 0.25) : 0.18f;
-        ObsidianDynamicIsland.drawSmoothRoundedPill(g, barX, barY, Math.max(6, barW * prog), 3, argb(alpha, accent));
+        // Real Spotify timeline progress bar
+        int barX = tx;
+        int barY = cy + 36;
+        int barW = Math.max(50, (cx + cw - 14) - barX);
+        ObsidianDynamicIsland.drawSmoothRoundedPill(g, barX, barY, barW, 3, argb(Math.round(alpha * 0.22f), 0xFFFFFF));
+        float liveProg = ObsidianDynamicIsland.getLiveMediaProgress();
+        float prog = liveProg >= 0.0f
+                ? liveProg
+                : (playing ? (float) ((Math.sin(now * 0.0008) * 0.5 + 0.5) * 0.55 + 0.25) : 0.0f);
+        if (prog > 0.01f) {
+            ObsidianDynamicIsland.drawSmoothRoundedPill(g, barX, barY, Math.max(4, barW * prog), 3, argb(alpha, accent));
+        }
+        long durMs = ObsidianDynamicIsland.getMediaDurationMs();
+        if (active && durMs > 0L) {
+            String curTime = formatMs(ObsidianDynamicIsland.getLiveMediaPositionMs());
+            String totTime = formatMs(durMs);
+            g.text(this.font, curTime, barX, cy + 43, argb(Math.round(alpha * 0.72f), 0x9CA3AF), false);
+            g.text(this.font, totTime, barX + barW - this.font.width(totTime), cy + 43, argb(Math.round(alpha * 0.72f), 0x9CA3AF), false);
+        }
 
-        // Transport controls (Prev / Play-Pause Hero / Next)
-        float midX = tx + barW * 0.5f;
-        float ctrlY = cy + 47;
-        drawMediaBtn(g, "prev", midX - 42, ctrlY, 22, 16, "|<", false, accent, alpha, now, dt, mx, my,
+        // Circular SDF Transport Controls (Prev / Play-Pause Hero / Next)
+        float midX = barX + barW * 0.5f;
+        float ctrlCy = cy + 54.5f;
+        drawCircleIconBtn(g, "prev", midX - 30.0f, ctrlCy, 10.0f, 9.5f,
+                ObsidianDynamicIsland.TEX_PREV, 0x23232E, 0x38384A, 0xFFFFFF,
+                alpha, now, dt, mx, my, "Precedente",
                 () -> ObsidianDynamicIsland.sendMediaControlAsync("previous", null));
-        drawMediaBtn(g, "play", midX - 15, ctrlY, 30, 16, playing ? "II" : ">", true, accent, alpha, now, dt, mx, my,
+        drawCircleIconBtn(g, "play", midX, ctrlCy, 12.0f, 11.0f,
+                playing ? ObsidianDynamicIsland.TEX_PAUSE : ObsidianDynamicIsland.TEX_PLAY,
+                0xF3F4F6, 0xFFFFFF, 0x09090B,
+                alpha, now, dt, mx, my, playing ? "Pausa" : "Riproduci",
                 () -> ObsidianDynamicIsland.sendMediaControlAsync("playpause", null));
-        drawMediaBtn(g, "next", midX + 20, ctrlY, 22, 16, ">|", false, accent, alpha, now, dt, mx, my,
+        drawCircleIconBtn(g, "next", midX + 30.0f, ctrlCy, 10.0f, 9.5f,
+                ObsidianDynamicIsland.TEX_NEXT, 0x23232E, 0x38384A, 0xFFFFFF,
+                alpha, now, dt, mx, my, "Successiva",
                 () -> ObsidianDynamicIsland.sendMediaControlAsync("next", null));
     }
 
-    private void drawMediaBtn(
-            GuiGraphicsExtractor g, String key, float bx, float by, float bw, float bh,
-            String label, boolean hero, int accent, int alpha, long now, float dt,
-            double mx, double my, Runnable action
+    private void drawCircleIconBtn(
+            GuiGraphicsExtractor g,
+            String key,
+            float cx,
+            float cy,
+            float radius,
+            float iconSize,
+            Identifier iconTex,
+            int bgRgb,
+            int hoverBgRgb,
+            int fgRgb,
+            int alpha,
+            long now,
+            float dt,
+            double mx,
+            double my,
+            String tooltip,
+            Runnable action
     ) {
-        boolean hov = mx >= bx && mx <= bx + bw && my >= by && my <= by + bh;
+        double dist = Math.hypot(mx - cx, my - cy);
+        boolean hov = dist <= radius + 1.5;
         float hv = hover(key, hov, dt);
         float ps = pressScale(key, now);
-        int bg = hero
-                ? argb(alpha, hv > 0.2f ? 0xFFFFFF : 0xF3F4F6)
-                : argb(Math.round(alpha * (0.20f + 0.20f * hv)), 0xFFFFFF);
-        int fg = hero ? argb(alpha, 0x09090B) : argb(alpha, 0xFFFFFF);
+        if (hov && tooltip != null) {
+            registerTooltip(tooltip, cx, cy - radius);
+        }
 
-        g.pose().pushMatrix();
-        g.pose().translate(bx + bw * 0.5f, by + bh * 0.5f);
-        g.pose().scale(ps, ps);
-        ObsidianDynamicIsland.drawSmoothRoundedPill(g, -bw * 0.5f, -bh * 0.5f, bw, bh, bg);
-        int lw = this.font.width(label);
-        g.text(this.font, label, Math.round(-lw * 0.5f), -4, fg, false);
-        g.pose().popMatrix();
+        int drawBg = hv > 0.05f ? lerpRgb(bgRgb, hoverBgRgb, hv) : bgRgb;
+        float effR = radius * ps;
+        if (hv > 0.08f) {
+            ObsidianDynamicIsland.drawSmoothCircle(g, cx, cy, effR + 1.4f, argb(Math.round(alpha * 0.25f * hv), 0xFFFFFF));
+        }
+        ObsidianDynamicIsland.drawSmoothCircle(g, cx, cy, effR, argb(alpha, drawBg));
+        float effIcon = iconSize * ps;
+        ObsidianDynamicIsland.drawIcon(g, iconTex, cx - effIcon * 0.5f, cy - effIcon * 0.5f, effIcon, argb(alpha, fgRgb));
 
-        this.clickZones.add(new ClickZone(key, bx, by, bx + bw, by + bh, () -> {
+        this.clickZones.add(new ClickZone(key, cx - radius - 1.5f, cy - radius - 1.5f, cx + radius + 1.5f, cy + radius + 1.5f, () -> {
             this.pressMap.put(key, System.currentTimeMillis());
             action.run();
         }));
     }
 
+    private static int lerpRgb(int a, int b, float t) {
+        float c = clamp01(t);
+        int ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
+        int br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;
+        int r = Math.round(ar + (br - ar) * c);
+        int gr = Math.round(ag + (bg - ag) * c);
+        int bl = Math.round(ab + (bb - ab) * c);
+        return (r << 16) | (gr << 8) | bl;
+    }
+
     private void renderDmTab(
-            GuiGraphicsExtractor g, float tx, float ty, float tw, float th,
+            GuiGraphicsExtractor g, int tx, int ty, int tw, int th,
             int alpha, long now, float dt, double mx, double my
     ) {
         List<String> friends = getOrderedFriends();
-        // Friend chips row
-        float chipX = tx;
+        int chipX = tx;
         int maxChips = Math.min(4, friends.size());
         for (int i = 0; i < maxChips; i++) {
             String uname = friends.get(i);
             boolean sel = uname.equalsIgnoreCase(this.selectedFriend);
-            String label = ObsidianDynamicIsland.truncate(this.font, uname, 60);
-            float cw = Math.max(46, this.font.width(label) + 12);
+            String label = ObsidianDynamicIsland.truncate(this.font, uname, 66);
+            int cw = Math.max(46, this.font.width(label) + 12);
             if (chipX + cw > tx + tw) break;
-            boolean cHov = mx >= chipX && mx <= chipX + cw && my >= ty && my <= ty + 16;
+            boolean cHov = mx >= chipX && mx <= chipX + cw && my >= ty && my <= ty + 17;
             float chv = hover("dm_f_" + i, cHov, dt);
-            int baseRgb = sel ? 0x6D28D9 : 0x1D1D24;
-            ObsidianDynamicIsland.drawSmoothRoundedPill(g, chipX, ty, cw, 16,
-                    argb(Math.round(alpha * (sel ? 0.96f : (0.72f + 0.2f * chv))), brightenRgb(baseRgb, Math.round(22 * chv))));
-            g.text(this.font, label, Math.round(chipX + 6), Math.round(ty + 4), argb(alpha, (sel || cHov) ? 0xFFFFFF : 0xCBD5E1), false);
+            int baseRgb = sel ? 0x6D28D9 : 0x1D1D26;
+            ObsidianDynamicIsland.drawSmoothRoundedPill(g, chipX, ty, cw, 17,
+                    argb(Math.round(alpha * (sel ? 0.96f : (0.76f + 0.2f * chv))), brightenRgb(baseRgb, Math.round(22 * chv))));
+            g.text(this.font, label, chipX + 6, ty + 5, argb(alpha, (sel || cHov) ? 0xFFFFFF : 0xCBD5E1), false);
             final String chosen = uname;
-            this.clickZones.add(new ClickZone("dm_f_" + i, chipX, ty, chipX + cw, ty + 16, () -> {
+            this.clickZones.add(new ClickZone("dm_f_" + i, chipX, ty, chipX + cw, ty + 17, () -> {
                 this.selectedFriend = chosen;
                 updateReplyHint();
                 syncReplyBoxVisibility();
@@ -544,145 +655,207 @@ public class ObsidianExpandedIslandScreen extends Screen {
             chipX += cw + 4;
         }
 
-        // Messages area
-        float msgTop = ty + 21;
-        float msgBot = ty + th - 26;
+        int msgTop = ty + 22;
+        int msgBot = ty + th - 26;
         if (this.selectedFriend.isBlank()) {
-            g.text(this.font, "Nessun amico con chat disponibile", Math.round(tx + 8), Math.round(msgTop + 18), argb(alpha, 0x9CA3AF), false);
+            g.text(this.font, "Nessun amico con chat disponibile", tx + 8, msgTop + 18, argb(alpha, 0x9CA3AF), false);
         } else {
             List<ObsidianDynamicIsland.DmItem> thread = ObsidianDynamicIsland.getCachedDmsWith(this.selectedFriend);
             String self = ObsidianDynamicIsland.getSelfUsername();
-            int y = Math.round(msgBot - 4);
+            int y = msgBot - 4;
             for (int i = thread.size() - 1; i >= 0 && y >= msgTop + 10; i--) {
                 ObsidianDynamicIsland.DmItem m = thread.get(i);
                 boolean mine = !self.isBlank() && m.from().equalsIgnoreCase(self);
-                String line = ObsidianDynamicIsland.truncate(this.font, m.text(), Math.round(tw - 58));
+                String line = ObsidianDynamicIsland.truncate(this.font, m.text(), tw - 54);
                 int bw = this.font.width(line) + 12;
-                int bh = 15;
-                int bx = mine ? Math.round(tx + tw - bw) : Math.round(tx);
+                int bh = 16;
+                int bx = mine ? (tx + tw - bw) : tx;
                 int by = y - bh;
                 ObsidianDynamicIsland.drawSmoothRoundedPill(g, bx, by, bw, bh,
                         argb(alpha, mine ? 0x6D28D9 : 0x20202A));
-                g.text(this.font, line, bx + 6, by + 3, argb(alpha, 0xFFFFFF), false);
+                g.text(this.font, line, bx + 6, by + 4, argb(alpha, 0xFFFFFF), false);
                 y = by - 3;
             }
         }
 
-        // Reply input background + Send button
-        float inpY = ty + th - 21;
-        float sendW = 48;
-        float inpW = tw - sendW - 6;
+        // Reply input + circular send icon button
+        int inpY = ty + th - 21;
+        int inpW = tw - 26;
         this.dmInputX0 = tx;
         this.dmInputY0 = inpY;
         this.dmInputX1 = tx + inpW;
-        this.dmInputY1 = inpY + 19;
-        boolean focused = this.replyBox != null && this.replyBox.isFocused();
-        ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, inpY, inpW, 19, argb(alpha, focused ? 0x22222E : 0x181820));
-        if (focused) {
-            g.fill(Math.round(tx + 6), Math.round(inpY + 18), Math.round(tx + inpW - 6), Math.round(inpY + 19), argb(alpha, 0x7C3AED));
+        this.dmInputY1 = inpY + 20;
+        if (this.replyBox != null) {
+            this.replyBox.setX(tx + 7);
+            this.replyBox.setY(inpY + 6);
+            this.replyBox.setWidth(inpW - 14);
         }
-        drawSmallActionPill(g, "btn_send", tx + tw - sendW, inpY, sendW, 19, "Invia", 0x7C3AED, alpha, now, dt, mx, my, this::submitDmReply);
+        boolean focused = this.replyBox != null && this.replyBox.isFocused();
+        ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, inpY, inpW, 20, argb(alpha, focused ? 0x22222E : 0x181820));
+        if (focused) {
+            g.fill(tx + 6, inpY + 19, tx + inpW - 6, inpY + 20, argb(alpha, 0x7C3AED));
+        }
+        drawCircleIconBtn(g, "btn_send", tx + tw - 10.5f, inpY + 10.0f, 10.0f, 10.0f,
+                ObsidianDynamicIsland.TEX_SEND, 0x7C3AED, 0x9333EA, 0xFFFFFF,
+                alpha, now, dt, mx, my, "Invia DM", this::submitDmReply);
     }
 
     private void renderPartyVoiceTab(
-            GuiGraphicsExtractor g, float tx, float ty, float tw, float th,
+            GuiGraphicsExtractor g, int tx, int ty, int tw, int th,
             int alpha, long now, float dt, double mx, double my
     ) {
-        // 1. Proximity Voice Control Card (height 44px)
         boolean voiceOn = ObsidianVoiceEngine.isVoiceEnabled();
         boolean muted = ObsidianVoiceEngine.isMuted();
         boolean ptt = ObsidianVoiceEngine.isPushToTalk();
         boolean loopback = ObsidianVoiceEngine.isLoopbackEnabled();
         boolean connected = ObsidianVoiceEngine.isMqttConnected();
+        boolean aecOn = ObsidianVoiceEngine.isEchoCancellation();
+        boolean globalOn = ObsidianVoiceEngine.isPartyGlobalVoice();
+        boolean inParty = ObsidianPartyManager.isInParty();
         boolean noMic = voiceOn && !muted && "no-mic".equals(ObsidianVoiceEngine.getMicStatus());
-        ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, ty, tw, 44, argb(alpha, 0x15151E));
 
-        // Status dot (emerald if MQTT connected, amber if reconnecting)
+        // 1. Discord-Style Voice Control Dock (height 54px)
+        ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, ty, tw, 54, argb(alpha, 0x14141D));
+
         int dotRgb = !voiceOn ? 0x6B7280 : (connected ? 0x34D399 : 0xFBBF24);
-        ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx + 8, ty + 8, 6, 6, argb(alpha, dotRgb));
+        ObsidianDynamicIsland.drawSmoothCircle(g, tx + 11.5f, ty + 11.5f, 3.0f, argb(alpha, dotRgb));
 
         String vTitle = !voiceOn
-                ? "Voice Off"
+                ? "Voice Disattivo"
                 : (loopback
-                        ? "Test Eco ON"
+                        ? "Test Microfono (Eco)"
                         : (muted
-                                ? "Mic Mutato [V]"
+                                ? "Mic Mutato"
                                 : (noMic
-                                        ? "Nessun Mic rilevato"
-                                        : (ptt ? "PTT [Tieni V]" : "Mic Attivo [V]"))));
+                                        ? "Nessun Microfono"
+                                        : (ptt ? "Push-to-Talk [V]" : "Voice Connesso"))));
         int vColor = !voiceOn ? 0x9CA3AF : (loopback ? 0x22D3EE : (muted ? 0xF87171 : (noMic ? 0xFBBF24 : 0x34D399)));
-        g.text(this.font, vTitle, Math.round(tx + 18), Math.round(ty + 7), argb(alpha, vColor), false);
+        g.text(this.font, vTitle, tx + 19, ty + 8, argb(alpha, vColor), false);
 
-        // Live 10-segment mic level meter on top-right
+        // Live 12-segment rounded mic level meter on top-right
         float lvl = ObsidianVoiceEngine.getSelfLevel();
-        int barX = Math.round(tx + tw - 52);
-        int barY = Math.round(ty + 8);
-        for (int s = 0; s < 10; s++) {
-            float thresh = (s + 1) * 0.09f;
+        int barX = tx + tw - 58;
+        int barY = ty + 8;
+        for (int s = 0; s < 12; s++) {
+            float thresh = (s + 1) * 0.075f;
             boolean lit = !muted && voiceOn && lvl >= thresh;
-            int segCol = lit ? (s >= 7 ? 0xF59E0B : (loopback ? 0x22D3EE : 0xA855F7)) : 0x272732;
-            g.fill(barX + s * 4, barY, barX + s * 4 + 3, barY + 6, argb(alpha, segCol));
+            int segCol = lit ? (s >= 9 ? 0xF59E0B : (loopback ? 0x22D3EE : 0x34D399)) : 0x272734;
+            g.fill(barX + s * 4, barY, barX + s * 4 + 3, barY + 7, argb(alpha, segCol));
         }
 
-        // Action pills row: Muta, PTT, Eco, AEC, Mic cycle
-        boolean aecOn = ObsidianVoiceEngine.isEchoCancellation();
-        float btnY = ty + 22;
-        drawSmallActionPill(g, "v_mute", tx + 8, btnY, 40, 16, muted ? "Attiva" : "Muta", muted ? 0x7F1D1D : 0x272732, alpha, now, dt, mx, my,
+        // Centered Discord-Style Circular Icon Bar (zero cramped text labels!)
+        int btnCount = inParty ? 8 : 7;
+        float spacing = 34.0f;
+        float btnCy = ty + 36.0f;
+        float firstCx = tx + tw * 0.5f - (btnCount - 1) * spacing * 0.5f;
+        float r = 12.0f;
+        float ic = 11.5f;
+        int slot = 0;
+
+        // 1. Mute / Unmute Mic
+        drawCircleIconBtn(g, "v_mute", firstCx + spacing * slot++, btnCy, r, ic,
+                muted ? ObsidianDynamicIsland.TEX_MIC_OFF : ObsidianDynamicIsland.TEX_MIC_ON,
+                muted ? 0xDC2626 : 0x272733, muted ? 0xEF4444 : 0x3B3B4E, 0xFFFFFF,
+                alpha, now, dt, mx, my, muted ? "Attiva Mic [V]" : "Muta Mic [V]",
                 ObsidianVoiceEngine::toggleMute);
-        drawSmallActionPill(g, "v_ptt", tx + 51, btnY, 40, 16, ptt ? "PTT" : "Auto", ptt ? 0x6D28D9 : 0x272732, alpha, now, dt, mx, my,
+
+        // 2. Push-to-Talk
+        drawCircleIconBtn(g, "v_ptt", firstCx + spacing * slot++, btnCy, r, ic,
+                ObsidianDynamicIsland.TEX_PTT,
+                ptt ? 0x7C3AED : 0x272733, ptt ? 0x9333EA : 0x3B3B4E, 0xFFFFFF,
+                alpha, now, dt, mx, my, ptt ? "Push-to-Talk: ON [Tieni V]" : "Rilevamento Voce Auto",
                 ObsidianVoiceEngine::togglePushToTalk);
-        drawSmallActionPill(g, "v_loop", tx + 94, btnY, 36, 16, loopback ? "Stop" : "Eco", loopback ? 0x0891B2 : 0x272732, alpha, now, dt, mx, my,
-                ObsidianVoiceEngine::toggleLoopback);
-        drawSmallActionPill(g, "v_aec", tx + 133, btnY, 46, 16, aecOn ? "AEC ON" : "AEC", aecOn ? 0x6D28D9 : 0x272732, alpha, now, dt, mx, my,
+
+        // 3. AEC Echo Cancellation
+        drawCircleIconBtn(g, "v_aec", firstCx + spacing * slot++, btnCy, r, ic,
+                ObsidianDynamicIsland.TEX_AEC,
+                aecOn ? 0x7C3AED : 0x272733, aecOn ? 0x9333EA : 0x3B3B4E, 0xFFFFFF,
+                alpha, now, dt, mx, my, aecOn ? "Filtro Anti-Eco AEC: ON" : "Filtro Anti-Eco AEC: OFF",
                 ObsidianVoiceEngine::toggleEchoCancellation);
+
+        // 4. Echo Test Loopback (Headphones)
+        drawCircleIconBtn(g, "v_loop", firstCx + spacing * slot++, btnCy, r, ic,
+                ObsidianDynamicIsland.TEX_HEADPHONES,
+                loopback ? 0x0891B2 : 0x272733, loopback ? 0x06B6D4 : 0x3B3B4E, 0xFFFFFF,
+                alpha, now, dt, mx, my, loopback ? "Disattiva Test Eco" : "Test Microfono (Eco)",
+                ObsidianVoiceEngine::toggleLoopback);
+
+        // 5. Global Party Voice vs 3D Proximity
+        drawCircleIconBtn(g, "v_glob", firstCx + spacing * slot++, btnCy, r, ic,
+                ObsidianDynamicIsland.TEX_GLOBE,
+                globalOn ? 0x6D28D9 : 0x272733, globalOn ? 0x7C3AED : 0x3B3B4E, 0xFFFFFF,
+                alpha, now, dt, mx, my, globalOn ? "Voce Party Ovunque: ON" : "Solo Prossimita 3D",
+                ObsidianVoiceEngine::togglePartyGlobalVoice);
+
+        // 6. Switch Active Microphone Device
         String micRaw = ObsidianVoiceEngine.getActiveMicName();
-        String micLabel = (micRaw == null || micRaw.isBlank() || "default".equalsIgnoreCase(micRaw))
-                ? "Mic: Default"
-                : "Mic: " + ObsidianDynamicIsland.truncate(this.font, micRaw, Math.round(tw - 220));
-        drawSmallActionPill(g, "v_dev", tx + 182, btnY, Math.max(60, tw - 190), 16, micLabel, 0x1F2030, alpha, now, dt, mx, my,
+        String micTip = (micRaw == null || micRaw.isBlank() || "default".equalsIgnoreCase(micRaw))
+                ? "Cambia Mic (Default)"
+                : "Mic: " + ObsidianDynamicIsland.truncate(this.font, micRaw, 120);
+        drawCircleIconBtn(g, "v_dev", firstCx + spacing * slot++, btnCy, r, ic,
+                ObsidianDynamicIsland.TEX_MIC_SWITCH,
+                0x272733, 0x3B3B4E, 0xE2E8F0,
+                alpha, now, dt, mx, my, micTip,
                 ObsidianVoiceEngine::cycleInputDevice);
 
+        if (inParty) {
+            // 7. Warp Party
+            drawCircleIconBtn(g, "p_warp", firstCx + spacing * slot++, btnCy, r, ic,
+                    ObsidianDynamicIsland.TEX_WARP,
+                    0x6D28D9, 0x7C3AED, 0xFFFFFF,
+                    alpha, now, dt, mx, my, "Warp Party qui",
+                    ObsidianPartyManager::warpPartyAsync);
+            // 8. Leave / Hangup Party (Discord red)
+            drawCircleIconBtn(g, "p_leave", firstCx + spacing * slot, btnCy, r, ic,
+                    ObsidianDynamicIsland.TEX_LEAVE,
+                    0xDC2626, 0xEF4444, 0xFFFFFF,
+                    alpha, now, dt, mx, my, "Esci dal Party",
+                    ObsidianPartyManager::leavePartyAsync);
+        } else {
+            // 7. Create Party
+            drawCircleIconBtn(g, "p_create", firstCx + spacing * slot, btnCy, r, ic,
+                    ObsidianDynamicIsland.TEX_PLUS,
+                    0x7C3AED, 0x9333EA, 0xFFFFFF,
+                    alpha, now, dt, mx, my, "Crea Nuovo Party",
+                    ObsidianPartyManager::createPartyAsync);
+        }
+
         // 2. Pending Party Invite Banner (if any)
-        float rowY = ty + 49;
+        int rowY = ty + 59;
+        int inpY = ty + th - 21;
         List<ObsidianPartyManager.PartyInviteState> pInvs = ObsidianPartyManager.getPendingInvites();
         if (!pInvs.isEmpty()) {
             ObsidianPartyManager.PartyInviteState pi = pInvs.get(0);
             ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, rowY, tw, 20, argb(alpha, 0x2E1065));
-            g.text(this.font, ObsidianDynamicIsland.truncate(this.font, "Invito da " + pi.from(), Math.round(tw - 108)),
-                    Math.round(tx + 8), Math.round(rowY + 6), argb(alpha, 0xE9D5FF), false);
+            g.text(this.font, ObsidianDynamicIsland.truncate(this.font, "Invito da " + pi.from(), tw - 108),
+                    tx + 8, rowY + 6, argb(alpha, 0xE9D5FF), false);
             drawSmallActionPill(g, "p_acc_top", tx + tw - 96, rowY + 2, 46, 16, "Entra", 0x059669, alpha, now, dt, mx, my,
                     () -> ObsidianPartyManager.acceptInviteAsync(pi.partyId(), pi.from()));
             drawSmallActionPill(g, "p_dec_top", tx + tw - 46, rowY + 2, 40, 16, "No", 0x3F3F46, alpha, now, dt, mx, my,
                     () -> ObsidianPartyManager.declineInviteAsync(pi.partyId()));
-            rowY += 23;
+            rowY += 24;
         }
 
-        // 3. Party Members / Create Section
-        boolean inParty = ObsidianPartyManager.isInParty();
+        // 3. Party Members List
         List<ObsidianPartyManager.PartyMemberState> members = ObsidianPartyManager.getPartyMembers();
-        float inpY = ty + th - 38;
-        float footY = ty + th - 17;
-
         if (!inParty) {
-            ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, rowY, tw, 26, argb(alpha, 0x15151E));
-            g.text(this.font, "Nessun party attivo", Math.round(tx + 10), Math.round(rowY + 9), argb(alpha, 0xE2E8F0), false);
-            drawSmallActionPill(g, "p_create", tx + tw - 74, rowY + 5, 68, 16, "Crea Party", 0x7C3AED, alpha, now, dt, mx, my,
-                    ObsidianPartyManager::createPartyAsync);
-            rowY += 30;
+            ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, rowY, tw, 22, argb(alpha, 0x15151E));
+            g.text(this.font, "Nessun party attivo - invita qui sotto", tx + 10, rowY + 7, argb(alpha, 0x9CA3AF), false);
+            rowY += 26;
         } else {
             int maxRows = Math.min(3, members.size());
             for (int i = 0; i < maxRows && rowY + 16 < inpY - 18; i++) {
                 ObsidianPartyManager.PartyMemberState m = members.get(i);
-                ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, rowY, tw, 15, argb(alpha, 0x171722));
+                ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, rowY, tw, 16, argb(alpha, 0x171722));
                 String roleTag = "leader".equalsIgnoreCase(m.role()) ? "Leader" : "Membro";
-                g.text(this.font, m.username() + " \u2022 " + roleTag, Math.round(tx + 8), Math.round(rowY + 3), argb(alpha, 0xFFFFFF), false);
+                g.text(this.font, m.username() + " \u2022 " + roleTag, tx + 8, rowY + 4, argb(alpha, 0xFFFFFF), false);
                 String hp = m.hp() + " HP";
-                g.text(this.font, hp, Math.round(tx + tw - this.font.width(hp) - 8), Math.round(rowY + 3), argb(alpha, 0xFB7185), false);
-                rowY += 17;
+                g.text(this.font, hp, tx + tw - this.font.width(hp) - 8, rowY + 4, argb(alpha, 0xFB7185), false);
+                rowY += 18;
             }
         }
 
-        // 4. Quick-invite chips (online friends + nearby MC players + remaining friends, works even before creating a party!)
+        // 4. Quick-invite chips
         Set<String> excluded = new LinkedHashSet<>();
         String selfName = ObsidianDynamicIsland.getSelfUsername();
         if (selfName != null && !selfName.isBlank()) excluded.add(selfName.toLowerCase(Locale.ROOT));
@@ -721,14 +894,14 @@ public class ObsidianExpandedIslandScreen extends Screen {
                 }
             }
         }
-        if (!candidates.isEmpty() && rowY + 15 <= inpY - 2) {
-            float ix = tx;
+        if (!candidates.isEmpty() && rowY + 16 <= inpY - 4) {
+            int ix = tx;
             for (int i = 0; i < candidates.size(); i++) {
                 final String target = candidates.get(i);
-                String lbl = "+ " + ObsidianDynamicIsland.truncate(this.font, target, 58);
-                float cw = Math.min(96, this.font.width(lbl) + 12);
+                String lbl = "+ " + ObsidianDynamicIsland.truncate(this.font, target, 62);
+                int cw = Math.min(104, this.font.width(lbl) + 12);
                 if (ix + cw > tx + tw) break;
-                drawSmallActionPill(g, "p_inv_" + i, ix, rowY, cw, 15, lbl, 0x2E1065, alpha, now, dt, mx, my, () -> {
+                drawSmallActionPill(g, "p_inv_" + i, ix, rowY, cw, 16, lbl, 0x2E1065, alpha, now, dt, mx, my, () -> {
                     ObsidianPartyManager.invitePlayerAsync(target);
                     ObsidianDynamicIsland.showNotice("Invito Party Inviato", "Invito inviato a " + target, 0xA855F7);
                 });
@@ -736,55 +909,42 @@ public class ObsidianExpandedIslandScreen extends Screen {
             }
         }
 
-        // 5. Direct Party Invite Input + Invita Button
-        float sendW = 54;
-        float inpW = tw - sendW - 6;
+        // 5. Direct Party Invite Input + Circular Plus Invite Button
+        int inpW = tw - 26;
         this.partyInputX0 = tx;
         this.partyInputY0 = inpY;
         this.partyInputX1 = tx + inpW;
-        this.partyInputY1 = inpY + 18;
+        this.partyInputY1 = inpY + 20;
         if (this.partyInviteBox != null) {
-            this.partyInviteBox.setX(Math.round(tx + 6));
-            this.partyInviteBox.setY(Math.round(inpY + 5));
-            this.partyInviteBox.setWidth(Math.round(inpW - 12));
+            this.partyInviteBox.setX(tx + 7);
+            this.partyInviteBox.setY(inpY + 6);
+            this.partyInviteBox.setWidth(inpW - 14);
         }
         boolean focused = this.partyInviteBox != null && this.partyInviteBox.isFocused();
-        ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, inpY, inpW, 18, argb(alpha, focused ? 0x22222E : 0x181820));
+        ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, inpY, inpW, 20, argb(alpha, focused ? 0x22222E : 0x181820));
         if (focused) {
-            g.fill(Math.round(tx + 6), Math.round(inpY + 17), Math.round(tx + inpW - 6), Math.round(inpY + 18), argb(alpha, 0x7C3AED));
+            g.fill(tx + 6, inpY + 19, tx + inpW - 6, inpY + 20, argb(alpha, 0x7C3AED));
         }
-        drawSmallActionPill(g, "p_inv_send", tx + tw - sendW, inpY, sendW, 18, "+ Invita", 0x7C3AED, alpha, now, dt, mx, my, this::submitPartyInvite);
-
-        // 6. Footer controls
-        if (inParty) {
-            drawSmallActionPill(g, "p_warp", tx, footY, 72, 16, "Warp Party", 0x6D28D9, alpha, now, dt, mx, my,
-                    ObsidianPartyManager::warpPartyAsync);
-            drawSmallActionPill(g, "p_leave", tx + tw - 56, footY, 56, 16, "Esci", 0x7F1D1D, alpha, now, dt, mx, my,
-                    ObsidianPartyManager::leavePartyAsync);
-        } else {
-            boolean globalOn = ObsidianVoiceEngine.isPartyGlobalVoice();
-            drawSmallActionPill(g, "p_global", tx, footY, 128, 16,
-                    globalOn ? "Voce Party Ovunque: ON" : "Solo Prossimita",
-                    globalOn ? 0x2E1065 : 0x272732, alpha, now, dt, mx, my,
-                    ObsidianVoiceEngine::togglePartyGlobalVoice);
-        }
+        drawCircleIconBtn(g, "p_inv_send", tx + tw - 10.5f, inpY + 10.0f, 10.0f, 10.0f,
+                ObsidianDynamicIsland.TEX_PLUS, 0x7C3AED, 0x9333EA, 0xFFFFFF,
+                alpha, now, dt, mx, my, "Invita nel Party", this::submitPartyInvite);
     }
 
     private void renderInvitesTab(
-            GuiGraphicsExtractor g, float tx, float ty, float tw, float th,
+            GuiGraphicsExtractor g, int tx, int ty, int tw, int th,
             int alpha, long now, float dt, double mx, double my
     ) {
         List<ObsidianPartyManager.PartyInviteState> pInvs = ObsidianPartyManager.getPendingInvites();
         List<ObsidianDynamicIsland.InviteItem> wInvs = ObsidianDynamicIsland.getCachedInvites();
         List<String> fReqs = ObsidianDynamicIsland.getCachedRequests();
 
-        float rowY = ty;
+        int rowY = ty;
         int rendered = 0;
 
         for (ObsidianPartyManager.PartyInviteState pi : pInvs) {
             if (rowY + 26 > ty + th) break;
             ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, rowY, tw, 24, argb(alpha, 0x1E1633));
-            g.text(this.font, "Party da " + pi.from(), Math.round(tx + 8), Math.round(rowY + 8), argb(alpha, 0xE9D5FF), false);
+            g.text(this.font, "Party da " + pi.from(), tx + 8, rowY + 8, argb(alpha, 0xE9D5FF), false);
             drawSmallActionPill(g, "pa_" + rendered, tx + tw - 104, rowY + 4, 48, 16, "Entra", 0x059669, alpha, now, dt, mx, my,
                     () -> ObsidianPartyManager.acceptInviteAsync(pi.partyId(), pi.from()));
             drawSmallActionPill(g, "pd_" + rendered, tx + tw - 52, rowY + 4, 46, 16, "Rifiuta", 0x3F3F46, alpha, now, dt, mx, my,
@@ -796,8 +956,8 @@ public class ObsidianExpandedIslandScreen extends Screen {
         for (ObsidianDynamicIsland.InviteItem wi : wInvs) {
             if (rowY + 26 > ty + th) break;
             ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, rowY, tw, 24, argb(alpha, 0x11241E));
-            g.text(this.font, "Mondo: " + ObsidianDynamicIsland.truncate(this.font, wi.from() + " - " + wi.worldName(), 170),
-                    Math.round(tx + 8), Math.round(rowY + 8), argb(alpha, 0xA7F3D0), false);
+            g.text(this.font, "Mondo: " + ObsidianDynamicIsland.truncate(this.font, wi.from() + " - " + wi.worldName(), 178),
+                    tx + 8, rowY + 8, argb(alpha, 0xA7F3D0), false);
             final String code = wi.roomCode();
             final String dir = wi.directAddress();
             final String wn = wi.worldName();
@@ -814,7 +974,7 @@ public class ObsidianExpandedIslandScreen extends Screen {
         for (String req : fReqs) {
             if (rowY + 26 > ty + th) break;
             ObsidianDynamicIsland.drawSmoothRoundedPill(g, tx, rowY, tw, 24, argb(alpha, 0x171A26));
-            g.text(this.font, "Amicizia da " + req, Math.round(tx + 8), Math.round(rowY + 8), argb(alpha, 0xE2E8F0), false);
+            g.text(this.font, "Amicizia da " + req, tx + 8, rowY + 8, argb(alpha, 0xE2E8F0), false);
             drawSmallActionPill(g, "fa_" + rendered, tx + tw - 104, rowY + 4, 48, 16, "Accetta", 0x059669, alpha, now, dt, mx, my,
                     () -> ObsidianDynamicIsland.sendFriendActionAsync("accept", req, null));
             drawSmallActionPill(g, "fd_" + rendered, tx + tw - 52, rowY + 4, 46, 16, "No", 0x3F3F46, alpha, now, dt, mx, my,
@@ -824,7 +984,7 @@ public class ObsidianExpandedIslandScreen extends Screen {
         }
 
         if (rendered == 0) {
-            g.text(this.font, "Nessun invito o richiesta in attesa", Math.round(tx + 10), Math.round(ty + 22), argb(alpha, 0x9CA3AF), false);
+            g.text(this.font, "Nessun invito o richiesta in attesa", tx + 10, ty + 22, argb(alpha, 0x9CA3AF), false);
         }
     }
 
@@ -834,21 +994,16 @@ public class ObsidianExpandedIslandScreen extends Screen {
     ) {
         boolean hov = mx >= bx && mx <= bx + bw && my >= by && my <= by + bh;
         float hv = hover(key, hov, dt);
-        float ps = pressScale(key, now);
         int shaded = brightenRgb(rgb, Math.round(28 * hv));
-
-        g.pose().pushMatrix();
-        g.pose().translate(bx + bw * 0.5f, by + bh * 0.5f);
-        g.pose().scale(ps, ps);
-        ObsidianDynamicIsland.drawSmoothRoundedPill(g, -bw * 0.5f, -bh * 0.5f, bw, bh, argb(alpha, shaded));
+        ObsidianDynamicIsland.drawSmoothRoundedPill(g, bx, by, bw, bh, argb(alpha, shaded));
         if (hv > 0.1f && bw > 14) {
-            g.fill(Math.round(-bw * 0.5f + 4), Math.round(-bh * 0.5f),
-                    Math.round(bw * 0.5f - 4), Math.round(-bh * 0.5f + 1),
+            g.fill(Math.round(bx + 4), Math.round(by),
+                    Math.round(bx + bw - 4), Math.round(by + 1),
                     argb(Math.round(alpha * 0.35f * hv), 0xFFFFFF));
         }
         int lw = this.font.width(label);
-        g.text(this.font, label, Math.round(-lw * 0.5f), -4, argb(alpha, 0xFFFFFF), false);
-        g.pose().popMatrix();
+        // Integer-aligned exact 1.0f text (zero scaling pixelation)
+        g.text(this.font, label, Math.round(bx + (bw - lw) * 0.5f), Math.round(by + (bh - 8) * 0.5f), argb(alpha, 0xFFFFFF), false);
 
         this.clickZones.add(new ClickZone(key, bx, by, bx + bw, by + bh, action));
     }
@@ -885,7 +1040,7 @@ public class ObsidianExpandedIslandScreen extends Screen {
                 return true;
             }
             float panelW = Math.min(EXPANDED_W, this.width - 24.0f);
-            float panelH = Math.min(EXPANDED_H, this.height - 20.0f);
+            float panelH = Math.min(EXPANDED_H, this.height - 16.0f);
             float left = (this.width - panelW) * 0.5f;
             if (mx < left || mx > left + panelW || my > panelH) {
                 startClosing();
@@ -928,6 +1083,11 @@ public class ObsidianExpandedIslandScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    private static float smoothstep(float edge0, float edge1, float x) {
+        float t = clamp01((x - edge0) / Math.max(0.0001f, edge1 - edge0));
+        return t * t * (3.0f - 2.0f * t);
     }
 
     private static float clamp01(float v) {

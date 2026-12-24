@@ -125,7 +125,7 @@ public abstract class NameTagSubmitMixin {
     ) {
         if (attachment == null || text == null || camera == null) return;
         String raw = text.getString();
-        boolean hasMarker = raw.contains("\uE900") || raw.contains("\u200B");
+        boolean hasMarker = raw.contains("\uE900");
         ObsidianSocialClient.PeerInfo peer = ObsidianSocialClient.findTagPeer(raw);
         if (peer == null) {
             peer = ObsidianSocialClient.findPeerInRawNameTag(raw);
@@ -136,7 +136,6 @@ public abstract class NameTagSubmitMixin {
         if (mc == null || mc.font == null) return;
 
         String style = peer != null && peer.nametagStyle != null ? peer.nametagStyle : "minimal";
-        String badgeId = (!"clean".equalsIgnoreCase(style) && peer != null) ? peer.badgeId : null;
         int logoRgb = ObsidianSocialClient.resolveNametagIconRgb(peer != null ? peer.logoColor : "purple");
         int barRgb = ObsidianSocialClient.resolveLogoTintRgb(peer != null ? peer.logoColor : "purple");
 
@@ -147,23 +146,24 @@ public abstract class NameTagSubmitMixin {
         String peerName = peer != null ? peer.username : null;
         if (peerName == null) {
             String stripped = raw.replaceAll("\u00A7[0-9a-fk-orA-FK-OR]", "")
-                    .replace("\uE900", "").replace("\u200B", "").trim();
+                    .replace("\uE900", "").trim();
             String[] toks = stripped.split("\\s+");
             if (toks.length > 0) peerName = toks[0];
         }
         boolean showVoiceWave = peerName != null && ObsidianVoiceEngine.isInProximity(peerName, camDist);
         float voiceLevel = showVoiceWave ? ObsidianVoiceEngine.getSpeakerLevel(peerName) : 0.0f;
 
-        // If a server plugin replaced/prefixed the nametag text after EntityRendererMixin, prepend native \uE900 glyph
+        // If a server plugin replaced/prefixed the nametag text after EntityRendererMixin, prepend clean \uE900 icon + default-font space
         Component finalText = text;
         if (!raw.contains("\uE900")) {
             finalText = Component.empty()
-                    .append(Component.literal("\uE900 ").withStyle(
+                    .append(Component.literal("\uE900").withStyle(
                             Style.EMPTY
                                     .withFont(ObsidianSocialClient.OBSIDIAN_ICON_FONT)
                                     .withColor(logoRgb)
                                     .withBold(false)
                     ))
+                    .append(Component.literal(" ").withStyle(Style.EMPTY.withBold(false)))
                     .append(text);
         }
         if (showVoiceWave) {
@@ -192,17 +192,6 @@ public abstract class NameTagSubmitMixin {
         float by0 = startY - 1.8f;
         float fullX1 = startX + totalW + 2.6f;
         float by1 = startY + 9.6f;
-
-        // Optional badge sits in the trailing "   " slot right beside the player name
-        float rx0 = startX + totalW - 9.1f;
-        float ry0 = startY - 0.7f;
-        float rx1 = startX + totalW + 0.1f;
-        float ry1 = startY + 8.5f;
-        Identifier badgeTex = badgeId != null
-                ? Identifier.fromNamespaceAndPath("obsidian_social", "textures/badges/" + badgeId + ".png")
-                : null;
-
-        int iconAlpha = notDiscrete ? 255 : 170;
 
         // NOTE: After camera.orientation rotation, +Z points TOWARDS the camera!
         if (notDiscrete) {
@@ -248,12 +237,9 @@ public abstract class NameTagSubmitMixin {
             }
         }
 
-        // Layer 3 (+Z): Optional right-side Pixel Badge + Proximity Voice waveform bars on left
-        poseStack.translate(0.0f, 0.0f, 0.04f);
-        if (badgeTex != null) {
-            obsidian$submitTextQuad(poseStack, badgeTex, rx0, ry0, rx1, ry1, 0xFFFFFF, iconAlpha, fullBright);
-        }
+        // Layer 3 (+Z): Proximity Voice waveform bars on left (no right-side extra badge)
         if (showVoiceWave) {
+            poseStack.translate(0.0f, 0.0f, 0.04f);
             long tNow = System.currentTimeMillis();
             float amp = Math.max(0.24f, Math.min(1.0f, voiceLevel * 1.6f));
             float wyMid = (by0 + by1) * 0.5f;

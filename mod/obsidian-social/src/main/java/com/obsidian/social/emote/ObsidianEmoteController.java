@@ -189,7 +189,7 @@ public final class ObsidianEmoteController {
         EmoteDef def = findById(peer.emoteId);
         if (def == null) return 0.0f;
         long elapsed = Math.max(0L, now - peer.emoteStartedAt);
-        if (elapsed > def.durationMs) return 0.0f;
+        if (!def.looping && elapsed > def.durationMs) return 0.0f;
         float inW = smoothstep(elapsed / 200.0f);
         float outW = (!def.looping && elapsed > def.durationMs - 240L)
                 ? 1.0f - smoothstep((elapsed - (def.durationMs - 240L)) / 240.0f)
@@ -427,7 +427,7 @@ public final class ObsidianEmoteController {
             emote = findById(peer.emoteId);
             if (emote == null) return;
             elapsedMs = Math.max(0L, now - peer.emoteStartedAt);
-            if (elapsedMs > emote.durationMs) return;
+            if (!emote.looping && elapsedMs > emote.durationMs) return;
             float inW = smoothstep(elapsedMs / 200.0f);
             float outW = (!emote.looping && elapsedMs > emote.durationMs - 240L)
                     ? 1.0f - smoothstep((elapsedMs - (emote.durationMs - 240L)) / 240.0f)
@@ -447,50 +447,78 @@ public final class ObsidianEmoteController {
 
         switch (emote.id) {
             case "take_the_l" -> {
-                float omega = sec * 8.4f;
+                // Authentic ~132 BPM hop-kick cadence
+                float omega = sec * 6.95f;
                 float step = (float) Math.sin(omega);
-                float bounce = Math.abs(step);
-                float kickR = (float) Math.pow(Math.max(0.0f, step), 1.3);
-                float kickL = (float) Math.pow(Math.max(0.0f, -step), 1.3);
-                bodyOffY = -bounce * 1.65f;
-                hipShiftX = step * 0.85f;
-                bodyX = -0.09f;
-                bodyZ = step * 0.15f;
-                bodyY = step * 0.12f;
-                headX = -0.10f + bounce * 0.09f;
-                headY = -step * 0.08f;
-                headZ = -step * 0.14f;
-                // Crisp L-salute right arm at forehead + left fist planted on hip
-                rArmX = -2.42f;
-                rArmY = -0.58f;
-                rArmZ = 0.34f;
-                lArmX = -0.42f;
-                lArmY = 0.38f;
-                lArmZ = -0.64f;
-                // Rhythmic splayed frog kicks staying locked cleanly to hip joints
-                rLegX = -kickR * 0.96f + kickL * 0.14f;
-                rLegZ = 0.22f + kickR * 0.36f;
-                lLegX = -kickL * 0.96f + kickR * 0.14f;
-                lLegZ = -0.22f - kickL * 0.36f;
+                float absStep = Math.abs(step);
+                // Energetic upward hop on every beat (peaks sharply at mid-kick, lands smoothly on center)
+                float hop = (float) Math.pow(absStep, 0.75);
+                float kickR = (float) Math.pow(Math.max(0.0f, step), 1.15);
+                float kickL = (float) Math.pow(Math.max(0.0f, -step), 1.15);
+
+                // Shift weight over planted foot & lean torso back/away from kicking leg for physical realism
+                bodyOffY = -hop * 2.25f;
+                hipShiftX = -step * 1.15f;
+                bodyX = -0.14f - hop * 0.04f;
+                bodyZ = -step * 0.17f;
+                bodyY = step * 0.14f;
+
+                // Sassy rhythmic head nod & tilt matching the kick
+                headX = -0.10f + hop * 0.12f;
+                headY = -step * 0.14f;
+                headZ = step * 0.18f;
+
+                // Right hand locked cleanly on forehead (-0.48, -5.50, -4.84) with subtle beat bounce
+                rArmX = -2.55f + hop * 0.06f;
+                rArmY = -0.52f;
+                rArmZ = 0.22f - bodyZ * 0.35f;
+
+                // Left fist planted snugly on the left hip with slight rhythmic elbow swagger
+                lArmX = -0.14f - hop * 0.08f;
+                lArmY = 0.08f;
+                lArmZ = 0.22f - hop * 0.06f;
+
+                // Alternating sharp outward-forward heel kicks while standing leg plants firmly
+                rLegX = -kickR * 1.08f + kickL * 0.24f;
+                rLegY = kickR * 0.26f;
+                rLegZ = 0.10f + kickR * 0.30f;
+
+                lLegX = -kickL * 1.08f + kickR * 0.24f;
+                lLegY = -kickL * 0.26f;
+                lLegZ = -0.10f - kickL * 0.30f;
             }
             case "floss" -> {
-                float omega = sec * 9.2f;
-                float hipSway = (float) Math.sin(omega);
-                float frontBack = (float) Math.sin(omega * 0.5f);
-                hipShiftX = hipSway * 1.35f;
-                bodyOffY = -Math.abs(hipSway) * 0.65f;
-                bodyZ = hipSway * 0.20f;
-                headZ = -hipSway * 0.08f;
-                // Parallel arms whip opposite the hips while alternating front-to-back across the waist
-                float sweep = -hipSway * 0.92f;
-                float armDepth = frontBack >= 0 ? -0.36f : 0.40f;
-                rArmX = armDepth;
-                lArmX = armDepth;
-                rArmZ = 0.18f + sweep;
-                lArmZ = -0.18f + sweep;
-                // Planted counter-angled legs compensating for hip sway
-                rLegZ = 0.14f - hipSway * 0.22f;
-                lLegZ = -0.14f - hipSway * 0.22f;
+                // Continuous unbroken figure-8 pendulum (~156 BPM, zero discontinuities forever)
+                float omega = sec * 8.2f;
+                float hip = (float) Math.sin(omega);
+                float weave = (float) Math.cos(omega); // +1 front pass, 0 at hip sides, -1 back pass
+
+                hipShiftX = hip * 1.55f;
+                bodyOffY = 0.55f - Math.abs(hip) * 0.55f;
+                bodyX = 0.04f * weave;
+                bodyY = -hip * 0.16f;
+                bodyZ = hip * 0.22f;
+
+                // Cool deadpan steady head counter-stabilizing torso sway & twist
+                headX = -0.04f * weave;
+                headY = hip * 0.14f;
+                headZ = -hip * 0.14f;
+
+                // Both straight arms sweep cleanly in counter-phase to hips, gliding smoothly front <-> back around waist
+                float sweep = -hip * 0.88f;
+                float depth = -0.48f * weave;
+                rArmX = depth - 0.08f * hip;
+                lArmX = depth + 0.08f * hip;
+                rArmY = -0.12f * weave;
+                lArmY = 0.12f * weave;
+                rArmZ = 0.16f + sweep;
+                lArmZ = -0.16f + sweep;
+
+                // Wide grounded stance compensating smoothly for hip slide
+                rLegX = 0.07f * weave;
+                lLegX = -0.07f * weave;
+                rLegZ = 0.16f - hip * 0.20f;
+                lLegZ = -0.16f - hip * 0.20f;
             }
             case "wave" -> {
                 float wv = (float) Math.sin(sec * 8.5f);

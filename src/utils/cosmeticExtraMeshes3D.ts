@@ -521,13 +521,13 @@ export function buildExtraHalos3D(
       new THREE.TorusGeometry(5.2, 0.28, 8, 28),
       new THREE.MeshStandardMaterial({ color: '#c084fc', emissive: '#a855f7', emissiveIntensity: 0.95 })
     )
-    ring1.position.y = 11.4
+    ring1.position.y = 11.1
     ring1.rotation.x = Math.PI / 2
     const ring2 = new THREE.Mesh(
       new THREE.TorusGeometry(4.0, 0.22, 8, 24),
       new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#06b6d4', emissiveIntensity: 0.9 })
     )
-    ring2.position.y = 11.4
+    ring2.position.y = 11.1
     ring2.rotation.x = Math.PI / 3
     group.add(ring1, ring2)
     updaters.push((t) => {
@@ -540,10 +540,10 @@ export function buildExtraHalos3D(
     const hornMat = new THREE.MeshStandardMaterial({ color: '#9333ea', emissive: '#7e22ce', emissiveIntensity: 0.55 })
     for (const s of [-1, 1]) {
       const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.55, 6.2, 6), hornMat)
-      stem.position.set(s * 4.4, 10.6, 0)
+      stem.position.set(s * 3.6, 9.5, 0)
       stem.rotation.z = -s * 0.55
       const prong = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.35, 3.6, 6), hornMat)
-      prong.position.set(s * 4.1, 12.2, 0.5)
+      prong.position.set(s * 3.4, 11.1, 0.5)
       prong.rotation.z = -s * 0.12
       group.add(stem, prong)
     }
@@ -553,12 +553,12 @@ export function buildExtraHalos3D(
     const gMat = new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#facc15', emissiveIntensity: 0.85, metalness: 0.7 })
     const band = new THREE.Mesh(new THREE.TorusGeometry(4.3, 0.32, 8, 24), gMat)
     band.rotation.x = Math.PI / 2
-    band.position.y = 8.4
+    band.position.y = 8.2
     group.add(band)
     for (let i = 0; i < 6; i++) {
       const a = (i * Math.PI * 2) / 6
       const spike = new THREE.Mesh(new THREE.OctahedronGeometry(i % 2 === 0 ? 1.15 : 0.75), gMat)
-      spike.position.set(Math.cos(a) * 4.3, 9.6, Math.sin(a) * 4.3)
+      spike.position.set(Math.cos(a) * 4.3, 9.3, Math.sin(a) * 4.3)
       group.add(spike)
     }
     return true
@@ -581,7 +581,7 @@ export function buildExtraHalos3D(
   const goldMat = new THREE.MeshStandardMaterial({ map: kit.getGoldFiligreeTexture(), color: '#facc15', metalness: 0.78 })
   if (style === 'oni') {
     const maskG = new THREE.Group()
-    maskG.position.set(-2.9, 15.8, 2.8)
+    maskG.position.set(-2.9, 7.7, 2.8)
     maskG.rotation.set(-0.22, -0.38, 0.22)
     const crimson = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.3 })
     const ivory = new THREE.MeshStandardMaterial({ color: '#fef2f2', emissive: '#fde047', emissiveIntensity: 0.35 })
@@ -599,7 +599,7 @@ export function buildExtraHalos3D(
     group.add(maskG)
   } else if (style === 'mage-hat') {
     const hatG = new THREE.Group()
-    hatG.position.set(0, 16.2, 0)
+    hatG.position.set(0, 8.1, 0)
     const feltMat = new THREE.MeshStandardMaterial({ map: kit.getFabricWeaveTexture(), color: '#4c1d95', roughness: 0.7 })
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.6, 0.45, 24), feltMat)
     const band = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.4, 0.85, 20), goldMat)
@@ -613,12 +613,12 @@ export function buildExtraHalos3D(
   } else if (style === 'valkyrie') {
     const band = new THREE.Mesh(new THREE.TorusGeometry(4.35, 0.28, 10, 32), goldMat)
     band.rotation.x = Math.PI / 2
-    band.position.set(0, 15.6, 0)
+    band.position.set(0, 7.6, 0)
     group.add(band)
     const wingMat = new THREE.MeshStandardMaterial({ map: kit.getFeatherTexture(), color: '#fef08a', emissive: '#f59e0b', emissiveIntensity: 0.55, transparent: true, alphaTest: 0.12, side: THREE.DoubleSide })
     for (const s of [-1, 1]) {
       const w = new THREE.Mesh(kit.createSculptedFeatherGeometry(5.6, 2.1, s * 0.45, 0.28), wingMat)
-      w.position.set(s * 4.4, 15.8, -0.3)
+      w.position.set(s * 4.4, 7.8, -0.3)
       w.rotation.z = s * -0.45
       w.rotation.y = s * -0.3
       group.add(w)
@@ -627,18 +627,18 @@ export function buildExtraHalos3D(
     const iceMat = new THREE.MeshStandardMaterial({ color: '#bae6fd', emissive: '#38bdf8', emissiveIntensity: 0.85, transparent: true, opacity: 0.9 })
     const ring = new THREE.Mesh(new THREE.TorusGeometry(4.35, 0.25, 10, 28), iceMat)
     ring.rotation.x = Math.PI / 2
-    ring.position.set(0, 16.4, 0)
+    ring.position.set(0, 8.2, 0)
     group.add(ring)
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI * 2) / 8
       const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), iceMat)
       shard.scale.set(0.6, i % 2 === 0 ? 2.4 : 1.5, 0.6)
-      shard.position.set(Math.cos(a) * 4.4, 17.5, Math.sin(a) * 4.4)
+      shard.position.set(Math.cos(a) * 4.4, 9.3, Math.sin(a) * 4.4)
       group.add(shard)
     }
   } else if (style === 'angel-double') {
     const hG = new THREE.Group()
-    hG.position.set(0, 19.2, 0)
+    hG.position.set(0, 11.1, 0)
     const glowMat = new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#fde047', emissiveIntensity: 0.95 })
     const r1 = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.26, 12, 40), glowMat)
     r1.rotation.x = Math.PI / 2 + 0.25
@@ -648,17 +648,17 @@ export function buildExtraHalos3D(
     group.add(hG)
     updaters.push((t) => {
       hG.rotation.y = t * 0.95
-      hG.position.y = 19.2 + Math.sin(t * 2.5) * 0.4
+      hG.position.y = 11.1 + Math.sin(t * 2.5) * 0.4
     })
   } else if (style === 'ram-horns') {
     const hornMat = new THREE.MeshStandardMaterial({ map: kit.getObsidianHornTexture(), color: '#6d28d9', emissive: '#7c3aed', emissiveIntensity: 0.35 })
     for (const s of [-1, 1]) {
       const pts: [number, number, number][] = [
-        [s * 4.1, 13.8, 0.6],
-        [s * 5.8, 14.5, -0.4],
-        [s * 6.5, 13.2, -2.0],
-        [s * 5.8, 11.4, -1.6],
-        [s * 4.9, 11.2, 0.2]
+        [s * 4.1, 5.8, 0.6],
+        [s * 5.8, 6.5, -0.4],
+        [s * 6.5, 5.2, -2.0],
+        [s * 5.8, 3.4, -1.6],
+        [s * 4.9, 3.2, 0.2]
       ]
       group.add(new THREE.Mesh(kit.createSplineBoneGeometry(pts, 0.92, 0.16, 18, 10), hornMat))
     }
@@ -666,15 +666,15 @@ export function buildExtraHalos3D(
     const bodyMat = new THREE.MeshStandardMaterial({ map: kit.getTechHullTexture(), color: '#1e293b', metalness: 0.85 })
     const rgbMat = new THREE.MeshStandardMaterial({ color: '#22d3ee', emissive: '#22d3ee', emissiveIntensity: 0.98 })
     const arc = new THREE.Mesh(new THREE.TorusGeometry(4.45, 0.36, 10, 28, Math.PI), bodyMat)
-    arc.position.set(0, 12.6, 0)
+    arc.position.set(0, 4.6, 0)
     group.add(arc)
     for (const s of [-1, 1]) {
       const cup = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 0.85, 16), bodyMat)
       cup.rotation.z = Math.PI / 2
-      cup.position.set(s * 4.35, 12.2, 0)
+      cup.position.set(s * 4.35, 4.2, 0)
       const led = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.18, 8, 20), rgbMat)
       led.rotation.y = Math.PI / 2
-      led.position.set(s * 4.82, 12.2, 0)
+      led.position.set(s * 4.82, 4.2, 0)
       group.add(cup, led)
     }
     updaters.push((t) => {
@@ -682,21 +682,21 @@ export function buildExtraHalos3D(
     })
   } else if (style === 'eclipse') {
     const eG = new THREE.Group()
-    eG.position.set(0, 19.6, -1.8)
+    eG.position.set(0, 11.4, -1.8)
     const darkOrb = new THREE.Mesh(new THREE.SphereGeometry(2.1, 14, 12), new THREE.MeshStandardMaterial({ color: '#090514', roughness: 0.1 }))
     const corona = new THREE.Mesh(new THREE.TorusGeometry(2.75, 0.26, 10, 36), new THREE.MeshStandardMaterial({ color: '#e879f9', emissive: '#9333ea', emissiveIntensity: 1.0 }))
     eG.add(darkOrb, corona)
     group.add(eG)
     updaters.push((t) => {
       corona.rotation.z = t * 1.4
-      eG.position.y = 19.6 + Math.sin(t * 2.2) * 0.45
+      eG.position.y = 11.4 + Math.sin(t * 2.2) * 0.45
     })
   } else if (style === 'laurel') {
     const leafMat = new THREE.MeshStandardMaterial({ color: '#facc15', emissive: '#ca8a04', emissiveIntensity: 0.42, metalness: 0.7 })
     for (let i = 0; i < 12; i++) {
       const a = (i / 11) * Math.PI * 1.65 - Math.PI * 0.825
       const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.35, 4), leafMat)
-      leaf.position.set(Math.sin(a) * 4.45, 15.0, Math.cos(a) * 4.45)
+      leaf.position.set(Math.sin(a) * 4.45, 7.0, Math.cos(a) * 4.45)
       leaf.rotation.y = a
       leaf.rotation.x = 0.6
       group.add(leaf)
@@ -705,12 +705,12 @@ export function buildExtraHalos3D(
     const cyMat = new THREE.MeshStandardMaterial({ color: '#22d3ee', emissive: '#06b6d4', emissiveIntensity: 0.95 })
     const band = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.2, 10, 30), cyMat)
     band.rotation.x = Math.PI / 2
-    band.position.set(0, 15.8, 0)
+    band.position.set(0, 7.7, 0)
     group.add(band)
     for (const s of [-1, 0, 1]) {
       const gem = new THREE.Mesh(new THREE.OctahedronGeometry(s === 0 ? 0.85 : 0.55, 0), cyMat)
       gem.scale.set(0.65, 1.6, 0.65)
-      gem.position.set(s * 1.5, 16.5, 4.45)
+      gem.position.set(s * 1.5, 8.4, 4.45)
       group.add(gem)
     }
   }
@@ -1040,7 +1040,7 @@ export function buildExtraAuras3D(
       })
     })
   } else if (style === 'blackhole') {
-    auraGroup.position.y = -3.8
+    auraGroup.position.y = -13.5
     const disc = new THREE.Mesh(new THREE.TorusGeometry(10.8, 0.55, 10, 48), m1)
     disc.rotation.x = Math.PI / 2
     const inner = new THREE.Mesh(new THREE.TorusGeometry(7.2, 0.35, 10, 40), m2)
@@ -1116,7 +1116,7 @@ export function buildExtraAuras3D(
     auraGroup.add(spine, head)
     updaters.push((t) => {
       auraGroup.rotation.y = t * 1.5
-      auraGroup.position.y = 3.8 + Math.sin(t * 2.5) * 1.5
+      auraGroup.position.y = 1.5 + Math.sin(t * 2.5) * 1.4
     })
   }
   return true

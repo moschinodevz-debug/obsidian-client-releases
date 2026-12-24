@@ -960,9 +960,11 @@ class SkinCapeServer {
             const action = (parsedUrl.searchParams.get('action') ?? '').trim().toLowerCase()
             const validAction =
               action === 'playpause' || action === 'next' || action === 'previous' ? action : null
-            const ok = validAction ? systemMediaService.control(validAction) : false
+            const media = validAction
+              ? await systemMediaService.controlAndSync(validAction)
+              : systemMediaService.getCurrentMedia()
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' })
-            res.end(JSON.stringify({ ok, media: systemMediaService.getCurrentMedia() }))
+            res.end(JSON.stringify({ ok: Boolean(validAction), media }))
             return
           }
 

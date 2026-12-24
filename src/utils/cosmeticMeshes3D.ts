@@ -20,6 +20,9 @@ import {
 
 export interface Cosmetics3DHandle {
   group: THREE.Group
+  rootGroup: THREE.Group
+  headGroup: THREE.Group
+  bodyGroup: THREE.Group
   update: (timeSec: number) => void
   dispose: () => void
 }
@@ -451,6 +454,8 @@ function createStarShape(outerR: number, innerR: number, points = 5): THREE.Shap
 
 export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHandle {
   const group = new THREE.Group()
+  const headGroup = new THREE.Group()
+  const bodyGroup = new THREE.Group()
   const updaters: Array<(t: number) => void> = []
 
   const helperKit: MeshHelperKit = {
@@ -478,14 +483,15 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
 
     for (const s of [-1, 1]) {
       const innerPivot = new THREE.Group()
-      innerPivot.position.set(s * 1.4, 5.6, -2.5)
+      // Local to skin.body (torso spans y=-6..+6, back surface z=-2.0)
+      innerPivot.position.set(s * 1.4, 3.6, -2.15)
       innerPivot.rotation.z = s * 0.12
 
       const outerPivot = new THREE.Group()
 
       if (buildExtraWings3D(wingSpec, s, innerPivot, outerPivot, helperKit, updaters)) {
         innerPivot.add(outerPivot)
-        group.add(innerPivot)
+        bodyGroup.add(innerPivot)
         wingPivots.push({ s, inner: innerPivot, outer: outerPivot })
         continue
       }
@@ -978,7 +984,7 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
       }
 
       innerPivot.add(outerPivot)
-      group.add(innerPivot)
+      bodyGroup.add(innerPivot)
       wingPivots.push({ s, inner: innerPivot, outer: outerPivot })
     }
 
@@ -996,7 +1002,7 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
   }
 
   // ===========================================================================
-  // 2. SCULPTED 3D HALO / CROWN / CURVED SPLINE HORNS / CAT EARS (y=16 top of head)
+  // 2. SCULPTED 3D HALO / CROWN / CURVED SPLINE HORNS / CAT EARS (local to skin.head: y=0 neck .. y=8 top)
   // ===========================================================================
   const haloSpec = HALO_CATALOG.find((h) => h.id === cosmetics.haloId)
   if (haloSpec) {
@@ -1018,23 +1024,23 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
       for (const s of [-1, 1]) {
         const collar = new THREE.Mesh(new THREE.SphereGeometry(1.14, 12, 8), collarMat)
         collar.scale.set(1.0, 0.45, 1.0)
-        collar.position.set(s * 2.6, 15.2, 0.6)
-        group.add(collar)
+        collar.position.set(s * 2.6, 7.3, 0.6)
+        headGroup.add(collar)
 
         const hornPts: [number, number, number][] = [
-          [s * 2.6, 15.2, 0.6],
-          [s * 3.7, 15.8, 0.8],
-          [s * 4.7, 16.7, 0.8],
-          [s * 5.3, 17.8, 0.6],
-          [s * 5.4, 19.1, 0.3],
-          [s * 4.8, 20.3, 0.1],
-          [s * 4.0, 21.1, 0.0]
+          [s * 2.6, 7.3, 0.6],
+          [s * 3.7, 7.9, 0.8],
+          [s * 4.7, 8.8, 0.8],
+          [s * 5.3, 9.9, 0.6],
+          [s * 5.4, 11.1, 0.3],
+          [s * 4.8, 12.2, 0.1],
+          [s * 4.0, 13.0, 0.0]
         ]
-        group.add(new THREE.Mesh(createSplineBoneGeometry(hornPts, 1.08, 0.07, 18, 12), thasupHornMat))
+        headGroup.add(new THREE.Mesh(createSplineBoneGeometry(hornPts, 1.08, 0.07, 18, 12), thasupHornMat))
       }
 
       const thasupHaloGroup = new THREE.Group()
-      thasupHaloGroup.position.set(0, 20.6, 0.3)
+      thasupHaloGroup.position.set(0, 12.4, 0.3)
       thasupHaloGroup.scale.set(1.08, 1.0, 0.88)
 
       const haloOuterMat = new THREE.MeshStandardMaterial({
@@ -1055,15 +1061,15 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
       const haloCore = new THREE.Mesh(new THREE.TorusGeometry(4.5, 0.22, 12, 42), haloCoreMat)
       haloCore.rotation.x = Math.PI / 2
       thasupHaloGroup.add(haloRing, haloCore)
-      group.add(thasupHaloGroup)
+      headGroup.add(thasupHaloGroup)
 
       updaters.push((t) => {
-        thasupHaloGroup.position.y = 20.6 + Math.sin(t * 2.6) * 0.4
+        thasupHaloGroup.position.y = 12.4 + Math.sin(t * 2.6) * 0.35
         thasupHaloGroup.rotation.z = 0.165 + Math.sin(t * 1.8) * 0.045
       })
     } else if (haloSpec.style === 'crown') {
       const crownGroup = new THREE.Group()
-      crownGroup.position.set(0, 16.4, 0)
+      crownGroup.position.set(0, 8.1, 0)
 
       const goldMat = new THREE.MeshStandardMaterial({
         map: getGoldFiligreeTexture(),
@@ -1117,7 +1123,7 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
         crownGroup.add(gem)
       }
 
-      group.add(crownGroup)
+      headGroup.add(crownGroup)
     } else if (haloSpec.style === 'horns') {
       const hornMat = new THREE.MeshStandardMaterial({
         map: getObsidianHornTexture(),
@@ -1134,15 +1140,15 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
 
       for (const s of [-1, 1]) {
         const hornPts: [number, number, number][] = [
-          [s * 2.5, 14.9, 1.9],
-          [s * 3.8, 15.9, 1.7],
-          [s * 5.0, 17.2, 0.9],
-          [s * 5.6, 18.8, -0.3],
-          [s * 5.3, 20.4, -1.6],
-          [s * 4.2, 21.8, -2.4]
+          [s * 2.5, 7.0, 1.9],
+          [s * 3.8, 8.0, 1.7],
+          [s * 5.0, 9.2, 0.9],
+          [s * 5.6, 10.7, -0.3],
+          [s * 5.3, 12.2, -1.6],
+          [s * 4.2, 13.6, -2.4]
         ]
-        group.add(new THREE.Mesh(createSplineBoneGeometry(hornPts, 0.98, 0.14, 18, 10), hornMat))
-        group.add(new THREE.Mesh(createSplineBoneGeometry(hornPts.slice(3), 0.56, 0.08, 10, 8), tipMat))
+        headGroup.add(new THREE.Mesh(createSplineBoneGeometry(hornPts, 0.98, 0.14, 18, 10), hornMat))
+        headGroup.add(new THREE.Mesh(createSplineBoneGeometry(hornPts.slice(3), 0.56, 0.08, 10, 8), tipMat))
       }
     } else if (haloSpec.style === 'ears') {
       const outerMat = new THREE.MeshStandardMaterial({
@@ -1160,7 +1166,7 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
       const rightEarGroup = new THREE.Group()
       for (const s of [-1, 1]) {
         const ear = new THREE.Group()
-        ear.position.set(s * 2.65, 16.0, 0.8)
+        ear.position.set(s * 2.65, 7.8, 0.8)
         ear.rotation.z = -s * 0.24
         const shell = new THREE.Mesh(new THREE.ConeGeometry(1.45, 3.6, 5), outerMat)
         shell.position.y = 1.65
@@ -1170,10 +1176,10 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
         innerTri.position.set(0, 1.45, 0.52)
         ear.add(innerTri)
 
-        group.add(ear)
+        headGroup.add(ear)
         if (s > 0) {
           rightEarGroup.add(ear)
-          group.add(rightEarGroup)
+          headGroup.add(rightEarGroup)
         }
       }
       updaters.push((t) => {
@@ -1181,7 +1187,7 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
       })
     } else if (haloSpec.style === 'orbit') {
       const orbitGroup = new THREE.Group()
-      orbitGroup.position.set(0, 19.2, 0)
+      orbitGroup.position.set(0, 11.1, 0)
       const ringA = new THREE.Group()
       ringA.rotation.z = 0.28
       const ringMatA = new THREE.MeshStandardMaterial({
@@ -1212,17 +1218,17 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
       ringB.add(rBMesh)
 
       orbitGroup.add(ringA, ringB)
-      group.add(orbitGroup)
+      headGroup.add(orbitGroup)
       updaters.push((t) => {
-        orbitGroup.position.y = 19.2 + Math.sin(t * 3.0) * 0.45
+        orbitGroup.position.y = 11.1 + Math.sin(t * 3.0) * 0.4
         ringA.rotation.y = t * 1.25
         ringB.rotation.y = -t * 0.95
       })
-    } else if (buildExtraHalos3D(haloSpec, group, helperKit, updaters)) {
+    } else if (buildExtraHalos3D(haloSpec, headGroup, helperKit, updaters)) {
       // handled by sculpted extra halos/masks module
     } else if (haloSpec.style === 'kitsune') {
       const kGroup = new THREE.Group()
-      kGroup.position.set(3.15, 15.6, 2.85)
+      kGroup.position.set(3.1, 7.5, 2.8)
       kGroup.rotation.set(-0.24, 0.36, -0.22)
       const porcelain = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.22 })
       const violetGlow = new THREE.MeshStandardMaterial({ color: '#c084fc', emissive: '#9333ea', emissiveIntensity: 0.9 })
@@ -1269,13 +1275,13 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
         cordGem.position.set(s * 2.1, -0.1, -0.1)
         kGroup.add(cordGem)
       }
-      group.add(kGroup)
+      headGroup.add(kGroup)
       updaters.push((t) => {
         kGroup.rotation.z = -0.22 + Math.sin(t * 2.1) * 0.03
       })
     } else if (haloSpec.style === 'visor') {
       const vGroup = new THREE.Group()
-      vGroup.position.set(0, 12.15, 0.1)
+      vGroup.position.set(0, 4.15, 0.1)
       const glassMat = new THREE.MeshStandardMaterial({
         color: '#22d3ee',
         emissive: '#06b6d4',
@@ -1304,13 +1310,13 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
         pod.position.set(s * 4.42, 0, 2.2)
         vGroup.add(pod)
       }
-      group.add(vGroup)
+      headGroup.add(vGroup)
       updaters.push((t) => {
         scanBar.position.y = Math.sin(t * 4.2) * 0.65
       })
     } else if (haloSpec.style === 'amethyst-crown') {
       const amGroup = new THREE.Group()
-      amGroup.position.set(0, 19.0, 0)
+      amGroup.position.set(0, 10.9, 0)
       const ringMat = new THREE.MeshStandardMaterial({
         color: '#9333ea',
         emissive: '#a855f7',
@@ -1331,15 +1337,15 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
         shard.position.set(Math.cos(a) * 5.2, 0.45, Math.sin(a) * 5.2)
         amGroup.add(shard)
       }
-      group.add(amGroup)
+      headGroup.add(amGroup)
       updaters.push((t) => {
-        amGroup.position.y = 19.0 + Math.sin(t * 2.8) * 0.45
+        amGroup.position.y = 10.9 + Math.sin(t * 2.8) * 0.4
         amGroup.rotation.y = t * 0.8
       })
     } else {
       // Smooth Luminous Torus Ring + Inner Core + 4 Floating Runes
       const haloGroup = new THREE.Group()
-      haloGroup.position.set(0, 19.2, 0)
+      haloGroup.position.set(0, 11.1, 0)
       const outerMat = new THREE.MeshStandardMaterial({
         color: '#a855f7',
         emissive: haloSpec.color,
@@ -1370,21 +1376,21 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
         haloGroup.add(rune)
       }
 
-      group.add(haloGroup)
+      headGroup.add(haloGroup)
       updaters.push((t) => {
-        haloGroup.position.y = 19.2 + Math.sin(t * 2.8) * 0.5
+        haloGroup.position.y = 11.1 + Math.sin(t * 2.8) * 0.45
         haloGroup.rotation.y = t * 0.72
       })
     }
   }
 
   // ===========================================================================
-  // 3. WOVEN 3D BANDANA WITH KNOT, METAL PLATE & FLUTTERING TAILS
+  // 3. WOVEN 3D BANDANA WITH KNOT, METAL PLATE & FLUTTERING TAILS (local to skin.head)
   // ===========================================================================
   const bandanaSpec = BANDANA_CATALOG.find((b) => b.id === cosmetics.bandanaId)
   if (bandanaSpec) {
     const bandGroup = new THREE.Group()
-    bandGroup.position.set(0, 13.7, 0)
+    bandGroup.position.set(0, 5.7, 0)
 
     const clothMat = new THREE.MeshStandardMaterial({
       map: getFabricWeaveTexture(),
@@ -1448,7 +1454,7 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
     }
 
     buildExtraBandanaDetails(bandanaSpec, bandGroup, helperKit)
-    group.add(bandGroup)
+    headGroup.add(bandGroup)
     updaters.push((t) => {
       tailPivots.forEach((tail, idx) => {
         tail.rotation.y = Math.sin(t * 4.6 + idx) * 0.08
@@ -1457,12 +1463,12 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
   }
 
   // ===========================================================================
-  // 4. HIGH-DETAIL SCULPTED & TEXTURED 3D PETS
+  // 4. HIGH-DETAIL SCULPTED & TEXTURED 3D PETS (hover beside right shoulder)
   // ===========================================================================
   const petSpec = PET_CATALOG.find((p) => p.id === cosmetics.petId)
   if (petSpec) {
     const petRoot = new THREE.Group()
-    petRoot.position.set(-11.2, 9.5, 1.2)
+    petRoot.position.set(-10.5, 6.2, 1.4)
 
     if (buildExtraPets3D(petSpec, petRoot, helperKit, updaters)) {
       // handled by extra 3D pets module
@@ -1996,18 +2002,18 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
 
     group.add(petRoot)
     updaters.push((t) => {
-      petRoot.position.y = 9.5 + Math.sin(t * 3.1) * 1.15
+      petRoot.position.y = 6.2 + Math.sin(t * 3.1) * 1.05
       petRoot.rotation.y = Math.sin(t * 1.3) * 0.22
     })
   }
 
   // ===========================================================================
-  // 5. TRUE FACETED 3D ORBITING AURAS (6 Crystals / Flame Spires / 3D Stars / Shields)
+  // 5. TRUE FACETED 3D ORBITING AURAS (centered smoothly around torso/waist)
   // ===========================================================================
   const auraSpec = AURA_CATALOG.find((a) => a.id === cosmetics.auraId)
   if (auraSpec) {
     const auraGroup = new THREE.Group()
-    auraGroup.position.set(0, 3.8, 0)
+    auraGroup.position.set(0, 1.5, 0)
 
     if (buildExtraAuras3D(auraSpec, auraGroup, helperKit, updaters)) {
       // handled by extra 3D auras module
@@ -2205,14 +2211,14 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
   }
 
   // ===========================================================================
-  // 6. SCULPTED 3D BACK GEAR & WEAPONS (KATANAS / SCYTHE / JETPACK / GREATSWORD)
+  // 6. SCULPTED 3D BACK GEAR & WEAPONS (local to skin.body: back surface z=-2.0)
   // ===========================================================================
   const normalizedBackId =
     cosmetics.backId === 'back-crystal-greatsword' ? 'back-amethyst-greatsword' : cosmetics.backId
   const backSpec = BACK_CATALOG.find((b) => b.id === normalizedBackId)
   if (backSpec) {
     const backRoot = new THREE.Group()
-    backRoot.position.set(0, 4.5, -2.45)
+    backRoot.position.set(0, 1.8, -2.3)
 
     if (buildExtraBackGear3D(backSpec, backRoot, helperKit, updaters)) {
       // handled by extra back gear module
@@ -2406,11 +2412,11 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
       backRoot.add(gsGroup)
     }
 
-    group.add(backRoot)
+    bodyGroup.add(backRoot)
   }
 
   // =========================================================================
-  // 7. LIQUID RIBBON TRAIL (SCIA A NASTRO 3D) PREVIEW
+  // 7. LIQUID RIBBON TRAIL (SCIA A NASTRO 3D) PREVIEW (flowing from lower back/waist)
   // =========================================================================
   if (cosmetics.trailId) {
     const trailPalette: Record<string, [string, string]> = {
@@ -2418,7 +2424,9 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
       'trail-crimson-silk': ['#f43f5e', '#fb923c'],
       'trail-golden-solar': ['#f59e0b', '#fef08a'],
       'trail-sculk-soul': ['#14b8a6', '#22d3ee'],
-      'trail-chroma-prism': ['#ec4899', '#06b6d4']
+      'trail-chroma-prism': ['#ec4899', '#06b6d4'],
+      'trail-sakura-petals': ['#f472b6', '#fbcfe8'],
+      'trail-lightning-arc': ['#38bdf8', '#c084fc']
     }
     const [pCol, sCol] = trailPalette[cosmetics.trailId] ?? ['#9333ea', '#e879f9']
     const ribbonOuterMat = new THREE.MeshStandardMaterial({
@@ -2439,6 +2447,7 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
       side: THREE.DoubleSide
     })
     const ribbonGroup = new THREE.Group()
+    ribbonGroup.position.set(0, -2.5, 0)
     const ptsA: [number, number, number][] = [
       [0, 1.5, -2.2],
       [-2.8, 2.4, -7.2],
@@ -2460,25 +2469,30 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
     ribbonGroup.add(outerMesh, coreMesh)
     group.add(ribbonGroup)
     updaters.push((t) => {
-      ribbonGroup.position.y = Math.sin(t * 3.4) * 0.65
+      ribbonGroup.position.y = -2.5 + Math.sin(t * 3.4) * 0.65
       ribbonGroup.rotation.z = Math.sin(t * 2.6) * 0.08
     })
   }
 
   return {
     group,
+    rootGroup: group,
+    headGroup,
+    bodyGroup,
     update: (t: number) => {
       for (const fn of updaters) fn(t)
     },
     dispose: () => {
-      group.traverse((obj) => {
-        const mesh = obj as THREE.Mesh
-        if (mesh.geometry) mesh.geometry.dispose()
-        if (mesh.material) {
-          if (Array.isArray(mesh.material)) mesh.material.forEach((m) => m.dispose())
-          else mesh.material.dispose()
-        }
-      })
+      for (const container of [group, headGroup, bodyGroup]) {
+        container.traverse((obj) => {
+          const mesh = obj as THREE.Mesh
+          if (mesh.geometry) mesh.geometry.dispose()
+          if (mesh.material) {
+            if (Array.isArray(mesh.material)) mesh.material.forEach((m) => m.dispose())
+            else mesh.material.dispose()
+          }
+        })
+      }
     }
   }
 }

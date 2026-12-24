@@ -1282,6 +1282,231 @@ function main() {
   }, UI_OUT_DIR)
 
   console.log(`[generate-cosmetic-textures] Generated anti-aliased segmented wheel, nametag logo & 16 pose icons in ${UI_OUT_DIR}`)
+
+  // 4x4 supersampled pure-white SDF UI icons (64x64) for crisp tinted Dynamic Island & Discord-style voice controls
+  const writeSdfIconAA = (fileName, distFn) => {
+    writePng(fileName, 64, 64, (_u, _v, x, y) => {
+      let cov = 0.0
+      for (let sy = 0; sy < 4; sy++) {
+        const py = y + (sy + 0.5) * 0.25
+        for (let sx = 0; sx < 4; sx++) {
+          const px = x + (sx + 0.5) * 0.25
+          if (distFn(px, py) <= 0.0) cov += 1.0
+        }
+      }
+      if (cov <= 0.0) return [0, 0, 0, 0]
+      return [255, 255, 255, (cov / 16.0) * 255.0]
+    }, UI_OUT_DIR)
+  }
+
+  const sdTriPx = (px, py, ax, ay, bx, by, cx, cy) => {
+    const e0x = bx - ax, e0y = by - ay
+    const e1x = cx - bx, e1y = cy - by
+    const e2x = ax - cx, e2y = ay - cy
+    const v0x = px - ax, v0y = py - ay
+    const v1x = px - bx, v1y = py - by
+    const v2x = px - cx, v2y = py - cy
+    const t0 = Math.max(0, Math.min(1, (v0x * e0x + v0y * e0y) / (e0x * e0x + e0y * e0y)))
+    const t1 = Math.max(0, Math.min(1, (v1x * e1x + v1y * e1y) / (e1x * e1x + e1y * e1y)))
+    const t2 = Math.max(0, Math.min(1, (v2x * e2x + v2y * e2y) / (e2x * e2x + e2y * e2y)))
+    const pq0x = v0x - e0x * t0, pq0y = v0y - e0y * t0
+    const pq1x = v1x - e1x * t1, pq1y = v1y - e1y * t1
+    const pq2x = v2x - e2x * t2, pq2y = v2y - e2y * t2
+    const s = Math.sign(e0x * e2y - e0y * e2x) || 1
+    const d0 = pq0x * pq0x + pq0y * pq0y
+    const d1 = pq1x * pq1x + pq1y * pq1y
+    const d2 = pq2x * pq2x + pq2y * pq2y
+    const c0 = s * (v0x * e0y - v0y * e0x)
+    const c1 = s * (v1x * e1y - v1y * e1x)
+    const c2 = s * (v2x * e2y - v2y * e2x)
+    const minD = Math.min(d0, d1, d2)
+    const minC = Math.min(c0, c1, c2)
+    return -Math.sqrt(minD) * (Math.sign(minC) || -1)
+  }
+
+  const sdMicBase = (px, py) => {
+    const capsule = sdSegPx(px, py, 32, 16, 32, 31) - 7.8
+    const cradleR = Math.hypot(px - 32, py - 30)
+    const cradleArc = py >= 28 ? Math.abs(cradleR - 14.5) - 2.3 : 99
+    const cradleCapL = Math.hypot(px - 17.5, py - 28) - 2.3
+    const cradleCapR = Math.hypot(px - 46.5, py - 28) - 2.3
+    const stem = sdSegPx(px, py, 32, 44.5, 32, 53.5) - 2.4
+    const base = sdSegPx(px, py, 23, 53.5, 41, 53.5) - 2.4
+    return Math.min(capsule, cradleArc, cradleCapL, cradleCapR, stem, base)
+  }
+
+  // 1. di_circle.png
+  writeSdfIconAA('di_circle.png', (px, py) => Math.hypot(px - 32, py - 32) - 29.5)
+
+  // 2. di_mic_on.png
+  writeSdfIconAA('di_mic_on.png', sdMicBase)
+
+  // 3. di_mic_off.png (clean gap cutout around diagonal slash)
+  writeSdfIconAA('di_mic_off.png', (px, py) => {
+    const slash = sdSegPx(px, py, 13, 13, 51, 51) - 2.8
+    const slashGap = sdSegPx(px, py, 13, 13, 51, 51) - 6.8
+    const micCut = Math.max(sdMicBase(px, py), -slashGap)
+    return Math.min(micCut, slash)
+  })
+
+  // 4. di_play.png
+  writeSdfIconAA('di_play.png', (px, py) => sdTriPx(px, py, 20, 12, 52, 32, 20, 52) - 2.8)
+
+  // 5. di_pause.png
+  writeSdfIconAA('di_pause.png', (px, py) => {
+    const b1 = sdRoundedBoxPx(px, py, 21.5, 32, 6.2, 18.0, 4.0)
+    const b2 = sdRoundedBoxPx(px, py, 42.5, 32, 6.2, 18.0, 4.0)
+    return Math.min(b1, b2)
+  })
+
+  // 6. di_prev.png
+  writeSdfIconAA('di_prev.png', (px, py) => {
+    const bar = sdRoundedBoxPx(px, py, 16, 32, 3.8, 17.0, 2.2)
+    const tri = sdTriPx(px, py, 49, 15, 22, 32, 49, 49) - 2.2
+    return Math.min(bar, tri)
+  })
+
+  // 7. di_next.png
+  writeSdfIconAA('di_next.png', (px, py) => {
+    const bar = sdRoundedBoxPx(px, py, 48, 32, 3.8, 17.0, 2.2)
+    const tri = sdTriPx(px, py, 15, 15, 42, 32, 15, 49) - 2.2
+    return Math.min(bar, tri)
+  })
+
+  // 8. di_music.png
+  writeSdfIconAA('di_music.png', (px, py) => {
+    const h1 = Math.hypot((px - 19) * 0.88, py - 45) - 6.8
+    const h2 = Math.hypot((px - 42) * 0.88, py - 41) - 6.8
+    const s1 = sdSegPx(px, py, 25, 45, 25, 17) - 2.5
+    const s2 = sdSegPx(px, py, 48, 41, 48, 13) - 2.5
+    const beam = sdSegPx(px, py, 25, 17, 48, 13) - 3.6
+    const beam2 = sdSegPx(px, py, 25, 25, 48, 21) - 2.4
+    return Math.min(h1, h2, s1, s2, beam, beam2)
+  })
+
+  // 9. di_dm.png (rounded speech bubble with tail)
+  writeSdfIconAA('di_dm.png', (px, py) => {
+    const bubble = sdRoundedBoxPx(px, py, 32, 28, 21, 16, 8.5)
+    const tail = sdTriPx(px, py, 18, 41, 29, 42, 15, 53) - 1.5
+    return Math.min(bubble, tail)
+  })
+
+  // 10. di_party.png (two-user group silhouette)
+  writeSdfIconAA('di_party.png', (px, py) => {
+    const h1 = Math.hypot(px - 24, py - 21) - 8.2
+    const b1 = sdRoundedBoxPx(px, py, 24, 44, 13.5, 9.2, 8.0)
+    const h2 = Math.hypot(px - 43.5, py - 24) - 6.2
+    const b2 = sdRoundedBoxPx(px, py, 45, 45, 10.0, 7.6, 6.5)
+    return Math.min(h1, b1, h2, b2)
+  })
+
+  // 11. di_bell.png
+  writeSdfIconAA('di_bell.png', (px, py) => {
+    const top = Math.hypot(px - 32, py - 11.5) - 3.2
+    const dome = Math.hypot(px - 32, py - 27) - 13.5
+    const domeClip = py <= 38 ? dome : 99
+    const body = sdRoundedBoxPx(px, py, 32, 34, 13.5, 9.0, 3.0)
+    const rim = sdSegPx(px, py, 13, 44, 51, 44) - 3.2
+    const clapper = Math.hypot(px - 32, py - 51.5) - 4.4
+    return Math.min(top, domeClip, body, rim, clapper)
+  })
+
+  // 12. di_ptt.png (rounded keycap outline + broadcast dot & waves)
+  writeSdfIconAA('di_ptt.png', (px, py) => {
+    const frame = Math.abs(sdRoundedBoxPx(px, py, 32, 32, 20, 20, 7.5)) - 2.4
+    const dot = Math.hypot(px - 32, py - 32) - 4.5
+    const r = Math.hypot(px - 32, py - 32)
+    const dx = Math.abs(px - 32)
+    const wave = dx > 7.5 ? Math.abs(r - 11.5) - 1.9 : 99
+    return Math.min(frame, dot, wave)
+  })
+
+  // 13. di_headphones.png
+  writeSdfIconAA('di_headphones.png', (px, py) => {
+    const r = Math.hypot(px - 32, py - 32)
+    const arch = py <= 34 ? Math.abs(r - 19.5) - 3.0 : 99
+    const cupL = sdRoundedBoxPx(px, py, 15.5, 40.5, 5.2, 9.8, 4.2)
+    const cupR = sdRoundedBoxPx(px, py, 48.5, 40.5, 5.2, 9.8, 4.2)
+    return Math.min(arch, cupL, cupR)
+  })
+
+  // 14. di_aec.png (shield outline + inner wave bars)
+  writeSdfIconAA('di_aec.png', (px, py) => {
+    const dx = Math.abs(px - 32)
+    const topBar = sdSegPx(px, py, 14, 15, 50, 15) - 2.2
+    const sideTop = sdSegPx(px, py, 14, 15, 14, 30) - 2.2
+    const sideTopR = sdSegPx(px, py, 50, 15, 50, 30) - 2.2
+    const botL = sdSegPx(px, py, 14, 30, 32, 52) - 2.2
+    const botR = sdSegPx(px, py, 50, 30, 32, 52) - 2.2
+    const w1 = sdSegPx(px, py, 24, 27, 24, 35) - 2.0
+    const w2 = sdSegPx(px, py, 32, 22, 32, 40) - 2.1
+    const w3 = sdSegPx(px, py, 40, 27, 40, 35) - 2.0
+    void dx
+    return Math.min(topBar, sideTop, sideTopR, botL, botR, w1, w2, w3)
+  })
+
+  // 15. di_mic_switch.png (circular swap/cycle arrows)
+  writeSdfIconAA('di_mic_switch.png', (px, py) => {
+    const dx = px - 32
+    const dy = py - 32
+    const r = Math.hypot(dx, dy)
+    const ang = Math.atan2(dy, dx)
+    const arc1 = ang > -2.55 && ang < -0.35 ? Math.abs(r - 17.5) - 2.6 : 99
+    const arc2 = ang > 0.60 && ang < 2.80 ? Math.abs(r - 17.5) - 2.6 : 99
+    const aTop = sdTriPx(px, py, 49, 14, 52, 29, 38, 25) - 0.8
+    const aBot = sdTriPx(px, py, 15, 50, 12, 35, 26, 39) - 0.8
+    return Math.min(arc1, arc2, aTop, aBot)
+  })
+
+  // 16. di_globe.png
+  writeSdfIconAA('di_globe.png', (px, py) => {
+    const outer = Math.abs(Math.hypot(px - 32, py - 32) - 20.5) - 2.4
+    const eq = Math.hypot(px - 32, py - 32) <= 20.5 ? Math.abs(py - 32) - 2.0 : 99
+    const ell = Math.abs(Math.hypot((px - 32) / 10.5, (py - 32) / 20.5) - 1.0) * 12.0 - 2.0
+    return Math.min(outer, eq, ell)
+  })
+
+  // 17. di_warp.png (sharp lightning/teleport bolt)
+  writeSdfIconAA('di_warp.png', (px, py) => {
+    const t1 = sdTriPx(px, py, 36, 9, 16, 35, 34, 35) - 1.5
+    const t2 = sdTriPx(px, py, 30, 29, 48, 29, 27, 55) - 1.5
+    return Math.min(t1, t2)
+  })
+
+  // 18. di_leave.png (Discord-style hangup handset)
+  writeSdfIconAA('di_leave.png', (px, py) => {
+    const dy = py - 42
+    const dx = px - 32
+    const r = Math.hypot(dx, dy)
+    const ang = Math.atan2(dy, dx)
+    const arc = ang > -2.55 && ang < -0.59 ? Math.abs(r - 21.0) - 4.2 : 99
+    const capL = sdRoundedBoxPx(px, py, 14.5, 34.5, 5.2, 4.4, 2.8)
+    const capR = sdRoundedBoxPx(px, py, 49.5, 34.5, 5.2, 4.4, 2.8)
+    return Math.min(arc, capL, capR)
+  })
+
+  // 19. di_close.png
+  writeSdfIconAA('di_close.png', (px, py) => {
+    const s1 = sdSegPx(px, py, 18, 18, 46, 46) - 3.6
+    const s2 = sdSegPx(px, py, 46, 18, 18, 46) - 3.6
+    return Math.min(s1, s2)
+  })
+
+  // 20. di_send.png (paper plane)
+  writeSdfIconAA('di_send.png', (px, py) => {
+    const upper = sdTriPx(px, py, 11, 14, 54, 32, 23, 30) - 1.0
+    const lower = sdTriPx(px, py, 11, 50, 54, 32, 23, 34) - 1.0
+    return Math.min(upper, lower)
+  })
+
+  // 21. di_plus.png
+  writeSdfIconAA('di_plus.png', (px, py) => {
+    const h = sdSegPx(px, py, 15, 32, 49, 32) - 3.8
+    const v = sdSegPx(px, py, 32, 15, 32, 49) - 3.8
+    return Math.min(h, v)
+  })
+
+  console.log(`[generate-cosmetic-textures] Generated 21 anti-aliased di_*.png Dynamic Island icons in ${UI_OUT_DIR}`)
 }
 
 main()

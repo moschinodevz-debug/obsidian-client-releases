@@ -6,6 +6,8 @@ import com.obsidian.social.voice.ObsidianVoiceEngine;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 import java.util.Locale;
@@ -24,6 +26,10 @@ public final class ObsidianPartyVoiceHud {
     private static final int WAVE_LIGHT = 0xFFE9D5FF;
     private static final int HEART_RED = 0xFFF43F5E;
     private static final int CROWN_GOLD = 0xFFFACC15;
+    private static final Identifier TEX_MIC_ON =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_mic_on.png");
+    private static final Identifier TEX_PARTY =
+            Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_party.png");
 
     private ObsidianPartyVoiceHud() {}
 
@@ -47,27 +53,26 @@ public final class ObsidianPartyVoiceHud {
         List<ObsidianVoiceEngine.ProximitySpeaker> speakers = ObsidianVoiceEngine.getActiveProximitySpeakers(mc);
         boolean muted = ObsidianVoiceEngine.isMuted();
         boolean loopback = ObsidianVoiceEngine.isLoopbackEnabled();
-        boolean showIdleBadge = muted || loopback || ObsidianPartyManager.isInParty()
-                || (mc.getCurrentServer() != null && ObsidianVoiceEngine.isSpeakingSelf());
+        // Muted status is displayed exclusively on the Dynamic Island (never clutter top-left HUD).
+        boolean showIdleBadge = loopback || ObsidianPartyManager.isInParty()
+                || (!muted && mc.getCurrentServer() != null && ObsidianVoiceEngine.isSpeakingSelf());
         if (speakers.isEmpty() && !showIdleBadge) return;
 
         int x = 8;
         int y = 8;
 
-        // Header Pill: mic dot + CHIAMATA PARTY / PROSSIMITA • status/count
-        boolean inPartyCall = ObsidianPartyManager.isInParty() && !loopback && !muted;
+        // Header Pill: mic icon + CHIAMATA PARTY / PROSSIMITA • status/count
+        boolean inPartyCall = ObsidianPartyManager.isInParty() && !loopback;
         String hdr = loopback
                 ? "PROSSIMITA \u2022 TEST ECO"
-                : (muted
-                        ? "PROSSIMITA \u2022 MUTATO"
-                        : (inPartyCall
-                                ? "CHIAMATA PARTY \u2022 " + speakers.size()
-                                : ("PROSSIMITA \u2022 " + speakers.size())));
-        int micCol = muted ? 0xFFF87171 : (loopback ? 0xFF22D3EE : 0xFFC084FC);
-        int hw = Math.max(96, font.width(hdr) + 24);
+                : (inPartyCall
+                        ? "CHIAMATA PARTY \u2022 " + speakers.size()
+                        : ("PROSSIMITA \u2022 " + speakers.size()));
+        int micCol = loopback ? 0xFF22D3EE : 0xFFC084FC;
+        int hw = Math.max(96, font.width(hdr) + 26);
         drawGlassPill(g, x, y, hw, 16);
-        drawMicGlyph(g, x + 7, y + 4, micCol);
-        g.text(font, hdr, x + 17, y + 4, TEXT_WHITE, true);
+        ObsidianDynamicIsland.drawIcon(g, TEX_MIC_ON, x + 6, y + 3.5f, 9.0f, micCol);
+        g.text(font, hdr, x + 18, y + 4, TEXT_WHITE, true);
         y += 20;
 
         int maxRows = Math.min(5, speakers.size());
@@ -113,11 +118,11 @@ public final class ObsidianPartyVoiceHud {
 
         // Header Pill: PARTY • X/Y
         String hdr = "PARTY \u2022 " + members.size() + "/" + ObsidianPartyManager.getMaxMembers();
-        int hw = Math.max(82, font.width(hdr) + 22);
+        int hw = Math.max(82, font.width(hdr) + 24);
         int hx = rightEdge - hw;
         drawGlassPill(g, hx, y, hw, 16);
-        drawUsersGlyph(g, hx + 6, y + 5, 0xFFC084FC);
-        g.text(font, hdr, hx + 16, y + 4, TEXT_WHITE, true);
+        ObsidianDynamicIsland.drawIcon(g, TEX_PARTY, hx + 6, y + 3.5f, 9.0f, 0xFFC084FC);
+        g.text(font, hdr, hx + 18, y + 4, TEXT_WHITE, true);
         y += 20;
 
         String selfName = mc.player.getGameProfile() != null ? mc.player.getGameProfile().name() : "";

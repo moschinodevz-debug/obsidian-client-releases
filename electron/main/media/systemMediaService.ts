@@ -8,6 +8,8 @@ export interface SystemMediaState {
   title: string
   artist: string
   playing: boolean
+  positionMs: number
+  durationMs: number
   thumbPngBase64: string | null
   coverHash: string
   accentRgb: number
@@ -22,49 +24,93 @@ $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-O
 function Await-WinRT($op, $type) {
   $m = $asTaskGeneric.MakeGenericMethod($type)
   $t = $m.Invoke($null, @($op))
-  $t.Wait(1800) | Out-Null
+  $t.Wait(1500) | Out-Null
   return $t.Result
 }
+Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);' -Name 'ObsMediaKey' -Namespace 'Win32' -ErrorAction SilentlyContinue
 [void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
 [void][Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]
 $mgr = Await-WinRT ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
 $lastKey = ""
+$lastStateSig = ""
+$lastEmitAt = [DateTime]::MinValue
 $lastThumbRetryAt = [DateTime]::MinValue
-while ($true) {
-  try {
-    $sess = $mgr.GetCurrentSession()
-    $pickPlaying = $false
-    if ($null -eq $sess) {
-      $pickPlaying = $true
-    } else {
-      try {
-        $cinfo = $sess.GetPlaybackInfo()
-        if ($null -eq $cinfo -or $cinfo.PlaybackStatus.ToString() -ne 'Playing') { $pickPlaying = $true }
-      } catch { $pickPlaying = $true }
-    }
-    if ($pickPlaying) {
-      try {
-        $all = $mgr.GetSessions()
-        if ($null -ne $all) {
-          foreach ($s in $all) {
-            try {
-              $si = $s.GetPlaybackInfo()
-              if ($null -ne $si -and $si.PlaybackStatus.ToString() -eq 'Playing') {
-                $sess = $s
-                break
-              }
-            } catch {}
-          }
-          if ($null -eq $sess -and $all.Count -gt 0) {
-            $sess = $all[0]
-          }
+$readTask = [Console]::In.ReadLineAsync()
+
+function Get-BestSession($mgrObj) {
+  $sBest = $mgrObj.GetCurrentSession()
+  $pickPlaying = $false
+  if ($null -eq $sBest) {
+    $pickPlaying = $true
+  } else {
+    try {
+      $cinfo = $sBest.GetPlaybackInfo()
+      if ($null -eq $cinfo -or $cinfo.PlaybackStatus.ToString() -ne 'Playing') { $pickPlaying = $true }
+    } catch { $pickPlaying = $true }
+  }
+  if ($pickPlaying) {
+    try {
+      $all = $mgrObj.GetSessions()
+      if ($null -ne $all) {
+        foreach ($s in $all) {
+          try {
+            $si = $s.GetPlaybackInfo()
+            if ($null -ne $si -and $si.PlaybackStatus.ToString() -eq 'Playing') {
+              $sBest = $s
+              break
+            }
+          } catch {}
         }
-      } catch {}
+        if ($null -eq $sBest -and $all.Count -gt 0) {
+          $sBest = $all[0]
+        }
+      }
+    } catch {}
+  }
+  return $sBest
+}
+
+while ($true) {
+  $forceEmit = $false
+  try {
+    if ($readTask.IsCompleted) {
+      $cmd = $readTask.Result
+      if ($null -eq $cmd) { break }
+      $readTask = [Console]::In.ReadLineAsync()
+      $cmd = $cmd.Trim().ToLowerInvariant()
+      if ($cmd -eq 'playpause' -or $cmd -eq 'next' -or $cmd -eq 'previous') {
+        $csess = Get-BestSession $mgr
+        $didWinrt = $false
+        if ($null -ne $csess) {
+          try {
+            if ($cmd -eq 'next') {
+              $didWinrt = [bool](Await-WinRT ($csess.TrySkipNextAsync()) ([bool]))
+            } elseif ($cmd -eq 'previous') {
+              $didWinrt = [bool](Await-WinRT ($csess.TrySkipPreviousAsync()) ([bool]))
+            } else {
+              $didWinrt = [bool](Await-WinRT ($csess.TryTogglePlayPauseAsync()) ([bool]))
+            }
+          } catch { $didWinrt = $false }
+        }
+        if (-not $didWinrt) {
+          try {
+            $vk = if ($cmd -eq 'next') { [byte]0xB0 } elseif ($cmd -eq 'previous') { [byte]0xB1 } else { [byte]0xB3 }
+            [Win32.ObsMediaKey]::keybd_event($vk, 0, 0, [UIntPtr]::Zero)
+            [Win32.ObsMediaKey]::keybd_event($vk, 0, 2, [UIntPtr]::Zero)
+          } catch {}
+        }
+        Start-Sleep -Milliseconds 110
+        $forceEmit = $true
+      }
     }
 
+    $sess = Get-BestSession $mgr
+
     if ($null -eq $sess) {
-      if ($lastKey -ne "__NONE__") {
+      if ($lastKey -ne "__NONE__" -or $forceEmit) {
         $lastKey = "__NONE__"
+        $lastStateSig = "__NONE__"
+        $lastEmitAt = [DateTime]::UtcNow
         [Console]::Out.WriteLine('{"active":false}')
         [Console]::Out.Flush()
       }
@@ -78,10 +124,20 @@ while ($true) {
         if ($props.Title) { $title = $props.Title.Trim() }
         if ($props.Artist) { $artist = $props.Artist.Trim() }
       }
+      $posMs = 0L
+      $durMs = 0L
+      try {
+        $tl = $sess.GetTimelineProperties()
+        if ($null -ne $tl) {
+          $posMs = [long][Math]::Max(0.0, $tl.Position.TotalMilliseconds)
+          $durMs = [long][Math]::Max(0.0, $tl.EndTime.TotalMilliseconds)
+        }
+      } catch {}
+
       $key = "$title|$artist"
       $thumbField = "SAME"
       $needThumb = ($key -ne $lastKey)
-      if (-not $needThumb -and $lastThumbRetryAt -ne [DateTime]::MinValue -and (([DateTime]::UtcNow - $lastThumbRetryAt).TotalSeconds -ge 3.0)) {
+      if (-not $needThumb -and $lastThumbRetryAt -ne [DateTime]::MinValue -and (([DateTime]::UtcNow - $lastThumbRetryAt).TotalSeconds -ge 2.5)) {
         $needThumb = $true
       }
       if ($needThumb) {
@@ -112,21 +168,37 @@ while ($true) {
           $lastThumbRetryAt = [DateTime]::UtcNow
         }
       }
-      $payload = @{
-        active = ($title.Length -gt 0)
-        title = $title
-        artist = $artist
-        playing = $playing
-        thumbB64 = $thumbField
-      } | ConvertTo-Json -Compress
-      [Console]::Out.WriteLine($payload)
-      [Console]::Out.Flush()
+      $stateSig = "$key|$playing"
+      $msSinceEmit = ([DateTime]::UtcNow - $lastEmitAt).TotalMilliseconds
+      $shouldEmit = $forceEmit -or ($stateSig -ne $lastStateSig) -or ($thumbField -ne "SAME") -or ($playing -and $msSinceEmit -ge 900.0)
+      if ($shouldEmit) {
+        $lastStateSig = $stateSig
+        $lastEmitAt = [DateTime]::UtcNow
+        $payload = @{
+          active = ($title.Length -gt 0)
+          title = $title
+          artist = $artist
+          playing = $playing
+          positionMs = $posMs
+          durationMs = $durMs
+          thumbB64 = $thumbField
+        } | ConvertTo-Json -Compress
+        [Console]::Out.WriteLine($payload)
+        [Console]::Out.Flush()
+      }
     }
   } catch {
-    [Console]::Out.WriteLine('{"active":false}')
-    [Console]::Out.Flush()
+    if ($forceEmit -or $lastKey -ne "__ERR__") {
+      $lastKey = "__ERR__"
+      [Console]::Out.WriteLine('{"active":false}')
+      [Console]::Out.Flush()
+    }
   }
-  Start-Sleep -Milliseconds 1200
+  try {
+    [void]$readTask.Wait(220)
+  } catch {
+    Start-Sleep -Milliseconds 220
+  }
 }
 `
 
@@ -279,6 +351,8 @@ class SystemMediaService {
     title: '',
     artist: '',
     playing: false,
+    positionMs: 0,
+    durationMs: 0,
     thumbPngBase64: null,
     coverHash: '',
     accentRgb: DEFAULT_ACCENT_RGB,
@@ -421,6 +495,8 @@ class SystemMediaService {
         title?: string
         artist?: string
         playing?: boolean
+        positionMs?: number
+        durationMs?: number
         thumbB64?: string
       }
       if (!parsed.active || !parsed.title) {
@@ -429,11 +505,14 @@ class SystemMediaService {
           title: '',
           artist: '',
           playing: false,
+          positionMs: 0,
+          durationMs: 0,
           thumbPngBase64: null,
           coverHash: '',
           accentRgb: DEFAULT_ACCENT_RGB,
           updatedAt: Date.now()
         }
+        this.flushSyncWaiters()
         return
       }
 
@@ -453,22 +532,47 @@ class SystemMediaService {
         }
       }
 
+      const posMs = typeof parsed.positionMs === 'number' && Number.isFinite(parsed.positionMs)
+        ? Math.max(0, Math.round(parsed.positionMs))
+        : 0
+      const durMs = typeof parsed.durationMs === 'number' && Number.isFinite(parsed.durationMs)
+        ? Math.max(0, Math.round(parsed.durationMs))
+        : 0
+
       this.current = {
         active: true,
         title,
         artist,
         playing: Boolean(parsed.playing),
+        positionMs: posMs,
+        durationMs: durMs,
         thumbPngBase64: cached?.b64 ?? null,
         coverHash: cached?.hash ?? '',
         accentRgb: cached?.accentRgb ?? DEFAULT_ACCENT_RGB,
         updatedAt: Date.now()
       }
 
+      this.flushSyncWaiters()
+
       if (!cached && !this.fallbackAttempted.has(key)) {
         void this.fetchFallbackAlbumArt(key, title, artist)
       }
     } catch {
       // ignore malformed JSON line
+    }
+  }
+
+  private syncWaiters: Array<() => void> = []
+
+  private flushSyncWaiters(): void {
+    if (this.syncWaiters.length === 0) return
+    const waiters = this.syncWaiters.splice(0, this.syncWaiters.length)
+    for (const w of waiters) {
+      try {
+        w()
+      } catch {
+        // ignore waiter error
+      }
     }
   }
 
@@ -479,13 +583,6 @@ class SystemMediaService {
   public control(action: 'playpause' | 'next' | 'previous'): boolean {
     if (process.platform !== 'win32') return false
     try {
-      const encoded = Buffer.from(buildControlScript(action), 'utf16le').toString('base64')
-      const ctrl = spawn(
-        'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
-        { windowsHide: true, stdio: 'ignore' }
-      )
-      ctrl.unref()
       if (action === 'playpause' && this.current.active) {
         this.current = {
           ...this.current,
@@ -493,10 +590,43 @@ class SystemMediaService {
           updatedAt: Date.now()
         }
       }
+      // Fast path: write directly into persistent warm SMTC PowerShell worker stdin (~50-150ms latency)
+      if (this.child && !this.child.killed && this.child.stdin && !this.child.stdin.destroyed) {
+        this.child.stdin.write(`${action}\n`)
+        return true
+      }
+      // Cold fallback if persistent worker is not running
+      const encoded = Buffer.from(buildControlScript(action), 'utf16le').toString('base64')
+      const ctrl = spawn(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+        { windowsHide: true, stdio: 'ignore' }
+      )
+      ctrl.unref()
       return true
     } catch {
       return false
     }
+  }
+
+  public async controlAndSync(
+    action: 'playpause' | 'next' | 'previous',
+    maxWaitMs = 360
+  ): Promise<SystemMediaState> {
+    const ok = this.control(action)
+    if (!ok) return this.current
+    await new Promise<void>((resolve) => {
+      let settled = false
+      const done = () => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        resolve()
+      }
+      const timer = setTimeout(done, maxWaitMs)
+      this.syncWaiters.push(done)
+    })
+    return this.current
   }
 
   public stop(): void {
