@@ -77,6 +77,7 @@ public final class ObsidianSchematicManager {
     private static volatile int currentLayerY = 0;
     private static volatile boolean anchored = false;
 
+    private static final int SCAN_INTERVAL_TICKS = 10; // 2 scans/sec at 20 Hz client tick (was 50+/sec at 300+ FPS)
     private static volatile int lastScanTick = 0;
     private static volatile int layerTotal = 0;
     private static volatile int layerPlaced = 0;
@@ -116,7 +117,7 @@ public final class ObsidianSchematicManager {
         lastFileMtime = -1L;
         reloadIfChanged(mc);
         if (active != null && anchored) {
-            lastScanTick = 6;
+            lastScanTick = SCAN_INTERVAL_TICKS;
         }
     }
 
@@ -126,7 +127,7 @@ public final class ObsidianSchematicManager {
             return;
         }
         rotationDeg = (rotationDeg + 90) % 360;
-        lastScanTick = 6;
+        lastScanTick = SCAN_INTERVAL_TICKS;
         saveState();
     }
 
@@ -139,7 +140,7 @@ public final class ObsidianSchematicManager {
         originY += dy;
         originZ += dz;
         anchored = true;
-        lastScanTick = 6;
+        lastScanTick = SCAN_INTERVAL_TICKS;
         saveState();
     }
 
@@ -149,7 +150,7 @@ public final class ObsidianSchematicManager {
         int next = Math.max(0, Math.min(Math.max(0, s.height - 1), currentLayerY + delta));
         if (next != currentLayerY) {
             currentLayerY = next;
-            lastScanTick = 6;
+            lastScanTick = SCAN_INTERVAL_TICKS;
             saveState();
         }
     }
@@ -189,7 +190,7 @@ public final class ObsidianSchematicManager {
         };
         anchored = true;
         visible = true;
-        lastScanTick = 6;
+        lastScanTick = SCAN_INTERVAL_TICKS;
         saveState();
         ObsidianDynamicIsland.showNotice("Schematica Ancorata", active.name + " posizionata davanti a te", 0x06B6D4);
     }
@@ -217,7 +218,7 @@ public final class ObsidianSchematicManager {
         if (s == null || !anchored) return;
 
         lastScanTick++;
-        if (lastScanTick < 6) return;
+        if (lastScanTick < SCAN_INTERVAL_TICKS) return;
         lastScanTick = 0;
 
         int lt = 0, lp = 0, lw = 0, tp = 0;
@@ -226,14 +227,22 @@ public final class ObsidianSchematicManager {
         Map<String, PaletteEntry> entryMap = new LinkedHashMap<>();
 
         BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
+        final int rot = rotationDeg;
+        final int ox = originX, oy = originY, oz = originZ;
         for (SchematicBlock sb : s.blocks) {
             if (sb.paletteIndex < 0 || sb.paletteIndex >= s.palette.size()) continue;
             PaletteEntry pe = s.palette.get(sb.paletteIndex);
             if (pe.block == Blocks.AIR) continue;
             entryMap.putIfAbsent(pe.blockId, pe);
 
-            int[] wp = toWorldPos(sb.lx, sb.ly, sb.lz);
-            mpos.set(wp[0], wp[1], wp[2]);
+            int wx, wz;
+            switch (rot) {
+                case 90 -> { wx = ox - sb.lz; wz = oz + sb.lx; }
+                case 180 -> { wx = ox - sb.lx; wz = oz - sb.lz; }
+                case 270 -> { wx = ox + sb.lz; wz = oz - sb.lx; }
+                default -> { wx = ox + sb.lx; wz = oz + sb.lz; }
+            }
+            mpos.set(wx, oy + sb.ly, wz);
             BlockState ws = mc.level.getBlockState(mpos);
             boolean matched = ws.getBlock() == pe.block;
             boolean occupied = !ws.isAir() && !ws.canBeReplaced();
@@ -369,7 +378,7 @@ public final class ObsidianSchematicManager {
                 }
                 visible = true;
                 currentLayerY = Math.max(0, Math.min(Math.max(0, height - 1), currentLayerY));
-                lastScanTick = 6;
+                lastScanTick = SCAN_INTERVAL_TICKS;
                 ObsidianDynamicIsland.showNotice("Schematica Caricata", name + " (" + blocks.size() + " blocchi) [U]", 0x06B6D4);
             }
         } catch (Throwable ignored) {

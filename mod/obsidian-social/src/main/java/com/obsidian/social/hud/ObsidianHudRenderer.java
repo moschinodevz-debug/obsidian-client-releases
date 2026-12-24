@@ -19,6 +19,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 public final class ObsidianHudRenderer {
@@ -34,6 +35,32 @@ public final class ObsidianHudRenderer {
     private static int cachedPingMs = 0;
     private static int cachedMemPct = 25;
     private static String cachedClockStr = "";
+
+    // Per-frame allocation-free HUD caches (refreshed only when values change)
+    private static final int[] MEASURE_SCRATCH = new int[2];
+    private static long chromaCacheMs = -1L;
+    private static int chromaCacheRgb = 0xA855F7;
+    private static Font metricCacheFont = null;
+    private static int lastFpsTextValue = Integer.MIN_VALUE;
+    private static String fpsTextCache = "[240 FPS]";
+    private static int fpsTextWidth = 0;
+    private static int lastPingTextValue = Integer.MIN_VALUE;
+    private static String pingTextCache = "[0 ms]";
+    private static int pingTextWidth = 0;
+    private static boolean potionCacheValid = false;
+    private static long potionCacheMs = 0L;
+    private static boolean potionCachePreview = false;
+    private static List<String> potionLinesCache = Collections.emptyList();
+    private static int potionMaxWidth = 76;
+    private static boolean armorCacheValid = false;
+    private static long armorCacheMs = 0L;
+    private static boolean armorCachePreview = false;
+    private static final ItemStack[] armorRowsCache = new ItemStack[6];
+    private static int armorRowCount = 0;
+    private static final String[] armorTextCache = new String[6];
+    private static final int[] armorWidthCache = new int[6];
+    private static final int[] armorColorCache = new int[6];
+    private static int armorMaxNumWidth = 12;
 
     public static final class WidgetBounds {
         public final ObsidianHudConfig.WidgetConfig config;
@@ -54,15 +81,150 @@ public final class ObsidianHudRenderer {
     private ObsidianHudRenderer() {}
 
     public static int getChromaColor() {
-        float hue = (System.currentTimeMillis() % 4000L) / 4000.0f;
-        return Color.HSBtoRGB(hue, 0.78f, 1.0f) & 0xFFFFFF;
+        long now = System.currentTimeMillis();
+        if (chromaCacheMs >= 0L && (now == chromaCacheMs || now - chromaCacheMs < 16L)) {
+            return chromaCacheRgb;
+        }
+        chromaCacheMs = now;
+        float hue = (now % 4000L) / 4000.0f;
+        chromaCacheRgb = Color.HSBtoRGB(hue, 0.78f, 1.0f) & 0xFFFFFF;
+        return chromaCacheRgb;
+    }
+
+    private static String getFpsText(Minecraft mc) {
+        int fps = mc != null ? mc.getFps() : 240;
+        if (fps != lastFpsTextValue) {
+            lastFpsTextValue = fps;
+            fpsTextCache = "[" + fps + " FPS]";
+            fpsTextWidth = 0;
+        }
+        return fpsTextCache;
+    }
+
+    private static int getFpsTextWidth(Font font, Minecraft mc) {
+        getFpsText(mc);
+        if (metricCacheFont != font) {
+            metricCacheFont = font;
+            fpsTextWidth = 0;
+            pingTextWidth = 0;
+        }
+        if (fpsTextWidth == 0) {
+            fpsTextWidth = font.width(fpsTextCache);
+        }
+        return fpsTextWidth;
+    }
+
+    private static String getPingText(Minecraft mc) {
+        int ping = getPingMs(mc);
+        if (ping != lastPingTextValue) {
+            lastPingTextValue = ping;
+            pingTextCache = "[" + ping + " ms]";
+            pingTextWidth = 0;
+        }
+        return pingTextCache;
+    }
+
+    private static int getPingTextWidth(Font font, Minecraft mc) {
+        getPingText(mc);
+        if (metricCacheFont != font) {
+            metricCacheFont = font;
+            fpsTextWidth = 0;
+            pingTextWidth = 0;
+        }
+        if (pingTextWidth == 0) {
+            pingTextWidth = font.width(pingTextCache);
+        }
+        return pingTextWidth;
+    }
+
+    private static void refreshArmorCache(Minecraft mc, Font font, boolean preview, long now) {
+        if (armorCacheValid && armorCachePreview == preview && now - armorCacheMs < 180L) return;
+        armorCacheValid = true;
+        armorCachePreview = preview;
+        armorCacheMs = now;
+        int count = 0;
+        if (mc != null && mc.player != null) {
+            EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+            for (EquipmentSlot slot : slots) {
+                ItemStack st = mc.player.getItemBySlot(slot);
+                if (st != null && !st.isEmpty() && count < armorRowsCache.length) {
+                    armorRowsCache[count++] = st;
+                }
+            }
+            ItemStack main = mc.player.getMainHandItem();
+            if (main != null && !main.isEmpty() && main.isDamageableItem() && count < armorRowsCache.length) {
+                armorRowsCache[count++] = main;
+            }
+            ItemStack off = mc.player.getOffhandItem();
+            if (off != null && !off.isEmpty() && off.isDamageableItem() && count < armorRowsCache.length) {
+                armorRowsCache[count++] = off;
+            }
+        }
+        if (count == 0 && preview) {
+            armorRowsCache[count++] = new ItemStack(Items.DIAMOND_HELMET);
+            armorRowsCache[count++] = new ItemStack(Items.DIAMOND_CHESTPLATE);
+            armorRowsCache[count++] = new ItemStack(Items.DIAMOND_LEGGINGS);
+            armorRowsCache[count++] = new ItemStack(Items.DIAMOND_BOOTS);
+            armorRowsCache[count++] = new ItemStack(Items.DIAMOND_PICKAXE);
+        }
+        armorRowCount = count;
+        int maxNumW = 12;
+        for (int i = 0; i < count; i++) {
+            ItemStack stack = armorRowsCache[i];
+            String txt = getDurabilityPointsText(stack);
+            armorTextCache[i] = txt;
+            if (!txt.isEmpty()) {
+                int tw = font.width(txt);
+                armorWidthCache[i] = tw;
+                if (tw > maxNumW) maxNumW = tw;
+                int max = Math.max(1, stack.getMaxDamage());
+                int rem = Math.max(0, max - stack.getDamageValue());
+                float ratio = rem / (float) max;
+                armorColorCache[i] = ratio < 0.07f ? 0xFFF43F5E : (ratio < 0.15f ? 0xFFFACC15 : 0xFFFFFFFF);
+            } else {
+                armorWidthCache[i] = 0;
+                armorColorCache[i] = 0xFFFFFFFF;
+            }
+        }
+        for (int i = count; i < armorRowsCache.length; i++) {
+            armorRowsCache[i] = null;
+            armorTextCache[i] = "";
+            armorWidthCache[i] = 0;
+        }
+        armorMaxNumWidth = maxNumW;
+    }
+
+    private static void refreshPotionCache(Minecraft mc, Font font, boolean preview, long now) {
+        if (potionCacheValid && potionCachePreview == preview && now - potionCacheMs < 200L) return;
+        potionCacheValid = true;
+        potionCachePreview = preview;
+        potionCacheMs = now;
+        List<String> lines = new ArrayList<>(4);
+        if (mc != null && mc.player != null) {
+            Collection<MobEffectInstance> effects = mc.player.getActiveEffects();
+            for (MobEffectInstance inst : effects) {
+                String name = inst.getEffect().value().getDisplayName().getString();
+                int amp = inst.getAmplifier() + 1;
+                int sec = Math.max(0, inst.getDuration() / 20);
+                lines.add(String.format("%s %d  %d:%02d", name, amp, sec / 60, sec % 60));
+            }
+        }
+        if (lines.isEmpty() && preview) {
+            lines.add("Velocita 2  02:14");
+            lines.add("Forza 2  01:42");
+        }
+        int maxW = 76;
+        for (String l : lines) {
+            int w = font.width(l) + 10;
+            if (w > maxW) maxW = w;
+        }
+        potionLinesCache = lines;
+        potionMaxWidth = maxW;
     }
 
     public static void renderHud(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.level == null) return;
-
-        ObsidianHudConfig.tickHotReload();
 
         // Apply real ToggleSprint while playing
         if (mc.player != null && mc.gui.screen() == null && ObsidianHudConfig.isEnabled("togglesprint-sneak")) {
@@ -81,9 +243,10 @@ public final class ObsidianHudRenderer {
         Font font = mc.font;
         int screenW = g.guiWidth();
         int screenH = g.guiHeight();
-        List<WidgetBounds> boundsList = new ArrayList<>();
+        List<WidgetBounds> boundsList = editorPreview ? new ArrayList<>() : Collections.emptyList();
+        final int[] size = MEASURE_SCRATCH;
 
-        for (ObsidianHudConfig.WidgetConfig cfg : ObsidianHudConfig.getAllWidgets()) {
+        for (ObsidianHudConfig.WidgetConfig cfg : ObsidianHudConfig.getWidgetsDirect()) {
             if (!editorPreview && !cfg.enabled) continue;
 
             if ("minimap-xaero".equals(cfg.id)) {
@@ -91,7 +254,7 @@ public final class ObsidianHudRenderer {
                 if (!editorPreview && !useBuiltIn) continue;
             }
 
-            int[] size = measureWidget(cfg, font, mc, editorPreview);
+            measureWidget(cfg, font, mc, editorPreview, size);
             int rawW = size[0];
             int rawH = size[1];
             if (rawW <= 0 || rawH <= 0) continue;
@@ -102,7 +265,7 @@ public final class ObsidianHudRenderer {
             int px = Math.max(2, Math.min(screenW - scaledW - 2, (int) Math.round((cfg.xPercent / 100.0) * screenW)));
             int py = Math.max(2, Math.min(screenH - scaledH - 2, (int) Math.round((cfg.yPercent / 100.0) * screenH)));
 
-            boundsList.add(new WidgetBounds(cfg, px, py, scaledW, scaledH));
+            if (editorPreview) boundsList.add(new WidgetBounds(cfg, px, py, scaledW, scaledH));
 
             if (!cfg.enabled && editorPreview) {
                 continue;
@@ -140,71 +303,92 @@ public final class ObsidianHudRenderer {
         g.text(font, text, 5, 4, textColor, cfg.textShadow);
     }
 
-    private static int[] measureWidget(ObsidianHudConfig.WidgetConfig cfg, Font font, Minecraft mc, boolean preview) {
+    private static void measureWidget(ObsidianHudConfig.WidgetConfig cfg, Font font, Minecraft mc, boolean preview, int[] out) {
+        long now = System.currentTimeMillis();
         switch (cfg.id) {
             case "fps-counter": {
-                String txt = "[" + (mc != null ? mc.getFps() : 240) + " FPS]";
-                return new int[]{font.width(txt) + 10, 16};
+                out[0] = getFpsTextWidth(font, mc) + 10;
+                out[1] = 16;
+                return;
             }
             case "cps-counter": {
                 String txt = "[" + ObsidianInputTracker.getLeftCps() + " | " + ObsidianInputTracker.getRightCps() + " CPS]";
-                return new int[]{font.width(txt) + 10, 16};
+                out[0] = font.width(txt) + 10;
+                out[1] = 16;
+                return;
             }
             case "ping-display": {
-                String txt = "[" + getPingMs(mc) + " ms]";
-                return new int[]{font.width(txt) + 10, 16};
+                out[0] = getPingTextWidth(font, mc) + 10;
+                out[1] = 16;
+                return;
             }
             case "speedometer-bps": {
                 double bps = mc.player != null ? ObsidianInputTracker.updateAndGetBps(mc.player) : 0.0;
                 String txt = String.format("[%.2f b/s]", bps);
-                return new int[]{font.width(txt) + 10, 16};
+                out[0] = font.width(txt) + 10;
+                out[1] = 16;
+                return;
             }
             case "togglesprint-sneak": {
                 String txt = ObsidianInputTracker.isSprintToggled() ? "[Sprinting (Toggled)]" : "[Walking]";
-                return new int[]{font.width(txt) + 10, 16};
+                out[0] = font.width(txt) + 10;
+                out[1] = 16;
+                return;
             }
             case "memory-usage-bar": {
                 String txt = "[RAM " + getUsedMemoryPct() + "%]";
-                return new int[]{Math.max(82, font.width(txt) + 10), 19};
+                out[0] = Math.max(82, font.width(txt) + 10);
+                out[1] = 19;
+                return;
             }
             case "clock-session-timer": {
                 String txt = getCachedClockTimerText();
-                return new int[]{font.width(txt) + 10, 16};
+                out[0] = font.width(txt) + 10;
+                out[1] = 16;
+                return;
             }
             case "server-ip-display": {
                 ServerData srv = mc.getCurrentServer();
                 String txt = srv != null && srv.ip != null ? srv.ip : "Singleplayer";
-                return new int[]{font.width(txt) + 10, 16};
+                out[0] = font.width(txt) + 10;
+                out[1] = 16;
+                return;
             }
             case "coordinates-hud": {
                 String[] lines = buildCoordLines(mc);
                 int maxW = Math.max(font.width(lines[0]), font.width(lines[1]));
-                return new int[]{maxW + 10, 27};
+                out[0] = maxW + 10;
+                out[1] = 27;
+                return;
             }
             case "keystrokes":
-                return new int[]{82, 74};
+                out[0] = 82;
+                out[1] = 74;
+                return;
             case "armor-status": {
-                List<ItemStack> rows = collectArmorAndToolRows(mc, preview);
-                if (rows.isEmpty()) return new int[]{0, 0};
-                int maxNumW = 12;
-                for (ItemStack st : rows) {
-                    String txt = getDurabilityPointsText(st);
-                    if (!txt.isEmpty()) {
-                        maxNumW = Math.max(maxNumW, font.width(txt));
-                    }
+                refreshArmorCache(mc, font, preview, now);
+                if (armorRowCount == 0) {
+                    out[0] = 0;
+                    out[1] = 0;
+                    return;
                 }
-                return new int[]{maxNumW + 22, rows.size() * 17};
+                out[0] = armorMaxNumWidth + 22;
+                out[1] = armorRowCount * 17;
+                return;
             }
             case "potion-effects": {
-                List<String> lines = buildPotionLines(mc, preview);
-                int maxW = 76;
-                for (String l : lines) maxW = Math.max(maxW, font.width(l) + 10);
-                return new int[]{maxW, Math.max(18, lines.size() * 11 + 6)};
+                refreshPotionCache(mc, font, preview, now);
+                out[0] = potionMaxWidth;
+                out[1] = Math.max(18, potionLinesCache.size() * 11 + 6);
+                return;
             }
             case "minimap-xaero":
-                return new int[]{ObsidianMinimapRenderer.getTotalWidth(), ObsidianMinimapRenderer.getTotalHeight(cfg.minimapCoords)};
+                out[0] = ObsidianMinimapRenderer.getTotalWidth();
+                out[1] = ObsidianMinimapRenderer.getTotalHeight(cfg.minimapCoords);
+                return;
             default:
-                return new int[]{64, 16};
+                out[0] = 64;
+                out[1] = 16;
         }
     }
 
@@ -215,7 +399,7 @@ public final class ObsidianHudRenderer {
                 int col = cfg.chroma
                         ? resolveAccentColor(cfg)
                         : (fps >= 120 ? 0xFF10B981 : fps >= 60 ? 0xFFF59E0B : 0xFFF43F5E);
-                drawPillBox(g, font, cfg, "[" + fps + " FPS]", col, w, h);
+                drawPillBox(g, font, cfg, getFpsText(mc), col, w, h);
                 break;
             }
             case "cps-counter": {
@@ -228,7 +412,7 @@ public final class ObsidianHudRenderer {
                 int col = cfg.chroma
                         ? resolveAccentColor(cfg)
                         : (ping <= 60 ? 0xFF10B981 : ping <= 130 ? 0xFFF59E0B : 0xFFF43F5E);
-                drawPillBox(g, font, cfg, "[" + ping + " ms]", col, w, h);
+                drawPillBox(g, font, cfg, getPingText(mc), col, w, h);
                 break;
             }
             case "speedometer-bps": {
@@ -278,11 +462,11 @@ public final class ObsidianHudRenderer {
                 break;
             }
             case "potion-effects": {
-                List<String> lines = buildPotionLines(mc, preview);
+                refreshPotionCache(mc, font, preview, System.currentTimeMillis());
                 int bgAlpha = (int) Math.round(cfg.bgOpacity * 255.0);
                 drawGlassPanel(g, w, h, bgAlpha, 0x66A855F7, cfg.borderEnabled);
                 int y = 4;
-                for (String l : lines) {
+                for (String l : potionLinesCache) {
                     g.text(font, l, 5, y, resolveAccentColor(cfg), cfg.textShadow);
                     y += 11;
                 }
@@ -372,23 +556,22 @@ public final class ObsidianHudRenderer {
     }
 
     private static void drawArmorStatus(GuiGraphicsExtractor g, Font font, Minecraft mc, ObsidianHudConfig.WidgetConfig cfg, int w, int h, boolean preview) {
-        List<ItemStack> rows = collectArmorAndToolRows(mc, preview);
-        if (rows.isEmpty()) return;
+        refreshArmorCache(mc, font, preview, System.currentTimeMillis());
+        if (armorRowCount == 0) return;
 
         // Clean transparent Lunar Client bottom-right stack: right-aligned durability integer + 16x16 icon
         int iconX = w - 17;
         int y = 0;
-        for (ItemStack stack : rows) {
-            String numText = getDurabilityPointsText(stack);
-            if (!numText.isEmpty()) {
-                int max = Math.max(1, stack.getMaxDamage());
-                int rem = Math.max(0, max - stack.getDamageValue());
-                float ratio = rem / (float) max;
-                int col = ratio < 0.07f ? 0xFFF43F5E : (ratio < 0.15f ? 0xFFFACC15 : 0xFFFFFFFF);
-                int tx = iconX - 4 - font.width(numText);
-                g.text(font, numText, tx, y + 4, col, true);
+        for (int i = 0; i < armorRowCount; i++) {
+            ItemStack stack = armorRowsCache[i];
+            String numText = armorTextCache[i];
+            if (numText != null && !numText.isEmpty()) {
+                int tx = iconX - 4 - armorWidthCache[i];
+                g.text(font, numText, tx, y + 4, armorColorCache[i], true);
             }
-            g.item(stack, iconX, y);
+            if (stack != null && !stack.isEmpty()) {
+                g.item(stack, iconX, y);
+            }
             y += 17;
         }
     }

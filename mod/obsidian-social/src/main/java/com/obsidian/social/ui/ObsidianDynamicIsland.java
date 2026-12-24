@@ -149,6 +149,11 @@ public final class ObsidianDynamicIsland {
         final boolean useMediaCover;
         final long startMs;
         final long durationMs;
+        String cachedTitle180;
+        String cachedSub180;
+        int cachedDrawMaxW = Integer.MIN_VALUE;
+        String cachedDrawTitle = "";
+        String cachedDrawSub = "";
 
         BannerEvent(Mode mode, String title, String subtitle, int accentRgb, ItemStack itemIcon, boolean useMediaCover, long durationMs) {
             this.mode = mode;
@@ -179,6 +184,12 @@ public final class ObsidianDynamicIsland {
     private static volatile long controlRequestGen = 0L;
     private static volatile boolean hasMediaCover = false;
     private static volatile boolean wasLanPublished = false;
+    private static volatile long lastLanStateCheckMs = 0L;
+    private static volatile int lastStateBodyHash = 0;
+    private static volatile int lastStateBodyLen = -1;
+    private static volatile int lastRoomChatBodyHash = 0;
+    private static volatile int lastRoomChatBodyLen = -1;
+    private static volatile boolean pendingMediaApply = false;
     private static final Set<String> SEEN_INVITES = new HashSet<>();
     private static volatile String pendingInviteRoomCode = null;
     private static volatile String pendingInviteDirect = null;
@@ -595,6 +606,14 @@ public final class ObsidianDynamicIsland {
         );
     }
 
+    /** Called from the 20 Hz Minecraft client tick instead of the per-frame HUD render hook. */
+    public static void tick(Minecraft mc) {
+        if (mc == null || mc.level == null || mc.player == null) return;
+        try {
+            tickAsyncPollAndLan(mc, System.currentTimeMillis());
+        } catch (Throwable ignored) {}
+    }
+
     public static void render(GuiGraphicsExtractor g) {
         if (g == null || !ObsidianHudConfig.isDynamicIslandEnabled()) return;
         Minecraft mc = Minecraft.getInstance();
@@ -626,7 +645,7 @@ public final class ObsidianDynamicIsland {
             tabPanelWasVisible = false;
         }
 
-        tickAsyncPollAndLan(mc, now);
+        // Polling now runs at 20 Hz from MinecraftTickMixin (ObsidianDynamicIsland.tick)
 
         // Expire finished banner event
         BannerEvent ev = activeEvent;
@@ -671,8 +690,12 @@ public final class ObsidianDynamicIsland {
         float targetH;
         int stateKey;
         if (ev != null) {
-            int titleW = font.width(truncate(font, ev.title, 180));
-            int subW = font.width(truncate(font, ev.subtitle, 180));
+            if (ev.cachedTitle180 == null) {
+                ev.cachedTitle180 = truncate(font, ev.title, 180);
+                ev.cachedSub180 = truncate(font, ev.subtitle, 180);
+            }
+            int titleW = font.width(ev.cachedTitle180);
+            int subW = font.width(ev.cachedSub180);
             int contentW = Math.max(titleW, subW);
             float rightPad = (ev.mode == Mode.MEDIA || ev.mode == Mode.DM || ev.mode == Mode.INVITE || voiceMuted) ? 30.0f : 12.0f;
             float muteExtra = (voiceMuted && (ev.mode == Mode.MEDIA || ev.mode == Mode.DM || ev.mode == Mode.INVITE)) ? 14.0f : 0.0f;
@@ -773,8 +796,13 @@ public final class ObsidianDynamicIsland {
                 int maxTextW = Math.max(40, Math.round(curW - rightReserve - textX));
 
                 int textTop = Math.round((curH - 18.0f) * 0.5f - 0.5f);
-                g.text(font, truncate(font, ev.title, maxTextW), textX, textTop, whiteCol, false);
-                g.text(font, truncate(font, ev.subtitle, maxTextW), textX, textTop + 10, grayCol, false);
+                if (ev.cachedDrawMaxW != maxTextW) {
+                    ev.cachedDrawMaxW = maxTextW;
+                    ev.cachedDrawTitle = truncate(font, ev.title, maxTextW);
+                    ev.cachedDrawSub = truncate(font, ev.subtitle, maxTextW);
+                }
+                g.text(font, ev.cachedDrawTitle, textX, textTop, whiteCol, false);
+                g.text(font, ev.cachedDrawSub, textX, textTop + 10, grayCol, false);
 
                 if (voiceMuted) {
                     float mCx = curW - ((ev.mode == Mode.MEDIA || ev.mode == Mode.DM || ev.mode == Mode.INVITE) ? 33.0f : 15.0f);
@@ -1035,16 +1063,19 @@ public final class ObsidianDynamicIsland {
 
     private static void tickAsyncPollAndLan(Minecraft mc, long now) {
         IntegratedServer srv = mc.getSingleplayerServer();
-        boolean published = srv != null && srv.isPublished();
-        if (published && !wasLanPublished) {
-            wasLanPublished = true;
-            // Automatically provision an Obsidian Room Code and write it in chat even for vanilla "Open to LAN"
-            ObsidianFriendsScreen.ensureAutoHostForPublishedLan(mc, srv);
-        } else if (!published) {
-            if (wasLanPublished) {
-                ObsidianFriendsScreen.clearChatAnnouncedCode();
+        if (now - lastLanStateCheckMs >= 500L) {
+            lastLanStateCheckMs = now;
+            boolean published = srv != null && srv.isPublished();
+            if (published && !wasLanPublished) {
+                wasLanPublished = true;
+                // Automatically provision an Obsidian Room Code and write it in chat even for vanilla "Open to LAN"
+                ObsidianFriendsScreen.ensureAutoHostForPublishedLan(mc, srv);
+            } else if (!published) {
+                if (wasLanPublished) {
+                    ObsidianFriendsScreen.clearChatAnnouncedCode();
+                }
+                wasLanPublished = false;
             }
-            wasLanPublished = false;
         }
 
         long pollInterval = mediaActiveNow ? 300L : 650L;
@@ -1104,11 +1135,22 @@ public final class ObsidianDynamicIsland {
                 .build();
         HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
         if (resp.statusCode() != 200 || resp.body() == null) return;
-        JsonObject root = GSON.fromJson(resp.body(), JsonObject.class);
+        String body = resp.body();
+        int bodyHash = body.hashCode();
+        int bodyLen = body.length();
+        boolean sameBody = bodyLen == lastStateBodyLen && bodyHash == lastStateBodyHash;
+        boolean needRoomChat = reportRoomChat
+                && (bodyLen != lastRoomChatBodyLen || bodyHash != lastRoomChatBodyHash);
+        boolean mediaBlocked = System.currentTimeMillis() < ignoreMediaPollsUntilMs;
+        boolean resumePendingMedia = sameBody && pendingMediaApply && !mediaBlocked;
+        if (sameBody && !needRoomChat && !resumePendingMedia) return;
+        JsonObject root = GSON.fromJson(body, JsonObject.class);
         if (root == null) return;
 
         // 0. If World Host was started from the Launcher window while in-game, announce Room Code in chat too
-        if (reportRoomChat) {
+        if (needRoomChat) {
+            lastRoomChatBodyLen = bodyLen;
+            lastRoomChatBodyHash = bodyHash;
             if (root.has("activeHost") && root.get("activeHost").isJsonObject()) {
                 JsonObject ah = root.getAsJsonObject("activeHost");
                 String hCode = str(ah, "roomCode");
@@ -1121,19 +1163,23 @@ public final class ObsidianDynamicIsland {
             }
         }
 
-        // 1. PC Media state & track change check (Windows SMTC)
-        if (System.currentTimeMillis() >= ignoreMediaPollsUntilMs) {
-            if (ObsidianHudConfig.isIslandShowMedia() && root.has("media") && root.get("media").isJsonObject()) {
-                applyMediaJson(mc, root.getAsJsonObject("media"), true);
-            } else {
-                mediaActiveNow = false;
-                mediaPlayingNow = false;
-                mediaPositionMs = 0L;
-                mediaDurationMs = 0L;
-                if (activeEvent != null && activeEvent.mode == Mode.MEDIA) {
-                    activeEvent = null;
-                }
+        if (sameBody) {
+            // Same payload requested only to finish a deferred media apply or room-chat report.
+            if (resumePendingMedia) {
+                applyMediaSection(mc, root);
+                pendingMediaApply = false;
             }
+            return;
+        }
+        lastStateBodyLen = bodyLen;
+        lastStateBodyHash = bodyHash;
+
+        // 1. PC Media state & track change check (Windows SMTC)
+        if (mediaBlocked) {
+            pendingMediaApply = true;
+        } else {
+            applyMediaSection(mc, root);
+            pendingMediaApply = false;
         }
 
         // 1b. Update cached social snapshot for Expanded Dynamic Island
@@ -1266,6 +1312,20 @@ public final class ObsidianDynamicIsland {
         }
     }
 
+    private static void applyMediaSection(Minecraft mc, JsonObject root) {
+        if (ObsidianHudConfig.isIslandShowMedia() && root.has("media") && root.get("media").isJsonObject()) {
+            applyMediaJson(mc, root.getAsJsonObject("media"), true);
+        } else {
+            mediaActiveNow = false;
+            mediaPlayingNow = false;
+            mediaPositionMs = 0L;
+            mediaDurationMs = 0L;
+            if (activeEvent != null && activeEvent.mode == Mode.MEDIA) {
+                activeEvent = null;
+            }
+        }
+    }
+
     private static void applyMediaJson(Minecraft mc, JsonObject m, boolean showBannerOnChange) {
         if (m == null) return;
         boolean active = m.has("active") && !m.get("active").isJsonNull() && m.get("active").getAsBoolean();
@@ -1360,11 +1420,21 @@ public final class ObsidianDynamicIsland {
     public static String truncate(Font font, String s, int maxW) {
         if (s == null || s.isEmpty()) return "";
         if (font.width(s) <= maxW) return s;
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < s.length(); i++) {
-            if (font.width(sb.toString() + s.charAt(i) + "...") > maxW) break;
-            sb.append(s.charAt(i));
+        int lo = 1;
+        int hi = s.length();
+        int best = 0;
+        StringBuilder sb = new StringBuilder(s.length() + 3);
+        while (lo <= hi) {
+            int mid = (lo + hi) >>> 1;
+            sb.setLength(0);
+            sb.append(s, 0, mid).append("...");
+            if (font.width(sb.toString()) <= maxW) {
+                best = mid;
+                lo = mid + 1;
+            } else {
+                hi = mid - 1;
+            }
         }
-        return sb + "...";
+        return best == 0 ? "..." : s.substring(0, best) + "...";
     }
 }

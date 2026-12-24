@@ -32,6 +32,31 @@ public final class ObsidianMinimapRenderer {
     private static boolean cachedUnderground = false;
     private static int cachedScanPlayerY = 64;
 
+    // Pre-computed horizontal color runs (rebuilt only when a scan finishes -> no per-frame grid scan)
+    private static final int[] RUN_START_X = new int[GRID_SIZE * GRID_SIZE];
+    private static final int[] RUN_END_X = new int[GRID_SIZE * GRID_SIZE];
+    private static final int[] RUN_COLOR = new int[GRID_SIZE * GRID_SIZE];
+    private static final int[] ROW_RUN_START = new int[GRID_SIZE + 1];
+
+    // Radar entity cache refreshed at 10 Hz (positions re-projected relative to the player each frame)
+    private static final int RADAR_MAX = 256;
+    private static final double[] RADAR_WX = new double[RADAR_MAX];
+    private static final double[] RADAR_WZ = new double[RADAR_MAX];
+    private static final int[] RADAR_COLOR = new int[RADAR_MAX];
+    private static final boolean[] RADAR_PLAYER = new boolean[RADAR_MAX];
+    private static int radarCount = 0;
+    private static long lastRadarScanMs = 0L;
+    private static ClientLevel lastRadarLevel = null;
+
+    private static String cachedCoordText = "0, 64, 0";
+    private static int lastCoordTextX = Integer.MIN_VALUE;
+    private static int lastCoordTextY = Integer.MIN_VALUE;
+    private static int lastCoordTextZ = Integer.MIN_VALUE;
+
+    static {
+        rebuildRunsFromColorGrid();
+    }
+
     private ObsidianMinimapRenderer() {}
 
     public static int getTotalWidth() {
@@ -65,51 +90,40 @@ public final class ObsidianMinimapRenderer {
                 beginIncrementalScan(level, player, cfg.minimapCaveMode);
             }
             if (scanSliceCursor < GRID_SIZE) {
-                stepIncrementalScan(level, blocksPerCell, 14);
+                stepIncrementalScan(level, blocksPerCell, 3);
             }
 
-            // Draw terrain grid using horizontal run-length merging (cuts GPU fill calls ~80%)
+            // Draw pre-computed terrain runs (no grid scanning / run-length merging per frame)
             for (int gz = 0; gz < GRID_SIZE; gz++) {
                 int py = 2 + gz * PIXEL_STEP;
-                int rowOffset = gz * GRID_SIZE;
-                int gx = 0;
-                while (gx < GRID_SIZE) {
-                    int col = COLOR_GRID[rowOffset + gx];
-                    int runEnd = gx + 1;
-                    while (runEnd < GRID_SIZE && COLOR_GRID[rowOffset + runEnd] == col) {
-                        runEnd++;
-                    }
-                    g.fill(2 + gx * PIXEL_STEP, py, 2 + runEnd * PIXEL_STEP, py + PIXEL_STEP, col);
-                    gx = runEnd;
+                int runStart = ROW_RUN_START[gz];
+                int runEndRow = ROW_RUN_START[gz + 1];
+                for (int r = runStart; r < runEndRow; r++) {
+                    g.fill(2 + RUN_START_X[r] * PIXEL_STEP, py, 2 + RUN_END_X[r] * PIXEL_STEP, py + PIXEL_STEP, RUN_COLOR[r]);
                 }
             }
 
-            // Entity radar dots
+            // Entity radar dots (entity scan cached at 10 Hz)
             if (cfg.minimapRadar) {
+                refreshRadar(level, player, blocksPerCell, now);
                 double halfSpan = (GRID_SIZE / 2.0) * blocksPerCell;
                 double mapCenterPx = 2 + MAP_SIZE / 2.0;
-                for (Entity ent : level.entitiesForRendering()) {
-                    if (ent == player) continue;
-                    double dx = ent.getX() - player.getX();
-                    double dz = ent.getZ() - player.getZ();
+                double px = player.getX();
+                double pz = player.getZ();
+                for (int i = 0; i < radarCount; i++) {
+                    double dx = RADAR_WX[i] - px;
+                    double dz = RADAR_WZ[i] - pz;
                     if (Math.abs(dx) > halfSpan - 1 || Math.abs(dz) > halfSpan - 1) continue;
 
                     int dotX = (int) Math.round(mapCenterPx + (dx / blocksPerCell) * PIXEL_STEP);
                     int dotY = (int) Math.round(mapCenterPx + (dz / blocksPerCell) * PIXEL_STEP);
                     if (dotX < 3 || dotX > MAP_SIZE - 1 || dotY < 3 || dotY > MAP_SIZE - 1) continue;
 
-                    int dotColor;
-                    if (ent instanceof Player otherPlayer) {
-                        boolean isObsidian = ObsidianSocialClient.getPeer(otherPlayer.getScoreboardName()) != null;
-                        dotColor = isObsidian ? 0xFFA855F7 : 0xFF22D3EE;
+                    if (RADAR_PLAYER[i]) {
                         g.fill(dotX - 2, dotY - 2, dotX + 2, dotY + 2, 0xFF090A0F);
-                        g.fill(dotX - 1, dotY - 1, dotX + 1, dotY + 1, dotColor);
-                    } else if (ent instanceof Monster) {
-                        dotColor = 0xFFF43F5E;
-                        g.fill(dotX - 1, dotY - 1, dotX + 1, dotY + 1, dotColor);
-                    } else if (ent instanceof Animal) {
-                        dotColor = 0xFF34D399;
-                        g.fill(dotX - 1, dotY - 1, dotX + 1, dotY + 1, dotColor);
+                        g.fill(dotX - 1, dotY - 1, dotX + 1, dotY + 1, RADAR_COLOR[i]);
+                    } else {
+                        g.fill(dotX - 1, dotY - 1, dotX + 1, dotY + 1, RADAR_COLOR[i]);
                     }
                 }
             }
@@ -151,13 +165,59 @@ public final class ObsidianMinimapRenderer {
         g.text(font, "W", 4, cy, 0xFFE2E8F0, true);
         g.text(font, "E", MAP_SIZE - 8, cy, 0xFFE2E8F0, true);
 
-        // Coordinates strip underneath
+        // Coordinates strip underneath (formatted only when the integer block position changes)
         if (cfg.minimapCoords) {
-            String coordText = player != null
-                    ? String.format("%d, %d, %d", (int) Math.floor(player.getX()), (int) Math.floor(player.getY()), (int) Math.floor(player.getZ()))
-                    : "0, 64, 0";
-            g.centeredText(font, coordText, boxW / 2, MAP_SIZE + 5, 0xFFF8FAFC);
+            if (player != null) {
+                int bx = (int) Math.floor(player.getX());
+                int by = (int) Math.floor(player.getY());
+                int bz = (int) Math.floor(player.getZ());
+                if (bx != lastCoordTextX || by != lastCoordTextY || bz != lastCoordTextZ) {
+                    lastCoordTextX = bx;
+                    lastCoordTextY = by;
+                    lastCoordTextZ = bz;
+                    cachedCoordText = bx + ", " + by + ", " + bz;
+                }
+            } else {
+                cachedCoordText = "0, 64, 0";
+            }
+            g.centeredText(font, cachedCoordText, boxW / 2, MAP_SIZE + 5, 0xFFF8FAFC);
         }
+    }
+
+    private static void refreshRadar(ClientLevel level, LocalPlayer player, int step, long now) {
+        if (lastRadarLevel == level && now - lastRadarScanMs < 100L) return;
+        lastRadarLevel = level;
+        lastRadarScanMs = now;
+        int count = 0;
+        double halfSpan = (GRID_SIZE / 2.0) * step;
+        double px = player.getX();
+        double pz = player.getZ();
+        for (Entity ent : level.entitiesForRendering()) {
+            if (ent == player || count >= RADAR_MAX) continue;
+            double dx = ent.getX() - px;
+            double dz = ent.getZ() - pz;
+            if (Math.abs(dx) > halfSpan || Math.abs(dz) > halfSpan) continue;
+
+            boolean isPlayer = ent instanceof Player;
+            int color;
+            if (isPlayer) {
+                Player otherPlayer = (Player) ent;
+                boolean isObsidian = ObsidianSocialClient.getPeer(otherPlayer.getScoreboardName()) != null;
+                color = isObsidian ? 0xFFA855F7 : 0xFF22D3EE;
+            } else if (ent instanceof Monster) {
+                color = 0xFFF43F5E;
+            } else if (ent instanceof Animal) {
+                color = 0xFF34D399;
+            } else {
+                continue;
+            }
+            RADAR_WX[count] = ent.getX();
+            RADAR_WZ[count] = ent.getZ();
+            RADAR_COLOR[count] = color;
+            RADAR_PLAYER[count] = isPlayer;
+            count++;
+        }
+        radarCount = count;
     }
 
     private static void beginIncrementalScan(ClientLevel level, LocalPlayer player, boolean caveMode) {
@@ -174,7 +234,7 @@ public final class ObsidianMinimapRenderer {
     }
 
     /**
-     * Scans only `rowsPerFrame` rows per frame (zero GC array allocations, zero 3,136-block single-frame spikes).
+     * Scans only a few rows per frame (zero per-frame grid allocations, zero single-frame terrain spikes).
      */
     private static void stepIncrementalScan(ClientLevel level, int step, int rowsPerFrame) {
         int half = GRID_SIZE / 2;
@@ -256,6 +316,31 @@ public final class ObsidianMinimapRenderer {
                     COLOR_GRID[idx] = 0xFF000000 | (r << 16) | (gr << 8) | b;
                 }
             }
+            rebuildRunsFromColorGrid();
         }
+    }
+
+    private static void rebuildRunsFromColorGrid() {
+        int runIdx = 0;
+        for (int gz = 0; gz < GRID_SIZE; gz++) {
+            ROW_RUN_START[gz] = runIdx;
+            int rowOffset = gz * GRID_SIZE;
+            int gx = 0;
+            while (gx < GRID_SIZE) {
+                int col = COLOR_GRID[rowOffset + gx];
+                int runEnd = gx + 1;
+                while (runEnd < GRID_SIZE && COLOR_GRID[rowOffset + runEnd] == col) {
+                    runEnd++;
+                }
+                if (runIdx < RUN_START_X.length) {
+                    RUN_START_X[runIdx] = gx;
+                    RUN_END_X[runIdx] = runEnd;
+                    RUN_COLOR[runIdx] = col;
+                    runIdx++;
+                }
+                gx = runEnd;
+            }
+        }
+        ROW_RUN_START[GRID_SIZE] = runIdx;
     }
 }

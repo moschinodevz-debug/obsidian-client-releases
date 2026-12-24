@@ -563,6 +563,11 @@ public final class ObsidianHudConfig {
         return new ArrayList<>(WIDGETS.values());
     }
 
+    /** Live allocation-free view used by the per-frame HUD renderer. */
+    public static java.util.Collection<WidgetConfig> getWidgetsDirect() {
+        return WIDGETS.values();
+    }
+
     public static boolean isEnabled(String id) {
         WidgetConfig w = WIDGETS.get(id);
         return w != null && w.enabled;

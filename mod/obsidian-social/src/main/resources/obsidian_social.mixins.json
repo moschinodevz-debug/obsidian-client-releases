@@ -13,6 +13,7 @@
     "PlayerInfoMixin",
     "ClientPacketListenerMixin",
     "HudMixin",
+    "MinecraftTickMixin",
     "MouseHandlerMixin",
     "KeyboardHandlerMixin",
     "CameraMixin",
