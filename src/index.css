@@ -152,6 +152,13 @@ input[type='range'].lunar-slider::-webkit-slider-thumb:hover {
   animation: bgSlowDrift 26s ease-in-out infinite;
 }
 
+/* While Minecraft runs, freeze launcher-only compositor animations to save GPU/CPU for the game */
+[data-game-running='true'] .obsidian-bg-drift,
+[data-game-running='true'] .chroma-text,
+[data-game-running='true'] .xmas-bulb {
+  animation: none !important;
+}
+
 /* Christmas garland bulbs (opt-in) */
 @keyframes xmasTwinkle {
   0%,

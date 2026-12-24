@@ -514,6 +514,18 @@ export const useClientStore = create<ClientStoreState>()(
     {
       name: 'obsidian-client-store-v2',
       storage: createJSONStorage(() => localStorage),
+      version: 2,
+      migrate: (persistedState: unknown, version: number) => {
+        const state = (persistedState ?? {}) as Partial<ClientStoreState>
+        if (state.profile && version < 2) {
+          const profile = { ...state.profile }
+          if (profile.fpsPreset === 'ultra-smooth' && profile.gcPreset === 'balanced') {
+            profile.gcPreset = 'zgc-ultra'
+          }
+          return { ...state, profile }
+        }
+        return state
+      },
       partialize: (state) => ({
         profile: state.profile,
         servers: state.servers

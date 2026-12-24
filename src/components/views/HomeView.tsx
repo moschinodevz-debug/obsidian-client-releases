@@ -190,7 +190,7 @@ export const HomeView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-purple-500/25 text-purple-100 border border-purple-300/40 backdrop-blur-md">
                 <Sparkles className="w-3.5 h-3.5 text-purple-200" />
-                OBSIDIAN v5.0.14 • MC {profile.version}
+                OBSIDIAN v5.0.15 • MC {profile.version}
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold backdrop-blur-md border ${

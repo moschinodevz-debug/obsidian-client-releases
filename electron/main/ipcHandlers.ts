@@ -703,8 +703,7 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
   // Launcher Execution
   ipcMain.handle('launcher:launch', async (_e, payload: LaunchRequestPayload) => {
     let autoMinimizedForGame = false
-    const shouldMinimizeOnRun =
-      payload.profile.closeOnLaunch || payload.profile.fpsPreset === 'low-end-max'
+    const shouldMinimizeOnRun = true
 
     return processRunner.launch({
       ...payload,

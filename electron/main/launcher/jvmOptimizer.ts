@@ -2,7 +2,7 @@ import os from 'os'
 import fs from 'fs'
 import path from 'path'
 import { execFileSync } from 'child_process'
-import type { ClientProfile, JvmGcPreset } from '../../../src/types/client'
+import type { ClientProfile, FpsPreset, JvmGcPreset } from '../../../src/types/client'
 
 export interface JvmOptimizationPlan {
   args: string[]
@@ -142,6 +142,7 @@ export function detectPotatoPc(): boolean {
 export function buildOptimizedJvmArgs(params: {
   ramMB: number
   gcPreset: JvmGcPreset
+  fpsPreset?: FpsPreset
   javaMajor: number
   customJvmArgs?: string
 }): JvmOptimizationPlan {
@@ -155,7 +156,28 @@ export function buildOptimizedJvmArgs(params: {
   const maxByFree = Math.max(1536, freeSystemMB + 1536)
   const maxSafeRamMB = Math.min(maxByTotal, maxByFree)
   const effectiveRamMB = Math.min(Math.max(1024, Math.round(params.ramMB)), maxSafeRamMB)
-  const minHeapMB = Math.min(effectiveRamMB, 512)
+
+  // Low-latency Generational ZGC for the Ultra-Smooth profile too (not only zgc-ultra):
+  // avoids G1 young/mixed collection frame spikes while keeping a safe fallback on low-RAM systems.
+  const wantsUltraLowPauseGc =
+    params.gcPreset === 'zgc-ultra' ||
+    (params.gcPreset === 'balanced' && params.fpsPreset === 'ultra-smooth')
+  const canUseZgc =
+    !isPotato &&
+    cpuCores > 4 &&
+    wantsUltraLowPauseGc &&
+    params.javaMajor >= 21 &&
+    totalSystemMB >= 8192 &&
+    freeSystemMB >= 2200
+
+  // Pre-size the initial heap to avoid repeated G1/ZGC resize & commit stalls during gameplay.
+  // ZGC: up to half the heap (capped at 2048 MB); G1 non-potato: up to 1024 MB; potato: 512 MB.
+  const desiredXmsMB = canUseZgc
+    ? Math.min(2048, Math.max(512, Math.floor(effectiveRamMB / 2)))
+    : isPotato
+      ? 512
+      : Math.min(1024, effectiveRamMB)
+  const minHeapMB = Math.max(512, Math.min(effectiveRamMB, desiredXmsMB))
 
   const args: string[] = [
     `-Xms${minHeapMB}M`,
@@ -170,14 +192,6 @@ export function buildOptimizedJvmArgs(params: {
   ]
 
   let gcLabel = 'G1GC Lunar Ultra'
-  const canUseZgc =
-    !isPotato &&
-    cpuCores > 4 &&
-    params.gcPreset === 'zgc-ultra' &&
-    params.javaMajor >= 21 &&
-    totalSystemMB >= 8192 &&
-    freeSystemMB >= 2200
-
   if (canUseZgc) {
     // On Java 25 (Minecraft 26.3/26.4), ZGC is generational by default (no deprecated -XX:+ZGenerational flag).
     // On Java 21, explicitly enable generational mode for ultra-low latency frame pacing.

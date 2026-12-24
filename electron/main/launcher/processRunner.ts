@@ -670,6 +670,7 @@ class ProcessRunner {
       const jvmPlan = buildOptimizedJvmArgs({
         ramMB: profile.ramMB,
         gcPreset: profile.gcPreset,
+        fpsPreset: profile.fpsPreset,
         javaMajor: requiredJavaMajor,
         customJvmArgs: profile.customJvmArgs
       })

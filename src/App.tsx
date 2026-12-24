@@ -54,6 +54,9 @@ export const App: React.FC = () => {
       }
     }
 
+    // Sync the persisted profile (including migrated GC preset) to Electron main on boot
+    api.configSet('profile', useClientStore.getState().profile).catch(() => {})
+
     const unsubProgress = api.onLaunchProgress((payload) => setLaunchProgress(payload))
     const unsubLogs = api.onConsoleLog((entry) => appendLog(entry))
     const unsubCrash = api.onCrashReport((report) => {
@@ -95,22 +98,29 @@ export const App: React.FC = () => {
       })
       .catch(() => {})
 
-    // Poll lightweight system telemetry every 3s (throttled to 15s while Minecraft runs)
+    // Poll lightweight system telemetry every 3s (throttled to 15s while Minecraft runs, paused when hidden)
     const refreshMetrics = () => {
+      if (document.hidden) return
       api.getSystemMetrics().then(setMetrics).catch(() => {})
     }
     refreshMetrics()
     let tickCount = 0
     const timer = setInterval(() => {
+      if (document.hidden) return
       tickCount++
       if (useClientStore.getState().isGameRunning && tickCount % 5 !== 0) {
         return
       }
       refreshMetrics()
     }, 3000)
+    const onVisibilityChange = () => {
+      if (!document.hidden) refreshMetrics()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
 
     return () => {
       clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
       unsubProgress()
       unsubLogs()
       unsubCrash()
@@ -160,7 +170,10 @@ export const App: React.FC = () => {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative h-screen w-screen flex flex-col bg-[#070510] text-white overflow-hidden">
+      <div
+        className="relative h-screen w-screen flex flex-col bg-[#070510] text-white overflow-hidden"
+        data-game-running={isGameRunning ? 'true' : 'false'}
+      >
         {/* Atmospheric blurred Background Obs wallpaper so every Purple Liquid Glass panel genuinely refracts it */}
         <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
           <img

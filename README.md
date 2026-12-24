@@ -1,19 +1,17 @@
-# Obsidian Client v4.2.3
+# Obsidian Client v5.0.15
 
 Desktop Minecraft Launcher & Performance Client built with Electron, React, TypeScript, and Fabric.
 
 ## Download (Windows x64)
-Download the latest installer from **[GitHub Releases](https://github.com/moschinodevz-debug/obsidian-client-releases/releases/latest)** (`ObsidianClient-Setup-4.2.3.exe`).
+Download the latest installer from **[GitHub Releases](https://github.com/moschinodevz-debug/obsidian-client-releases/releases/latest)** (`ObsidianClient-Setup-5.0.15.exe`).
 Automatic background updates are enabled inside the desktop application.
 
-## Key Features (v4.2.3)
-- **Discord Rich Presence fixed**: Discord now shows **"Playing Obsidian Client"** to everyone. Live details include Minecraft version/loader, in-game / server / main menu state and elapsed time.
-- **Real-time presence**: automatic reconnect if Discord starts/stops, toggle in Settings → *Discord Rich Presence* actually works, safe fallback if Rich Presence art assets aren't uploaded.
-- **In-game Obsidian Options**: title screen + ESC pause menu settings hub; toggles apply live, persist across restarts and sync with the launcher Mods page.
-- **Dynamic Island Tab List + Music**: expandable iPhone-style Dynamic Island (media, DMs, invites, player list, badges).
-- **Sculpted / Model Foundry 3D Armor**: layered 3D armor sets with glowing trims, plus crisp 2D fallback when disabled.
-- **Compact Minimal Chat + Liquid Glass UI**: slim glass chat rail, redesigned menus, HUD editor, tooltips and auras.
-- **Turbo FPS Engine**: automatic Modrinth optimization stack, tuned `options.txt` & mod configs, low-core JVM GC tuning, BadOptimizations v6 schema and shader-preserving presets.
+## Key Features (v5.0.15)
+- **Smoother FPS & less stutter**: Generational ZGC on capable Java 21+ systems, larger initial JVM heap, and game logic moved from per-frame HUD rendering to the native 20 Hz client tick.
+- **Lighter launcher during gameplay**: automatic launcher minimize when Minecraft starts, paused telemetry when hidden, throttled updates while playing, and frozen background animations.
+- **Optimized HUD**: cached HUD measurements/colors, precomputed minimap color runs with 10 Hz radar cache, throttled allocation-free schematic scanning, and 20 Hz Dynamic Island polling with payload deduplication.
+- **No visual cuts**: shaders and graphics stay intact outside the explicit Potato PC Turbo preset.
+- **Discord Rich Presence, In-game Obsidian Options, Dynamic Island, 3D Armor, Compact Chat, Turbo FPS Engine** remain available from previous releases.
 
 ## Local Development
 ```bash
