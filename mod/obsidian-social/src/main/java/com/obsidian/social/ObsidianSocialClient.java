@@ -184,6 +184,65 @@ public class ObsidianSocialClient implements ClientModInitializer {
         }
     }
 
+    private static final Map<String, String> BADGE_GLYPHS = createBadgeGlyphMap();
+    private static final Map<String, Identifier> BADGE_TEXTURES = new ConcurrentHashMap<>();
+
+    private static Map<String, String> createBadgeGlyphMap() {
+        Map<String, String> m = new LinkedHashMap<>();
+        m.put("amethyst", "\uE910");
+        m.put("bolt", "\uE911");
+        m.put("bow", "\uE912");
+        m.put("cat", "\uE913");
+        m.put("check", "\uE914");
+        m.put("compass", "\uE915");
+        m.put("crown", "\uE916");
+        m.put("crystal", "\uE917");
+        m.put("diamond", "\uE918");
+        m.put("dragon", "\uE919");
+        m.put("emerald", "\uE91A");
+        m.put("ender_eye", "\uE91B");
+        m.put("flame", "\uE91C");
+        m.put("gamepad", "\uE91D");
+        m.put("gapple", "\uE91E");
+        m.put("ghost", "\uE91F");
+        m.put("globe", "\uE920");
+        m.put("halo", "\uE921");
+        m.put("heart", "\uE922");
+        m.put("infinity", "\uE923");
+        m.put("moon", "\uE924");
+        m.put("music", "\uE925");
+        m.put("obsidian_plus", "\uE926");
+        m.put("pickaxe", "\uE927");
+        m.put("potion", "\uE928");
+        m.put("rocket", "\uE929");
+        m.put("shield", "\uE92A");
+        m.put("skull", "\uE92B");
+        m.put("snowflake", "\uE92C");
+        m.put("star", "\uE92D");
+        m.put("sun", "\uE92E");
+        m.put("sword", "\uE92F");
+        m.put("trophy", "\uE930");
+        m.put("tux", "\uE931");
+        m.put("wings", "\uE932");
+        m.put("wrench", "\uE933");
+        return Collections.unmodifiableMap(m);
+    }
+
+    public static String resolveBadgeGlyph(String badgeId) {
+        String clean = sanitizeBadgeId(badgeId);
+        if (clean == null || "none".equals(clean)) return null;
+        return BADGE_GLYPHS.get(clean);
+    }
+
+    public static Identifier resolveBadgeTexture(String badgeId) {
+        String clean = sanitizeBadgeId(badgeId);
+        if (clean == null || "none".equals(clean) || !BADGE_GLYPHS.containsKey(clean)) return null;
+        return BADGE_TEXTURES.computeIfAbsent(
+                clean,
+                id -> Identifier.fromNamespaceAndPath("obsidian_social", "textures/badges/" + id + ".png")
+        );
+    }
+
     private static String sanitizeBadgeId(String raw) {
         if (raw == null || raw.isBlank()) return null;
         String clean = raw.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "");

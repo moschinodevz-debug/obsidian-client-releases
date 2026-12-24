@@ -291,7 +291,7 @@ public class ObsidianExpandedIslandScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor g) {
         if (g == null) return;
         long now = System.currentTimeMillis();
-        if (!this.closing && now - this.lastBgRefreshMs > 450L && this.minecraft != null) {
+        if (!this.closing && now - this.lastBgRefreshMs > 300L && this.minecraft != null) {
             this.lastBgRefreshMs = now;
             ObsidianDynamicIsland.forcePollNow(this.minecraft, null);
         }

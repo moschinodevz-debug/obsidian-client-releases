@@ -31,7 +31,7 @@ public abstract class EntityRendererMixin {
         String style = peer.nametagStyle != null ? peer.nametagStyle : "minimal";
         int logoRgb = ObsidianSocialClient.resolveNametagIconRgb(peer.logoColor);
 
-        // Put only \uE900 inside obsidian_social:icons and the space in default font (no tofu box, no \u200B ZWSP).
+        // Put only \uE900 and badge glyphs inside obsidian_social:icons and separating spaces in default font.
         MutableComponent formatted = Component.empty()
                 .append(Component.literal("\uE900").withStyle(
                         Style.EMPTY
@@ -47,6 +47,17 @@ public abstract class EntityRendererMixin {
         }
 
         formatted.append(namePart);
+
+        String badgeGlyph = ObsidianSocialClient.resolveBadgeGlyph(peer.badgeId);
+        if (badgeGlyph != null) {
+            formatted.append(Component.literal(" ").withStyle(Style.EMPTY.withBold(false)))
+                    .append(Component.literal(badgeGlyph).withStyle(
+                            Style.EMPTY
+                                    .withFont(ObsidianSocialClient.OBSIDIAN_ICON_FONT)
+                                    .withColor(0xFFFFFF)
+                                    .withBold(false)
+                    ));
+        }
 
         ObsidianSocialClient.rememberTagPeer(formatted.getString(), peer);
         cir.setReturnValue(formatted);

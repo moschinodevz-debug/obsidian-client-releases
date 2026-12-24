@@ -135,8 +135,8 @@ public abstract class PlayerTabOverlayMixin {
 
         int pingColW = showPing ? 32 : 12;
         int headColW = showHeads ? 14 : 0;
-        int iconColW = 12;
-        int colW = Math.min(220, Math.max(128, headColW + iconColW + maxNameW + maxScoreW + pingColW + 16));
+        int iconColW = showObsidianBadge ? 24 : 0;
+        int colW = Math.min(228, Math.max(134, headColW + iconColW + maxNameW + maxScoreW + pingColW + 16));
         int colGap = 6;
         int availableGridW = Math.max(160, guiW - 32);
         while (cols > 1 && (cols * colW + (cols - 1) * colGap) > availableGridW && colW > 112) {
@@ -257,16 +257,24 @@ public abstract class PlayerTabOverlayMixin {
                 cx += 10;
             }
 
-            // Player Display Name
+            // Player Display Name + custom equipped badge icon (e.g. Ghost, Crown, Sword)
             Component displayName = obsidian$rawDisplayName(pi);
+            Identifier badgeTex = (isObsidian && showObsidianBadge) ? ObsidianSocialClient.resolveBadgeTexture(peer.badgeId) : null;
+            int badgeReserve = badgeTex != null ? 11 : 0;
             int nameColor = pi.getGameMode() == GameType.SPECTATOR ? 0x90FFFFFF : 0xFFFFFFFF;
-            int availNameW = Math.max(24, (rx + colW - pingColW - maxScoreW - 6) - cx);
+            int availNameW = Math.max(24, (rx + colW - pingColW - maxScoreW - 6 - badgeReserve) - cx);
+            int drawnNameW = Math.min(availNameW, font.width(displayName));
             if (font.width(displayName) > availNameW) {
                 g.enableScissor(cx, ry, cx + availNameW, ry + rowH);
                 g.text(font, displayName, cx, ry + 2, obsidian$fade(nameColor, ca), true);
                 g.disableScissor();
             } else {
                 g.text(font, displayName, cx, ry + 2, obsidian$fade(nameColor, ca), true);
+            }
+            if (badgeTex != null) {
+                int bx = cx + drawnNameW + 3;
+                g.blit(GuiPipeline.TEXTURED, badgeTex, bx, ry + 1, 0f, 0f, 8, 8, 8, 8, 8, 8,
+                        obsidian$fade(0xFFFFFFFF, ca));
             }
 
             // Optional Objective Score
@@ -351,7 +359,8 @@ public abstract class PlayerTabOverlayMixin {
         Component original = cir.getReturnValue();
         if (original == null) return;
 
-        var updated = Component.literal("   ").append(original);
+        boolean hasBadge = ObsidianSocialClient.resolveBadgeTexture(peer.badgeId) != null;
+        var updated = Component.literal(hasBadge ? "     " : "   ").append(original);
         cir.setReturnValue(updated);
     }
 
@@ -379,5 +388,9 @@ public abstract class PlayerTabOverlayMixin {
         int tintArgb = 0xFF000000 | ObsidianSocialClient.resolveNametagIconRgb(peer.logoColor);
 
         g.blit(GuiPipeline.TEXTURED, OBSIDIAN_LOGO_BLOCK, iconX, y, 0.0f, 0.0f, 8, 8, 8, 8, 8, 8, tintArgb);
+        Identifier badgeTex = ObsidianSocialClient.resolveBadgeTexture(peer.badgeId);
+        if (badgeTex != null) {
+            g.blit(GuiPipeline.TEXTURED, badgeTex, iconX + 10, y, 0.0f, 0.0f, 8, 8, 8, 8, 8, 8, 0xFFFFFFFF);
+        }
     }
 }

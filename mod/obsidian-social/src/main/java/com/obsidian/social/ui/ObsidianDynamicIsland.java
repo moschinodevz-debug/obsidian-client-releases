@@ -175,6 +175,8 @@ public final class ObsidianDynamicIsland {
     private static volatile long mediaPositionMs = 0L;
     private static volatile long mediaDurationMs = 0L;
     private static volatile long mediaTimelineAtMs = 0L;
+    private static volatile long ignoreMediaPollsUntilMs = 0L;
+    private static volatile long controlRequestGen = 0L;
     private static volatile boolean hasMediaCover = false;
     private static volatile boolean wasLanPublished = false;
     private static final Set<String> SEEN_INVITES = new HashSet<>();
@@ -380,34 +382,60 @@ public final class ObsidianDynamicIsland {
 
     public static void sendMediaControlAsync(String action, Runnable onDone) {
         if (action == null || action.isBlank()) return;
-        if ("playpause".equalsIgnoreCase(action) && mediaActiveNow) {
+        final String cleanAction = action.trim().toLowerCase(Locale.ROOT);
+        final long gen = ++controlRequestGen;
+        ignoreMediaPollsUntilMs = System.currentTimeMillis() + 900L;
+        final String prevTitle = currentMediaTitle;
+
+        if ("playpause".equals(cleanAction) && mediaActiveNow) {
+            long livePos = getLiveMediaPositionMs();
+            mediaPositionMs = livePos;
+            mediaTimelineAtMs = System.currentTimeMillis();
             mediaPlayingNow = !mediaPlayingNow;
+            if (!mediaPlayingNow && activeEvent != null && activeEvent.mode == Mode.MEDIA) {
+                activeEvent = null;
+            }
+        } else if ("next".equals(cleanAction) || "previous".equals(cleanAction)) {
+            mediaPositionMs = 0L;
             mediaTimelineAtMs = System.currentTimeMillis();
         }
+
         ObsidianSocialClient.IO_POOL.execute(() -> {
             Minecraft mc = Minecraft.getInstance();
+            boolean needFollowUp = false;
             try {
-                String q = URLEncoder.encode(action.trim(), StandardCharsets.UTF_8);
+                String q = URLEncoder.encode(cleanAction, StandardCharsets.UTF_8);
                 HttpRequest req = HttpRequest.newBuilder()
                         .uri(URI.create(ObsidianSocialClient.getServerBaseUrl() + "/obsidian/media/control?action=" + q))
                         .timeout(Duration.ofSeconds(2))
                         .GET()
                         .build();
                 HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
-                if (resp.statusCode() == 200 && resp.body() != null) {
+                if (resp.statusCode() == 200 && resp.body() != null && gen == controlRequestGen) {
                     JsonObject obj = GSON.fromJson(resp.body(), JsonObject.class);
                     if (obj != null && obj.has("media") && obj.get("media").isJsonObject()) {
-                        applyMediaJson(mc, obj.getAsJsonObject("media"), false);
+                        JsonObject mediaObj = obj.getAsJsonObject("media");
+                        applyMediaJson(mc, mediaObj, false);
+                        if (("next".equals(cleanAction) || "previous".equals(cleanAction))
+                                && !prevTitle.isBlank()
+                                && prevTitle.equals(str(mediaObj, "title"))) {
+                            needFollowUp = true;
+                        }
                     }
+                    ignoreMediaPollsUntilMs = System.currentTimeMillis() + 180L;
                 }
             } catch (Throwable ignored) {}
             if (onDone != null && mc != null) {
                 mc.execute(onDone);
             }
-            try {
-                Thread.sleep(350L);
-            } catch (Throwable ignored) {}
-            forcePollNow(mc, null);
+            if (needFollowUp && gen == controlRequestGen) {
+                try {
+                    Thread.sleep(250L);
+                } catch (Throwable ignored) {}
+                if (gen == controlRequestGen) {
+                    forcePollNow(mc, null);
+                }
+            }
         });
     }
 
@@ -756,8 +784,12 @@ public final class ObsidianDynamicIsland {
                 }
 
                 if (ev.mode == Mode.MEDIA) {
-                    drawIosWaveform(g, Math.round(curW - 20.0f), Math.round(curH * 0.5f - 0.5f), 4, 11, now,
-                            (alphaByte << 24) | (currentMediaAccentRgb & 0xFFFFFF), whiteCol);
+                    if (mediaPlayingNow) {
+                        drawIosWaveform(g, Math.round(curW - 20.0f), Math.round(curH * 0.5f - 0.5f), 4, 11, now,
+                                (alphaByte << 24) | (currentMediaAccentRgb & 0xFFFFFF), whiteCol);
+                    } else {
+                        drawIcon(g, TEX_PAUSE, curW - 18.0f, curH * 0.5f - 5.0f, 9.0f, (alphaByte << 24) | 0x9CA3AF);
+                    }
                 } else if (ev.mode == Mode.DM) {
                     float bCx = curW - 14.0f;
                     float bCy = curH * 0.5f - 0.5f;
@@ -1015,7 +1047,7 @@ public final class ObsidianDynamicIsland {
             wasLanPublished = false;
         }
 
-        long pollInterval = mediaActiveNow ? 450L : 750L;
+        long pollInterval = mediaActiveNow ? 300L : 650L;
         if (pollInFlight || now - lastPollMs < pollInterval) return;
         lastPollMs = now;
         pollInFlight = true;
@@ -1090,13 +1122,18 @@ public final class ObsidianDynamicIsland {
         }
 
         // 1. PC Media state & track change check (Windows SMTC)
-        if (ObsidianHudConfig.isIslandShowMedia() && root.has("media") && root.get("media").isJsonObject()) {
-            applyMediaJson(mc, root.getAsJsonObject("media"), true);
-        } else {
-            mediaActiveNow = false;
-            mediaPlayingNow = false;
-            mediaPositionMs = 0L;
-            mediaDurationMs = 0L;
+        if (System.currentTimeMillis() >= ignoreMediaPollsUntilMs) {
+            if (ObsidianHudConfig.isIslandShowMedia() && root.has("media") && root.get("media").isJsonObject()) {
+                applyMediaJson(mc, root.getAsJsonObject("media"), true);
+            } else {
+                mediaActiveNow = false;
+                mediaPlayingNow = false;
+                mediaPositionMs = 0L;
+                mediaDurationMs = 0L;
+                if (activeEvent != null && activeEvent.mode == Mode.MEDIA) {
+                    activeEvent = null;
+                }
+            }
         }
 
         // 1b. Update cached social snapshot for Expanded Dynamic Island
@@ -1256,6 +1293,9 @@ public final class ObsidianDynamicIsland {
 
         mediaActiveNow = active && !title.isBlank();
         mediaPlayingNow = mediaActiveNow && playing;
+        if (!mediaPlayingNow && activeEvent != null && activeEvent.mode == Mode.MEDIA) {
+            activeEvent = null;
+        }
         if (mediaActiveNow) {
             currentMediaTitle = title;
             currentMediaArtist = artist;

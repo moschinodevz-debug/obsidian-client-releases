@@ -146,7 +146,7 @@ public abstract class NameTagSubmitMixin {
         String peerName = peer != null ? peer.username : null;
         if (peerName == null) {
             String stripped = raw.replaceAll("\u00A7[0-9a-fk-orA-FK-OR]", "")
-                    .replace("\uE900", "").trim();
+                    .replaceAll("[\uE900-\uE93F]", "").trim();
             String[] toks = stripped.split("\\s+");
             if (toks.length > 0) peerName = toks[0];
         }
@@ -165,6 +165,18 @@ public abstract class NameTagSubmitMixin {
                     ))
                     .append(Component.literal(" ").withStyle(Style.EMPTY.withBold(false)))
                     .append(text);
+        }
+        String badgeGlyph = peer != null ? ObsidianSocialClient.resolveBadgeGlyph(peer.badgeId) : null;
+        if (badgeGlyph != null && !raw.contains(badgeGlyph)) {
+            finalText = Component.empty()
+                    .append(finalText)
+                    .append(Component.literal(" ").withStyle(Style.EMPTY.withBold(false)))
+                    .append(Component.literal(badgeGlyph).withStyle(
+                            Style.EMPTY
+                                    .withFont(ObsidianSocialClient.OBSIDIAN_ICON_FONT)
+                                    .withColor(0xFFFFFF)
+                                    .withBold(false)
+                    ));
         }
         if (showVoiceWave) {
             String distBadge = String.format(java.util.Locale.ROOT, " \u2022 %.1fm", camDist);
