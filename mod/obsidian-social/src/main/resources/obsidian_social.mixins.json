@@ -38,7 +38,10 @@
     "MinecraftUserAccessor",
     "ConnectScreenMixin",
     "DisconnectedScreenMixin",
-    "RegistryDataCollectorMixin"
+    "RegistryDataCollectorMixin",
+    "MappedRegistryAccessor",
+    "RegistryLoadTaskMixin",
+    "NetworkRegistryLoadTaskMixin"
   ],
   "injectors": {
     "defaultRequire": 0

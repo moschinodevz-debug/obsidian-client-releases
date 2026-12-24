@@ -199,6 +199,7 @@ export function computeManagedRootSlugs(
   }
 
   roots.push('customskinloader')
+  roots.push('viafabricplus')
 
   // Final safety pass: never leave heavy dynamic lighting/entity-model/chunk-thread mods on
   // Potato PC Turbo or mediocre/integrated GPUs (even when Shader & Qualita is selected — Iris stays!)

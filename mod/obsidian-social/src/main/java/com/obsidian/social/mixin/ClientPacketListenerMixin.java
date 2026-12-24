@@ -4,11 +4,13 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.obsidian.social.ObsidianSkinBridge;
 import com.obsidian.social.ObsidianSocialClient;
+import com.obsidian.social.net.ObsidianAutoProtocolManager;
 import com.obsidian.social.ui.ObsidianDynamicIsland;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.game.ClientboundLoginPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import org.spongepowered.asm.mixin.Mixin;
@@ -55,6 +57,13 @@ public abstract class ClientPacketListenerMixin {
                 ObsidianSocialClient.bumpSkinRevision();
             }
         }
+    }
+
+    @Inject(method = "handleLogin", at = @At("TAIL"), remap = false)
+    private void obsidian$onLoginJoined(ClientboundLoginPacket packet, CallbackInfo ci) {
+        try {
+            ObsidianAutoProtocolManager.onJoinedSuccessfully();
+        } catch (Throwable ignored) {}
     }
 
     @Inject(method = "handleSystemChat", at = @At("TAIL"), remap = false)

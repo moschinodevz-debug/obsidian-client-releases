@@ -1,13 +1,10 @@
-# Obsidian Client v5.0.12
+# Obsidian Client v5.0.13
 
-Aggiornamento dedicato alla pulizia visiva in-game, alla nuova Dynamic Island stile Discord/iPhone, alla reattivita di Spotify, al fissaggio dei cosmetici 3D nell'armadietto e alle emote migliorate.
+Aggiornamento dedicato alla compatibilita universale con i grandi server pubblici multiplayer (CoralMC, PikaNetwork, Jartex, BlocksMC, UniversoCraft, 2b2t, MCC Island e network internazionali).
 
 ## Novita principali
-- **Nametag e TAB puliti**: rimossi il carattere mancante `□`, il box `ZWSP` (`\u200B`) e il badge extra a destra del nome. Ora vicino al nome compare solo l'icona nitida del blocco Obsidian.
-- **Indicatore "Mutato" solo sulla Dynamic Island**: rimosso il banner ingombrante `PROSSIMITA • MUTATO` in alto a sinistra; lo stato microfono mutato e mostrato in modo compatto ed elegante esclusivamente sulla Dynamic Island.
-- **21 nuove icone SDF anti-aliased**: microfono, cuffie, AEC, PTT, switch microfono, globo, warp, uscita party, play/pausa/prev/next, DM, party, notifiche, chiudi, invia, piu e cerchio ultra-liscio.
-- **Dynamic Island espansa (`P`) stile Discord**: animazione elastica piu fluida con ingresso sfalsato delle sezioni, pulsanti circolari a icona con tooltip flottanti al passaggio del mouse e testo nitido a scala nativa `1.0f` senza effetto pixelato.
-- **Spotify istantaneo e timeline live**: worker SMTC PowerShell persistente con comandi via `stdin` (nessun ritardo da cold-start), aggiornamento rapido della traccia e barra di avanzamento reale.
-- **Armadietto 3D allineato**: corretto l'offset `skin.position.y = 8` di `skinview3d` e agganciati ali/accessori schiena al busto e halo/corna/bandane alla testa con coordinate locali esatte.
-- **Emote "Take the L" e "Floss" migliorate**: calci e mano L piu realistici su `Take the L`, loop continuo senza stacchi su `Floss` (anche per i player remoti).
-- **Menu TAB espanso verso il basso**: la lista giocatori si apre direttamente dalla Dynamic Island ancorata a `y = 0` con espansione e richiusura continue.
+- **Fix definitivo `Network Protocol Error` su CoralMC e proxy ViaVersion**: oltre agli elementi dei registry dinamici mancanti, Obsidian ora ripristina automaticamente anche tutti i tag statici (`minecraft:block` tra cui `infiniburn_overworld`, `minecraft:item`, ecc.) e i tag dei registry dinamici (`damage_type`, `enchantment`, `timeline`, `dialog`), preservando eventuali override del server ed evitando qualsiasi errore `Unbound tags` o `Missing tag` in ingresso.
+- **Recupero automatico elementi registry malformati**: se un proxy invia un elemento JSON/NBT non compatibile con Minecraft 26.4.1, il client lo recupera in modo trasparente dal pacchetto vanilla locale senza interrompere la connessione.
+- **ViaFabricPlus integrato automaticamente (0 impatto FPS)**: installato e gestito automaticamente su tutte le configurazioni (incluso Potato PC e Vulkan) per connettersi senza errori anche a server su versioni precedenti.
+- **Auto-negoziazione intelligente del protocollo server**: quando un grande server rifiuta Minecraft 26.4.1 (`outdated_client` / `outdated_server`), Obsidian rileva automaticamente la versione massima compatibile (es. `26.4`, `26.3`, `1.21.11`, `1.21.4`), la salva per quel server e si riconnette da solo dopo 1.5 secondi per evitare blocchi anti-rate-limit.
+- **Rilevamento server Solo Premium e protezione lobby AuthMe**: schermata dedicata chiara sui network solo Microsoft (`Hypixel`, `CubeCraft`, `DonutSMP`, `MCC Island`, `Minemen`, `2b2t`) e blocco dell'invio automatico di `/skin set` finche il login in lobby non e completato o il giocatore non si e mosso.

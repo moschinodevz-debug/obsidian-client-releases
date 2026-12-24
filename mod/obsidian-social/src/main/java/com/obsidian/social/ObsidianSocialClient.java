@@ -90,6 +90,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
     private static volatile long lastAuthGuardAttemptMs = 0L;
     private static volatile boolean usedFallbackCommand = false;
     private static volatile boolean loginConfirmedInSession = false;
+    private static volatile boolean serverRequestedLogin = false;
 
     public static final class PeerInfo {
         public final String username;
@@ -649,6 +650,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
                 || lower.contains("registrazione completata")
                 || lower.contains("sei entrato") || lower.contains("bentornato")) {
             loginConfirmedInSession = true;
+            serverRequestedLogin = false;
             return;
         }
 
@@ -659,6 +661,9 @@ public class ObsidianSocialClient implements ClientModInitializer {
             boolean wantsLogin = !wantsRegister && (lower.contains("/login") || lower.contains("/l <")
                     || lower.contains("accedi con /login") || lower.contains("please login")
                     || lower.contains("log in with"));
+            if (wantsRegister || wantsLogin || lower.contains("authme") || lower.contains("nlogin")) {
+                serverRequestedLogin = true;
+            }
             if (wantsRegister || wantsLogin) {
                 long now = System.currentTimeMillis();
                 int tries = SERVER_AUTHGUARD_ATTEMPTS.getOrDefault(key, 0);
@@ -741,6 +746,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
                 activeServerKey = null;
                 joinedServerAtMs = 0L;
                 loginConfirmedInSession = false;
+                serverRequestedLogin = false;
                 usedFallbackCommand = false;
                 return;
             }
@@ -771,11 +777,20 @@ public class ObsidianSocialClient implements ClientModInitializer {
                 joinedSpawnX = mc.player.getX();
                 joinedSpawnZ = mc.player.getZ();
                 loginConfirmedInSession = false;
+                serverRequestedLogin = false;
                 usedFallbackCommand = false;
                 return;
             }
 
             if (now - joinedServerAtMs < 2500L) return;
+
+            // Never fire /skin inside AuthMe/nLogin/proxy login lobbies until logged in or player moved >4 blocks
+            if (serverRequestedLogin && !loginConfirmedInSession) {
+                double movedFromSpawn = Math.hypot(mc.player.getX() - joinedSpawnX, mc.player.getZ() - joinedSpawnZ);
+                if (movedFromSpawn <= 4.0) {
+                    return;
+                }
+            }
 
             String targetUser = selfSkinUsername;
             String targetHash = selfSkinHash;

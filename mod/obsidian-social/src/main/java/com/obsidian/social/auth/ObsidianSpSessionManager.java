@@ -223,6 +223,30 @@ public final class ObsidianSpSessionManager {
         ConnectScreen.startConnecting(targetParent, mc, lastAddress, lastServerData, false, null);
     }
 
+    public static boolean isPremiumOnlyHost(String hostKey) {
+        if (hostKey == null || hostKey.isBlank()) return false;
+        String h = hostKey.trim().toLowerCase(Locale.ROOT);
+        String[] premiumHosts = {
+                "hypixel.net",
+                "cubecraft.net",
+                "donutsmp.net",
+                "mccisland.net",
+                "minemen.club",
+                "wynncraft.com",
+                "2b2t.org",
+                "hoplite.gg",
+                "pvplegacy.net",
+                "lunar.gg",
+                "tubnet.gg"
+        };
+        for (String ph : premiumHosts) {
+            if (h.equals(ph) || h.endsWith("." + ph)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean isInvalidSessionDisconnect(DisconnectionDetails details) {
         if (details == null || details.reason() == null) return false;
         if (details.reason().getContents() instanceof TranslatableContents tc) {
@@ -237,6 +261,11 @@ public final class ObsidianSpSessionManager {
         return low.contains("invalid session")
                 || low.contains("sessione non valida")
                 || low.contains("failed to verify username")
+                || low.contains("not authenticated with minecraft.net")
+                || low.contains("bad login")
+                || low.contains("non autenticato")
+                || low.contains("account premium")
+                || low.contains("premium account")
                 || (low.contains("failed to log in") && low.contains("session"));
     }
 

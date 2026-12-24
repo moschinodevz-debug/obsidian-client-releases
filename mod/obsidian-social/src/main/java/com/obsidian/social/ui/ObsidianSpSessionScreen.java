@@ -224,26 +224,48 @@ public class ObsidianSpSessionScreen extends Screen {
         ObsidianThemeRenderer.renderLogoIcon(g, px + 14, py + 12, 14);
 
         if (this.crackedMode) {
-            g.text(this.font, "ACCESSO SERVER SP / IBRIDO (" + this.hostLabel + ")", px + 34, py + 15, 0xFFF3E8FF, true);
-            g.fill(px + 14, py + 32, px + panelW - 14, py + 33, 0x44A855F7);
+            if (ObsidianSpSessionManager.isPremiumOnlyHost(this.hostLabel)) {
+                g.text(this.font, "SERVER SOLO PREMIUM (" + this.hostLabel + ")", px + 34, py + 15, 0xFFFDE047, true);
+                g.fill(px + 14, py + 32, px + panelW - 14, py + 33, 0x44A855F7);
 
-            g.text(this.font,
-                    "Il nickname \"" + this.originalName + "\" appartiene a un account Premium ufficiale.",
-                    px + 24, py + 42, 0xFFE2E8F0, false);
-            g.text(this.font,
-                    "I server come CoralMC chiedono Microsoft sui nomi Premium, ma fanno",
-                    px + 24, py + 55, 0xFFCBD5E1, false);
-            g.text(this.font,
-                    "entrare subito con un nickname SP libero (salvato solo per questo server):",
-                    px + 24, py + 66, 0xFFCBD5E1, false);
+                g.text(this.font,
+                        "Questo network e SOLO PREMIUM e richiede un account Microsoft ufficiale",
+                        px + 24, py + 42, 0xFFF8FAFC, false);
+                g.text(this.font,
+                        "collegato da Obsidian Launcher. Puoi giocare gratis in SP su:",
+                        px + 24, py + 55, 0xFFCBD5E1, false);
+                g.text(this.font,
+                        "CoralMC, PikaNetwork, Jartex, BlocksMC, UniversoCraft.",
+                        px + 24, py + 66, 0xFFC084FC, true);
 
-            g.text(this.font, "Nickname SP per " + this.hostLabel + ":", px + 24, py + 82, 0xFFC084FC, true);
-            g.text(this.font, this.statusText, px + 24, py + 122, this.statusColor, true);
+                g.text(this.font, "Oppure prova un nickname SP per " + this.hostLabel + ":", px + 24, py + 82, 0xFF94A3B8, false);
+                g.text(this.font, this.statusText, px + 24, py + 122, this.statusColor, true);
 
-            // Bottom reassuring note
-            g.text(this.font,
-                    "Skin Obsidian e cosmetici 3D restano attivi. Su Aternos e Host World resti \"" + this.originalName + "\".",
-                    px + 18, py + 198, 0xFF94A3B8, false);
+                g.text(this.font,
+                        "Per entrare su " + this.hostLabel + " aggiungi il tuo account Microsoft nel Launcher.",
+                        px + 18, py + 198, 0xFF94A3B8, false);
+            } else {
+                g.text(this.font, "ACCESSO SERVER SP / IBRIDO (" + this.hostLabel + ")", px + 34, py + 15, 0xFFF3E8FF, true);
+                g.fill(px + 14, py + 32, px + panelW - 14, py + 33, 0x44A855F7);
+
+                g.text(this.font,
+                        "Il nickname \"" + this.originalName + "\" appartiene a un account Premium ufficiale.",
+                        px + 24, py + 42, 0xFFE2E8F0, false);
+                g.text(this.font,
+                        "I server come CoralMC chiedono Microsoft sui nomi Premium, ma fanno",
+                        px + 24, py + 55, 0xFFCBD5E1, false);
+                g.text(this.font,
+                        "entrare subito con un nickname SP libero (salvato solo per questo server):",
+                        px + 24, py + 66, 0xFFCBD5E1, false);
+
+                g.text(this.font, "Nickname SP per " + this.hostLabel + ":", px + 24, py + 82, 0xFFC084FC, true);
+                g.text(this.font, this.statusText, px + 24, py + 122, this.statusColor, true);
+
+                // Bottom reassuring note
+                g.text(this.font,
+                        "Skin Obsidian e cosmetici 3D restano attivi. Su Aternos e Host World resti \"" + this.originalName + "\".",
+                        px + 18, py + 198, 0xFF94A3B8, false);
+            }
         } else {
             g.text(this.font, "SESSIONE MICROSOFT SCADUTA", px + 34, py + 15, 0xFFF3E8FF, true);
             g.fill(px + 14, py + 32, px + panelW - 14, py + 33, 0x44A855F7);
