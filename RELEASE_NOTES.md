@@ -1,3 +1,13 @@
+# Obsidian Client v5.0.16
+
+Fix mirati allo stutter misurati con JFR in gioco, senza tagliare shader ne modificare la grafica fuori da Potato PC Turbo.
+
+## Novita principali
+- **Auto-skin restorer senza serializzazione dell'albero comandi**: `tickAutoSkinsRestorer()` non chiama piu `SuggestionBox.dumpReport()` a 20 Hz (che serializzava l'intero albero comandi del server con centinaia di oggetti JSON sul render thread). Ora verifica la presenza di `/skin` o `/skins` con un lookup O(1) sulla radice del dispatcher e memorizza il risultato per istanza dell'albero comandi, con fallback alla vecchia via solo in caso di riflessione non disponibile. Nel JFR multiplayer di baseline questa voce occupava 180 campioni principali di `CommandDispatcher.addPaths` e 87 di `ArrayList.grow` su 1443 campioni del render thread; dopo il fix la nuova build non genera piu campioni di `addPaths`.
+- **Minimap pixel-identica con meno chiamate GUI**: le run orizzontali di colore sono state sostituite da rettangoli 2D uniti anche verticalmente (stessi pixel, meno `fill()` e meno lavoro per il quadtree di ImmediatelyFast). In un benchmark controllato single-player di 30 s a regime (MC 26.4.1, distanza rendering 2, ~315 FPS), i campioni del render thread in `ObsidianMinimapRenderer.render` sono scesi da 79/1041 a 65/1026, `ScreenRectangleQuadTree$Node.intersects` da 50 a 42, FPS mediani da 306 a 317, deviazione standard da 30,0 a 9,2.
+- **Verifica sull'ipotesi ViaFabricPlus**: A/B con e senza `ViaFabricPlus 5.2.2` su protocollo nativo 26.4.1, stessa scena e impostazioni, 30 s a regime: con VFP 313 FPS mediani (308,2 medi, dev. 15,9) contro 317 (315,4 medi, dev. 9,2) senza; gli stack VFP representano ~2,2% dei campioni del render thread (principalmente `Entity.revertCalculation` -> `ProtocolVersion.compareTo`). ViaFabricPlus introduce quindi un costo misurabile ma ridotto, non la causa dominante dello stutter; il peso maggiore resta nel rendering HUD/gui per-frame.
+- **Nessun GC nello stutter**: in tutte le registrazioni ZGC ha pause massime inferiori a 0,05 ms.
+
 # Obsidian Client v5.0.15
 
 Aggiornamento di ottimizzazione generale: piu fluidita e meno stutter in gioco, con launcher piu leggero mentre Minecraft gira. Nessun taglio grafico, nessuno shader rimosso e nessuna modifica visiva fuori dalla modalita esplicita Potato PC Turbo.
