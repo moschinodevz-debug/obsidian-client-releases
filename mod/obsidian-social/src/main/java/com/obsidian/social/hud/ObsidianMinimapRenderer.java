@@ -32,11 +32,14 @@ public final class ObsidianMinimapRenderer {
     private static boolean cachedUnderground = false;
     private static int cachedScanPlayerY = 64;
 
-    // Pre-computed horizontal color runs (rebuilt only when a scan finishes -> no per-frame grid scan)
+    // Pre-computed 2D color rectangles (rebuilt only when a scan finishes -> no per-frame grid scan)
     private static final int[] RUN_START_X = new int[GRID_SIZE * GRID_SIZE];
     private static final int[] RUN_END_X = new int[GRID_SIZE * GRID_SIZE];
+    private static final int[] RUN_ROWS = new int[GRID_SIZE * GRID_SIZE];
     private static final int[] RUN_COLOR = new int[GRID_SIZE * GRID_SIZE];
     private static final int[] ROW_RUN_START = new int[GRID_SIZE + 1];
+    private static final int[] VERT_SPAN = new int[GRID_SIZE * GRID_SIZE];
+    private static final boolean[] COVERED = new boolean[GRID_SIZE * GRID_SIZE];
 
     // Radar entity cache refreshed at 10 Hz (positions re-projected relative to the player each frame)
     private static final int RADAR_MAX = 256;
@@ -93,13 +96,14 @@ public final class ObsidianMinimapRenderer {
                 stepIncrementalScan(level, blocksPerCell, 3);
             }
 
-            // Draw pre-computed terrain runs (no grid scanning / run-length merging per frame)
+            // Draw pre-computed 2D terrain rectangles (pixel-identical, far fewer GUI fill calls)
             for (int gz = 0; gz < GRID_SIZE; gz++) {
                 int py = 2 + gz * PIXEL_STEP;
                 int runStart = ROW_RUN_START[gz];
                 int runEndRow = ROW_RUN_START[gz + 1];
                 for (int r = runStart; r < runEndRow; r++) {
-                    g.fill(2 + RUN_START_X[r] * PIXEL_STEP, py, 2 + RUN_END_X[r] * PIXEL_STEP, py + PIXEL_STEP, RUN_COLOR[r]);
+                    g.fill(2 + RUN_START_X[r] * PIXEL_STEP, py,
+                            2 + RUN_END_X[r] * PIXEL_STEP, py + RUN_ROWS[r] * PIXEL_STEP, RUN_COLOR[r]);
                 }
             }
 
@@ -320,25 +324,57 @@ public final class ObsidianMinimapRenderer {
         }
     }
 
+    /**
+     * Merges the 56x56 color grid into non-overlapping rectangles (horizontal + vertical runs).
+     * Output is pixel-identical to drawing one fill per cell, but flat terrain / water / sky
+     * collapses into a handful of fills instead of hundreds (less work for the GUI quadtree).
+     */
     private static void rebuildRunsFromColorGrid() {
+        for (int gx = 0; gx < GRID_SIZE; gx++) {
+            for (int gz = GRID_SIZE - 1; gz >= 0; gz--) {
+                int idx = gz * GRID_SIZE + gx;
+                int span = 1;
+                if (gz + 1 < GRID_SIZE && COLOR_GRID[idx + GRID_SIZE] == COLOR_GRID[idx]) {
+                    span = 1 + VERT_SPAN[idx + GRID_SIZE];
+                }
+                VERT_SPAN[idx] = span;
+            }
+        }
+        java.util.Arrays.fill(COVERED, false);
+
         int runIdx = 0;
         for (int gz = 0; gz < GRID_SIZE; gz++) {
             ROW_RUN_START[gz] = runIdx;
             int rowOffset = gz * GRID_SIZE;
             int gx = 0;
             while (gx < GRID_SIZE) {
-                int col = COLOR_GRID[rowOffset + gx];
-                int runEnd = gx + 1;
-                while (runEnd < GRID_SIZE && COLOR_GRID[rowOffset + runEnd] == col) {
-                    runEnd++;
+                int idx = rowOffset + gx;
+                if (COVERED[idx]) {
+                    gx++;
+                    continue;
+                }
+                int col = COLOR_GRID[idx];
+                int h = VERT_SPAN[idx];
+                int end = gx + 1;
+                while (end < GRID_SIZE) {
+                    int eidx = rowOffset + end;
+                    if (COVERED[eidx] || COLOR_GRID[eidx] != col || VERT_SPAN[eidx] < h) break;
+                    end++;
                 }
                 if (runIdx < RUN_START_X.length) {
                     RUN_START_X[runIdx] = gx;
-                    RUN_END_X[runIdx] = runEnd;
+                    RUN_END_X[runIdx] = end;
+                    RUN_ROWS[runIdx] = h;
                     RUN_COLOR[runIdx] = col;
                     runIdx++;
                 }
-                gx = runEnd;
+                for (int rz = gz; rz < gz + h; rz++) {
+                    int rOff = rz * GRID_SIZE;
+                    for (int rx = gx; rx < end; rx++) {
+                        COVERED[rOff + rx] = true;
+                    }
+                }
+                gx = end;
             }
         }
         ROW_RUN_START[GRID_SIZE] = runIdx;

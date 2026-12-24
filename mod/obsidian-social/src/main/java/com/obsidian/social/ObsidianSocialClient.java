@@ -5,12 +5,14 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.brigadier.CommandDispatcher;
 import com.obsidian.social.hud.ObsidianHudConfig;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.commands.CommandBox;
 import net.minecraft.commands.SuggestionBox;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.resources.Identifier;
@@ -18,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.awt.Color;
+import java.lang.reflect.Field;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -87,6 +90,10 @@ public class ObsidianSocialClient implements ClientModInitializer {
     private static volatile double joinedSpawnZ = 0.0;
     private static volatile long lastSkinCmdSentAtMs = 0L;
     private static volatile long lastAutoSkinCheckAtMs = 0L;
+    private static volatile Field suggestionDispatcherField;
+    private static volatile boolean suggestionDispatcherChecked = false;
+    private static volatile Object cachedCommandTreeOwner = null;
+    private static volatile boolean cachedHasSkinCommand = false;
     private static volatile long lastAuthGuardAttemptMs = 0L;
     private static volatile boolean usedFallbackCommand = false;
     private static volatile boolean loginConfirmedInSession = false;
@@ -887,19 +894,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
             }
             lastAutoSkinCheckAtMs = now;
 
-            boolean hasSkinCmd = false;
-            SuggestionBox suggestions = conn.commandSuggestions();
-            if (suggestions != null) {
-                JsonElement reportEl = suggestions.dumpReport();
-                if (reportEl != null && reportEl.isJsonObject()) {
-                    JsonObject reportObj = reportEl.getAsJsonObject();
-                    if (reportObj.has("children") && reportObj.get("children").isJsonObject()) {
-                        JsonObject children = reportObj.getAsJsonObject("children");
-                        hasSkinCmd = children.has("skin") || children.has("skins");
-                    }
-                }
-            }
-            if (!hasSkinCmd) {
+            if (!hasServerSkinCommand(conn.commandSuggestions())) {
                 return;
             }
 
@@ -913,5 +908,56 @@ public class ObsidianSocialClient implements ClientModInitializer {
                     attempts + 1, serverData.ip, cleanCmd);
         } catch (Throwable ignored) {
         }
+    }
+
+    /**
+     * Checks for a top-level {@code /skin} or {@code /skins} command without serializing
+     * the entire server command tree ({@link SuggestionBox#dumpReport()} allocates hundreds
+     * of JsonObjects and is far too expensive to run from a 20 Hz tick).
+     * Result is cached per SuggestionBox instance so a single tree is inspected at most once.
+     */
+    private static boolean hasServerSkinCommand(SuggestionBox suggestions) {
+        if (suggestions == null) return false;
+        if (cachedCommandTreeOwner == suggestions) return cachedHasSkinCommand;
+
+        boolean found = false;
+        boolean fastPathOk = false;
+        try {
+            Field field = suggestionDispatcherField;
+            if (!suggestionDispatcherChecked) {
+                field = CommandBox.class.getDeclaredField("dispatcher");
+                field.setAccessible(true);
+                suggestionDispatcherField = field;
+                suggestionDispatcherChecked = true;
+            }
+            if (field != null) {
+                Object dispatcher = field.get(suggestions);
+                if (dispatcher instanceof CommandDispatcher<?> cd) {
+                    found = cd.getRoot().getChild("skin") != null
+                            || cd.getRoot().getChild("skins") != null;
+                    fastPathOk = true;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+
+        if (!fastPathOk) {
+            // Rare fallback if the internal dispatcher field is unavailable on this version.
+            try {
+                JsonElement reportEl = suggestions.dumpReport();
+                if (reportEl != null && reportEl.isJsonObject()) {
+                    JsonObject reportObj = reportEl.getAsJsonObject();
+                    if (reportObj.has("children") && reportObj.get("children").isJsonObject()) {
+                        JsonObject children = reportObj.getAsJsonObject("children");
+                        found = children.has("skin") || children.has("skins");
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+
+        cachedCommandTreeOwner = suggestions;
+        cachedHasSkinCommand = found;
+        return found;
     }
 }
