@@ -377,7 +377,7 @@ export const AccountManagerModal: React.FC = () => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/78 backdrop-blur-md p-4"
           onClick={() => setOpen(false)}
         >
           <motion.div
@@ -386,24 +386,24 @@ export const AccountManagerModal: React.FC = () => {
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={{ type: 'spring', stiffness: 420, damping: 32 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl border border-white/10 bg-[#0F1016]/95 shadow-2xl overflow-hidden"
+            className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl liquid-glass-elevated overflow-hidden"
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-6 py-4 bg-black/40">
               <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-600/20 border border-purple-400/30 text-purple-300">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/15 border border-violet-400/30 text-violet-300">
                   <ShieldCheck className="h-4.5 w-4.5" />
                 </div>
                 <div>
                   <h2 className="text-base font-semibold text-white">Account &amp; Obsidian ID</h2>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-zinc-400">
                     Registrazione cloud, login e cambio password reali condivisi con il sito web
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white transition-colors"
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/5 text-zinc-400 hover:bg-white/10 hover:text-white transition-colors"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -414,7 +414,7 @@ export const AccountManagerModal: React.FC = () => {
               {accounts.length > 0 && (
                 <div>
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                       Profili salvati ({accounts.length})
                     </span>
                     <a
@@ -437,8 +437,8 @@ export const AccountManagerModal: React.FC = () => {
                           key={acc.id}
                           className={`rounded-xl border transition-colors ${
                             active
-                              ? 'border-purple-400/50 bg-purple-600/12'
-                              : 'border-white/8 bg-white/[0.025] hover:border-white/15'
+                              ? 'glass-pill-active border-violet-400/45'
+                              : 'glass-well hover:border-violet-400/30'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
@@ -446,18 +446,24 @@ export const AccountManagerModal: React.FC = () => {
                               onClick={() => handleSelectAccount(acc)}
                               className="flex flex-1 items-center gap-3 text-left min-w-0"
                             >
-                              <img
-                                src={`https://minotar.net/helm/${encodeURIComponent(acc.username)}/32.png`}
-                                alt={acc.username}
-                                className="h-8 w-8 rounded-lg border border-white/10 bg-black/40 shrink-0"
-                              />
+                              <div className="relative h-8 w-8 rounded-lg bg-lunar-gradient border border-white/15 flex items-center justify-center overflow-hidden shrink-0">
+                                <UserCircle2 className="w-4 h-4 text-white/90" />
+                                <img
+                                  src={`https://minotar.net/helm/${encodeURIComponent(acc.username)}/32.png`}
+                                  alt={acc.username}
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = 'none'
+                                  }}
+                                  className="absolute inset-0 h-full w-full object-cover pixelated"
+                                />
+                              </div>
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
                                   <span className="text-sm font-semibold text-white truncate">
                                     {acc.username}
                                   </span>
                                   {acc.type === 'microsoft' ? (
-                                    <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-medium text-cyan-300 border border-cyan-400/25">
+                                    <span className="rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-medium text-violet-200 border border-violet-400/30">
                                       Microsoft
                                     </span>
                                   ) : acc.protected ? (
@@ -466,7 +472,7 @@ export const AccountManagerModal: React.FC = () => {
                                       Obsidian ID
                                     </span>
                                   ) : (
-                                    <span className="rounded bg-slate-500/20 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
+                                    <span className="rounded bg-slate-500/20 px-1.5 py-0.5 text-[10px] font-medium text-zinc-300">
                                       SP
                                     </span>
                                   )}
@@ -477,7 +483,7 @@ export const AccountManagerModal: React.FC = () => {
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-[11px] text-slate-400 truncate">
+                                <p className="text-[11px] text-zinc-400 truncate">
                                   {acc.email || `UUID ${acc.uuid.slice(0, 12)}...`}
                                 </p>
                               </div>
@@ -491,7 +497,7 @@ export const AccountManagerModal: React.FC = () => {
                                 <button
                                   onClick={() => handleLockAccount(acc)}
                                   title="Blocca sessione"
-                                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-slate-400 hover:bg-amber-500/20 hover:text-amber-300"
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-zinc-400 hover:bg-amber-500/20 hover:text-amber-300"
                                 >
                                   <Unlock className="h-3.5 w-3.5" />
                                 </button>
@@ -500,7 +506,7 @@ export const AccountManagerModal: React.FC = () => {
                                 <button
                                   onClick={() => removeAccount(acc.id)}
                                   title="Rimuovi profilo locale"
-                                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-slate-400 hover:bg-red-500/20 hover:text-red-300"
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-zinc-400 hover:bg-red-500/20 hover:text-red-300"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -518,12 +524,12 @@ export const AccountManagerModal: React.FC = () => {
                                 value={unlockPassword}
                                 onChange={(e) => setUnlockPassword(e.target.value)}
                                 placeholder={`Password per ${acc.username}`}
-                                className="flex-1 h-8 rounded-lg border border-white/10 bg-black/50 px-3 text-xs text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none"
+                                className="flex-1 h-8 rounded-lg glass-well px-3 text-xs text-white placeholder-zinc-500"
                               />
                               <button
                                 type="submit"
                                 disabled={unlockBusy}
-                                className="h-8 rounded-lg bg-purple-600 px-3 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-60"
+                                className="h-8 rounded-lg btn-liquid-primary px-3 text-xs font-semibold disabled:opacity-60"
                               >
                                 {unlockBusy ? '...' : 'Sblocca'}
                               </button>
@@ -537,7 +543,7 @@ export const AccountManagerModal: React.FC = () => {
               )}
 
               {/* Tabs */}
-              <div className="grid grid-cols-4 gap-1 rounded-xl border border-white/10 bg-black/40 p-1">
+              <div className="grid grid-cols-4 gap-1 rounded-xl glass-well p-1">
                 {(
                   [
                     { id: 'login', label: 'Accedi', Icon: LogIn },
@@ -556,8 +562,8 @@ export const AccountManagerModal: React.FC = () => {
                     }}
                     className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors ${
                       tab === id
-                        ? 'bg-purple-600/30 text-white border border-purple-400/40'
-                        : 'text-slate-400 hover:text-white border border-transparent'
+                        ? 'glass-pill-active'
+                        : 'text-zinc-400 hover:text-white border border-transparent'
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -583,7 +589,7 @@ export const AccountManagerModal: React.FC = () => {
               {tab === 'login' && (
                 <form onSubmit={handleCloudLogin} className="space-y-3.5">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                    <label className="mb-1 block text-xs font-medium text-zinc-300">
                       Username Obsidian ID
                     </label>
                     <input
@@ -592,11 +598,11 @@ export const AccountManagerModal: React.FC = () => {
                       value={loginUser}
                       onChange={(e) => setLoginUser(e.target.value)}
                       placeholder="Es. MarcoPvP"
-                      className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 text-sm text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none"
+                      className="h-10 w-full rounded-xl glass-well px-3.5 text-sm text-white placeholder-zinc-500"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-300">Password</label>
+                    <label className="mb-1 block text-xs font-medium text-zinc-300">Password</label>
                     <div className="relative">
                       <input
                         type={showPass ? 'text' : 'password'}
@@ -604,24 +610,24 @@ export const AccountManagerModal: React.FC = () => {
                         value={loginPass}
                         onChange={(e) => setLoginPass(e.target.value)}
                         placeholder="La tua password Obsidian ID"
-                        className="h-10 w-full rounded-xl border border-white/10 bg-black/40 pl-3.5 pr-10 text-sm text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none"
+                        className="h-10 w-full rounded-xl glass-well pl-3.5 pr-10 text-sm text-white placeholder-zinc-500"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPass((v) => !v)}
-                        className="absolute right-3 top-2.5 text-slate-400 hover:text-white"
+                        className="absolute right-3 top-2.5 text-zinc-400 hover:text-white"
                       >
                         {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-4 pt-1 text-xs text-slate-300">
+                  <div className="flex flex-wrap gap-4 pt-1 text-xs text-zinc-300">
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={loginAutoServer}
                         onChange={(e) => setLoginAutoServer(e.target.checked)}
-                        className="accent-purple-500"
+                        className="accent-violet-500"
                       />
                       <span>Auto-login sui server cracked</span>
                     </label>
@@ -630,7 +636,7 @@ export const AccountManagerModal: React.FC = () => {
                         type="checkbox"
                         checked={loginRequireLaunch}
                         onChange={(e) => setLoginRequireLaunch(e.target.checked)}
-                        className="accent-purple-500"
+                        className="accent-violet-500"
                       />
                       <span>Chiedi password a ogni avvio</span>
                     </label>
@@ -638,7 +644,7 @@ export const AccountManagerModal: React.FC = () => {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-purple-600 text-sm font-semibold text-white hover:bg-purple-500 disabled:opacity-60 transition-colors"
+                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl btn-liquid-primary text-sm font-semibold disabled:opacity-60 transition-colors"
                   >
                     {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
                     <span>Accedi al tuo Obsidian ID</span>
@@ -651,7 +657,7 @@ export const AccountManagerModal: React.FC = () => {
                 <form onSubmit={handleCloudRegister} className="space-y-3.5">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-300">
+                      <label className="mb-1 block text-xs font-medium text-zinc-300">
                         Username Minecraft
                       </label>
                       <input
@@ -662,37 +668,37 @@ export const AccountManagerModal: React.FC = () => {
                         value={regUser}
                         onChange={(e) => setRegUser(e.target.value)}
                         placeholder="3-16 caratteri"
-                        className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 text-sm text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none"
+                        className="h-10 w-full rounded-xl glass-well px-3.5 text-sm text-white placeholder-zinc-500"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-300">
-                        Skin da Nickname <span className="text-slate-500">(opz.)</span>
+                      <label className="mb-1 block text-xs font-medium text-zinc-300">
+                        Skin da Nickname <span className="text-zinc-500">(opz.)</span>
                       </label>
                       <input
                         type="text"
                         value={regSkin}
                         onChange={(e) => setRegSkin(e.target.value)}
                         placeholder="Es. Dream"
-                        className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 text-sm text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none"
+                        className="h-10 w-full rounded-xl glass-well px-3.5 text-sm text-white placeholder-zinc-500"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-300">
-                      Email <span className="text-slate-500">(opzionale)</span>
+                    <label className="mb-1 block text-xs font-medium text-zinc-300">
+                      Email <span className="text-zinc-500">(opzionale)</span>
                     </label>
                     <input
                       type="email"
                       value={regEmail}
                       onChange={(e) => setRegEmail(e.target.value)}
                       placeholder="nome@esempio.com"
-                      className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 text-sm text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none"
+                      className="h-10 w-full rounded-xl glass-well px-3.5 text-sm text-white placeholder-zinc-500"
                     />
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-300">
+                      <label className="mb-1 block text-xs font-medium text-zinc-300">
                         Password
                       </label>
                       <input
@@ -702,11 +708,11 @@ export const AccountManagerModal: React.FC = () => {
                         value={regPass}
                         onChange={(e) => setRegPass(e.target.value)}
                         placeholder="Minimo 6 caratteri"
-                        className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 text-sm text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none"
+                        className="h-10 w-full rounded-xl glass-well px-3.5 text-sm text-white placeholder-zinc-500"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-300">
+                      <label className="mb-1 block text-xs font-medium text-zinc-300">
                         Conferma Password
                       </label>
                       <input
@@ -716,17 +722,17 @@ export const AccountManagerModal: React.FC = () => {
                         value={regPass2}
                         onChange={(e) => setRegPass2(e.target.value)}
                         placeholder="Ripeti password"
-                        className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 text-sm text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none"
+                        className="h-10 w-full rounded-xl glass-well px-3.5 text-sm text-white placeholder-zinc-500"
                       />
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-4 pt-1 text-xs text-slate-300">
+                  <div className="flex flex-wrap gap-4 pt-1 text-xs text-zinc-300">
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={regAutoServer}
                         onChange={(e) => setRegAutoServer(e.target.checked)}
-                        className="accent-purple-500"
+                        className="accent-violet-500"
                       />
                       <span>Auto-login sui server cracked</span>
                     </label>
@@ -735,7 +741,7 @@ export const AccountManagerModal: React.FC = () => {
                         type="checkbox"
                         checked={regRequireLaunch}
                         onChange={(e) => setRegRequireLaunch(e.target.checked)}
-                        className="accent-purple-500"
+                        className="accent-violet-500"
                       />
                       <span>Chiedi password a ogni avvio</span>
                     </label>
@@ -743,7 +749,7 @@ export const AccountManagerModal: React.FC = () => {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-purple-600 text-sm font-semibold text-white hover:bg-purple-500 disabled:opacity-60 transition-colors"
+                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl btn-liquid-primary text-sm font-semibold disabled:opacity-60 transition-colors"
                   >
                     {busy ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -759,7 +765,7 @@ export const AccountManagerModal: React.FC = () => {
               {tab === 'password' && (
                 <form onSubmit={handleChangePassword} className="space-y-3.5">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                    <label className="mb-1 block text-xs font-medium text-zinc-300">
                       Username Account
                     </label>
                     <input
@@ -768,11 +774,11 @@ export const AccountManagerModal: React.FC = () => {
                       value={pwUser}
                       onChange={(e) => setPwUser(e.target.value)}
                       placeholder="Es. MarcoPvP"
-                      className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 text-sm text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none"
+                      className="h-10 w-full rounded-xl glass-well px-3.5 text-sm text-white placeholder-zinc-500"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-300">
+                    <label className="mb-1 block text-xs font-medium text-zinc-300">
                       Password Attuale
                     </label>
                     <input
@@ -781,12 +787,12 @@ export const AccountManagerModal: React.FC = () => {
                       value={pwCurrent}
                       onChange={(e) => setPwCurrent(e.target.value)}
                       placeholder="Password attuale"
-                      className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 text-sm text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none"
+                      className="h-10 w-full rounded-xl glass-well px-3.5 text-sm text-white placeholder-zinc-500"
                     />
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-300">
+                      <label className="mb-1 block text-xs font-medium text-zinc-300">
                         Nuova Password
                       </label>
                       <input
@@ -796,11 +802,11 @@ export const AccountManagerModal: React.FC = () => {
                         value={pwNew}
                         onChange={(e) => setPwNew(e.target.value)}
                         placeholder="Minimo 6 caratteri"
-                        className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 text-sm text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none"
+                        className="h-10 w-full rounded-xl glass-well px-3.5 text-sm text-white placeholder-zinc-500"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-300">
+                      <label className="mb-1 block text-xs font-medium text-zinc-300">
                         Conferma Nuova
                       </label>
                       <input
@@ -810,14 +816,14 @@ export const AccountManagerModal: React.FC = () => {
                         value={pwNew2}
                         onChange={(e) => setPwNew2(e.target.value)}
                         placeholder="Ripeti nuova password"
-                        className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 text-sm text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none"
+                        className="h-10 w-full rounded-xl glass-well px-3.5 text-sm text-white placeholder-zinc-500"
                       />
                     </div>
                   </div>
                   <button
                     type="submit"
                     disabled={busy}
-                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-purple-600 text-sm font-semibold text-white hover:bg-purple-500 disabled:opacity-60 transition-colors"
+                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl btn-liquid-primary text-sm font-semibold disabled:opacity-60 transition-colors"
                   >
                     {busy ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -831,13 +837,13 @@ export const AccountManagerModal: React.FC = () => {
 
               {/* MICROSOFT */}
               {tab === 'microsoft' && (
-                <div className="space-y-4 rounded-xl border border-white/10 bg-black/30 p-5 text-center">
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-500/15 border border-cyan-400/30 text-cyan-300">
+                <div className="space-y-4 rounded-xl glass-well p-5 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-500/15 border border-violet-400/30 text-violet-300">
                     <UserCircle2 className="h-6 w-6" />
                   </div>
                   <div>
                     <h3 className="text-sm font-semibold text-white">Account Microsoft Ufficiale</h3>
-                    <p className="mt-1 text-xs text-slate-400 max-w-sm mx-auto">
+                    <p className="mt-1 text-xs text-zinc-400 max-w-sm mx-auto">
                       Accedi tramite OAuth2 ufficiale Minecraft Services per entrare su Hypixel,
                       Minemen e tutti i server Premium.
                     </p>
@@ -846,7 +852,7 @@ export const AccountManagerModal: React.FC = () => {
                     type="button"
                     disabled={busy}
                     onClick={handleMicrosoftLogin}
-                    className="mx-auto flex h-10 items-center justify-center gap-2 rounded-xl bg-cyan-600 px-6 text-sm font-semibold text-white hover:bg-cyan-500 disabled:opacity-60 transition-colors"
+                    className="mx-auto flex h-10 items-center justify-center gap-2 rounded-xl btn-liquid-primary px-6 text-sm font-semibold disabled:opacity-60 transition-colors"
                   >
                     {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
                     <span>Continua con Microsoft</span>

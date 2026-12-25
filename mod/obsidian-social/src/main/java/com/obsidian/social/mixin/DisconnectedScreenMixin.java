@@ -1,7 +1,6 @@
 package com.obsidian.social.mixin;
 
 import com.obsidian.social.auth.ObsidianSpSessionManager;
-import com.obsidian.social.net.ObsidianAutoProtocolManager;
 import com.obsidian.social.ui.ObsidianSpSessionScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
@@ -28,9 +27,6 @@ public class DisconnectedScreenMixin {
             Minecraft mc = Minecraft.getInstance();
             if (mc == null) return;
             final Screen targetParent = this.parent;
-            if (ObsidianAutoProtocolManager.tryAutoReconnectWithCompatibleVersion(mc, targetParent, this.details)) {
-                return;
-            }
             if (ObsidianSpSessionManager.hasLastTarget() && ObsidianSpSessionManager.isInvalidSessionDisconnect(this.details)) {
                 mc.execute(() -> mc.gui.setScreen(new ObsidianSpSessionScreen(targetParent)));
             }

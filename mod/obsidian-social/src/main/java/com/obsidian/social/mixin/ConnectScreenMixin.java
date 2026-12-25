@@ -1,7 +1,6 @@
 package com.obsidian.social.mixin;
 
 import com.obsidian.social.auth.ObsidianSpSessionManager;
-import com.obsidian.social.net.ObsidianAutoProtocolManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -28,9 +27,6 @@ public class ConnectScreenMixin {
     ) {
         try {
             ObsidianSpSessionManager.onBeforeServerConnect(mc, parent, address, data);
-        } catch (Throwable ignored) {}
-        try {
-            ObsidianAutoProtocolManager.onBeforeServerConnect(mc, parent, address, data);
         } catch (Throwable ignored) {}
     }
 }

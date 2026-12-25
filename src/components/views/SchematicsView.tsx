@@ -46,14 +46,17 @@ export const SchematicsView: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
+  const activeProfileKey = profile.isolatedDir ? profile.id : undefined
+
   useEffect(() => {
     window.clientAPI
-      ?.schematicsGetActive(profile.version, profile.gameDirectory)
+      ?.schematicsGetActive(profile.version, profile.gameDirectory, activeProfileKey)
       .then((res) => {
         if (res?.name) setActiveInGameName(res.name)
+        else setActiveInGameName(null)
       })
       .catch(() => {})
-  }, [profile.version, profile.gameDirectory])
+  }, [profile.version, profile.gameDirectory, activeProfileKey])
 
   useEffect(() => {
     setLayerY(0)
@@ -91,11 +94,11 @@ export const SchematicsView: React.FC = () => {
     if (!ctx) return
     const cw = canvas.width
     const ch = canvas.height
-    ctx.fillStyle = '#09090D'
+    ctx.fillStyle = '#05040A'
     ctx.fillRect(0, 0, cw, ch)
 
     // Subtle blueprint grid
-    ctx.strokeStyle = 'rgba(124,58,237,0.12)'
+    ctx.strokeStyle = 'rgba(139,92,246,0.12)'
     ctx.lineWidth = 1
     for (let gx = 0; gx < cw; gx += 20) {
       ctx.beginPath()
@@ -125,7 +128,7 @@ export const SchematicsView: React.FC = () => {
         ctx.fillStyle = hex
         ctx.fillRect(ox + bx * cell, oy + (selected.height - 1 - by) * cell, cell - (cell > 4 ? 1 : 0), cell - (cell > 4 ? 1 : 0))
         if (showLayerOnly && by === layerY && cell > 3) {
-          ctx.strokeStyle = '#38BDF8'
+          ctx.strokeStyle = '#A855F7'
           ctx.strokeRect(ox + bx * cell + 0.5, oy + (selected.height - 1 - by) * cell + 0.5, cell - 1, cell - 1)
         }
       } else {
@@ -134,7 +137,7 @@ export const SchematicsView: React.FC = () => {
         ctx.fillStyle = hex
         ctx.fillRect(ox + bx * cell, oy + bz * cell, cell - (cell > 4 ? 1 : 0), cell - (cell > 4 ? 1 : 0))
         if (showLayerOnly && by === layerY && cell > 4) {
-          ctx.strokeStyle = 'rgba(56,189,248,0.65)'
+          ctx.strokeStyle = 'rgba(192,132,252,0.75)'
           ctx.strokeRect(ox + bx * cell + 0.5, oy + bz * cell + 0.5, cell - 1, cell - 1)
         }
       }
@@ -181,7 +184,7 @@ export const SchematicsView: React.FC = () => {
       pushToast({
         type: 'success',
         title: `Schematica "${res.schematic.name}" importata`,
-        description: `${res.schematic.blocks.length} blocchi pronti per l ologramma 3D.`
+        description: `${res.schematic.blocks.length} blocchi pronti per l'ologramma 3D.`
       })
     }
   }
@@ -193,7 +196,8 @@ export const SchematicsView: React.FC = () => {
       const res = await window.clientAPI.schematicsSaveActive(
         selected,
         profile.version,
-        profile.gameDirectory
+        profile.gameDirectory,
+        activeProfileKey
       )
       if (!res.ok) {
         pushToast({ type: 'error', title: 'Errore invio schematica', description: res.error })
@@ -212,23 +216,27 @@ export const SchematicsView: React.FC = () => {
 
   const handleClearActive = async () => {
     if (!window.clientAPI) return
-    await window.clientAPI.schematicsClearActive(profile.version, profile.gameDirectory)
+    await window.clientAPI.schematicsClearActive(
+      profile.version,
+      profile.gameDirectory,
+      activeProfileKey
+    )
     setActiveInGameName(null)
     pushToast({ type: 'info', title: 'Schematica rimossa dal gioco' })
   }
 
   return (
-    <div className="p-6 space-y-5 max-w-7xl mx-auto">
+    <div className="px-5 py-4 space-y-5 max-w-7xl mx-auto">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/15 border border-cyan-400/30 text-cyan-300">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/12 border border-violet-400/25 text-violet-300">
             <Boxes className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-white">Obsidian Schematics</h1>
-            <p className="text-xs text-purple-100/60">
-              Genera build da immagini o scegli una farm Survival: ologramma 3D passo-passo in gioco
+            <h1 className="text-xl font-bold tracking-tight text-white">Schematics 3D</h1>
+            <p className="text-xs text-zinc-400">
+              Genera build da immagini o seleziona una farm Survival con ologramma 3D passo-passo.
             </p>
           </div>
         </div>
@@ -237,7 +245,7 @@ export const SchematicsView: React.FC = () => {
           {activeInGameName && (
             <button
               onClick={handleClearActive}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-red-400/30 bg-red-500/10 px-3 text-xs font-semibold text-red-200 hover:bg-red-500/20"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-rose-400/30 bg-rose-500/12 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 transition-colors"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>Rimuovi ({activeInGameName})</span>
@@ -246,7 +254,7 @@ export const SchematicsView: React.FC = () => {
           <button
             onClick={handleSendToGame}
             disabled={sending}
-            className="inline-flex h-9 items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 px-4 text-xs font-bold text-white shadow-lg shadow-purple-900/40 hover:brightness-110 disabled:opacity-60"
+            className="btn-liquid-primary inline-flex h-9 items-center gap-2 rounded-xl px-4 text-xs font-semibold disabled:opacity-60"
           >
             <Send className="h-3.5 w-3.5" />
             <span>{sending ? 'Invio...' : 'Invia in Gioco (Hologram 3D)'}</span>
@@ -258,42 +266,40 @@ export const SchematicsView: React.FC = () => {
       <div className="flex flex-wrap gap-2">
         {(
           [
-            { id: 'library', label: 'Libreria Farm & Build (10)', Icon: Layers },
-            { id: 'image', label: 'Immagine -> Build Survival', Icon: ImageIcon },
+            { id: 'library', label: `Libreria Farm & Build (${BUILTIN_SCHEMATICS.length})`, Icon: Layers },
+            { id: 'image', label: 'Immagine → Build Survival', Icon: ImageIcon },
             { id: 'import', label: 'Importa .schem / .json', Icon: FileUp }
           ] as const
         ).map(({ id, label, Icon }) => (
           <button
             key={id}
             onClick={() => setTab(id)}
-            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors ${
-              tab === id
-                ? 'border-cyan-400/50 bg-cyan-500/15 text-white'
-                : 'border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.07]'
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
+              tab === id ? 'glass-pill-active' : 'btn-liquid-ghost text-zinc-400'
             }`}
           >
-            <Icon className="h-3.5 w-3.5" />
+            <Icon className="h-3.5 h-3.5" />
             <span>{label}</span>
           </button>
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Left: Selector / Converter */}
         <div className="lg:col-span-5 space-y-4">
           {tab === 'library' && (
-            <div className="rounded-2xl border border-white/10 bg-[#0F101A]/80 p-4 space-y-3">
+            <div className="liquid-glass rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-white">Scegli una schematica</span>
-                <div className="flex gap-1">
+                <div className="flex gap-1 p-0.5 rounded-lg glass-well">
                   {(['all', 'farm', 'build'] as const).map((f) => (
                     <button
                       key={f}
                       onClick={() => setLibraryFilter(f)}
-                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all ${
                         libraryFilter === f
-                          ? 'bg-purple-600/40 text-white'
-                          : 'bg-white/5 text-slate-400 hover:text-white'
+                          ? 'glass-pill-active'
+                          : 'text-zinc-400 hover:text-zinc-100'
                       }`}
                     >
                       {f === 'all' ? 'Tutte' : f === 'farm' ? 'Farm' : 'Build'}
@@ -302,17 +308,17 @@ export const SchematicsView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="space-y-2 max-h-[440px] overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-[440px] overflow-y-auto smooth-scroll pr-1">
                 {filteredLibrary.map((item) => {
                   const active = selected.id === item.id
                   return (
                     <button
                       key={item.id}
                       onClick={() => setSelected(item)}
-                      className={`w-full text-left rounded-xl border p-3 transition-colors ${
+                      className={`w-full text-left rounded-xl border p-3 transition-all ${
                         active
-                          ? 'border-cyan-400/50 bg-cyan-500/12'
-                          : 'border-white/8 bg-white/[0.02] hover:border-white/20'
+                          ? 'border-violet-400/50 bg-violet-500/15 shadow-lunar-sm'
+                          : 'glass-well hover:border-violet-400/25'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -320,20 +326,20 @@ export const SchematicsView: React.FC = () => {
                           {item.category === 'farm' ? (
                             <Sprout className="h-4 w-4 text-emerald-400 shrink-0" />
                           ) : (
-                            <Castle className="h-4 w-4 text-purple-300 shrink-0" />
+                            <Castle className="h-4 w-4 text-violet-300 shrink-0" />
                           )}
                           <span className="text-sm font-semibold text-white truncate">
                             {item.name}
                           </span>
                         </div>
-                        <span className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300 shrink-0">
+                        <span className="rounded bg-black/50 border border-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] text-violet-200 shrink-0">
                           {item.width}x{item.height}x{item.length}
                         </span>
                       </div>
-                      <p className="mt-1 text-[11px] text-slate-400 line-clamp-2">
+                      <p className="mt-1 text-[11px] text-zinc-400 line-clamp-2">
                         {item.description}
                       </p>
-                      <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-500">
+                      <div className="mt-1.5 flex items-center justify-between text-[10px] text-zinc-500">
                         <span>{item.blocks.length} blocchi totali</span>
                         <span>{item.palette.length} materiali</span>
                       </div>
@@ -345,10 +351,10 @@ export const SchematicsView: React.FC = () => {
           )}
 
           {tab === 'image' && (
-            <div className="rounded-2xl border border-white/10 bg-[#0F101A]/80 p-4 space-y-4">
+            <div className="liquid-glass rounded-2xl p-4 space-y-4">
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="cursor-pointer rounded-xl border border-dashed border-cyan-400/40 bg-cyan-500/5 p-5 text-center hover:bg-cyan-500/10 transition-colors"
+                className="cursor-pointer rounded-xl border border-dashed border-violet-400/40 bg-violet-500/5 p-5 text-center hover:bg-violet-500/10 transition-colors"
               >
                 <input
                   ref={fileInputRef}
@@ -364,32 +370,32 @@ export const SchematicsView: React.FC = () => {
                     className="mx-auto max-h-28 rounded-lg border border-white/10 mb-2"
                   />
                 ) : (
-                  <Upload className="mx-auto h-7 w-7 text-cyan-300 mb-2" />
+                  <Upload className="mx-auto h-7 w-7 text-violet-300 mb-2" />
                 )}
                 <p className="text-xs font-semibold text-white">
-                  Clicca per caricare un immagine (PNG / JPG / WEBP)
+                  Clicca per caricare un'immagine (PNG / JPG / WEBP)
                 </p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Conversione automatica in blocchi Survival reali (zero AI esterna)
+                <p className="text-[11px] text-zinc-400 mt-0.5">
+                  Conversione locale automatica in blocchi Survival reali
                 </p>
               </div>
 
               <div>
-                <label className="text-[11px] font-medium text-slate-300 block mb-1">
+                <label className="text-[11px] font-medium text-zinc-300 block mb-1">
                   Nome della build
                 </label>
                 <input
                   type="text"
                   value={imgName}
                   onChange={(e) => setImgName(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-white/10 bg-black/40 px-3 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                  className="h-9 w-full glass-well rounded-lg px-3 text-xs text-white"
                 />
               </div>
 
               <div>
-                <div className="flex justify-between text-[11px] text-slate-300 mb-1">
+                <div className="flex justify-between text-[11px] text-zinc-300 mb-1.5">
                   <span>Larghezza in blocchi</span>
-                  <span className="font-mono text-cyan-300">{imgWidth} blocchi</span>
+                  <span className="font-mono text-violet-300">{imgWidth} blocchi</span>
                 </div>
                 <input
                   type="range"
@@ -398,49 +404,45 @@ export const SchematicsView: React.FC = () => {
                   step={2}
                   value={imgWidth}
                   onChange={(e) => setImgWidth(Number(e.target.value))}
-                  className="w-full accent-cyan-400"
+                  className="w-full lunar-slider"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => setImgOrientation('vertical')}
-                  className={`rounded-lg border py-2 text-xs font-semibold ${
-                    imgOrientation === 'vertical'
-                      ? 'border-cyan-400/50 bg-cyan-500/20 text-white'
-                      : 'border-white/10 bg-white/5 text-slate-300'
+                  className={`rounded-lg py-2 text-xs font-semibold transition-all ${
+                    imgOrientation === 'vertical' ? 'glass-pill-active' : 'btn-liquid-ghost text-zinc-400'
                   }`}
                 >
                   Muro Verticale
                 </button>
                 <button
                   onClick={() => setImgOrientation('horizontal')}
-                  className={`rounded-lg border py-2 text-xs font-semibold ${
-                    imgOrientation === 'horizontal'
-                      ? 'border-cyan-400/50 bg-cyan-500/20 text-white'
-                      : 'border-white/10 bg-white/5 text-slate-300'
+                  className={`rounded-lg py-2 text-xs font-semibold transition-all ${
+                    imgOrientation === 'horizontal' ? 'glass-pill-active' : 'btn-liquid-ghost text-zinc-400'
                   }`}
                 >
                   Pavimento / Mappa
                 </button>
               </div>
 
-              <div className="flex flex-col gap-2 text-xs text-slate-300">
+              <div className="flex flex-col gap-2 text-xs text-zinc-300">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={imgEasyPalette}
                     onChange={(e) => setImgEasyPalette(e.target.checked)}
-                    className="accent-cyan-400"
+                    className="accent-violet-500"
                   />
-                  <span>Palette economica Survival (solo lana, legno e pietra)</span>
+                  <span>Palette economica Survival (lana, legno e pietra)</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={imgDither}
                     onChange={(e) => setImgDither(e.target.checked)}
-                    className="accent-cyan-400"
+                    className="accent-violet-500"
                   />
                   <span>Sfumatura dithering Floyd-Steinberg</span>
                 </label>
@@ -449,21 +451,21 @@ export const SchematicsView: React.FC = () => {
           )}
 
           {tab === 'import' && (
-            <div className="rounded-2xl border border-white/10 bg-[#0F101A]/80 p-5 space-y-4 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-600/20 border border-purple-400/30 text-purple-300">
+            <div className="liquid-glass rounded-2xl p-5 space-y-4 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-500/15 border border-violet-400/30 text-violet-300">
                 <FileUp className="h-6 w-6" />
               </div>
               <div>
                 <h3 className="text-sm font-semibold text-white">Importa file schematica</h3>
-                <p className="mt-1 text-xs text-slate-400">
-                  Supporta file Sponge <span className="font-mono text-cyan-300">.schem</span>{' '}
-                  (WorldEdit v2/v3) e <span className="font-mono text-cyan-300">.json</span>{' '}
+                <p className="mt-1 text-xs text-zinc-400">
+                  Supporta file Sponge <span className="font-mono text-violet-300">.schem</span>{' '}
+                  (WorldEdit v2/v3) e <span className="font-mono text-violet-300">.json</span>{' '}
                   Obsidian.
                 </p>
               </div>
               <button
                 onClick={handleImportFile}
-                className="mx-auto inline-flex h-10 items-center gap-2 rounded-xl bg-purple-600 px-5 text-xs font-semibold text-white hover:bg-purple-500"
+                className="btn-liquid-primary mx-auto inline-flex h-10 items-center gap-2 rounded-xl px-5 text-xs font-semibold"
               >
                 <Upload className="h-4 w-4" />
                 <span>Seleziona File dal PC</span>
@@ -472,28 +474,43 @@ export const SchematicsView: React.FC = () => {
           )}
 
           {/* Hotkeys card */}
-          <div className="rounded-2xl border border-white/10 bg-[#0F101A]/60 p-4 space-y-2">
+          <div className="liquid-glass rounded-2xl p-4 space-y-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-white">
-              <Hammer className="h-3.5 w-3.5 text-cyan-300" />
+              <Hammer className="h-3.5 w-3.5 text-violet-300" />
               <span>Comandi in gioco</span>
             </div>
-            <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-300">
-              <div><kbd className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-cyan-200">U</kbd> Apri Menu Builder</div>
-              <div><kbd className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-cyan-200">N</kbd> Ancora davanti a te</div>
-              <div><kbd className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-cyan-200">PgUp</kbd> Livello successivo</div>
-              <div><kbd className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-cyan-200">PgDn</kbd> Livello precedente</div>
+            <div className="grid grid-cols-2 gap-2 text-[11px] text-zinc-300">
+              <div><kbd className="rounded bg-white/[0.06] border border-white/[0.08] px-1.5 py-0.5 font-mono text-violet-200">U</kbd> Menu Builder</div>
+              <div><kbd className="rounded bg-white/[0.06] border border-white/[0.08] px-1.5 py-0.5 font-mono text-violet-200">N</kbd> Ancora davanti</div>
+              <div><kbd className="rounded bg-white/[0.06] border border-white/[0.08] px-1.5 py-0.5 font-mono text-violet-200">PgUp</kbd> Livello successivo</div>
+              <div><kbd className="rounded bg-white/[0.06] border border-white/[0.08] px-1.5 py-0.5 font-mono text-violet-200">PgDn</kbd> Livello precedente</div>
             </div>
           </div>
         </div>
 
         {/* Right: Blueprint Layer Preview + Materials */}
         <div className="lg:col-span-7 space-y-4">
-          <div className="rounded-2xl border border-white/10 bg-[#0F101A]/80 p-4 space-y-3">
+          <div className="liquid-glass rounded-2xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-bold text-white">{selected.name}</h2>
-                <p className="text-[11px] text-slate-400">
-                  {selected.width} x {selected.height} x {selected.length} &middot;{' '}
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-semibold text-white">{selected.name}</h2>
+                  {selected.difficulty && (
+                    <span
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                        selected.difficulty === 'Facile'
+                          ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300'
+                          : selected.difficulty === 'Media'
+                            ? 'bg-violet-500/15 border-violet-400/30 text-violet-200'
+                            : 'bg-amber-500/15 border-amber-400/30 text-amber-300'
+                      }`}
+                    >
+                      {selected.difficulty}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-zinc-400 mt-0.5">
+                  {selected.width} × {selected.height} × {selected.length} •{' '}
                   {selected.blocks.length} blocchi totali
                 </p>
               </div>
@@ -506,13 +523,11 @@ export const SchematicsView: React.FC = () => {
                 )}
                 <button
                   onClick={() => setShowLayerOnly((v) => !v)}
-                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
-                    showLayerOnly
-                      ? 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200'
-                      : 'border-white/10 bg-white/5 text-slate-300'
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                    showLayerOnly ? 'glass-pill-active' : 'btn-liquid-ghost text-zinc-400'
                   }`}
                 >
-                  {showLayerOnly ? 'Modalita Livello Y' : 'Vista Completa'}
+                  {showLayerOnly ? 'Modalità Livello Y' : 'Vista Completa'}
                 </button>
               </div>
             </div>
@@ -521,13 +536,13 @@ export const SchematicsView: React.FC = () => {
               ref={canvasRef}
               width={560}
               height={280}
-              className="w-full h-[260px] rounded-xl border border-white/10 bg-[#09090D]"
+              className="w-full h-[260px] rounded-xl border border-white/[0.08] bg-[#05040A]"
             />
 
             {selected.height > 1 && (
               <div className="flex items-center gap-3">
-                <span className="text-[11px] font-medium text-slate-300 shrink-0">
-                  Livello Y: <strong className="text-cyan-300 font-mono">{layerY + 1}/{selected.height}</strong>
+                <span className="text-[11px] font-medium text-zinc-300 shrink-0">
+                  Livello Y: <strong className="text-violet-300 font-mono">{layerY + 1}/{selected.height}</strong>
                 </span>
                 <input
                   type="range"
@@ -535,41 +550,55 @@ export const SchematicsView: React.FC = () => {
                   max={Math.max(0, selected.height - 1)}
                   value={layerY}
                   onChange={(e) => setLayerY(Number(e.target.value))}
-                  className="flex-1 accent-cyan-400"
+                  className="flex-1 lunar-slider"
                 />
               </div>
             )}
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-[#0F101A]/80 p-4">
+          <div className="liquid-glass rounded-2xl p-4">
             <div className="mb-3 flex items-center justify-between">
               <span className="text-xs font-semibold text-white">
                 Materiali Survival {showLayerOnly ? `(Livello Y ${layerY + 1})` : '(Build Completa)'}
               </span>
-              <span className="font-mono text-[11px] text-slate-400">
-                Totale build: {totalMaterials.reduce((a, m) => a + m.count, 0)} blocchi
+              <span className="font-mono text-[11px] text-zinc-400">
+                Totale: {totalMaterials.reduce((a, m) => a + m.count, 0)} blocchi
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto smooth-scroll pr-1">
               {materials.map((m) => (
                 <div
                   key={m.blockId}
-                  className="flex items-center justify-between rounded-lg border border-white/8 bg-black/30 px-2.5 py-1.5"
+                  className="flex items-center justify-between rounded-lg glass-well px-2.5 py-1.5"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span
                       className="h-3.5 w-3.5 rounded-sm border border-white/20 shrink-0"
                       style={{ backgroundColor: m.hex }}
                     />
-                    <span className="text-xs text-slate-200 truncate">{m.label}</span>
+                    <span className="text-xs text-zinc-200 truncate">{m.label}</span>
                   </div>
-                  <span className="font-mono text-[11px] font-semibold text-amber-300 shrink-0 ml-2">
+                  <span className="font-mono text-[11px] font-semibold text-violet-300 shrink-0 ml-2">
                     {m.stacks > 0 ? `${m.stacks}s + ${m.remainder}` : `x${m.count}`}
                   </span>
                 </div>
               ))}
             </div>
           </div>
+
+          {selected.guide && selected.guide.length > 0 && (
+            <div className="liquid-glass rounded-2xl p-4 space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                <Hammer className="h-3.5 w-3.5 text-violet-300" />
+                <span>Guida di Costruzione &amp; Orientamento</span>
+              </div>
+              <ol className="space-y-1.5 text-[11.5px] text-zinc-300 leading-relaxed list-decimal list-inside">
+                {selected.guide.map((step, idx) => (
+                  <li key={idx}>{step}</li>
+                ))}
+              </ol>
+            </div>
+          )}
         </div>
       </div>
     </div>

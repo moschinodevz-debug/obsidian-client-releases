@@ -70,7 +70,7 @@ export const ServersView: React.FC = () => {
     setNewName('')
     setNewAddress('')
     setShowAdd(false)
-    pushToast({ type: 'success', title: `Server "${entry.name}" aggiunto!` })
+    pushToast({ type: 'success', title: `Server "${entry.name}" aggiunto` })
     if (window.clientAPI) {
       window.clientAPI.pingServer(host, port).then((st) => setServerStatus(`${host}:${port}`, st))
     }
@@ -79,26 +79,24 @@ export const ServersView: React.FC = () => {
   const visibleServers = onlyCracked ? servers.filter((s) => s.crackedFriendly) : servers
 
   return (
-    <div className="p-6 space-y-5 max-w-7xl mx-auto">
+    <div className="px-5 py-4 space-y-5 max-w-7xl mx-auto">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-white flex items-center gap-2.5">
-            <Server className="w-6 h-6 text-violet-400" />
-            Server Multiplayer &amp; Quick Join
+          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
+            <Server className="w-5 h-5 text-violet-400" />
+            Server Multiplayer
           </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Pinger TCP/SLP reale in tempo reale: clicca <strong>Entra Subito</strong> per avviare Minecraft direttamente nel server.
+          <p className="text-xs text-zinc-400 mt-0.5">
+            Pinger TCP/SLP in tempo reale: avvia Minecraft direttamente sul server selezionato.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setOnlyCracked((v) => !v)}
-            className={`px-3 py-2 rounded-xl text-xs font-bold border transition-colors ${
-              onlyCracked
-                ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                : 'bg-[#12141D] border-white/10 text-slate-300 hover:text-white'
+            className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
+              onlyCracked ? 'glass-pill-active' : 'btn-liquid-ghost text-zinc-400'
             }`}
           >
             Solo Cracked (SP)
@@ -106,14 +104,14 @@ export const ServersView: React.FC = () => {
           <button
             onClick={pingAllServers}
             disabled={pinging}
-            className="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-bold text-white flex items-center gap-1.5"
+            className="btn-liquid-ghost px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${pinging ? 'animate-spin text-cyan-400' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${pinging ? 'animate-spin text-violet-300' : ''}`} />
             Aggiorna Ping
           </button>
           <button
             onClick={() => setShowAdd((v) => !v)}
-            className="px-3.5 py-2 rounded-xl bg-lunar-gradient text-xs font-bold text-white flex items-center gap-1.5 shadow-lunar-sm"
+            className="btn-liquid-primary px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" /> Aggiungi Server
           </button>
@@ -124,51 +122,51 @@ export const ServersView: React.FC = () => {
       {showAdd && (
         <form
           onSubmit={handleAddServer}
-          className="lunar-card rounded-2xl p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
+          className="liquid-glass rounded-2xl p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
         >
           <div className="md:col-span-3">
-            <label className="block text-[11px] text-slate-400 mb-1">Nome Server</label>
+            <label className="block text-[11px] font-medium text-zinc-400 mb-1">Nome Server</label>
             <input
               type="text"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Es. Il Mio SMP"
-              className="w-full bg-[#090A0F] border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-violet-500"
+              className="w-full glass-well rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500"
             />
           </div>
           <div className="md:col-span-4">
-            <label className="block text-[11px] text-slate-400 mb-1">Indirizzo IP / Dominio</label>
+            <label className="block text-[11px] font-medium text-zinc-400 mb-1">Indirizzo IP / Dominio</label>
             <input
               type="text"
               value={newAddress}
               onChange={(e) => setNewAddress(e.target.value)}
               placeholder="play.esempio.it"
               required
-              className="w-full bg-[#090A0F] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none focus:border-cyan-400"
+              className="w-full glass-well rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-zinc-500"
             />
           </div>
           <div className="md:col-span-2">
-            <label className="block text-[11px] text-slate-400 mb-1">Porta</label>
+            <label className="block text-[11px] font-medium text-zinc-400 mb-1">Porta</label>
             <input
               type="number"
               value={newPort}
               onChange={(e) => setNewPort(Number(e.target.value))}
-              className="w-full bg-[#090A0F] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none"
+              className="w-full glass-well rounded-xl px-3 py-2 text-xs font-mono text-white"
             />
           </div>
           <div className="md:col-span-3 flex items-center justify-between gap-2">
-            <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+            <label className="flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer">
               <input
                 type="checkbox"
                 checked={newCracked}
                 onChange={(e) => setNewCracked(e.target.checked)}
-                className="accent-emerald-500"
+                className="accent-violet-500"
               />
               SP
             </label>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-lunar-gradient text-xs font-bold text-white"
+              className="btn-liquid-primary px-4 py-2 rounded-xl text-xs font-semibold"
             >
               Salva Server
             </button>
@@ -182,7 +180,7 @@ export const ServersView: React.FC = () => {
           const status = serverStatuses[`${srv.address}:${srv.port}`]
           const latencyColor =
             !status || !status.online
-              ? 'text-slate-500'
+              ? 'text-zinc-500'
               : status.latencyMs < 65
                 ? 'text-emerald-400'
                 : status.latencyMs < 130
@@ -192,11 +190,11 @@ export const ServersView: React.FC = () => {
           return (
             <div
               key={srv.id}
-              className="lunar-card lunar-card-hover rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
+              className="liquid-glass lunar-card-hover rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
             >
               <div className="flex items-start gap-3.5 min-w-0 flex-1">
                 {/* Server Favicon */}
-                <div className="w-14 h-14 rounded-xl bg-[#090A0F] border border-white/10 overflow-hidden flex items-center justify-center shrink-0">
+                <div className="w-14 h-14 rounded-xl glass-well overflow-hidden flex items-center justify-center shrink-0">
                   {status?.favicon ? (
                     <img src={status.favicon} alt={srv.name} className="w-full h-full object-cover pixelated" />
                   ) : (
@@ -206,32 +204,31 @@ export const ServersView: React.FC = () => {
 
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-extrabold text-white">{srv.name}</h3>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.06] text-slate-300">
+                    <h3 className="text-base font-semibold text-white">{srv.name}</h3>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.05] border border-white/[0.07] text-zinc-300">
                       {srv.address}
                     </span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-violet-500/15 text-violet-300">
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-violet-500/15 border border-violet-400/25 text-violet-200">
                       {srv.category}
                     </span>
                     {srv.crackedFriendly ? (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-500/12 border border-emerald-400/25 text-emerald-300">
                         CRACKED SP + PRO
                       </span>
                     ) : (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 inline-flex items-center gap-1">
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-500/12 border border-amber-400/25 text-amber-300 inline-flex items-center gap-1">
                         <ShieldCheck className="w-3 h-3" /> PREMIUM
                       </span>
                     )}
                   </div>
 
-                  {/* Live colored MOTD or description */}
                   {status?.online ? (
                     <div
                       className="text-xs font-mono leading-snug line-clamp-2 opacity-90"
                       dangerouslySetInnerHTML={{ __html: status.motdHtml }}
                     />
                   ) : (
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-zinc-400">
                       {status?.error ? `${srv.description ?? ''} • (${status.error})` : srv.description}
                     </p>
                   )}
@@ -241,18 +238,18 @@ export const ServersView: React.FC = () => {
               {/* Right Telemetry + Join CTA */}
               <div className="flex items-center justify-between md:justify-end gap-4 shrink-0">
                 <div className="text-right space-y-1 font-mono text-xs">
-                  <div className="flex items-center justify-end gap-1.5 text-slate-200">
-                    <Users className="w-3.5 h-3.5 text-cyan-400" />
+                  <div className="flex items-center justify-end gap-1.5 text-zinc-200">
+                    <Users className="w-3.5 h-3.5 text-violet-300" />
                     {status?.online ? (
                       <span>
                         <strong>{status.playersOnline.toLocaleString('it-IT')}</strong> /{' '}
                         {status.playersMax.toLocaleString('it-IT')}
                       </span>
                     ) : (
-                      <span className="text-slate-500">Ping in attesa</span>
+                      <span className="text-zinc-500">In attesa</span>
                     )}
                   </div>
-                  <div className={`flex items-center justify-end gap-1 text-[11px] font-bold ${latencyColor}`}>
+                  <div className={`flex items-center justify-end gap-1 text-[11px] font-semibold ${latencyColor}`}>
                     <Wifi className="w-3 h-3" />
                     {status?.online ? `${status.latencyMs} ms` : '---'}
                   </div>
@@ -268,14 +265,14 @@ export const ServersView: React.FC = () => {
                       })
                     }
                     disabled={isLaunching}
-                    className="px-4 py-2.5 rounded-xl bg-lunar-gradient hover:bg-lunar-gradient-hover text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lunar-sm disabled:opacity-50"
+                    className="btn-liquid-primary px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" /> Entra Subito
                   </button>
                   {srv.category === 'Custom' && (
                     <button
                       onClick={() => removeServer(srv.id)}
-                      className="p-2 rounded-xl bg-white/[0.04] hover:bg-rose-500/20 text-slate-400 hover:text-rose-300"
+                      className="btn-liquid-ghost p-2 rounded-xl text-zinc-400 hover:text-rose-300 hover:border-rose-400/35"
                       title="Elimina server"
                     >
                       <Trash2 className="w-4 h-4" />

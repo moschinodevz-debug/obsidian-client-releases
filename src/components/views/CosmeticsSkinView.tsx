@@ -426,7 +426,7 @@ export const CosmeticsSkinView: React.FC = () => {
   return (
     <div className="h-full overflow-hidden p-5 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
       {/* LEFT: 3D INTERACTIVE SKIN & COSMETICS STAGE */}
-      <div className="lg:col-span-5 h-full min-h-0 lunar-card rounded-3xl p-4 flex flex-col items-center justify-between gap-3 relative overflow-hidden">
+      <div className="lg:col-span-5 h-full min-h-0 liquid-glass-elevated rounded-3xl p-4 flex flex-col items-center justify-between gap-3 relative overflow-hidden">
         <div
           className="absolute inset-0 pointer-events-none opacity-60"
           style={{
@@ -442,11 +442,11 @@ export const CosmeticsSkinView: React.FC = () => {
               {activeAccount.type === 'cracked' ? 'Cracked SP • Skin HD Attiva' : 'Microsoft Premium'}
             </span>
           </div>
-          <div className="flex items-center p-1 rounded-xl bg-[#090A0F]/80 border border-white/10 text-[11px] font-bold">
+          <div className="flex items-center p-1 rounded-xl glass-well text-[11px] font-bold">
             <button
               onClick={() => setSkinModel('classic')}
               className={`px-2.5 py-1 rounded-lg ${
-                activeAccount.skinModel === 'classic' ? 'bg-violet-600 text-white' : 'text-slate-400'
+                activeAccount.skinModel === 'classic' ? 'glass-pill-active' : 'text-zinc-400 hover:text-white'
               }`}
             >
               Classic
@@ -454,7 +454,7 @@ export const CosmeticsSkinView: React.FC = () => {
             <button
               onClick={() => setSkinModel('slim')}
               className={`px-2.5 py-1 rounded-lg ${
-                activeAccount.skinModel === 'slim' ? 'bg-purple-600 text-white' : 'text-slate-400'
+                activeAccount.skinModel === 'slim' ? 'glass-pill-active' : 'text-zinc-400'
               }`}
             >
               Slim
@@ -467,7 +467,7 @@ export const CosmeticsSkinView: React.FC = () => {
           {previewEmoteId && (() => {
             const em = EMOTE_CATALOG.find((x) => x.id === previewEmoteId)
             return em ? (
-              <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#120b24]/90 border border-purple-400/50 backdrop-blur-md shadow-lunar-sm">
+              <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full liquid-glass-elevated border-violet-400/45">
                 <span className="w-2 h-2 rounded-full" style={{ backgroundColor: em.accentColor }} />
                 <span className="text-[11px] font-bold text-white whitespace-nowrap">Emote: {em.name}</span>
                 <button
@@ -483,14 +483,14 @@ export const CosmeticsSkinView: React.FC = () => {
           {!previewEmoteId && activePack !== 'default' && (() => {
             const pk = ANIMATION_PACK_CATALOG.find((x) => x.id === activePack)
             return pk ? (
-              <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#120b24]/85 border border-cyan-400/35 backdrop-blur-md">
-                <Wand2 className="w-3 h-3 text-cyan-300" />
-                <span className="text-[10px] font-bold text-cyan-100 whitespace-nowrap">Pack: {pk.name}</span>
+              <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-3 py-1 rounded-full liquid-glass-elevated border-violet-400/35">
+                <Wand2 className="w-3 h-3 text-violet-300" />
+                <span className="text-[10px] font-bold text-violet-100 whitespace-nowrap">Pack: {pk.name}</span>
               </div>
             ) : null
           })()}
           {webglError ? (
-            <div className="text-center text-xs text-slate-400 p-8">
+            <div className="text-center text-xs text-zinc-400 p-8">
               WebGL non disponibile su questa GPU. Le tue skin e i tuoi mantelli verranno comunque iniettati normalmente in-game.
             </div>
           ) : (
@@ -514,7 +514,7 @@ export const CosmeticsSkinView: React.FC = () => {
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-colors ${
                     animMode === a.id
                       ? 'bg-violet-600/30 border-violet-400/50 text-white'
-                      : 'bg-[#090A0F]/70 border-white/10 text-slate-400 hover:text-white'
+                      : 'btn-liquid-ghost text-zinc-400'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" /> {a.label}
@@ -525,7 +525,7 @@ export const CosmeticsSkinView: React.FC = () => {
 
           <button
             onClick={() => setNametagModalOpen(true)}
-            className="w-full py-2.5 px-3.5 rounded-xl bg-purple-950/65 hover:bg-purple-900/70 border border-purple-400/35 hover:border-purple-300/60 text-white font-bold text-xs flex items-center justify-between gap-2 transition-all"
+            className="w-full py-2.5 px-3.5 rounded-xl btn-liquid-ghost text-white font-semibold text-xs flex items-center justify-between gap-2 transition-all"
           >
             <span className="flex items-center gap-2">
               <Tag className="w-4 h-4 text-purple-300" />
@@ -546,7 +546,7 @@ export const CosmeticsSkinView: React.FC = () => {
 
           <button
             onClick={handleSyncToProfile}
-            className="w-full py-2.5 rounded-xl bg-lunar-gradient hover:bg-lunar-gradient-hover text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lunar-sm"
+            className="w-full py-2.5 rounded-xl btn-liquid-primary font-semibold text-xs flex items-center justify-center gap-2"
           >
             <ShieldCheck className="w-4 h-4" /> Inietta Skin &amp; Mantello in MC {profile.version} (CustomSkinLoader)
           </button>
@@ -556,37 +556,37 @@ export const CosmeticsSkinView: React.FC = () => {
       {/* RIGHT: SKIN STEALER / UPLOADER + COSMETICS LOCKER (INDEPENDENT SCROLL) */}
       <div className="lg:col-span-7 h-full min-h-0 overflow-y-auto smooth-scroll pr-1.5 space-y-4">
         {/* Skin Stealer & PNG Upload Card */}
-        <div className="lunar-card rounded-2xl p-5 space-y-4">
+        <div className="liquid-glass rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-extrabold text-white">Gestore Skin Cracked &amp; Premium</h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-zinc-400">
                 Carica un file PNG (64×64 o 64×32) oppure importa istantaneamente la skin di qualsiasi giocatore.
               </p>
             </div>
             <button
               onClick={handleUploadSkin}
-              className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold text-white flex items-center gap-2 shrink-0"
+              className="px-3.5 py-2 rounded-xl btn-liquid-ghost text-xs font-semibold flex items-center gap-2 shrink-0"
             >
-              <Upload className="w-4 h-4 text-cyan-400" /> Carica .PNG
+              <Upload className="w-4 h-4 text-violet-300" /> Carica .PNG
             </button>
           </div>
 
           <form onSubmit={handleStealSkin} className="flex gap-2">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={stealName}
                 onChange={(e) => setStealName(e.target.value)}
                 placeholder="Ruba Skin da Nickname (es. Technoblade, Dream, Marlowww)..."
-                className="w-full bg-[#090A0F] border border-white/10 focus:border-violet-500 rounded-xl pl-9 pr-3 py-2.5 text-xs text-white outline-none"
+                className="w-full glass-well rounded-xl pl-9 pr-3 py-2.5 text-xs text-white outline-none"
               />
             </div>
             <button
               type="submit"
               disabled={stealing}
-              className="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-bold text-white flex items-center gap-1.5 disabled:opacity-60"
+              className="px-5 py-2.5 rounded-xl btn-liquid-primary text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60"
             >
               {stealing ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
               Importa Skin
@@ -599,19 +599,19 @@ export const CosmeticsSkinView: React.FC = () => {
               <Server className="w-4 h-4 text-purple-300 shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <div className="text-xs font-bold text-white">Priorità Skin su Server Cracked &amp; Aternos (SkinsRestorer)</div>
-                <div className="text-[11px] text-slate-400">
+                <div className="text-[11px] text-zinc-400">
                   Usa &quot;Obsidian PNG&quot; per forzare la tua skin anche se Aternos invia una skin default o vecchia. Aggiornamento live.
                 </div>
               </div>
             </div>
-            <div className="flex items-center p-1 rounded-xl bg-[#090A0F]/80 border border-white/10 text-[11px] font-bold shrink-0">
+            <div className="flex items-center p-1 rounded-xl glass-well text-[11px] font-bold shrink-0">
               <button
                 type="button"
                 onClick={() => updateProfile({ skinPriority: 'server' })}
                 className={`px-2.5 py-1 rounded-lg transition-colors ${
                   (profile.skinPriority ?? 'server') === 'server'
-                    ? 'bg-purple-600 text-white'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'glass-pill-active'
+                    : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 Server (/skin)
@@ -621,8 +621,8 @@ export const CosmeticsSkinView: React.FC = () => {
                 onClick={() => updateProfile({ skinPriority: 'obsidian' })}
                 className={`px-2.5 py-1 rounded-lg transition-colors ${
                   profile.skinPriority === 'obsidian'
-                    ? 'bg-purple-600 text-white'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'glass-pill-active'
+                    : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 Obsidian PNG
@@ -636,7 +636,7 @@ export const CosmeticsSkinView: React.FC = () => {
               <div className="text-xs font-bold text-white">
                 Auto-Sync /skin su Server (Visibile a TUTTI)
               </div>
-              <div className="text-[11px] text-slate-400">
+              <div className="text-[11px] text-zinc-400">
                 Invia automaticamente <span className="font-mono text-purple-300">/skin set</span> o{' '}
                 <span className="font-mono text-purple-300">/skin url</span> quando entri in un server con SkinsRestorer, così anche chi non usa Obsidian vede la tua skin.
               </div>
@@ -646,7 +646,7 @@ export const CosmeticsSkinView: React.FC = () => {
                 type="button"
                 onClick={handleCopyServerSkinCmd}
                 disabled={copyingSkinCmd}
-                className="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 text-[11px] font-bold text-slate-200 flex items-center gap-1.5 disabled:opacity-60"
+                className="px-3 py-1.5 rounded-xl btn-liquid-ghost text-[11px] font-semibold flex items-center gap-1.5 disabled:opacity-60"
               >
                 {copyingSkinCmd ? (
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -665,7 +665,7 @@ export const CosmeticsSkinView: React.FC = () => {
                 className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-colors ${
                   (profile.autoSyncSkinsRestorer ?? true)
                     ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
-                    : 'bg-[#090A0F]/80 border-white/10 text-slate-400 hover:text-white'
+                    : 'btn-liquid-ghost text-zinc-400'
                 }`}
               >
                 {(profile.autoSyncSkinsRestorer ?? true) ? 'Attivo' : 'Disattivo'}
@@ -675,10 +675,10 @@ export const CosmeticsSkinView: React.FC = () => {
         </div>
 
         {/* Cosmetics Wardrobe */}
-        <div className="lunar-card rounded-2xl p-5 space-y-4">
+        <div className="liquid-glass rounded-2xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-extrabold text-white">Armadietto Cosmetici 3D</h2>
-            <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#090A0F] border border-white/10">
+            <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl glass-well">
               {[
                 { id: 'wings' as const, label: 'Ali 3D' },
                 { id: 'back' as const, label: 'Schiena 3D' },
@@ -696,7 +696,7 @@ export const CosmeticsSkinView: React.FC = () => {
                   key={tab.id}
                   onClick={() => setCosmeticTab(tab.id)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                    cosmeticTab === tab.id ? 'bg-lunar-gradient text-white' : 'text-slate-400 hover:text-white'
+                    cosmeticTab === tab.id ? 'glass-pill-active' : 'text-zinc-400 hover:text-white'
                   }`}
                 >
                   {tab.label}
@@ -711,14 +711,14 @@ export const CosmeticsSkinView: React.FC = () => {
                 onClick={() => updateActiveCosmetics({ capeId: null })}
                 className={`p-3 rounded-xl border text-center space-y-2 transition-all ${
                   activeAccount.cosmetics.capeId === null
-                    ? 'border-cyan-400 bg-cyan-500/10'
-                    : 'border-white/[0.07] bg-white/[0.02] hover:bg-white/[0.05]'
+                    ? 'border-violet-400/50 bg-violet-500/15'
+                    : 'border-white/[0.07] bg-black/35 hover:border-violet-400/30'
                 }`}
               >
-                <div className="h-24 rounded-lg border border-dashed border-white/15 flex items-center justify-center text-xs text-slate-500">
+                <div className="h-24 rounded-lg border border-dashed border-white/15 flex items-center justify-center text-xs text-zinc-500">
                   Nessuno
                 </div>
-                <div className="text-xs font-bold text-slate-300">Rimuovi Mantello</div>
+                <div className="text-xs font-semibold text-zinc-300">Rimuovi Mantello</div>
               </button>
 
               {CAPE_CATALOG.map((cape) => {
@@ -729,8 +729,8 @@ export const CosmeticsSkinView: React.FC = () => {
                     onClick={() => updateActiveCosmetics({ capeId: cape.id })}
                     className={`p-3 rounded-xl border text-left space-y-2 transition-all relative ${
                       equipped
-                        ? 'border-violet-400 bg-violet-500/15 shadow-lunar-sm'
-                        : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                        ? 'border-violet-400/45 bg-violet-500/15 shadow-lunar-sm'
+                        : 'border-white/[0.07] bg-black/35 hover:border-violet-400/30'
                     }`}
                   >
                     {equipped && (
@@ -751,9 +751,9 @@ export const CosmeticsSkinView: React.FC = () => {
                     </div>
                     <div>
                       <div className="text-xs font-bold text-white truncate">{cape.name}</div>
-                      <div className="text-[10px] text-slate-400 flex items-center justify-between">
+                      <div className="text-[10px] text-zinc-400 flex items-center justify-between">
                         <span>{cape.rarity}</span>
-                        {cape.animated && <span className="text-cyan-300 font-mono">ANIMATO</span>}
+                        {cape.animated && <span className="text-violet-300 font-mono">ANIMATO</span>}
                       </div>
                     </div>
                   </button>
@@ -768,8 +768,8 @@ export const CosmeticsSkinView: React.FC = () => {
                 onClick={() => updateActiveCosmetics({ wingsId: null })}
                 className={`p-4 rounded-xl border text-xs font-bold ${
                   !activeAccount.cosmetics.wingsId
-                    ? 'border-cyan-400 bg-cyan-500/10 text-white'
-                    : 'border-white/[0.07] bg-white/[0.02] text-slate-400'
+                    ? 'border-violet-400/50 bg-violet-500/15 text-white'
+                    : 'border-white/[0.07] bg-black/35 text-zinc-400 hover:border-violet-400/30 hover:text-zinc-100'
                 }`}
               >
                 Disattiva Ali 3D
@@ -781,7 +781,7 @@ export const CosmeticsSkinView: React.FC = () => {
                     key={w.id}
                     onClick={() => updateActiveCosmetics({ wingsId: w.id })}
                     className={`p-4 rounded-xl border text-left space-y-2 transition-all ${
-                      eq ? 'border-violet-400 bg-violet-500/15' : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                      eq ? 'border-violet-400/45 bg-violet-500/15' : 'border-white/[0.07] bg-black/35 hover:border-violet-400/30'
                     }`}
                   >
                     <div
@@ -789,7 +789,7 @@ export const CosmeticsSkinView: React.FC = () => {
                       style={{ background: `linear-gradient(135deg, ${w.color}, ${w.glowColor})` }}
                     />
                     <div className="text-xs font-bold text-white">{w.name}</div>
-                    <div className="text-[10px] text-slate-400 uppercase font-mono">Modello 3D • {w.style}</div>
+                    <div className="text-[10px] text-zinc-400 uppercase font-mono">Modello 3D • {w.style}</div>
                   </button>
                 )
               })}
@@ -802,8 +802,8 @@ export const CosmeticsSkinView: React.FC = () => {
                 onClick={() => updateActiveCosmetics({ backId: null })}
                 className={`p-4 rounded-xl border text-xs font-bold ${
                   !activeAccount.cosmetics.backId
-                    ? 'border-cyan-400 bg-cyan-500/10 text-white'
-                    : 'border-white/[0.07] bg-white/[0.02] text-slate-400'
+                    ? 'border-violet-400/50 bg-violet-500/15 text-white'
+                    : 'border-white/[0.07] bg-black/35 text-zinc-400 hover:border-violet-400/30 hover:text-zinc-100'
                 }`}
               >
                 Nessun Accessorio Schiena
@@ -819,7 +819,7 @@ export const CosmeticsSkinView: React.FC = () => {
                     key={b.id}
                     onClick={() => updateActiveCosmetics({ backId: b.id })}
                     className={`p-4 rounded-xl border text-left space-y-1.5 transition-all relative ${
-                      eq ? 'border-violet-400 bg-violet-500/15 shadow-lunar-sm' : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                      eq ? 'border-violet-400/45 bg-violet-500/15 shadow-lunar-sm' : 'border-white/[0.07] bg-black/35 hover:border-violet-400/30'
                     }`}
                   >
                     {eq && (
@@ -832,7 +832,7 @@ export const CosmeticsSkinView: React.FC = () => {
                       style={{ background: `linear-gradient(135deg, ${b.color}, ${b.accentColor})` }}
                     />
                     <div className="text-xs font-bold text-white">{b.name}</div>
-                    <div className="text-[10px] text-slate-400">{b.subtitle}</div>
+                    <div className="text-[10px] text-zinc-400">{b.subtitle}</div>
                     <div className="text-[9px] text-purple-300 font-mono uppercase">3D SCHIENA • LIVE SYNC</div>
                   </button>
                 )
@@ -846,8 +846,8 @@ export const CosmeticsSkinView: React.FC = () => {
                 onClick={() => updateActiveCosmetics({ haloId: null })}
                 className={`p-4 rounded-xl border text-xs font-bold ${
                   !activeAccount.cosmetics.haloId
-                    ? 'border-cyan-400 bg-cyan-500/10 text-white'
-                    : 'border-white/[0.07] bg-white/[0.02] text-slate-400'
+                    ? 'border-violet-400/50 bg-violet-500/15 text-white'
+                    : 'border-white/[0.07] bg-black/35 text-zinc-400 hover:border-violet-400/30 hover:text-zinc-100'
                 }`}
               >
                 Nessun Halo
@@ -859,7 +859,7 @@ export const CosmeticsSkinView: React.FC = () => {
                     key={h.id}
                     onClick={() => updateActiveCosmetics({ haloId: h.id })}
                     className={`p-4 rounded-xl border text-left space-y-2 transition-all ${
-                      eq ? 'border-violet-400 bg-violet-500/15 shadow-lunar-sm' : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                      eq ? 'border-violet-400/45 bg-violet-500/15 shadow-lunar-sm' : 'border-white/[0.07] bg-black/35 hover:border-violet-400/30'
                     }`}
                   >
                     {h.style === 'thasup' ? (
@@ -887,8 +887,8 @@ export const CosmeticsSkinView: React.FC = () => {
                 onClick={() => updateActiveCosmetics({ petId: null })}
                 className={`p-4 rounded-xl border text-xs font-bold ${
                   !activeAccount.cosmetics.petId
-                    ? 'border-cyan-400 bg-cyan-500/10 text-white'
-                    : 'border-white/[0.07] bg-white/[0.02] text-slate-400'
+                    ? 'border-violet-400/50 bg-violet-500/15 text-white'
+                    : 'border-white/[0.07] bg-black/35 text-zinc-400 hover:border-violet-400/30 hover:text-zinc-100'
                 }`}
               >
                 Nessun Pet 3D
@@ -900,7 +900,7 @@ export const CosmeticsSkinView: React.FC = () => {
                     key={p.id}
                     onClick={() => updateActiveCosmetics({ petId: p.id })}
                     className={`p-4 rounded-xl border text-left space-y-1.5 transition-all relative ${
-                      eq ? 'border-violet-400 bg-violet-500/15 shadow-lunar-sm' : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                      eq ? 'border-violet-400/45 bg-violet-500/15 shadow-lunar-sm' : 'border-white/[0.07] bg-black/35 hover:border-violet-400/30'
                     }`}
                   >
                     {eq && (
@@ -913,8 +913,8 @@ export const CosmeticsSkinView: React.FC = () => {
                       style={{ background: `linear-gradient(135deg, ${p.color}, ${p.accentColor})` }}
                     />
                     <div className="text-xs font-bold text-white">{p.name}</div>
-                    <div className="text-[10px] text-slate-400">{p.subtitle}</div>
-                    <div className="text-[9px] text-cyan-300 font-mono uppercase">3D IN-GAME • LIVE SYNC</div>
+                    <div className="text-[10px] text-zinc-400">{p.subtitle}</div>
+                    <div className="text-[9px] text-violet-300 font-mono uppercase">3D IN-GAME • LIVE SYNC</div>
                   </button>
                 )
               })}
@@ -927,8 +927,8 @@ export const CosmeticsSkinView: React.FC = () => {
                 onClick={() => updateActiveCosmetics({ auraId: null })}
                 className={`p-4 rounded-xl border text-xs font-bold ${
                   !activeAccount.cosmetics.auraId
-                    ? 'border-cyan-400 bg-cyan-500/10 text-white'
-                    : 'border-white/[0.07] bg-white/[0.02] text-slate-400'
+                    ? 'border-violet-400/50 bg-violet-500/15 text-white'
+                    : 'border-white/[0.07] bg-black/35 text-zinc-400 hover:border-violet-400/30 hover:text-zinc-100'
                 }`}
               >
                 Nessuna Aura 3D
@@ -940,7 +940,7 @@ export const CosmeticsSkinView: React.FC = () => {
                     key={a.id}
                     onClick={() => updateActiveCosmetics({ auraId: a.id })}
                     className={`p-4 rounded-xl border text-left space-y-1.5 transition-all relative ${
-                      eq ? 'border-violet-400 bg-violet-500/15 shadow-lunar-sm' : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                      eq ? 'border-violet-400/45 bg-violet-500/15 shadow-lunar-sm' : 'border-white/[0.07] bg-black/35 hover:border-violet-400/30'
                     }`}
                   >
                     {eq && (
@@ -953,7 +953,7 @@ export const CosmeticsSkinView: React.FC = () => {
                       style={{ background: `radial-gradient(circle, ${a.accentColor}, ${a.color})` }}
                     />
                     <div className="text-xs font-bold text-white">{a.name}</div>
-                    <div className="text-[10px] text-slate-400">{a.subtitle}</div>
+                    <div className="text-[10px] text-zinc-400">{a.subtitle}</div>
                     <div className="text-[9px] text-violet-300 font-mono uppercase">3D ORBITANTE • LIVE SYNC</div>
                   </button>
                 )
@@ -967,8 +967,8 @@ export const CosmeticsSkinView: React.FC = () => {
                 onClick={() => updateActiveCosmetics({ bandanaId: null })}
                 className={`p-4 rounded-xl border text-xs font-bold ${
                   !activeAccount.cosmetics.bandanaId
-                    ? 'border-cyan-400 bg-cyan-500/10 text-white'
-                    : 'border-white/[0.07] bg-white/[0.02] text-slate-400'
+                    ? 'border-violet-400/50 bg-violet-500/15 text-white'
+                    : 'border-white/[0.07] bg-black/35 text-zinc-400 hover:border-violet-400/30 hover:text-zinc-100'
                 }`}
               >
                 Nessuna Bandana
@@ -980,7 +980,7 @@ export const CosmeticsSkinView: React.FC = () => {
                     key={b.id}
                     onClick={() => updateActiveCosmetics({ bandanaId: b.id })}
                     className={`p-4 rounded-xl border text-left space-y-2 transition-all relative ${
-                      eq ? 'border-violet-400 bg-violet-500/15 shadow-lunar-sm' : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                      eq ? 'border-violet-400/45 bg-violet-500/15 shadow-lunar-sm' : 'border-white/[0.07] bg-black/35 hover:border-violet-400/30'
                     }`}
                   >
                     {eq && (
@@ -1013,13 +1013,13 @@ export const CosmeticsSkinView: React.FC = () => {
             })
             return (
               <div className="space-y-4">
-                <div className="p-3.5 rounded-2xl bg-[#090A0F]/85 border border-purple-500/25 space-y-2.5">
+                <div className="p-3.5 rounded-2xl glass-well border-violet-400/20 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="text-xs font-extrabold text-white">
                         La Tua Ruota Emote (Tasto B) — Seleziona 8 tra {EMOTE_CATALOG.length} Emote
                       </div>
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-[11px] text-zinc-400">
                         Clicca uno slot (#{activeWheelSlot + 1} attivo), poi assegna qualsiasi emote dalla lista sotto e guardala in 3D a sinistra.
                       </div>
                     </div>
@@ -1033,7 +1033,7 @@ export const CosmeticsSkinView: React.FC = () => {
                           description: 'Tornata ai 8 preset iniziali incluso Take the L.'
                         })
                       }}
-                      className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-bold text-slate-200 flex items-center gap-1"
+                      className="px-2.5 py-1.5 rounded-lg btn-liquid-ghost text-[11px] font-semibold flex items-center gap-1"
                     >
                       <RotateCcw className="w-3 h-3" /> Default
                     </button>
@@ -1046,7 +1046,7 @@ export const CosmeticsSkinView: React.FC = () => {
                         <defs>
                           <radialGradient id="wheelGlow" cx="50%" cy="50%" r="50%">
                             <stop offset="0%" stopColor="#A855F7" stopOpacity="0.35" />
-                            <stop offset="100%" stopColor="#090A0F" stopOpacity="0" />
+                            <stop offset="100%" stopColor="#040307" stopOpacity="0" />
                           </radialGradient>
                         </defs>
                         <circle cx="130" cy="130" r="124" fill="url(#wheelGlow)" />
@@ -1134,8 +1134,8 @@ export const CosmeticsSkinView: React.FC = () => {
                             }}
                             className={`p-2 rounded-xl border text-left transition-all flex items-center gap-2 ${
                               isSlotSelected
-                                ? 'border-purple-400 bg-purple-600/20 shadow-lunar-sm'
-                                : 'border-white/[0.08] bg-white/[0.03] hover:border-white/25'
+                                ? 'glass-pill-active'
+                                : 'glass-well hover:border-violet-400/30'
                             }`}
                           >
                             <span
@@ -1146,7 +1146,7 @@ export const CosmeticsSkinView: React.FC = () => {
                             </span>
                             <div className="min-w-0">
                               <div className="text-[11px] font-bold text-white truncate">{em?.name ?? eid}</div>
-                              <div className="text-[9px] text-slate-400 truncate">{em?.looping ? 'Loop' : 'Singola'}</div>
+                              <div className="text-[9px] text-zinc-400 truncate">{em?.looping ? 'Loop' : 'Singola'}</div>
                             </div>
                           </button>
                         )
@@ -1157,13 +1157,13 @@ export const CosmeticsSkinView: React.FC = () => {
 
                 <div className="flex flex-col sm:flex-row gap-2">
                   <div className="relative flex-1">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={emoteSearch}
                       onChange={(e) => setEmoteSearch(e.target.value)}
                       placeholder="Cerca tra 30 emote (es. Take the L, Griddy, Backflip)..."
-                      className="w-full bg-[#090A0F] border border-white/10 focus:border-purple-500 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white outline-none"
+                      className="w-full glass-well rounded-xl pl-8 pr-3 py-1.5 text-xs text-white outline-none"
                     />
                   </div>
                   <div className="flex flex-wrap gap-1">
@@ -1181,8 +1181,8 @@ export const CosmeticsSkinView: React.FC = () => {
                         onClick={() => setEmoteCategory(cat.id)}
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
                           emoteCategory === cat.id
-                            ? 'bg-purple-600/35 border-purple-400/50 text-white'
-                            : 'bg-[#090A0F]/80 border-white/10 text-slate-400 hover:text-white'
+                            ? 'glass-pill-active'
+                            : 'btn-liquid-ghost text-zinc-400'
                         }`}
                       >
                         {cat.label}
@@ -1202,10 +1202,10 @@ export const CosmeticsSkinView: React.FC = () => {
                         onClick={() => setPreviewEmoteId(isPreview ? null : em.id)}
                         className={`p-3 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
                           isPreview
-                            ? 'border-cyan-400 bg-cyan-500/10 shadow-lunar-sm'
+                            ? 'border-violet-400/50 bg-violet-500/15 shadow-lunar-sm'
                             : inWheel
-                              ? 'border-purple-400/45 bg-purple-500/10'
-                              : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                              ? 'border-violet-400/45 bg-violet-500/12'
+                              : 'border-white/[0.07] bg-black/35 hover:border-violet-400/30'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -1217,7 +1217,7 @@ export const CosmeticsSkinView: React.FC = () => {
                               />
                               <span className="text-xs font-extrabold text-white truncate">{em.name}</span>
                             </div>
-                            <p className="text-[10px] text-slate-400 mt-1 line-clamp-2">{em.subtitle}</p>
+                            <p className="text-[10px] text-zinc-400 mt-1 line-clamp-2">{em.subtitle}</p>
                           </div>
                           {inWheel && (
                             <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[9px] font-bold shrink-0">
@@ -1235,8 +1235,8 @@ export const CosmeticsSkinView: React.FC = () => {
                             }}
                             className={`px-2 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 transition-colors ${
                               isPreview
-                                ? 'bg-cyan-500/25 text-cyan-200'
-                                : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-200'
+                                ? 'bg-violet-500/25 text-violet-200'
+                                : 'btn-liquid-ghost text-zinc-200'
                             }`}
                           >
                             {isPreview ? <Square className="w-2.5 h-2.5" /> : <Play className="w-2.5 h-2.5" />}
@@ -1258,7 +1258,7 @@ export const CosmeticsSkinView: React.FC = () => {
                             className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-colors ${
                               wheelIdx === activeWheelSlot
                                 ? 'bg-emerald-500 text-white'
-                                : 'bg-purple-600/40 hover:bg-purple-500 text-white'
+                                : 'btn-liquid-primary text-white'
                             }`}
                           >
                             {wheelIdx === activeWheelSlot ? 'Assegnata' : `Metti in #${activeWheelSlot + 1}`}
@@ -1274,7 +1274,7 @@ export const CosmeticsSkinView: React.FC = () => {
 
           {cosmeticTab === 'animpacks' && (
             <div className="space-y-3">
-              <div className="p-3 rounded-xl bg-[#090A0F]/80 border border-white/10 text-[11px] text-slate-300 flex items-center justify-between gap-2">
+              <div className="p-3 rounded-xl glass-well text-[11px] text-zinc-300 flex items-center justify-between gap-2">
                 <span>
                   I <strong className="text-white">Pack Animazioni</strong> sostituiscono le animazioni normali di Minecraft (Idle, Camminata, Sprint, Salto e Colpi). Tutti gli utenti Obsidian ti vedranno con questo stile!
                 </span>
@@ -1299,8 +1299,8 @@ export const CosmeticsSkinView: React.FC = () => {
                       }}
                       className={`p-4 rounded-xl border text-left space-y-2.5 transition-all relative ${
                         selected
-                          ? 'border-purple-400 bg-purple-500/15 shadow-lunar-sm'
-                          : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                          ? 'border-violet-400/45 bg-violet-500/15 shadow-lunar-sm'
+                          : 'border-white/[0.07] bg-black/35 hover:border-violet-400/30'
                       }`}
                     >
                       {selected && (
@@ -1318,12 +1318,12 @@ export const CosmeticsSkinView: React.FC = () => {
                           <div className="text-[10px] font-mono text-purple-300">{pk.tagline}</div>
                         </div>
                       </div>
-                      <p className="text-[11px] text-slate-300 leading-relaxed">{pk.description}</p>
+                      <p className="text-[11px] text-zinc-300 leading-relaxed">{pk.description}</p>
                       <div className="flex flex-wrap gap-1">
                         {pk.highlights.map((tag) => (
                           <span
                             key={tag}
-                            className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.07] text-[9px] font-semibold text-slate-300"
+                            className="glass-well rounded-md px-2 py-0.5 text-[9px] font-semibold text-zinc-300"
                           >
                             {tag}
                           </span>
@@ -1344,7 +1344,7 @@ export const CosmeticsSkinView: React.FC = () => {
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-purple-300">
                     Scie a Nastro Liquide (Liquid Ribbon Trails)
                   </h3>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-zinc-400">
                     Scia 3D fluida e continua dietro il giocatore mentre cammini, scatti o voli, visibile a tutti i client Obsidian.
                   </p>
                 </div>
@@ -1354,12 +1354,12 @@ export const CosmeticsSkinView: React.FC = () => {
                     onClick={() => updateActiveCosmetics({ trailId: null })}
                     className={`p-3 rounded-xl border text-left space-y-1.5 transition-all ${
                       !activeAccount.cosmetics.trailId
-                        ? 'border-cyan-400 bg-cyan-500/10'
-                        : 'border-white/[0.07] bg-white/[0.02] hover:bg-white/[0.05]'
+                        ? 'border-violet-400/50 bg-violet-500/15'
+                        : 'border-white/[0.07] bg-black/35 hover:border-violet-400/30'
                     }`}
                   >
-                    <div className="text-xs font-bold text-slate-200">Disattivata</div>
-                    <div className="text-[10px] text-slate-500">Nessuna scia dietro il personaggio</div>
+                    <div className="text-xs font-bold text-zinc-200">Disattivata</div>
+                    <div className="text-[10px] text-zinc-500">Nessuna scia dietro il personaggio</div>
                   </button>
 
                   {TRAIL_CATALOG.map((tr) => {
@@ -1371,8 +1371,8 @@ export const CosmeticsSkinView: React.FC = () => {
                         onClick={() => updateActiveCosmetics({ trailId: tr.id })}
                         className={`p-3 rounded-xl border text-left space-y-2 transition-all relative ${
                           equipped
-                            ? 'border-violet-400 bg-violet-500/15 shadow-lunar-sm'
-                            : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                            ? 'border-violet-400/45 bg-violet-500/15 shadow-lunar-sm'
+                            : 'border-white/[0.07] bg-black/35 hover:border-violet-400/30'
                         }`}
                       >
                         {equipped && (
@@ -1387,7 +1387,7 @@ export const CosmeticsSkinView: React.FC = () => {
                           }}
                         />
                         <div className="text-xs font-extrabold text-white">{tr.name}</div>
-                        <div className="text-[10px] text-slate-400 line-clamp-2">{tr.subtitle}</div>
+                        <div className="text-[10px] text-zinc-400 line-clamp-2">{tr.subtitle}</div>
                       </button>
                     )
                   })}
@@ -1397,10 +1397,10 @@ export const CosmeticsSkinView: React.FC = () => {
               {/* Reactive Kill FX (Players & Mobs) */}
               <div className="space-y-2.5 pt-2 border-t border-white/[0.06]">
                 <div>
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-cyan-300">
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-violet-300">
                     Effetti Reattivi Uccisione (Player &amp; Mob Kill FX)
                   </h3>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-zinc-400">
                     Esplosione 3D reattiva ogni volta che elimini un giocatore o un mob in PvP o Survival.
                   </p>
                 </div>
@@ -1410,12 +1410,12 @@ export const CosmeticsSkinView: React.FC = () => {
                     onClick={() => updateActiveCosmetics({ killEffectId: null })}
                     className={`p-3 rounded-xl border text-left space-y-1.5 transition-all ${
                       !activeAccount.cosmetics.killEffectId
-                        ? 'border-cyan-400 bg-cyan-500/10'
-                        : 'border-white/[0.07] bg-white/[0.02] hover:bg-white/[0.05]'
+                        ? 'border-violet-400/50 bg-violet-500/15'
+                        : 'border-white/[0.07] bg-black/35 hover:border-violet-400/30'
                     }`}
                   >
-                    <div className="text-xs font-bold text-slate-200">Nessun Effetto</div>
-                    <div className="text-[10px] text-slate-500">Eliminazioni standard</div>
+                    <div className="text-xs font-bold text-zinc-200">Nessun Effetto</div>
+                    <div className="text-[10px] text-zinc-500">Eliminazioni standard</div>
                   </button>
 
                   {KILL_EFFECT_CATALOG.map((kf) => {
@@ -1427,8 +1427,8 @@ export const CosmeticsSkinView: React.FC = () => {
                         onClick={() => updateActiveCosmetics({ killEffectId: kf.id })}
                         className={`p-3 rounded-xl border text-left space-y-2 transition-all relative ${
                           equipped
-                            ? 'border-cyan-400 bg-cyan-500/15 shadow-lunar-sm'
-                            : 'border-white/[0.07] bg-white/[0.02] hover:border-white/20'
+                            ? 'border-violet-400/50 bg-violet-500/15 shadow-lunar-sm'
+                            : 'border-white/[0.07] bg-black/35 hover:border-violet-400/30'
                         }`}
                       >
                         {equipped && (
@@ -1443,7 +1443,7 @@ export const CosmeticsSkinView: React.FC = () => {
                           />
                           <div className="text-xs font-extrabold text-white truncate">{kf.name}</div>
                         </div>
-                        <div className="text-[10px] text-slate-400 line-clamp-2">{kf.subtitle}</div>
+                        <div className="text-[10px] text-zinc-400 line-clamp-2">{kf.subtitle}</div>
                       </button>
                     )
                   })}
@@ -1473,18 +1473,18 @@ export const CosmeticsSkinView: React.FC = () => {
                   value={outfitName}
                   onChange={(e) => setOutfitName(e.target.value)}
                   placeholder="Nome nuovo preset outfit (es. Bedwars Viola, SMP Chill)..."
-                  className="flex-1 bg-[#090A0F] border border-white/10 focus:border-purple-500 rounded-xl px-3.5 py-2 text-xs text-white outline-none"
+                  className="flex-1 glass-well rounded-xl px-3.5 py-2 text-xs text-white outline-none"
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-lunar-gradient hover:bg-lunar-gradient-hover text-xs font-bold text-white flex items-center gap-1.5 shrink-0"
+                  className="px-4 py-2 rounded-xl btn-liquid-primary text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
                 >
                   <Bookmark className="w-3.5 h-3.5" /> Salva Outfit Attuale
                 </button>
               </form>
 
               {savedOutfits.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-white/15 p-8 text-center text-xs text-slate-400">
+                <div className="rounded-xl border border-dashed border-white/15 p-8 text-center text-xs text-zinc-400">
                   Nessun outfit salvato ancora. Combina Skin, Ali, Mantello e Nametag poi premi &quot;Salva Outfit Attuale&quot;.
                 </div>
               ) : (
@@ -1494,10 +1494,10 @@ export const CosmeticsSkinView: React.FC = () => {
                     return (
                       <div
                         key={outfit.id}
-                        className="p-3.5 rounded-xl border border-white/[0.08] bg-white/[0.03] flex items-center justify-between gap-3"
+                        className="p-3.5 rounded-xl border glass-well flex items-center justify-between gap-3"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-9 h-9 rounded-lg bg-purple-950/60 border border-purple-400/30 flex items-center justify-center shrink-0 overflow-hidden">
+                          <div className="w-9 h-9 rounded-lg bg-violet-500/15 border border-violet-400/30 flex items-center justify-center shrink-0 overflow-hidden">
                             {badgeItem?.url ? (
                               <img src={badgeItem.url} alt={badgeItem.name} className="w-5 h-5 pixelated" />
                             ) : (
@@ -1506,7 +1506,7 @@ export const CosmeticsSkinView: React.FC = () => {
                           </div>
                           <div className="min-w-0">
                             <div className="text-xs font-bold text-white truncate">{outfit.name}</div>
-                            <div className="text-[10px] text-slate-400 truncate">
+                            <div className="text-[10px] text-zinc-400 truncate">
                               {outfit.skinSourceName || 'Skin Personalizzata'} • {outfit.cosmetics.capeId ? 'Mantello' : 'No Mantello'}
                             </div>
                           </div>
@@ -1522,13 +1522,13 @@ export const CosmeticsSkinView: React.FC = () => {
                                 description: 'Sincronizzato con il viewer 3D e Minecraft.'
                               })
                             }}
-                            className="px-3 py-1.5 rounded-lg bg-purple-600/35 hover:bg-purple-500/45 border border-purple-400/40 text-[11px] font-bold text-white transition-colors"
+                            className="px-3 py-1.5 rounded-lg btn-liquid-ghost border-violet-400/35 text-[11px] font-semibold text-white transition-colors"
                           >
                             Applica
                           </button>
                           <button
                             onClick={() => deleteSavedOutfit(outfit.id)}
-                            className="w-7 h-7 rounded-lg bg-white/[0.05] hover:bg-rose-500/25 text-slate-400 hover:text-rose-300 flex items-center justify-center transition-colors"
+                            className="w-7 h-7 rounded-lg bg-white/[0.05] hover:bg-rose-500/25 text-zinc-400 hover:text-rose-300 flex items-center justify-center transition-colors"
                             title="Elimina outfit"
                           >
                             <Trash2 className="w-3.5 h-3.5" />

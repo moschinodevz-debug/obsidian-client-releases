@@ -20,6 +20,7 @@ import { assetDownloader, evaluateMojangRules, type MojangVersionJson } from './
 import { fabricInstaller } from './fabricInstaller'
 import { fpsBoostDownloader, computeManagedRootSlugs } from './fpsBoostDownloader'
 import { validateModsFolder } from './modValidator'
+import { scanProfileForIssues } from './crashDoctor'
 import {
   buildOptimizedJvmArgs,
   buildSafeModeJvmArgs,
@@ -300,7 +301,11 @@ class ProcessRunner {
 
     const mcVersion = profile.version
     const gameDir = configManager.resolveGameDirectory(profile.gameDirectory)
-    const profileDir = configManager.getProfileDirectory(gameDir, mcVersion)
+    const profileDir = configManager.getProfileDirectory(
+      gameDir,
+      mcVersion,
+      profile.isolatedDir ? profile.id : undefined
+    )
     syncSharedProfileBeforeLaunch(gameDir, profileDir)
     this.recentOutput = []
 
@@ -465,8 +470,10 @@ class ProcessRunner {
           const wantsAutoOptifine = Boolean(
             profile.autoOptifine === true &&
               !isPotatoPreset &&
-              !(isWeakOrMediocre && !activeIrisShaders && profile.fpsPreset !== 'balanced-shaders')
+              profile.fpsPreset === 'balanced-shaders' &&
+              !isWeakOrMediocre
           )
+          const hasNvidiaGpu = /nvidia|geforce|rtx|gtx/i.test(hw.gpuNames.join(' '))
           keepIrisLoadedForBackend = keepIrisLoaded
 
           const rootSlugs = computeManagedRootSlugs(mods, {
@@ -477,7 +484,8 @@ class ProcessRunner {
             graphicsEngine: effectiveEngine,
             enableWorldHost: profile.enableWorldHost !== false,
             autoOptifine: wantsAutoOptifine,
-            isLowSpecHardware: isWeakOrMediocre
+            isLowSpecHardware: isWeakOrMediocre,
+            hasNvidiaGpu
           })
           const syncRes = await fpsBoostDownloader.syncManagedMods({
             profileDir,
@@ -610,6 +618,26 @@ class ProcessRunner {
             )
           } else {
             hooks.onLog(makeLog('WARN', 'ObsidianSocial', 'obsidian-social-26x.jar non trovato nel bundle risorse.'))
+          }
+
+          const leBasiCandidates = [
+            path.join(process.resourcesPath, 'resources', 'mods', 'obsidian-le-basi-26x.jar'),
+            path.join(process.resourcesPath, 'mods', 'obsidian-le-basi-26x.jar'),
+            path.join(app.getAppPath(), 'resources', 'mods', 'obsidian-le-basi-26x.jar')
+          ]
+          const srcLeBasiJar = leBasiCandidates.find((p) => fs.existsSync(p))
+          if (srcLeBasiJar) {
+            const destLeBasiJar = path.join(profileDir, 'mods', 'obsidian-managed-obsidian-le-basi.jar')
+            fs.copyFileSync(srcLeBasiJar, destLeBasiJar)
+            hooks.onLog(
+              makeLog(
+                'SUCCESS',
+                'ObsidianLeBasi',
+                `Mod Dischi "Le Basi" iniettata per ${mcVersion} (${path.basename(destLeBasiJar)})`
+              )
+            )
+          } else {
+            hooks.onLog(makeLog('WARN', 'ObsidianLeBasi', 'obsidian-le-basi-26x.jar non trovato nel bundle risorse.'))
           }
         }
 
@@ -939,7 +967,43 @@ class ProcessRunner {
 
           if (code !== null && code !== 0 && signal !== 'SIGTERM' && signal !== 'SIGKILL') {
             const report = analyzeCrashLogs(code, this.recentOutput, mcVersion)
+            try {
+              report.doctorReport = scanProfileForIssues({
+                profileDir,
+                mcVersion,
+                loader: profile.loader,
+                ramMB: profile.ramMB,
+                graphicsEngine: profile.graphicsEngine,
+                tailLogs: this.recentOutput,
+                exitCode: code,
+                minMtimeMs: spawnedAt - 5000
+              })
+            } catch {
+              // non-fatal diagnostic failure
+            }
             hooks.onCrash(report)
+          } else {
+            try {
+              const disc = scanProfileForIssues({
+                profileDir,
+                mcVersion,
+                loader: profile.loader,
+                ramMB: profile.ramMB,
+                graphicsEngine: profile.graphicsEngine,
+                minMtimeMs: spawnedAt
+              })
+              if (disc.hasIssue && disc.category === 'network-protocol') {
+                hooks.onLog(
+                  makeLog(
+                    'WARN',
+                    'CrashDoctor',
+                    `Rilevata disconnessione di rete: ${disc.title}. Apri Console -> Smart Crash Doctor per riparare con 1 click.`
+                  )
+                )
+              }
+            } catch {
+              // ignore
+            }
           }
 
           hooks.onExit(code, signal)

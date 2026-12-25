@@ -21,15 +21,16 @@ import logoBlockImg from '@/assets/brand/logo-soloblocco.png'
 
 const VIEW_LABELS: Record<ViewId, string> = {
   home: 'Launchpad',
-  mods: 'Mod Obsidian',
+  mods: 'Moduli Client',
   hud: 'Editor HUD',
-  automod: 'Auto-Mod Factory',
-  schematics: 'Obsidian Schematics',
-  cosmetics: 'Cosmetici 3D & Skin',
-  modrinth: 'Modrinth Store',
+  automod: 'Mod Studio',
+  schematics: 'Schematics 3D',
+  cosmetics: 'Skin & Cosmetici 3D',
+  modrinth: 'Marketplace Modrinth',
+  gallery: 'Galleria F2 & Clip',
   servers: 'Server Multiplayer',
-  social: 'Amici & Host World',
-  console: 'Console Live',
+  social: 'Social & Party',
+  console: 'Console & Log',
   settings: 'Impostazioni'
 }
 
@@ -60,45 +61,47 @@ export const Titlebar: React.FC = () => {
   }
 
   return (
-    <header className="h-[52px] w-full liquid-glass-bar border-b border-purple-300/15 flex items-center justify-between px-4 select-none app-drag z-40 shrink-0 gap-3">
-      {/* Left: Official Logo Block Emblem + Lunar Breadcrumb + Version Chips */}
-      <div className="flex items-center gap-2.5 min-w-0">
-        <div className="w-8 h-8 rounded-xl bg-purple-950/70 border border-purple-400/35 flex items-center justify-center shadow-lunar-sm p-0.5 shrink-0">
+    <header className="h-12 w-full liquid-glass-bar border-b border-white/[0.07] grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-3.5 select-none app-drag z-40 shrink-0 gap-3">
+      {/* Left: Brand Emblem + Breadcrumb + Version & Live Status */}
+      <div className="flex items-center gap-2 min-w-0 overflow-hidden">
+        <div className="w-7 h-7 rounded-lg bg-black/65 border border-violet-400/30 flex items-center justify-center shadow-[0_0_16px_rgba(139,92,246,0.22)] p-0.5 shrink-0">
           <img src={logoBlockImg} alt="Obsidian" className="w-full h-full object-contain" />
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <span className="font-extrabold tracking-wide text-sm bg-gradient-to-r from-white via-purple-200 to-purple-300 bg-clip-text text-transparent">
+        <div className="flex items-center gap-1.5 min-w-0 overflow-hidden whitespace-nowrap">
+          <span className="font-bold tracking-[0.16em] text-xs text-white shrink-0">
             OBSIDIAN
           </span>
-          <ChevronRight className="w-3.5 h-3.5 text-purple-300/45" />
-          <span className="text-xs font-semibold text-purple-100/85">
+          <ChevronRight className="w-3.5 h-3.5 text-zinc-600 shrink-0 hidden sm:block" />
+          <span className="text-xs font-medium text-zinc-300 truncate hidden sm:inline">
             {VIEW_LABELS[activeView] ?? 'Launchpad'}
           </span>
-          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-200 border border-purple-400/35 ml-1">
+          <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-violet-500/12 text-violet-200 border border-violet-400/25 ml-1 shrink-0 hidden lg:inline-flex">
             MC {profile.version}
           </span>
         </div>
 
-        {/* Live Services */}
-        <div className="hidden xl:flex items-center gap-2 ml-2 pl-3 border-l border-purple-300/15 text-[11px] text-purple-200/70">
+        {/* Live Services (only shown on wide displays so nothing collides at 1320px) */}
+        <div className="hidden 2xl:flex items-center gap-2 ml-1.5 pl-2.5 border-l border-white/[0.08] text-[11px] text-zinc-400 whitespace-nowrap shrink-0">
           <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981]" />
-            Modrinth &amp; Mojang
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981]" />
+            Mojang &amp; Modrinth
           </span>
-          <span className="text-purple-300/25">/</span>
+          <span className="text-zinc-700">/</span>
           <span className="flex items-center gap-1.5 font-mono">
             <Radio
               className={`w-3 h-3 ${
-                metrics.bridgeConnected || isGameRunning ? 'text-purple-300 animate-pulse' : 'text-purple-300/40'
+                metrics.bridgeConnected || isGameRunning
+                  ? 'text-violet-400 animate-pulse'
+                  : 'text-zinc-600'
               }`}
             />
             WS:{metrics.bridgePort}
           </span>
           {(metrics.onlinePeersCount ?? 0) > 0 && (
             <>
-              <span className="text-purple-300/25">/</span>
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-100 border border-purple-400/35 font-semibold">
-                <Users className="w-3 h-3 text-purple-300" />
+              <span className="text-zinc-700">/</span>
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-violet-500/12 text-violet-200 border border-violet-400/25 font-medium">
+                <Users className="w-3 h-3 text-violet-300" />
                 {metrics.onlinePeersCount} online
               </span>
             </>
@@ -106,22 +109,22 @@ export const Titlebar: React.FC = () => {
         </div>
       </div>
 
-      {/* Center: Lunar v3-Style Frosted Command Palette Search Bar */}
+      {/* Center: Recessed Command Palette Search Bar */}
       <button
         onClick={() => setCommandPaletteOpen(true)}
-        className="app-no-drag hidden md:flex items-center justify-between gap-4 w-full max-w-sm px-3.5 py-1.5 rounded-xl bg-purple-950/45 hover:bg-purple-900/50 border border-purple-300/20 hover:border-purple-300/40 text-xs text-purple-200/75 hover:text-white transition-all shadow-inner"
+        className="app-no-drag hidden md:flex items-center justify-between gap-3 w-[280px] lg:w-[340px] glass-well hover:border-violet-400/35 rounded-xl px-3 py-1.5 text-xs text-zinc-400 hover:text-zinc-200 shrink-0"
       >
         <span className="flex items-center gap-2 truncate">
-          <Search className="w-3.5 h-3.5 text-purple-300 shrink-0" />
-          <span className="truncate">Cerca Mod Obsidian, Server, Skin...</span>
+          <Search className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+          <span className="truncate">Cerca moduli, server, skin o azioni...</span>
         </span>
-        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-purple-400/15 border border-purple-300/20 text-purple-200 shrink-0">
-          CTRL K
+        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] text-zinc-300 shrink-0">
+          Ctrl K
         </span>
       </button>
 
-      {/* Right: Update Pill + Quick Account Switcher + Frameless Window Controls */}
-      <div className="flex items-center gap-2 app-no-drag shrink-0">
+      {/* Right: Update Pill + Quick Actions + Window Controls */}
+      <div className="flex items-center justify-end gap-1.5 app-no-drag shrink-0">
         {updateStatus &&
           (updateStatus.state === 'available' ||
             updateStatus.state === 'downloading' ||
@@ -136,10 +139,10 @@ export const Titlebar: React.FC = () => {
                   setActiveView('settings')
                 }
               }}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all animate-pulse ${
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all ${
                 updateStatus.state === 'downloaded'
-                  ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border-emerald-400/50 shadow-[0_0_12px_rgba(16,185,129,0.35)]'
-                  : 'bg-purple-500/25 hover:bg-purple-500/35 text-purple-100 border-purple-300/50 shadow-lunar-sm'
+                  ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border-emerald-400/40'
+                  : 'bg-violet-500/18 hover:bg-violet-500/28 text-violet-100 border-violet-400/35'
               }`}
               title={updateStatus.message}
             >
@@ -156,19 +159,19 @@ export const Titlebar: React.FC = () => {
 
         <button
           onClick={() => setNametagModalOpen(true)}
-          className="px-2.5 py-1.5 rounded-xl bg-purple-950/50 hover:bg-purple-800/50 border border-purple-300/20 hover:border-purple-300/45 text-[11px] font-bold text-purple-100 flex items-center gap-1.5 transition-all"
+          className="btn-liquid-ghost px-2.5 py-1.5 rounded-lg text-[11px] font-medium flex items-center gap-1.5"
           title="Modifica Colore Logo & Badge Nametag"
         >
-          <Tag className="w-3.5 h-3.5 text-purple-300" />
+          <Tag className="w-3.5 h-3.5 text-violet-300" />
           <span className="hidden lg:inline">Nametag</span>
         </button>
 
         <button
           onClick={() => setAccountModalOpen(true)}
-          className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-purple-950/50 hover:bg-purple-900/55 border border-purple-300/20 hover:border-purple-300/45 transition-all duration-150 group"
+          className="btn-liquid-ghost flex items-center gap-2 px-2.5 py-1 rounded-lg group"
           title="Cambia account Cracked o Microsoft Premium"
         >
-          <div className="w-5 h-5 rounded-md overflow-hidden bg-lunar-gradient flex items-center justify-center shrink-0">
+          <div className="w-5 h-5 rounded-md overflow-hidden bg-lunar-gradient flex items-center justify-center shrink-0 ring-1 ring-white/15">
             {activeAccount.skinDataUrl ? (
               <img
                 src={activeAccount.skinDataUrl}
@@ -181,14 +184,14 @@ export const Titlebar: React.FC = () => {
             )}
           </div>
           <div className="flex items-center gap-1.5 text-left">
-            <span className="text-xs font-semibold text-white max-w-[110px] truncate">
+            <span className="text-xs font-semibold text-zinc-100 max-w-[110px] truncate">
               {activeAccount.username}
             </span>
             <span
-              className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-md ${
+              className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
                 activeAccount.type === 'microsoft'
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
-                  : 'bg-purple-500/25 text-purple-200 border border-purple-400/35'
+                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'
+                  : 'bg-violet-500/18 text-violet-200 border border-violet-400/30'
               }`}
             >
               {activeAccount.type === 'microsoft' ? (
@@ -200,31 +203,31 @@ export const Titlebar: React.FC = () => {
               )}
             </span>
           </div>
-          <ChevronDown className="w-3.5 h-3.5 text-purple-200/70 group-hover:text-white transition-colors" />
+          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 group-hover:text-white transition-colors" />
         </button>
 
-        {/* Window Buttons */}
-        <div className="flex items-center ml-1 border-l border-purple-300/15 pl-2 gap-0.5">
+        {/* Window Controls */}
+        <div className="flex items-center ml-1 border-l border-white/[0.08] pl-2 gap-0.5">
           <button
             onClick={() => window.clientAPI?.windowMinimize()}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-purple-200/75 hover:text-white hover:bg-purple-500/20 transition-colors"
+            className="w-8 h-7 rounded-md flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors"
             aria-label="Riduci a icona"
           >
-            <Minus className="w-4 h-4" />
+            <Minus className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={handleMaximize}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-purple-200/75 hover:text-white hover:bg-purple-500/20 transition-colors"
+            className="w-8 h-7 rounded-md flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors"
             aria-label="Ingrandisci"
           >
-            {isMaximized ? <Copy className="w-3.5 h-3.5" /> : <Square className="w-3.5 h-3.5" />}
+            {isMaximized ? <Copy className="w-3 h-3" /> : <Square className="w-3 h-3" />}
           </button>
           <button
             onClick={() => window.clientAPI?.windowClose()}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-purple-200/75 hover:text-white hover:bg-rose-500/80 transition-colors"
+            className="w-8 h-7 rounded-md flex items-center justify-center text-zinc-400 hover:text-white hover:bg-rose-500/85 transition-colors"
             aria-label="Chiudi"
           >
-            <X className="w-4 h-4" />
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>

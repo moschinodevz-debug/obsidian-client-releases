@@ -16,7 +16,8 @@ import {
   ArrowRight,
   ToggleLeft,
   ToggleRight,
-  Tag
+  Tag,
+  Camera
 } from 'lucide-react'
 import { useClientStore } from '@/store/useClientStore'
 import { useLunarModsStore } from '@/store/useLunarModsStore'
@@ -24,14 +25,15 @@ import { triggerMinecraftLaunch } from '@/utils/launcherActions'
 import type { ViewId } from '@/types/client'
 
 const NAV_COMMANDS: { id: ViewId; label: string; hint: string; icon: React.FC<{ className?: string }> }[] = [
-  { id: 'home', label: 'Home & Gioca', hint: 'Avvio rapido e versioni', icon: Home },
-  { id: 'mods', label: 'Mod Obsidian', hint: 'Gestisci tutte le 64 Mod Obsidian', icon: Sliders },
+  { id: 'home', label: 'Launchpad', hint: 'Avvio rapido e versioni', icon: Home },
+  { id: 'mods', label: 'Moduli Client', hint: 'Gestisci tutti i moduli integrati', icon: Sliders },
   { id: 'hud', label: 'Editor HUD 16:9', hint: 'Posiziona widget sullo schermo', icon: LayoutGrid },
-  { id: 'automod', label: 'Auto-Mod Factory', hint: 'Generatore automatico mod .jar', icon: Cpu },
+  { id: 'automod', label: 'Mod Studio', hint: 'Compilatore automatico mod .jar', icon: Cpu },
   { id: 'cosmetics', label: 'Skin & Cosmetici 3D', hint: 'Mantelli, Ali, Halo, Corna, Pet', icon: Shirt },
-  { id: 'modrinth', label: 'Modrinth Store', hint: 'Mod, Shader e Resource Pack', icon: Compass },
+  { id: 'modrinth', label: 'Marketplace Modrinth', hint: 'Mod, Modpack, Shader e Resource Pack', icon: Compass },
+  { id: 'gallery', label: 'Galleria F2 & Clip', hint: 'Copia o condividi screenshot in chat amici', icon: Camera },
   { id: 'servers', label: 'Server Multiplayer', hint: 'Quick Join e Pinger Live', icon: Server },
-  { id: 'console', label: 'Console & Diagnostica', hint: 'Log Minecraft e Auto-Fix', icon: Terminal },
+  { id: 'console', label: 'Console & Log', hint: 'Log Minecraft e Auto-Fix', icon: Terminal },
   { id: 'settings', label: 'Impostazioni', hint: 'RAM, Java, Risoluzione e RPC', icon: Settings }
 ]
 
@@ -103,7 +105,7 @@ export const CommandPaletteModal: React.FC = () => {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.14 }}
           onClick={() => setOpen(false)}
-          className="fixed inset-0 z-50 bg-[#05030D]/75 backdrop-blur-md flex items-start justify-center pt-20 px-4"
+          className="fixed inset-0 z-50 bg-black/78 backdrop-blur-md flex items-start justify-center pt-20 px-4"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: -10 }}
@@ -111,22 +113,23 @@ export const CommandPaletteModal: React.FC = () => {
             exit={{ opacity: 0, scale: 0.96, y: -10 }}
             transition={{ type: 'spring', stiffness: 480, damping: 34 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl rounded-2xl liquid-glass overflow-hidden shadow-lunar border border-purple-400/35"
+            className="w-full max-w-2xl rounded-2xl liquid-glass-elevated overflow-hidden"
           >
             {/* Search Input Header */}
-            <div className="flex items-center gap-3 px-4 py-3.5 border-b border-purple-300/15 bg-purple-950/35">
-              <Search className="w-4 h-4 text-purple-300 shrink-0" />
+            <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/[0.08] bg-black/45">
+              <Search className="w-4 h-4 text-violet-400 shrink-0" />
               <input
                 ref={inputRef}
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Cerca Mod Obsidian, Sezioni, Server o Avvia Minecraft..."
-                className="flex-1 bg-transparent text-sm text-white placeholder-purple-200/45 outline-none"
+                placeholder="Cerca moduli, sezioni, server o avvia Minecraft..."
+                className="flex-1 bg-transparent text-sm text-white placeholder-zinc-500 outline-none"
               />
               <button
                 onClick={() => setOpen(false)}
-                className="w-7 h-7 rounded-lg bg-white/[0.06] hover:bg-purple-500/30 flex items-center justify-center text-purple-200 transition-colors"
+                className="btn-liquid-ghost w-7 h-7 rounded-lg flex items-center justify-center text-zinc-400"
+                aria-label="Chiudi ricerca"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -140,13 +143,13 @@ export const CommandPaletteModal: React.FC = () => {
                     setOpen(false)
                     triggerMinecraftLaunch()
                   }}
-                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-lunar-gradient hover:bg-lunar-gradient-hover text-white font-bold text-xs shadow-lunar-sm transition-all"
+                  className="btn-liquid-primary w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-semibold text-xs"
                 >
                   <span className="flex items-center gap-2.5">
                     <Play className="w-4 h-4 fill-current" />
-                    Avvia Subito Obsidian Client — MC {profile.version}
+                    Avvia Obsidian Client — MC {profile.version}
                   </span>
-                  <span className="text-[10px] font-mono bg-white/20 px-2 py-0.5 rounded-md">LAUNCH</span>
+                  <span className="text-[10px] font-mono bg-white/15 px-2 py-0.5 rounded-md">LAUNCH</span>
                 </button>
               )}
 
@@ -156,20 +159,20 @@ export const CommandPaletteModal: React.FC = () => {
                     setOpen(false)
                     setNametagModalOpen(true)
                   }}
-                  className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl bg-purple-950/50 hover:bg-purple-900/55 border border-purple-300/20 text-white font-bold text-xs transition-all"
+                  className="btn-liquid-ghost w-full flex items-center justify-between px-3.5 py-2 rounded-xl font-semibold text-xs"
                 >
                   <span className="flex items-center gap-2.5">
-                    <Tag className="w-4 h-4 text-purple-300" />
+                    <Tag className="w-4 h-4 text-violet-300" />
                     Modifica Nametag, Colore Logo &amp; Badge
                   </span>
-                  <span className="text-[10px] font-mono text-purple-200/70">CUSTOM</span>
+                  <span className="text-[10px] font-mono text-zinc-400">CUSTOM</span>
                 </button>
               )}
 
               {/* Navigation Sections */}
               {filteredNav.length > 0 && (
                 <div className="space-y-1">
-                  <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-purple-300/60">
+                  <div className="px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
                     Navigazione Rapida
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -182,16 +185,16 @@ export const CommandPaletteModal: React.FC = () => {
                             setActiveView(item.id)
                             setOpen(false)
                           }}
-                          className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] hover:bg-purple-500/20 border border-transparent hover:border-purple-400/30 text-left transition-all group"
+                          className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] hover:bg-violet-500/15 border border-transparent hover:border-violet-400/30 text-left transition-all group"
                         >
                           <span className="flex items-center gap-2.5 min-w-0">
-                            <Icon className="w-4 h-4 text-purple-300 shrink-0" />
+                            <Icon className="w-4 h-4 text-violet-300 shrink-0" />
                             <span className="min-w-0">
-                              <div className="text-xs font-bold text-white truncate">{item.label}</div>
-                              <div className="text-[10px] text-purple-200/55 truncate">{item.hint}</div>
+                              <div className="text-xs font-semibold text-white truncate">{item.label}</div>
+                              <div className="text-[10px] text-zinc-500 truncate">{item.hint}</div>
                             </span>
                           </span>
-                          <ArrowRight className="w-3.5 h-3.5 text-purple-300/60 group-hover:text-white shrink-0" />
+                          <ArrowRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-violet-200 shrink-0" />
                         </button>
                       )
                     })}
@@ -199,17 +202,17 @@ export const CommandPaletteModal: React.FC = () => {
                 </div>
               )}
 
-              {/* Mod Obsidian Results */}
+              {/* Mods Results */}
               {filteredMods.length > 0 && (
                 <div className="space-y-1">
-                  <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-purple-300/60">
-                    Mod Obsidian ({mods.length})
+                  <div className="px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                    Moduli Client ({mods.length})
                   </div>
                   <div className="space-y-1">
                     {filteredMods.map((mod) => (
                       <div
                         key={mod.id}
-                        className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] hover:bg-purple-500/15 border border-white/[0.05] transition-colors"
+                        className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] hover:bg-violet-500/15 border border-white/[0.05] hover:border-violet-400/30 transition-colors"
                       >
                         <button
                           onClick={() => {
@@ -219,15 +222,15 @@ export const CommandPaletteModal: React.FC = () => {
                           }}
                           className="flex-1 text-left min-w-0 pr-3"
                         >
-                          <div className="text-xs font-bold text-white truncate">{mod.name}</div>
-                          <div className="text-[10px] text-purple-200/55 truncate">{mod.description}</div>
+                          <div className="text-xs font-semibold text-white truncate">{mod.name}</div>
+                          <div className="text-[10px] text-zinc-500 truncate">{mod.description}</div>
                         </button>
                         <button
                           onClick={() => toggleMod(mod.id)}
-                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 shrink-0 transition-colors ${
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold flex items-center gap-1 shrink-0 transition-all ${
                             mod.enabled
-                              ? 'bg-purple-500/30 text-purple-100 border border-purple-400/45'
-                              : 'bg-white/[0.06] text-slate-400 border border-white/10'
+                              ? 'glass-pill-active'
+                              : 'btn-liquid-ghost text-zinc-400'
                           }`}
                         >
                           {mod.enabled ? <ToggleRight className="w-3.5 h-3.5" /> : <ToggleLeft className="w-3.5 h-3.5" />}
@@ -242,7 +245,7 @@ export const CommandPaletteModal: React.FC = () => {
               {/* Servers */}
               {filteredServers.length > 0 && (
                 <div className="space-y-1">
-                  <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-purple-300/60">
+                  <div className="px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
                     Server Quick Join
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -253,13 +256,13 @@ export const CommandPaletteModal: React.FC = () => {
                           setOpen(false)
                           triggerMinecraftLaunch({ address: srv.address, port: srv.port, serverName: srv.name })
                         }}
-                        className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] hover:bg-purple-500/20 border border-white/[0.05] text-left transition-all"
+                        className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] hover:bg-violet-500/15 border border-white/[0.05] hover:border-violet-400/30 text-left transition-all"
                       >
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-white truncate">{srv.name}</div>
-                          <div className="text-[10px] font-mono text-purple-300/65 truncate">{srv.address}</div>
+                          <div className="text-xs font-semibold text-white truncate">{srv.name}</div>
+                          <div className="text-[10px] font-mono text-zinc-500 truncate">{srv.address}</div>
                         </div>
-                        <span className="text-[10px] font-bold text-purple-200 bg-purple-500/25 px-2 py-0.5 rounded-md">
+                        <span className="text-[10px] font-semibold text-violet-200 bg-violet-500/20 border border-violet-400/30 px-2 py-0.5 rounded-md">
                           Entra
                         </span>
                       </button>

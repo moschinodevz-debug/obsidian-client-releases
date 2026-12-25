@@ -236,7 +236,7 @@ export const FriendsHostView: React.FC = () => {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-600/20 border border-purple-400/30 text-purple-300">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/15 border border-violet-400/30 text-violet-300">
             <Users className="h-5 w-5" />
           </div>
           <div>
@@ -292,7 +292,7 @@ export const FriendsHostView: React.FC = () => {
                   ?.socialDeclinePartyInvite(party.pendingInvites[0].partyId)
                   .then(refreshAll)
               }
-              className="inline-flex h-7 items-center gap-1 rounded-lg bg-white/10 px-2.5 text-[11px] font-semibold text-slate-200 hover:bg-white/20"
+              className="inline-flex h-7 items-center gap-1 rounded-lg bg-white/10 px-2.5 text-[11px] font-semibold text-zinc-200 hover:bg-white/20"
             >
               <X className="h-3.5 w-3.5" />
               <span>Rifiuta</span>
@@ -305,7 +305,7 @@ export const FriendsHostView: React.FC = () => {
         {/* LEFT COLUMN: Party Mode + Proximity Voice + Friends List + Pending */}
         <div className="lg:col-span-5 space-y-4">
           {/* Party Mode Card */}
-          <div className="rounded-2xl border border-purple-400/25 bg-[#100D1E]/90 p-4 space-y-3">
+          <div className="rounded-2xl liquid-glass p-4 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Crown className="h-4 w-4 text-amber-400" />
@@ -317,7 +317,7 @@ export const FriendsHostView: React.FC = () => {
               {!party.inParty && (
                 <button
                   onClick={handleCreateParty}
-                  className="h-7 rounded-lg bg-purple-600 px-3 text-[11px] font-semibold text-white hover:bg-purple-500 shrink-0"
+                  className="h-7 rounded-lg btn-liquid-primary px-3 text-[11px] font-semibold shrink-0"
                 >
                   Crea Party
                 </button>
@@ -325,7 +325,7 @@ export const FriendsHostView: React.FC = () => {
             </div>
 
             {!party.inParty ? (
-              <p className="text-[11px] text-slate-400 rounded-xl border border-white/8 bg-black/25 px-3.5 py-2.5">
+              <p className="text-[11px] text-zinc-400 rounded-xl border border-white/8 bg-black/25 px-3.5 py-2.5">
                 Nessun party attivo. Crea un party o invita direttamente un amico per nickname qui sotto.
               </p>
             ) : (
@@ -350,7 +350,7 @@ export const FriendsHostView: React.FC = () => {
                               {m.username}
                             </span>
                           </div>
-                          <p className="text-[10px] text-slate-400 truncate">
+                          <p className="text-[10px] text-zinc-400 truncate">
                             {m.server || 'In gioco / Launcher'}
                           </p>
                         </div>
@@ -365,7 +365,7 @@ export const FriendsHostView: React.FC = () => {
                           <button
                             onClick={() => window.clientAPI?.socialKickPartyMember(m.username).then(refreshAll)}
                             title="Rimuovi dal party"
-                            className="flex h-6 w-6 items-center justify-center rounded bg-white/5 text-slate-400 hover:bg-red-500/20 hover:text-red-300"
+                            className="flex h-6 w-6 items-center justify-center rounded bg-white/5 text-zinc-400 hover:bg-red-500/20 hover:text-red-300"
                           >
                             <X className="h-3 w-3" />
                           </button>
@@ -401,11 +401,11 @@ export const FriendsHostView: React.FC = () => {
                 value={partyInviteInput}
                 onChange={(e) => setPartyInviteInput(e.target.value)}
                 placeholder="Invita nel party per nickname..."
-                className="flex-1 h-8 rounded-lg border border-white/10 bg-black/40 px-2.5 text-xs text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none"
+                className="flex-1 h-8 rounded-lg glass-well px-2.5 text-xs text-white placeholder-zinc-500"
               />
               <button
                 type="submit"
-                className="inline-flex h-8 items-center gap-1 rounded-lg bg-purple-600 px-3 text-[11px] font-semibold text-white hover:bg-purple-500 shrink-0"
+                className="inline-flex h-8 items-center gap-1 rounded-lg btn-liquid-primary px-3 text-[11px] font-semibold shrink-0"
               >
                 <Crown className="h-3 w-3" />
                 <span>Invita</span>
@@ -427,10 +427,10 @@ export const FriendsHostView: React.FC = () => {
           </div>
 
           {/* Proximity Voice Chat Diagnostics & Controls Card */}
-          <div className="rounded-2xl border border-cyan-400/20 bg-[#0D111C]/90 p-4 space-y-3">
+          <div className="rounded-2xl liquid-glass p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Headphones className="h-4 w-4 text-cyan-400 shrink-0" />
+                <Headphones className="h-4 w-4 text-violet-300 shrink-0" />
                 <span className="text-xs font-bold uppercase tracking-wider text-white truncate">
                   Proximity Voice
                 </span>
@@ -467,7 +467,7 @@ export const FriendsHostView: React.FC = () => {
                 className={`h-7 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors ${
                   party.voiceSettings.pushToTalk
                     ? 'border-purple-400/50 bg-purple-600/25 text-purple-200'
-                    : 'border-white/10 bg-white/5 text-slate-300'
+                    : 'border-white/10 bg-white/5 text-zinc-300'
                 }`}
               >
                 {party.voiceSettings.pushToTalk ? 'PTT [V]' : 'Auto VAD'}
@@ -476,8 +476,8 @@ export const FriendsHostView: React.FC = () => {
                 onClick={() => void handlePatchVoice({ loopback: !party.voiceSettings.loopback })}
                 className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors ${
                   party.voiceSettings.loopback
-                    ? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200'
-                    : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                    ? 'border-violet-400/45 bg-violet-500/20 text-violet-100'
+                    : 'border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10'
                 }`}
               >
                 <Volume2 className="h-3 w-3" />
@@ -488,7 +488,7 @@ export const FriendsHostView: React.FC = () => {
                 className={`h-7 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors ${
                   party.voiceSettings.partyGlobalVoice !== false
                     ? 'border-purple-400/40 bg-purple-500/15 text-purple-200'
-                    : 'border-white/10 bg-white/5 text-slate-400'
+                    : 'border-white/10 bg-white/5 text-zinc-400'
                 }`}
               >
                 Party Globale: {party.voiceSettings.partyGlobalVoice !== false ? 'ON' : 'OFF'}
@@ -498,7 +498,7 @@ export const FriendsHostView: React.FC = () => {
                 className={`h-7 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors ${
                   party.voiceSettings.echoCancellation !== false
                     ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
-                    : 'border-white/10 bg-white/5 text-slate-400'
+                    : 'border-white/10 bg-white/5 text-zinc-400'
                 }`}
               >
                 Eco AEC: {party.voiceSettings.echoCancellation !== false ? 'ON' : 'OFF'}
@@ -507,9 +507,9 @@ export const FriendsHostView: React.FC = () => {
 
             {/* Mic live level meter */}
             <div className="space-y-1">
-              <div className="flex items-center justify-between text-[10px] text-slate-400">
+              <div className="flex items-center justify-between text-[10px] text-zinc-400">
                 <span className="truncate">
-                  Mic attivo: <strong className="text-slate-200">{party.voiceStats?.micName || 'in attesa del gioco'}</strong>
+                  Mic attivo: <strong className="text-zinc-200">{party.voiceStats?.micName || 'in attesa del gioco'}</strong>
                 </span>
                 <span className="font-mono shrink-0">
                   {party.voiceStats?.micStatus === 'no-mic' ? 'Nessun mic' : `${Math.round((party.voiceStats?.micLevel ?? 0) * 100)}%`}
@@ -518,7 +518,7 @@ export const FriendsHostView: React.FC = () => {
               <div className="h-2 rounded-full bg-black/45 overflow-hidden border border-white/10">
                 <div
                   className={`h-full transition-all duration-100 ${
-                    party.voiceSettings.loopback ? 'bg-cyan-400' : 'bg-purple-500'
+                    party.voiceSettings.loopback ? 'bg-violet-400' : 'bg-purple-500'
                   }`}
                   style={{ width: `${Math.min(100, Math.round((party.voiceStats?.micLevel ?? 0) * 100))}%` }}
                 />
@@ -527,13 +527,13 @@ export const FriendsHostView: React.FC = () => {
 
             {/* Microphone Device selector */}
             <div className="space-y-1">
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              <label className="block text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
                 Dispositivo Microfono
               </label>
               <select
                 value={party.voiceSettings.inputDevice || 'default'}
                 onChange={(e) => void handlePatchVoice({ inputDevice: e.target.value })}
-                className="w-full h-8 rounded-lg border border-white/10 bg-black/45 px-2.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                className="w-full h-8 rounded-lg glass-well px-2.5 text-xs text-white"
               >
                 <option value="default">Predefinito Windows (Auto)</option>
                 {(party.voiceStats?.availableMics ?? []).map((mic) => (
@@ -547,9 +547,9 @@ export const FriendsHostView: React.FC = () => {
             {/* Volume Amici & Distanza sliders */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <div className="flex items-center justify-between text-[10px] text-slate-400">
+                <div className="flex items-center justify-between text-[10px] text-zinc-400">
                   <span>Volume Amici</span>
-                  <span className="font-mono text-slate-200">{Math.round((party.voiceSettings.volume ?? 1.25) * 100)}%</span>
+                  <span className="font-mono text-zinc-200">{Math.round((party.voiceSettings.volume ?? 1.25) * 100)}%</span>
                 </div>
                 <input
                   type="range"
@@ -558,13 +558,13 @@ export const FriendsHostView: React.FC = () => {
                   step={0.05}
                   value={party.voiceSettings.volume ?? 1.25}
                   onChange={(e) => void handlePatchVoice({ volume: parseFloat(e.target.value) })}
-                  className="w-full accent-cyan-400 h-1.5"
+                  className="w-full accent-violet-500 h-1.5"
                 />
               </div>
               <div className="space-y-1">
-                <div className="flex items-center justify-between text-[10px] text-slate-400">
+                <div className="flex items-center justify-between text-[10px] text-zinc-400">
                   <span>Distanza</span>
-                  <span className="font-mono text-slate-200">{party.voiceSettings.maxRange ?? 48}m</span>
+                  <span className="font-mono text-zinc-200">{party.voiceSettings.maxRange ?? 48}m</span>
                 </div>
                 <input
                   type="range"
@@ -573,16 +573,16 @@ export const FriendsHostView: React.FC = () => {
                   step={2}
                   value={party.voiceSettings.maxRange ?? 48}
                   onChange={(e) => void handlePatchVoice({ maxRange: parseInt(e.target.value, 10) })}
-                  className="w-full accent-cyan-400 h-1.5"
+                  className="w-full accent-violet-500 h-1.5"
                 />
               </div>
             </div>
 
             {/* VAD Threshold slider */}
             <div className="space-y-1">
-              <div className="flex items-center justify-between text-[10px] text-slate-400">
+              <div className="flex items-center justify-between text-[10px] text-zinc-400">
                 <span>Soglia Attivazione Voce (VAD)</span>
-                <span className="font-mono text-slate-200">{(party.voiceSettings.vadThreshold ?? 0.045).toFixed(3)}</span>
+                <span className="font-mono text-zinc-200">{(party.voiceSettings.vadThreshold ?? 0.045).toFixed(3)}</span>
               </div>
               <input
                 type="range"
@@ -591,12 +591,12 @@ export const FriendsHostView: React.FC = () => {
                 step={0.002}
                 value={party.voiceSettings.vadThreshold ?? 0.045}
                 onChange={(e) => void handlePatchVoice({ vadThreshold: parseFloat(e.target.value) })}
-                className="w-full accent-purple-500 h-1.5"
+                className="w-full accent-violet-500 h-1.5"
               />
             </div>
 
             {party.voiceStats?.channel && (
-              <p className="text-[10px] font-mono text-slate-500 truncate">
+              <p className="text-[10px] font-mono text-zinc-500 truncate">
                 Canale: {party.voiceStats.channel}
               </p>
             )}
@@ -604,8 +604,8 @@ export const FriendsHostView: React.FC = () => {
 
           {/* Pending Requests & Invites */}
           {pendingCount > 0 && (
-            <div className="rounded-2xl border border-cyan-400/25 bg-[#0E1320]/90 p-3.5 space-y-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">
+            <div className="rounded-2xl liquid-glass p-3.5 space-y-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-violet-300">
                 Richieste &amp; Inviti ({pendingCount})
               </span>
               {party.pendingInvites.map((pi) => (
@@ -623,7 +623,7 @@ export const FriendsHostView: React.FC = () => {
                     </button>
                     <button
                       onClick={() => window.clientAPI?.socialDeclinePartyInvite(pi.partyId).then(refreshAll)}
-                      className="flex h-6 w-6 items-center justify-center rounded bg-white/10 text-slate-300"
+                      className="flex h-6 w-6 items-center justify-center rounded bg-white/10 text-zinc-300"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -645,7 +645,7 @@ export const FriendsHostView: React.FC = () => {
                     </button>
                     <button
                       onClick={() => window.clientAPI?.socialDeclineFriendRequest(req.username).then(refreshAll)}
-                      className="flex h-6 w-6 items-center justify-center rounded bg-white/10 text-slate-300"
+                      className="flex h-6 w-6 items-center justify-center rounded bg-white/10 text-zinc-300"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -672,18 +672,18 @@ export const FriendsHostView: React.FC = () => {
           )}
 
           {/* Add & Search Friends */}
-          <div className="rounded-2xl border border-white/10 bg-[#0F101A]/85 p-4 space-y-3">
+          <div className="rounded-2xl liquid-glass p-4 space-y-3">
             <form onSubmit={handleAddFriend} className="flex gap-2">
               <input
                 type="text"
                 value={addInput}
                 onChange={(e) => setAddInput(e.target.value)}
                 placeholder="Aggiungi amico per nickname..."
-                className="flex-1 h-9 rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none"
+                className="flex-1 h-9 rounded-xl glass-well px-3 text-xs text-white placeholder-zinc-500"
               />
               <button
                 type="submit"
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-3.5 text-xs font-semibold text-white hover:bg-purple-500"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl btn-liquid-primary px-3.5 text-xs font-semibold"
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 <span>Aggiungi</span>
@@ -691,13 +691,13 @@ export const FriendsHostView: React.FC = () => {
             </form>
 
             <div className="relative">
-              <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-2.5" />
+              <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-3 top-2.5" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cerca tra gli amici..."
-                className="w-full h-8 rounded-lg border border-white/8 bg-black/30 pl-8 pr-3 text-xs text-white placeholder-slate-500 focus:border-purple-400/50 focus:outline-none"
+                className="w-full h-8 rounded-lg glass-well pl-8 pr-3 text-xs text-white placeholder-zinc-500"
               />
             </div>
 
@@ -723,7 +723,7 @@ export const FriendsHostView: React.FC = () => {
                           className="h-8 w-8 rounded-lg border border-white/10 bg-black/40"
                         />
                         <span
-                          className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0F101A] ${
+                          className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#08060F] ${
                             f.online ? 'bg-emerald-400' : 'bg-slate-500'
                           }`}
                         />
@@ -739,7 +739,7 @@ export const FriendsHostView: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <p className="text-[10px] text-slate-400 truncate">
+                        <p className="text-[10px] text-zinc-400 truncate">
                           {f.online ? f.currentServer || f.activity || 'Online' : 'Offline'}
                         </p>
                       </div>
@@ -763,7 +763,7 @@ export const FriendsHostView: React.FC = () => {
                       <button
                         onClick={() => window.clientAPI?.socialRemoveFriend(f.username).then(refreshAll)}
                         title="Rimuovi amico"
-                        className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-slate-400 hover:bg-red-500/20 hover:text-red-300"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-zinc-400 hover:bg-red-500/20 hover:text-red-300"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -773,7 +773,7 @@ export const FriendsHostView: React.FC = () => {
               })}
 
               {filteredFriends.length === 0 && (
-                <p className="py-5 text-center text-xs text-slate-500">
+                <p className="py-5 text-center text-xs text-zinc-500">
                   Nessun amico trovato. Aggiungi un nickname sopra!
                 </p>
               )}
@@ -784,7 +784,7 @@ export const FriendsHostView: React.FC = () => {
         {/* RIGHT COLUMN: DM Chat + Self-Host World */}
         <div className="lg:col-span-7 space-y-4 flex flex-col">
           {/* DM Chat Panel */}
-          <div className="rounded-2xl border border-white/10 bg-[#0F101A]/85 flex flex-col h-[410px] overflow-hidden">
+          <div className="rounded-2xl liquid-glass flex flex-col h-[410px] overflow-hidden">
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
               {selectedFriend ? (
                 <div className="flex items-center gap-2.5">
@@ -795,13 +795,13 @@ export const FriendsHostView: React.FC = () => {
                   />
                   <div>
                     <p className="text-sm font-semibold text-white">{selectedFriend}</p>
-                    <p className="text-[10px] text-slate-400">
+                    <p className="text-[10px] text-zinc-400">
                       Messaggi diretti sincronizzati anche nella Dynamic Island
                     </p>
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center gap-2 text-xs text-slate-400">
+                <div className="flex items-center gap-2 text-xs text-zinc-400">
                   <MessageSquare className="h-4 w-4" />
                   <span>Seleziona un amico per chattare</span>
                 </div>
@@ -820,7 +820,7 @@ export const FriendsHostView: React.FC = () => {
 
             <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
               {currentMessages.length === 0 ? (
-                <div className="h-full flex items-center justify-center text-xs text-slate-500">
+                <div className="h-full flex items-center justify-center text-xs text-zinc-500">
                   {selectedFriend
                     ? `Inizia una conversazione con ${selectedFriend}`
                     : 'Aggiungi o seleziona un amico per inviare un DM.'}
@@ -828,21 +828,54 @@ export const FriendsHostView: React.FC = () => {
               ) : (
                 currentMessages.map((m) => {
                   const mine = selfName && m.from.toLowerCase() === selfName.toLowerCase()
+                  const imgMatch = /^\[OBS_IMG:([^\]]*)\](data:image\/[a-zA-Z0-9+.-]+;base64,.+)$/.exec(m.text)
                   return (
                     <div
                       key={m.id}
                       className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}
                     >
-                      <div
-                        className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
-                          mine
-                            ? 'bg-purple-600 text-white rounded-br-sm'
-                            : 'bg-white/10 text-slate-100 rounded-bl-sm'
-                        }`}
-                      >
-                        {m.text}
-                      </div>
-                      <span className="mt-0.5 px-1 font-mono text-[9px] text-slate-500">
+                      {imgMatch ? (
+                        <div
+                          className={`max-w-[78%] rounded-2xl p-2 border space-y-1.5 ${
+                            mine
+                              ? 'bg-violet-600/35 border-violet-400/40 rounded-br-sm'
+                              : 'bg-white/[0.06] border-white/[0.10] rounded-bl-sm'
+                          }`}
+                        >
+                          <img
+                            src={imgMatch[2]}
+                            alt={imgMatch[1] || 'Screenshot F2'}
+                            className="rounded-xl max-h-52 w-auto object-cover border border-white/10"
+                          />
+                          <div className="flex items-center justify-between gap-2 px-1">
+                            <span className="text-[10px] font-mono text-zinc-200 truncate">
+                              {imgMatch[1] || 'Screenshot F2'}
+                            </span>
+                            <button
+                              onClick={() => {
+                                const a = document.createElement('a')
+                                a.href = imgMatch[2]
+                                a.download = `${imgMatch[1] || 'obsidian-screenshot'}.jpg`
+                                a.click()
+                              }}
+                              className="text-[10px] font-semibold text-violet-200 hover:text-white shrink-0"
+                            >
+                              Salva
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div
+                          className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
+                            mine
+                              ? 'bg-violet-600/80 border border-violet-400/35 text-white rounded-br-sm'
+                              : 'bg-white/[0.06] border border-white/[0.08] text-zinc-100 rounded-bl-sm'
+                          }`}
+                        >
+                          {m.text}
+                        </div>
+                      )}
+                      <span className="mt-0.5 px-1 font-mono text-[9px] text-zinc-500">
                         {new Date(m.timestamp).toLocaleTimeString('it-IT', {
                           hour: '2-digit',
                           minute: '2-digit'
@@ -864,12 +897,12 @@ export const FriendsHostView: React.FC = () => {
                 value={dmInput}
                 onChange={(e) => setDmInput(e.target.value)}
                 placeholder={selectedFriend ? `Scrivi a ${selectedFriend}...` : 'Seleziona un amico'}
-                className="flex-1 h-9 rounded-xl border border-white/10 bg-black/40 px-3.5 text-xs text-white placeholder-slate-500 focus:border-purple-400 focus:outline-none disabled:opacity-50"
+                className="flex-1 h-9 rounded-xl glass-well px-3.5 text-xs text-white placeholder-zinc-500 disabled:opacity-50"
               />
               <button
                 type="submit"
                 disabled={!selectedFriend || !dmInput.trim()}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-purple-600 px-4 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-50"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl btn-liquid-primary px-4 text-xs font-semibold disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>Invia</span>
@@ -878,7 +911,7 @@ export const FriendsHostView: React.FC = () => {
           </div>
 
           {/* Host World Compact Bar */}
-          <div className="rounded-2xl border border-white/10 bg-[#0F101A]/85 p-4 space-y-3">
+          <div className="rounded-2xl liquid-glass p-4 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Globe className="h-4 w-4 text-emerald-400" />
@@ -901,14 +934,14 @@ export const FriendsHostView: React.FC = () => {
                 value={worldName}
                 onChange={(e) => setWorldName(e.target.value)}
                 placeholder="Nome mondo"
-                className="sm:col-span-5 h-9 rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white focus:border-emerald-400 focus:outline-none"
+                className="sm:col-span-5 h-9 rounded-xl glass-well px-3 text-xs text-white"
               />
               <input
                 type="text"
                 value={lanPort}
                 onChange={(e) => setLanPort(e.target.value)}
                 placeholder="Porta LAN"
-                className="sm:col-span-3 h-9 rounded-xl border border-white/10 bg-black/40 px-3 font-mono text-xs text-white focus:border-emerald-400 focus:outline-none"
+                className="sm:col-span-3 h-9 rounded-xl glass-well px-3 font-mono text-xs text-white"
               />
               {snapshot?.activeHost ? (
                 <button
@@ -935,11 +968,11 @@ export const FriendsHostView: React.FC = () => {
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value)}
                 placeholder="Incolla codice stanza amico (es. OBS-XXXX)..."
-                className="flex-1 h-8 rounded-lg border border-white/10 bg-black/40 px-3 font-mono text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+                className="flex-1 h-8 rounded-lg glass-well px-3 font-mono text-xs text-white placeholder-zinc-500"
               />
               <button
                 onClick={handleJoinCode}
-                className="h-8 rounded-lg bg-cyan-600 px-3.5 text-xs font-semibold text-white hover:bg-cyan-500"
+                className="h-8 rounded-lg btn-liquid-primary px-3.5 text-xs font-semibold"
               >
                 Unisciti
               </button>

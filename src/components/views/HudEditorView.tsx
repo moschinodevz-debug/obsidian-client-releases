@@ -27,7 +27,7 @@ const BACKGROUNDS: Record<PreviewBg, { label: string; style: React.CSSProperties
     label: 'Arena PvP',
     style: {
       background:
-        'radial-gradient(circle at 50% 35%, rgba(124,58,237,0.35), transparent 55%), linear-gradient(180deg, #1b1738 0%, #2a1f4d 45%, #161c2e 46%, #0c101b 100%)'
+        'radial-gradient(circle at 50% 35%, rgba(124,58,237,0.32), transparent 55%), linear-gradient(180deg, #120d26 0%, #1d153b 45%, #0c0a18 46%, #05040a 100%)'
     }
   },
   vanilla: {
@@ -41,15 +41,15 @@ const BACKGROUNDS: Record<PreviewBg, { label: string; style: React.CSSProperties
     label: 'Caverna',
     style: {
       background:
-        'radial-gradient(circle at 70% 40%, rgba(245,158,11,0.22), transparent 45%), linear-gradient(180deg, #0b0d14 0%, #171a24 55%, #0c0e14 100%)'
+        'radial-gradient(circle at 70% 40%, rgba(245,158,11,0.18), transparent 45%), linear-gradient(180deg, #05040a 0%, #12101a 55%, #07060d 100%)'
     }
   },
   grid: {
     label: 'Griglia Tecnica',
     style: {
-      backgroundColor: '#090A0F',
+      backgroundColor: '#05040A',
       backgroundImage:
-        'linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)',
+        'linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px)',
       backgroundSize: '28px 28px'
     }
   }
@@ -76,7 +76,7 @@ function renderHudPreviewContent(mod: ModConfig): React.ReactNode {
       return (
         <div className="font-mono text-[10px] leading-tight space-y-0.5" style={colorStyle}>
           <div>X: 142  Y: 68  Z: -319 (NE)</div>
-          <div className="text-slate-300">Bioma: Cherry Grove • N: 18 / -40</div>
+          <div className="text-zinc-300">Bioma: Cherry Grove • N: 18 / -40</div>
         </div>
       )
     case 'keystrokes':
@@ -97,11 +97,11 @@ function renderHudPreviewContent(mod: ModConfig): React.ReactNode {
           <div className="grid grid-cols-2 gap-1">
             <div className="h-8 rounded bg-violet-500/35 border border-violet-300/40 flex flex-col items-center justify-center leading-none">
               <span className="font-bold">LMB</span>
-              <span className="text-[8px] text-cyan-200">14 CPS</span>
+              <span className="text-[8px] text-violet-200">14 CPS</span>
             </div>
             <div className="h-8 rounded bg-white/10 border border-white/20 flex flex-col items-center justify-center leading-none">
               <span className="font-bold">RMB</span>
-              <span className="text-[8px] text-slate-300">8 CPS</span>
+              <span className="text-[8px] text-zinc-300">8 CPS</span>
             </div>
           </div>
           <div className="h-5 rounded bg-white/15 border border-white/20 flex items-center justify-center">
@@ -112,10 +112,10 @@ function renderHudPreviewContent(mod: ModConfig): React.ReactNode {
     case 'bossbar-compass':
       return (
         <div className="w-56 font-mono text-[10px] text-center">
-          <div className="flex items-center justify-between text-slate-300 px-1">
+          <div className="flex items-center justify-between text-zinc-300 px-1">
             <span>W</span>
             <span>NW</span>
-            <span className="text-cyan-300 font-extrabold text-xs">N 360°</span>
+            <span className="text-violet-200 font-extrabold text-xs">N 360°</span>
             <span>NE</span>
             <span>E</span>
           </div>
@@ -135,7 +135,7 @@ function renderHudPreviewContent(mod: ModConfig): React.ReactNode {
           ].map((a) => (
             <div key={a.label} className="flex items-center gap-2">
               <Shield className="w-3 h-3" style={{ color: a.col }} />
-              <span className="text-slate-200 w-12">{a.label}</span>
+              <span className="text-zinc-200 w-12">{a.label}</span>
               <span style={{ color: a.col }}>{a.pct}%</span>
             </div>
           ))}
@@ -144,8 +144,8 @@ function renderHudPreviewContent(mod: ModConfig): React.ReactNode {
     case 'potion-effects':
       return (
         <div className="space-y-1 font-mono text-[10px]">
-          <div className="text-purple-200 flex items-center gap-1">
-            <Zap className="w-3 h-3 text-purple-300" /> Velocità II  02:14
+          <div className="text-violet-200 flex items-center gap-1">
+            <Zap className="w-3 h-3 text-violet-300" /> Velocità II  02:14
           </div>
           <div className="text-rose-300 flex items-center gap-1">
             <Swords className="w-3 h-3 text-rose-300" /> Forza II  01:42
@@ -157,7 +157,7 @@ function renderHudPreviewContent(mod: ModConfig): React.ReactNode {
         <div className="w-44 space-y-1.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded bg-gradient-to-br from-violet-500 to-cyan-400 flex items-center justify-center text-[10px] font-extrabold">
+              <div className="w-6 h-6 rounded bg-gradient-to-br from-violet-600 to-purple-400 flex items-center justify-center text-[10px] font-extrabold">
                 P
               </div>
               <div>
@@ -184,7 +184,6 @@ function renderHudPreviewContent(mod: ModConfig): React.ReactNode {
       return (
         <div className="w-[104px] space-y-1 select-none">
           <div className="relative w-[100px] h-[92px] rounded-md overflow-hidden border border-violet-400/70 bg-[#14261a]">
-            {/* Mini terrain grid with elevation shading & river */}
             <div
               className="absolute inset-0 opacity-90"
               style={{
@@ -192,19 +191,16 @@ function renderHudPreviewContent(mod: ModConfig): React.ReactNode {
                   'linear-gradient(135deg, #2d6a3e 0%, #3a854b 35%, #245735 55%, #1d4ed8 58%, #38bdf8 64%, #4d7c4f 68%, #64748b 100%)'
               }}
             />
-            {/* Compass markers */}
-            <span className="absolute top-0.5 left-1/2 -translate-x-1/2 text-[8px] font-extrabold text-cyan-300 drop-shadow">N</span>
-            <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 text-[8px] font-bold text-slate-300 drop-shadow">S</span>
-            <span className="absolute left-1 top-1/2 -translate-y-1/2 text-[8px] font-bold text-slate-300 drop-shadow">W</span>
-            <span className="absolute right-1 top-1/2 -translate-y-1/2 text-[8px] font-bold text-slate-300 drop-shadow">E</span>
-            {/* Entity Radar dots */}
+            <span className="absolute top-0.5 left-1/2 -translate-x-1/2 text-[8px] font-extrabold text-violet-200 drop-shadow">N</span>
+            <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 text-[8px] font-bold text-zinc-300 drop-shadow">S</span>
+            <span className="absolute left-1 top-1/2 -translate-y-1/2 text-[8px] font-bold text-zinc-300 drop-shadow">W</span>
+            <span className="absolute right-1 top-1/2 -translate-y-1/2 text-[8px] font-bold text-zinc-300 drop-shadow">E</span>
             <span className="absolute top-4 left-4 w-1.5 h-1.5 rounded-full bg-rose-500 shadow-[0_0_4px_#f43f5e]" />
             <span className="absolute top-7 right-4 w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_4px_#10b981]" />
-            <span className="absolute bottom-5 left-6 w-1.5 h-1.5 rounded-full bg-cyan-300 shadow-[0_0_4px_#22d3ee]" />
-            {/* Player center marker */}
+            <span className="absolute bottom-5 left-6 w-1.5 h-1.5 rounded-full bg-violet-300 shadow-[0_0_4px_#c084fc]" />
             <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rotate-45 bg-white border border-black" />
           </div>
-          <div className="text-center font-mono text-[9px] text-slate-200 leading-none">
+          <div className="text-center font-mono text-[9px] text-zinc-200 leading-none">
             142, 68, -319
           </div>
         </div>
@@ -213,21 +209,21 @@ function renderHudPreviewContent(mod: ModConfig): React.ReactNode {
       return (
         <div className="w-36 font-mono text-[10px] space-y-0.5">
           <div className="text-center font-extrabold text-amber-300">OBSIDIAN PVP</div>
-          <div className="text-slate-200">Kill: <span className="text-purple-300">12</span></div>
-          <div className="text-slate-200">Streak: <span className="text-emerald-300">5</span></div>
-          <div className="text-slate-400 text-[9px]">play.obsidian.mc</div>
+          <div className="text-zinc-200">Kill: <span className="text-violet-300">12</span></div>
+          <div className="text-zinc-200">Streak: <span className="text-emerald-300">5</span></div>
+          <div className="text-zinc-400 text-[9px]">play.obsidian.mc</div>
         </div>
       )
     case 'obsidian-totem-counter':
       return (
         <div className="font-mono text-[11px] flex items-center gap-2" style={colorStyle}>
-          <Shield className="w-3.5 h-3.5 text-purple-300" />
+          <Shield className="w-3.5 h-3.5 text-violet-300" />
           <span>Totem: 4 • Pop: 2</span>
         </div>
       )
     case 'obsidian-item-counter':
       return (
-        <div className="font-mono text-[10px] flex items-center gap-2.5 text-purple-100">
+        <div className="font-mono text-[10px] flex items-center gap-2.5 text-violet-100">
           <span>Gapple: 16</span>
           <span>Pearl: 8</span>
           <span>XP: 64</span>
@@ -235,15 +231,15 @@ function renderHudPreviewContent(mod: ModConfig): React.ReactNode {
       )
     case 'obsidian-entity-health':
       return (
-        <div className="font-mono text-[10px] flex items-center gap-1.5 text-fuchsia-200">
+        <div className="font-mono text-[10px] flex items-center gap-1.5 text-purple-200">
           <Heart className="w-3 h-3 fill-rose-400 text-rose-400" />
           <span>Player • 18.5 / 20 HP</span>
         </div>
       )
     case 'obsidian-media-hud':
       return (
-        <div className="font-mono text-[10px] flex items-center gap-2 text-purple-200">
-          <Music2 className="w-3.5 h-3.5 text-purple-300" />
+        <div className="font-mono text-[10px] flex items-center gap-2 text-violet-200">
+          <Music2 className="w-3.5 h-3.5 text-violet-300" />
           <span>thasup - blun7 a swishland</span>
         </div>
       )
@@ -306,7 +302,6 @@ export const HudEditorView: React.FC = () => {
 
     if (snapEnabled) {
       const SNAP_THRESHOLD = 1.6
-      // Center vertical & horizontal snap guides
       if (Math.abs(rawX - 50) < SNAP_THRESHOLD) {
         rawX = 50
         guideX = 50
@@ -322,7 +317,6 @@ export const HudEditorView: React.FC = () => {
         guideY = 3
       }
 
-      // Snap to other widgets' X/Y edges
       for (const other of hudMods) {
         if (other.id === drag.modId || !other.hud) continue
         if (guideX === null && Math.abs(rawX - other.hud.x) < SNAP_THRESHOLD) {
@@ -366,7 +360,7 @@ export const HudEditorView: React.FC = () => {
     }
     pushToast({
       type: 'success',
-      title: 'Layout HUD Salvato & Sincronizzato',
+      title: 'Layout HUD salvato e sincronizzato',
       description: `Scritto in lunar-client-config.json (MC ${profile.version}) + inviato su WebSocket Live Bridge.`
     })
   }
@@ -374,30 +368,30 @@ export const HudEditorView: React.FC = () => {
   const selectedMod = hudMods.find((m) => m.id === selectedWidgetId)
 
   return (
-    <div className="p-6 space-y-4 max-w-7xl mx-auto">
+    <div className="px-5 py-4 space-y-4 max-w-7xl mx-auto">
       {/* Header Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-white flex items-center gap-2.5">
-            Editor Visuale HUD 16:9
-            <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-              {hudMods.length} WIDGET ATTIVI
+          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
+            Editor HUD 16:9
+            <span className="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-md bg-violet-500/15 text-violet-200 border border-violet-400/30">
+              {hudMods.length} widget attivi
             </span>
           </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Trascina i widget con il mouse, usa la <strong>rotellina</strong> sopra un widget per ridimensionarlo (0.5x – 2.5x).
+          <p className="text-xs text-zinc-400 mt-0.5">
+            Trascina i widget sul canvas e usa la <strong className="text-zinc-200">rotellina</strong> per ridimensionarli (0.5x – 2.5x).
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0">
           {/* Background switcher */}
-          <div className="flex items-center p-1 rounded-xl bg-[#12141D] border border-white/10">
+          <div className="flex items-center p-0.5 rounded-xl glass-well gap-0.5 shrink-0">
             {(Object.keys(BACKGROUNDS) as PreviewBg[]).map((key) => (
               <button
                 key={key}
                 onClick={() => setBg(key)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
-                  bg === key ? 'bg-violet-600 text-white' : 'text-slate-400 hover:text-white'
+                className={`px-2 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all ${
+                  bg === key ? 'glass-pill-active' : 'text-zinc-400 hover:text-zinc-100'
                 }`}
               >
                 {BACKGROUNDS[key].label}
@@ -407,13 +401,11 @@ export const HudEditorView: React.FC = () => {
 
           <button
             onClick={() => setSnapEnabled((s) => !s)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-colors ${
-              snapEnabled
-                ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
-                : 'bg-[#12141D] border-white/10 text-slate-400'
+            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap border flex items-center gap-1.5 shrink-0 transition-all ${
+              snapEnabled ? 'glass-pill-active' : 'btn-liquid-ghost text-zinc-400'
             }`}
           >
-            <Magnet className="w-3.5 h-3.5" /> Snap Magnetico
+            <Magnet className="w-3.5 h-3.5" /> Snap
           </button>
 
           <button
@@ -421,16 +413,16 @@ export const HudEditorView: React.FC = () => {
               resetHudLayout()
               pushToast({ type: 'info', title: 'Posizioni HUD ripristinate ai valori predefiniti.' })
             }}
-            className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-bold text-slate-300 flex items-center gap-1.5"
+            className="btn-liquid-ghost px-2.5 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap flex items-center gap-1.5 shrink-0"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Reset
           </button>
 
           <button
             onClick={handleSaveToDisk}
-            className="px-4 py-1.5 rounded-xl bg-lunar-gradient text-xs font-bold text-white flex items-center gap-1.5 shadow-lunar-sm"
+            className="btn-liquid-primary px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap flex items-center gap-1.5 shrink-0"
           >
-            <Save className="w-3.5 h-3.5" /> Salva &amp; Sync Live
+            <Save className="w-3.5 h-3.5" /> Salva &amp; Sync
           </button>
         </div>
       </div>
@@ -443,7 +435,7 @@ export const HudEditorView: React.FC = () => {
         onPointerLeave={handlePointerUp}
         onClick={() => setSelectedWidgetId(null)}
         style={BACKGROUNDS[bg].style}
-        className="relative w-full aspect-video max-h-[62vh] mx-auto rounded-2xl border border-white/15 shadow-2xl overflow-hidden select-none cursor-crosshair"
+        className="relative w-full aspect-video max-h-[62vh] mx-auto rounded-2xl border border-white/[0.12] shadow-glass overflow-hidden select-none cursor-crosshair"
       >
         {/* Center Crosshair */}
         <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-80">
@@ -454,13 +446,13 @@ export const HudEditorView: React.FC = () => {
         {/* Magnetic Snap Guidelines */}
         {snapGuideX !== null && (
           <div
-            className="pointer-events-none absolute top-0 bottom-0 w-[1px] bg-cyan-400 shadow-[0_0_10px_#06B6D4] z-30"
+            className="pointer-events-none absolute top-0 bottom-0 w-[1px] bg-violet-400 shadow-[0_0_10px_#A855F7] z-30"
             style={{ left: `${snapGuideX}%` }}
           />
         )}
         {snapGuideY !== null && (
           <div
-            className="pointer-events-none absolute left-0 right-0 h-[1px] bg-violet-400 shadow-[0_0_10px_#7C3AED] z-30"
+            className="pointer-events-none absolute left-0 right-0 h-[1px] bg-purple-300 shadow-[0_0_10px_#C084FC] z-30"
             style={{ top: `${snapGuideY}%` }}
           />
         )}
@@ -480,11 +472,11 @@ export const HudEditorView: React.FC = () => {
                 top: `${mod.hud.y}%`,
                 transform: `scale(${mod.hud.scale})`,
                 transformOrigin: 'top left',
-                backgroundColor: `rgba(9, 10, 15, ${mod.backgroundOpacity})`
+                backgroundColor: `rgba(5, 4, 10, ${mod.backgroundOpacity})`
               }}
               className={`absolute px-2.5 py-1.5 rounded-lg cursor-grab active:cursor-grabbing z-20 transition-shadow ${
                 isSelected
-                  ? 'ring-2 ring-cyan-400 shadow-[0_0_20px_rgba(6,182,212,0.5)] z-30'
+                  ? 'ring-2 ring-violet-400 shadow-[0_0_20px_rgba(168,85,247,0.5)] z-30'
                   : mod.borderEnabled
                     ? 'border border-white/15 hover:border-violet-400/70'
                     : 'hover:border hover:border-white/30'
@@ -512,14 +504,14 @@ export const HudEditorView: React.FC = () => {
           <div className="h-1.5 w-[324px] rounded-full bg-black/70 border border-white/20 overflow-hidden">
             <div className="h-full w-[68%] bg-emerald-400" />
           </div>
-          <div className="flex items-center bg-black/65 border border-purple-300/30 rounded-lg p-0.5 gap-0.5 backdrop-blur-md">
+          <div className="flex items-center bg-black/70 border border-violet-300/30 rounded-lg p-0.5 gap-0.5 backdrop-blur-md">
             {Array.from({ length: 9 }).map((_, idx) => (
               <div
                 key={idx}
                 className={`w-8 h-8 rounded-md border flex items-center justify-center ${
                   idx === 0
-                    ? 'border-purple-300 bg-purple-500/25 text-purple-200'
-                    : 'border-white/10 bg-white/[0.03] text-slate-400'
+                    ? 'border-violet-300 bg-violet-500/25 text-violet-200'
+                    : 'border-white/10 bg-white/[0.03] text-zinc-400'
                 }`}
               >
                 {idx === 0 ? (
@@ -538,21 +530,21 @@ export const HudEditorView: React.FC = () => {
       </div>
 
       {/* Selected Widget Precision Inspector Bar */}
-      <div className="lunar-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="liquid-glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
         {selectedMod && selectedMod.hud ? (
           <>
             <div className="flex items-center gap-3">
-              <Sparkles className="w-4 h-4 text-cyan-400" />
+              <Sparkles className="w-4 h-4 text-violet-300" />
               <div>
-                <div className="text-sm font-bold text-white">{selectedMod.name}</div>
-                <div className="text-[11px] font-mono text-slate-400">
+                <div className="text-sm font-semibold text-white">{selectedMod.name}</div>
+                <div className="text-[11px] font-mono text-zinc-400">
                   X: {selectedMod.hud.x}% • Y: {selectedMod.hud.y}% • Scala: {selectedMod.hud.scale}x
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-400">Scala</span>
+                <span className="text-xs text-zinc-400">Scala</span>
                 <input
                   type="range"
                   min={0.5}
@@ -567,16 +559,16 @@ export const HudEditorView: React.FC = () => {
               </div>
               <button
                 onClick={() => setSelectedModId(selectedMod.id)}
-                className="px-3 py-1.5 rounded-xl bg-violet-600/25 hover:bg-violet-600/40 border border-violet-500/40 text-xs font-bold text-violet-200 flex items-center gap-1.5"
+                className="btn-liquid-ghost px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5"
               >
-                <Settings2 className="w-3.5 h-3.5" /> Personalizza Stile
+                <Settings2 className="w-3.5 h-3.5 text-violet-300" /> Personalizza Stile
               </button>
             </div>
           </>
         ) : (
-          <div className="flex items-center gap-2.5 text-xs text-slate-400">
+          <div className="flex items-center gap-2.5 text-xs text-zinc-400">
             <MousePointer2 className="w-4 h-4 text-violet-400" />
-            Clicca o trascina un widget nello schermo 16:9 sopra per modificarne posizione, scala o colore.
+            Clicca o trascina un widget nello schermo 16:9 sopra per modificarne posizione, scala o stile.
           </div>
         )}
       </div>

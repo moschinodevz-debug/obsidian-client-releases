@@ -8,6 +8,7 @@ export type ViewId =
   | 'schematics'
   | 'cosmetics'
   | 'modrinth'
+  | 'gallery'
   | 'servers'
   | 'social'
   | 'console'
@@ -172,9 +173,15 @@ export type FpsPreset = 'ultra-smooth' | 'competitive-pvp' | 'balanced-shaders' 
 export type LoaderType = 'fabric' | 'vanilla'
 export type GraphicsEngine = 'opengl-sodium' | 'vulkan'
 
+export type ProfileIconId = 'flame' | 'swords' | 'sparkles' | 'zap' | 'box' | 'shield'
+
 export interface ClientProfile {
   id: string
   name: string
+  icon?: ProfileIconId
+  isolatedDir?: boolean
+  notes?: string
+  createdAt?: number
   version: string
   loader: LoaderType
   graphicsEngine?: GraphicsEngine
@@ -204,7 +211,9 @@ export interface ObsidianSchematic {
   id: string
   name: string
   category: 'farm' | 'build' | 'image' | 'imported'
+  difficulty?: 'Facile' | 'Media' | 'Avanzata'
   description: string
+  guide?: string[]
   width: number
   height: number
   length: number
@@ -362,6 +371,50 @@ export interface ConsoleLogEntry {
   message: string
 }
 
+export type CrashDoctorFixId =
+  | 'quarantine-mod'
+  | 'remove-viafabricplus'
+  | 'switch-opengl'
+  | 'tune-ram'
+  | 'clean-natives'
+  | 'reset-fps-configs'
+  | 'repair-fabric-java'
+
+export interface CrashDoctorFixAction {
+  id: CrashDoctorFixId
+  label: string
+  description: string
+  recommended?: boolean
+  targetFilePath?: string
+}
+
+export interface CrashDoctorReport {
+  scannedAt: number
+  hasIssue: boolean
+  category:
+    | 'healthy'
+    | 'mod-conflict'
+    | 'network-protocol'
+    | 'gpu-vulkan'
+    | 'memory-jvm'
+    | 'java-mismatch'
+    | 'natives-assets'
+    | 'unknown'
+  severity: 'ok' | 'warning' | 'critical'
+  title: string
+  summary: string
+  probableCause: string
+  sourceFile?: string
+  excerpt: string
+  offendingMod?: {
+    modId: string
+    fileName: string
+    filePath: string
+    version?: string
+  }
+  fixes: CrashDoctorFixAction[]
+}
+
 export interface CrashAnalysis {
   exitCode: number
   summary: string
@@ -370,6 +423,7 @@ export interface CrashAnalysis {
   canAutoFix: boolean
   fixAction?: 'reinstall-java' | 'reset-fps-mods' | 'lower-ram' | 'clean-natives' | 'switch-vanilla'
   rawSnippet: string
+  doctorReport?: CrashDoctorReport
 }
 
 export interface ServerEntry {
@@ -465,6 +519,9 @@ export interface AutoModRecipe {
   }
 }
 
+export type ModrinthProjectType = 'mod' | 'shader' | 'resourcepack' | 'modpack'
+export type ModrinthSortIndex = 'relevance' | 'downloads' | 'follows' | 'newest' | 'updated'
+
 export interface ModrinthSearchResult {
   project_id: string
   slug: string
@@ -476,8 +533,43 @@ export interface ModrinthSearchResult {
   icon_url: string | null
   categories: string[]
   versions: string[]
-  project_type: 'mod' | 'shader' | 'resourcepack'
+  project_type: ModrinthProjectType
   date_modified: string
+}
+
+export interface ModrinthProjectDetails {
+  id: string
+  slug: string
+  title: string
+  description: string
+  body: string
+  icon_url?: string
+  downloads: number
+  followers: number
+  categories: string[]
+  project_type: ModrinthProjectType
+  license?: string
+  source_url?: string
+  gallery: { url: string; title?: string; description?: string }[]
+  versions: {
+    id: string
+    name: string
+    version_number: string
+    version_type: string
+    game_versions: string[]
+    loaders: string[]
+    requiredDepsCount: number
+  }[]
+}
+
+export interface ModrinthUpdateInfo {
+  filePath: string
+  fileName: string
+  projectId: string
+  currentVersion: string
+  latestVersion: string
+  latestVersionId: string
+  title: string
 }
 
 export interface InstalledAddon {
@@ -488,11 +580,49 @@ export interface InstalledAddon {
   fileName: string
   filePath: string
   mcVersion: string
-  type: 'mod' | 'shader' | 'resourcepack' | 'fps-core' | 'automod'
+  type: 'mod' | 'shader' | 'resourcepack' | 'modpack' | 'fps-core' | 'automod'
   enabled: boolean
   sha512?: string
   sizeBytes: number
   installedAt: number
+}
+
+export interface CloudSyncBundle {
+  schemaVersion: number
+  updatedAt: number
+  deviceLabel: string
+  accountUsername?: string
+  hudAndMods?: ModConfig[]
+  locker?: {
+    savedOutfits: SavedOutfit[]
+    activeCosmetics: CosmeticEquip
+    skinModel: SkinModel
+    skinSourceName?: string
+  }
+  profiles?: {
+    profiles: ClientProfile[]
+    activeProfileId: string
+  }
+  videoAndKeybinds?: Record<string, string>
+}
+
+export interface CloudSyncSnapshotInfo {
+  id: string
+  createdAt: number
+  deviceLabel: string
+  sizeBytes: number
+  source: 'local' | 'cloud' | 'mqtt' | 'code'
+}
+
+export interface MediaItem {
+  id: string
+  fileName: string
+  filePath: string
+  type: 'screenshot' | 'clip'
+  sizeBytes: number
+  createdAt: number
+  mediaUrl: string
+  profileTag: string
 }
 
 export interface SystemMetrics {
@@ -578,6 +708,26 @@ export interface ClientAPI {
   installJava: (majorVersion: number) => Promise<{ success: boolean; path?: string; error?: string }>
   autoFixDependencies: (mcVersion: string, loader: LoaderType) => Promise<{ success: boolean; actions: string[] }>
 
+  // Smart Crash Doctor
+  crashDoctorScan: (params: {
+    mcVersion: string
+    loader: LoaderType
+    gameDirectory: string
+    profileId?: string
+    ramMB: number
+    graphicsEngine?: GraphicsEngine
+    tailLogs?: string[]
+    exitCode?: number
+  }) => Promise<CrashDoctorReport>
+  crashDoctorApplyFix: (params: {
+    fixId: CrashDoctorFixId
+    mcVersion: string
+    loader: LoaderType
+    gameDirectory: string
+    profileId?: string
+    offendingFilePath?: string
+  }) => Promise<{ success: boolean; actions: string[]; profilePatch?: Partial<ClientProfile> }>
+
   // Auth & Skins/Cosmetics
   createCrackedAccount: (
     username: string,
@@ -645,20 +795,80 @@ export interface ClientAPI {
   // Modrinth Browser
   modrinthSearch: (params: {
     query: string
-    projectType: 'mod' | 'shader' | 'resourcepack'
+    projectType: ModrinthProjectType
     mcVersion: string
     limit?: number
+    sortIndex?: ModrinthSortIndex
+    category?: string
   }) => Promise<ModrinthSearchResult[]>
+  modrinthDetails: (slug: string, mcVersion: string) => Promise<ModrinthProjectDetails | null>
   modrinthInstall: (params: {
     slug: string
     title: string
-    projectType: 'mod' | 'shader' | 'resourcepack'
+    projectType: ModrinthProjectType
     mcVersion: string
     gameDirectory: string
-  }) => Promise<{ success: boolean; addon?: InstalledAddon; error?: string }>
-  listInstalledAddons: (mcVersion: string, gameDirectory: string) => Promise<InstalledAddon[]>
+    profileId?: string
+    versionId?: string
+    installDependencies?: boolean
+  }) => Promise<{ success: boolean; addon?: InstalledAddon; installedDependencies?: string[]; error?: string }>
+  modrinthCheckUpdates: (
+    mcVersion: string,
+    gameDirectory: string,
+    profileId?: string
+  ) => Promise<ModrinthUpdateInfo[]>
+  listInstalledAddons: (mcVersion: string, gameDirectory: string, profileId?: string) => Promise<InstalledAddon[]>
   toggleAddon: (filePath: string, enable: boolean) => Promise<{ success: boolean; newPath: string }>
   deleteAddon: (filePath: string) => Promise<boolean>
+
+  // Cloud Sync 6.0
+  cloudSyncPush: (params: {
+    bundle: Omit<CloudSyncBundle, 'schemaVersion' | 'updatedAt' | 'deviceLabel' | 'videoAndKeybinds'>
+    account?: Account | null
+    gameDirectory: string
+    mcVersion: string
+    profileId?: string
+  }) => Promise<{ ok: boolean; updatedAt: number; channels: string[]; error?: string }>
+  cloudSyncPull: (params: {
+    account?: Account | null
+    gameDirectory: string
+    mcVersion: string
+    profileId?: string
+  }) => Promise<{ ok: boolean; source?: 'cloud' | 'mqtt' | 'local'; bundle?: CloudSyncBundle; error?: string }>
+  cloudSyncStatus: (account?: Account | null) => Promise<{
+    snapshots: CloudSyncSnapshotInfo[]
+    lastSyncAt: number | null
+    hasCloudToken: boolean
+  }>
+  cloudSyncExportCode: (params: {
+    bundle: Omit<CloudSyncBundle, 'schemaVersion' | 'updatedAt' | 'deviceLabel' | 'videoAndKeybinds'>
+    gameDirectory: string
+    mcVersion: string
+    profileId?: string
+  }) => Promise<{ ok: boolean; code?: string; error?: string }>
+  cloudSyncImportCode: (params: {
+    code: string
+    gameDirectory: string
+    mcVersion: string
+    profileId?: string
+  }) => Promise<{ ok: boolean; bundle?: CloudSyncBundle; error?: string }>
+  cloudSyncRestoreSnapshot: (params: {
+    snapshotId: string
+    gameDirectory: string
+    mcVersion: string
+    profileId?: string
+  }) => Promise<{ ok: boolean; bundle?: CloudSyncBundle; error?: string }>
+
+  // Galleria Screenshot F2 & Clip
+  mediaList: (gameDirectory: string) => Promise<MediaItem[]>
+  mediaCopyToClipboard: (filePath: string) => Promise<{ ok: boolean; error?: string }>
+  mediaDelete: (filePath: string) => Promise<{ ok: boolean; error?: string }>
+  mediaReveal: (filePath: string) => Promise<void>
+  mediaShareToFriend: (params: {
+    friendUsername: string
+    filePath: string
+    caption?: string
+  }) => Promise<{ ok: boolean; error?: string }>
 
   // Server Pinger
   pingServer: (address: string, port: number) => Promise<ServerStatus>
@@ -701,13 +911,15 @@ export interface ClientAPI {
   schematicsSaveActive: (
     schematic: ObsidianSchematic,
     mcVersion: string,
-    gameDirectory: string
+    gameDirectory: string,
+    profileId?: string
   ) => Promise<{ ok: boolean; path?: string; error?: string }>
   schematicsGetActive: (
     mcVersion: string,
-    gameDirectory: string
+    gameDirectory: string,
+    profileId?: string
   ) => Promise<ObsidianSchematic | null>
-  schematicsClearActive: (mcVersion: string, gameDirectory: string) => Promise<{ ok: boolean }>
+  schematicsClearActive: (mcVersion: string, gameDirectory: string, profileId?: string) => Promise<{ ok: boolean }>
   schematicsImportFile: () => Promise<{ ok: boolean; schematic?: ObsidianSchematic; error?: string }>
 
   // Real-time Event Listeners (Main -> Renderer)

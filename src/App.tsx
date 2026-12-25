@@ -3,6 +3,7 @@ import { MotionConfig, AnimatePresence, motion } from 'framer-motion'
 import { CheckCircle2, AlertTriangle, Info, XCircle, X } from 'lucide-react'
 import { useClientStore } from '@/store/useClientStore'
 import { useAuthStore } from '@/store/useAuthStore'
+import { useLunarModsStore } from '@/store/useLunarModsStore'
 import { Titlebar } from '@/components/layout/Titlebar'
 import { UpdateBanner } from '@/components/layout/UpdateBanner'
 import { Sidebar } from '@/components/layout/Sidebar'
@@ -14,6 +15,7 @@ import { AutoModFactoryView } from '@/components/views/AutoModFactoryView'
 import { SchematicsView } from '@/components/views/SchematicsView'
 import { CosmeticsSkinView } from '@/components/views/CosmeticsSkinView'
 import { ModrinthBrowserView } from '@/components/views/ModrinthBrowserView'
+import { MediaGalleryView } from '@/components/views/MediaGalleryView'
 import { ServersView } from '@/components/views/ServersView'
 import { FriendsHostView } from '@/components/views/FriendsHostView'
 import { ConsoleLogsView } from '@/components/views/ConsoleLogsView'
@@ -22,6 +24,8 @@ import { ModSettingsModal } from '@/components/modals/ModSettingsModal'
 import { AccountManagerModal } from '@/components/modals/AccountManagerModal'
 import { EditNametagModal } from '@/components/modals/EditNametagModal'
 import { CommandPaletteModal } from '@/components/modals/CommandPaletteModal'
+import { CrashDoctorModal } from '@/components/modals/CrashDoctorModal'
+import { ProfileManagerModal } from '@/components/modals/ProfileManagerModal'
 import { ChristmasEffects } from '@/components/effects/ChristmasEffects'
 import bgObsImg from '@/assets/brand/background-obs.png'
 
@@ -61,9 +65,12 @@ export const App: React.FC = () => {
     const unsubLogs = api.onConsoleLog((entry) => appendLog(entry))
     const unsubCrash = api.onCrashReport((report) => {
       setCrashReport(report)
+      if (report.doctorReport?.hasIssue) {
+        useClientStore.getState().setCrashDoctorModalOpen(true)
+      }
       pushToast({
         type: 'error',
-        title: 'Crash Rilevato — Analisi Pronta',
+        title: 'Crash rilevato — Smart Crash Doctor pronto',
         description: report.summary
       })
     })
@@ -80,7 +87,7 @@ export const App: React.FC = () => {
         type: st.state === 'downloaded' ? 'success' : 'info',
         title:
           st.state === 'downloaded'
-            ? `Aggiornamento v${st.newVersion ?? ''} pronto!`
+            ? `Aggiornamento v${st.newVersion ?? ''} pronto`
             : `Nuovo aggiornamento v${st.newVersion ?? ''} disponibile`,
         description: st.releaseNotes || st.message
       })
@@ -139,6 +146,76 @@ export const App: React.FC = () => {
     pushToast
   ])
 
+  // Debounced 4s Auto Cloud Sync (HUD, keybinds, Locker outfits, profiles & portable video settings)
+  useEffect(() => {
+    const api = window.clientAPI
+    if (!api) return
+    let syncTimer: ReturnType<typeof setTimeout> | null = null
+    let disposed = false
+
+    const scheduleSync = () => {
+      if (disposed || !useClientStore.getState().autoCloudSync) return
+      if (syncTimer) clearTimeout(syncTimer)
+      syncTimer = setTimeout(() => {
+        if (disposed) return
+        const client = useClientStore.getState()
+        if (!client.autoCloudSync || client.isGameRunning) return
+        const auth = useAuthStore.getState()
+        const active = auth.getActiveAccount()
+        const mods = useLunarModsStore.getState().mods
+        api
+          .cloudSyncPush({
+            bundle: {
+              accountUsername: active.username,
+              hudAndMods: mods,
+              locker: {
+                savedOutfits: auth.savedOutfits,
+                activeCosmetics: active.cosmetics,
+                skinModel: active.skinModel,
+                skinSourceName: active.skinSourceName
+              },
+              profiles: {
+                profiles: client.profiles,
+                activeProfileId: client.activeProfileId
+              }
+            },
+            account: active,
+            gameDirectory: client.profile.gameDirectory,
+            mcVersion: client.profile.version,
+            profileId: client.profile.isolatedDir ? client.profile.id : undefined
+          })
+          .then((res) => {
+            if (!disposed && res.ok) {
+              useClientStore.getState().setLastCloudSyncAt(res.updatedAt)
+            }
+          })
+          .catch(() => {})
+      }, 4000)
+    }
+
+    const unsubMods = useLunarModsStore.subscribe((state, prev) => {
+      if (state.mods !== prev.mods) scheduleSync()
+    })
+    const unsubAuth = useAuthStore.subscribe((state, prev) => {
+      if (state.savedOutfits !== prev.savedOutfits || state.accounts !== prev.accounts || state.activeAccountId !== prev.activeAccountId) {
+        scheduleSync()
+      }
+    })
+    const unsubClient = useClientStore.subscribe((state, prev) => {
+      if (state.profiles !== prev.profiles || state.activeProfileId !== prev.activeProfileId) {
+        scheduleSync()
+      }
+    })
+
+    return () => {
+      disposed = true
+      if (syncTimer) clearTimeout(syncTimer)
+      unsubMods()
+      unsubAuth()
+      unsubClient()
+    }
+  }, [])
+
   const renderView = () => {
     switch (activeView) {
       case 'home':
@@ -155,6 +232,8 @@ export const App: React.FC = () => {
         return <CosmeticsSkinView />
       case 'modrinth':
         return <ModrinthBrowserView />
+      case 'gallery':
+        return <MediaGalleryView />
       case 'servers':
         return <ServersView />
       case 'social':
@@ -171,21 +250,35 @@ export const App: React.FC = () => {
   return (
     <MotionConfig reducedMotion="user">
       <div
-        className="relative h-screen w-screen flex flex-col bg-[#070510] text-white overflow-hidden"
+        className="relative h-screen w-screen flex flex-col bg-[#040307] text-zinc-100 ring-1 ring-inset ring-white/[0.08] overflow-hidden"
         data-game-running={isGameRunning ? 'true' : 'false'}
       >
-        {/* Atmospheric blurred Background Obs wallpaper so every Purple Liquid Glass panel genuinely refracts it */}
-        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        {/* Atmospheric obsidian backdrop with deep violet caustics & micro-grid so liquid glass panels refract authentically */}
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#040307]">
           <img
             src={bgObsImg}
             alt=""
-            className="w-full h-full object-cover opacity-35 blur-2xl obsidian-bg-drift select-none"
+            className="w-full h-full object-cover opacity-[0.14] blur-3xl obsidian-bg-drift select-none"
           />
           <div
             className="absolute inset-0"
             style={{
               background:
-                'radial-gradient(ellipse at 22% 10%, rgba(147,51,234,0.28), transparent 55%), radial-gradient(ellipse at 85% 90%, rgba(124,58,237,0.24), transparent 55%), linear-gradient(180deg, rgba(8,5,18,0.68) 0%, rgba(7,5,16,0.88) 100%)'
+                'radial-gradient(ellipse 52% 46% at 14% 8%, rgba(124, 58, 237, 0.24) 0%, transparent 62%), radial-gradient(ellipse 46% 42% at 88% 92%, rgba(147, 51, 234, 0.20) 0%, transparent 62%), radial-gradient(ellipse 38% 34% at 62% 24%, rgba(168, 85, 247, 0.10) 0%, transparent 60%)'
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px)',
+              backgroundSize: '24px 24px'
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(ellipse at 50% 45%, transparent 32%, rgba(3, 2, 6, 0.72) 100%), linear-gradient(180deg, rgba(4, 3, 7, 0.56) 0%, rgba(4, 3, 7, 0.84) 100%)'
             }}
           />
         </div>
@@ -194,11 +287,11 @@ export const App: React.FC = () => {
           <Titlebar />
           <UpdateBanner />
 
-          <div className="flex-1 flex min-h-0 overflow-hidden">
+          <div className="flex-1 flex min-h-0 px-2.5 pt-2.5 pb-2 gap-2.5 overflow-hidden">
             <Sidebar />
 
             <main
-              className={`flex-1 min-w-0 h-full relative ${
+              className={`flex-1 min-w-0 h-full relative rounded-2xl ${
                 activeView === 'cosmetics' ? 'overflow-hidden' : 'smooth-scroll'
               }`}
             >
@@ -227,9 +320,11 @@ export const App: React.FC = () => {
         <AccountManagerModal />
         <EditNametagModal />
         <CommandPaletteModal />
+        <CrashDoctorModal />
+        <ProfileManagerModal />
 
         {/* Global Floating Toast Stack */}
-        <div className="fixed bottom-16 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none">
+        <div className="fixed bottom-[70px] right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none">
           <AnimatePresence>
             {toasts.map((toast) => (
               <motion.div
@@ -238,7 +333,7 @@ export const App: React.FC = () => {
                 animate={{ opacity: 1, x: 0, scale: 1 }}
                 exit={{ opacity: 0, x: 24, scale: 0.96 }}
                 transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                className="pointer-events-auto p-3.5 rounded-2xl liquid-glass shadow-lunar-sm flex items-start gap-3"
+                className="pointer-events-auto p-3.5 rounded-2xl liquid-glass-elevated flex items-start gap-3"
               >
                 {toast.type === 'success' && (
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
@@ -250,19 +345,20 @@ export const App: React.FC = () => {
                   <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                 )}
                 {toast.type === 'info' && (
-                  <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                  <Info className="w-4 h-4 text-violet-400 shrink-0 mt-0.5" />
                 )}
                 <div className="flex-1 min-w-0">
-                  <div className="text-xs font-bold text-white">{toast.title}</div>
+                  <div className="text-xs font-semibold text-white">{toast.title}</div>
                   {toast.description && (
-                    <div className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                    <div className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
                       {toast.description}
                     </div>
                   )}
                 </div>
                 <button
                   onClick={() => dismissToast(toast.id)}
-                  className="text-slate-500 hover:text-white shrink-0"
+                  className="text-zinc-500 hover:text-white shrink-0 transition-colors"
+                  aria-label="Chiudi notifica"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>

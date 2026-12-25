@@ -199,8 +199,15 @@ export function buildOptimizedJvmArgs(params: {
     if (params.javaMajor < 24) {
       args.push('-XX:+ZGenerational')
     }
-    args.push('-XX:+UseStringDeduplication')
-    gcLabel = params.javaMajor >= 25 ? 'Java 25 Generational ZGC (Zero-Stutter)' : 'Java 21 Generational ZGC'
+    const softMaxMB = Math.max(minHeapMB, Math.round(effectiveRamMB * 0.85))
+    args.push(
+      `-XX:SoftMaxHeapSize=${softMaxMB}M`,
+      '-XX:+UseStringDeduplication',
+      '-XX:+OptimizeStringConcat',
+      '-XX:+UseFastUnorderedTimeStamps',
+      '-Dorg.lwjgl.util.NoChecks=true'
+    )
+    gcLabel = params.javaMajor >= 25 ? 'Java 25 Generational ZGC (HyperFPS 6.0)' : 'Java 21 Generational ZGC'
   } else if (!isPotato && params.gcPreset === 'shenandoah' && params.javaMajor >= 17) {
     args.push(
       '-XX:+UseShenandoahGC',
@@ -234,9 +241,9 @@ export function buildOptimizedJvmArgs(params: {
       args.push(`-XX:ParallelGCThreads=${parallelThreads}`, `-XX:ConcGCThreads=${concThreads}`)
     }
     if (params.javaMajor >= 17) {
-      args.push('-XX:+UseStringDeduplication')
+      args.push('-XX:+UseStringDeduplication', '-XX:+OptimizeStringConcat', '-Dorg.lwjgl.util.NoChecks=true')
     }
-    gcLabel = isPotato ? 'G1GC Potato-Turbo (Low-Core Tuned)' : 'G1GC Lunar Ultra-Smooth'
+    gcLabel = isPotato ? 'G1GC Potato-Turbo (Low-Core Tuned)' : 'G1GC Lunar Ultra-Smooth 6.0'
   }
 
   // Add native access permission cleanly on Java 25 for LWJGL/GLFW zero-warning startup
@@ -585,7 +592,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         chunk_builder_threads:
           isPotatoMode || isMediocreHw
             ? Math.max(1, Math.min(2, Math.floor(os.cpus().length / 2)))
-            : 0,
+            : Math.max(2, Math.min(8, Math.floor(os.cpus().length / 2))),
         // Sodium 0.9.4 DeferMode ONLY accepts ALWAYS | ONE_FRAME | ZERO_FRAMES
         chunk_build_defer_mode:
           shadersPresent && !isMediocreHw && !isPotatoMode ? 'ONE_FRAME' : 'ALWAYS',
@@ -732,7 +739,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       configVersion: Number(existingEc.configVersion ?? 9),
       safeMode: true,
       renderNametagsThroughWalls: true,
-      tracingDistance: isPotatoMode ? 48 : isMediocreHw ? 72 : 128,
+      tracingDistance: isPotatoMode ? 48 : isMediocreHw ? 72 : 96,
       debugMode: false,
       sleepDelay: isPotatoMode ? 15 : 10,
       hitboxLimit: isPotatoMode ? 32 : isMediocreHw ? 40 : 50,
@@ -744,11 +751,12 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     }
     fs.writeFileSync(ecPath, JSON.stringify(entityCulling, null, 2), 'utf-8')
 
-    // 4. ImmediatelyFast 1.18+ exact schema
+    // 4. ImmediatelyFast 1.18+ exact schema (+ HUD/screen batching for HyperFPS 6.0)
     const ifPath = path.join(configDir, 'immediatelyfast.json')
     const existingIf = readJsonObject(ifPath)
     const immediatelyFast = {
       ...existingIf,
+      hud_batching: true,
       enhanced_batching: true,
       font_atlas_resizing: true,
       font_atlas_size: 1024,
@@ -756,12 +764,66 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       map_atlas_size: 2048,
       skip_text_translucency_sorting: true,
       fast_text_lookup: true,
+      fast_buffer_upload: true,
       avoid_redundant_framebuffer_switching: true,
       batch_animated_item_updates: true,
       fast_gui_layer_lookup: true,
+      experimental_screen_batching: true,
       experimental_sign_text_buffering: true
     }
     fs.writeFileSync(ifPath, JSON.stringify(immediatelyFast, null, 2), 'utf-8')
+
+    // 4b. Exordium (decouples HUD/scoreboard/hotbar refresh to 60Hz offscreen buffer)
+    const exordiumPath = path.join(configDir, 'exordium.json')
+    const existingEx = readJsonObject(exordiumPath)
+    const exordiumCfg = {
+      ...existingEx,
+      fps: 60,
+      bufferStrategy: 'DEFAULT',
+      enableHotbar: true,
+      enableScoreboard: true,
+      enableChat: true,
+      enablePlayerList: true,
+      enableExperienceBar: true
+    }
+    fs.writeFileSync(exordiumPath, JSON.stringify(exordiumCfg, null, 2), 'utf-8')
+
+    // 4c. Enhanced Block Entities (baked chests, signs, beds, shulkers, bells)
+    const ebePath = path.join(configDir, 'enhancedblockentities.json')
+    const existingEbe = readJsonObject(ebePath)
+    const ebeCfg = {
+      ...existingEbe,
+      render_enhanced_chests: true,
+      render_enhanced_signs: true,
+      render_enhanced_bells: true,
+      render_enhanced_beds: true,
+      render_enhanced_shulker_boxes: true,
+      render_enhanced_decorated_pots: true,
+      christmas_chests: 'allowed',
+      experimental_chests: true,
+      experimental_beds: true,
+      experimental_signs: true,
+      chest_ao: true,
+      sign_ao: true,
+      bell_ao: true,
+      bed_ao: true,
+      shulker_box_ao: true
+    }
+    fs.writeFileSync(ebePath, JSON.stringify(ebeCfg, null, 2), 'utf-8')
+
+    // 4d. ModernFix dynamic resources & memory deduplication (zero visual loss)
+    const modernFixPath = path.join(configDir, 'modernfix-mixins.properties')
+    if (!fs.existsSync(modernFixPath)) {
+      const mfProps = [
+        '# Managed by Obsidian Client 6.0.0 HyperFPS',
+        'mixin.perf.dynamic_resources=true',
+        'mixin.perf.faster_texture_stitching=true',
+        'mixin.perf.deduplicate_location=true',
+        'mixin.perf.compact_bit_storage=true',
+        'mixin.perf.clear_fabric_mapping_tables=true'
+      ].join('\n')
+      fs.writeFileSync(modernFixPath, mfProps, 'utf-8')
+    }
 
     // 5. Iris Shaders & Shaderpack sidecars
     // Mediocre / Potato + Shaders Boost keeps REAL shadows ON while cutting heavy reflections,
@@ -911,11 +973,13 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     ].join('\n')
     fs.writeFileSync(moreCullingPath, toml, 'utf-8')
 
-    // 6. C2ME (Multi-Core Chunk Engine) tuning
+    // 6. C2ME (Multi-Core Chunk Engine) tuning — balanced parallelism so chunk gen never starves rendering
     const c2mePath = path.join(configDir, 'c2me.toml')
+    const c2meParallelism = Math.max(1, Math.min(6, Math.max(1, os.cpus().length - 2)))
     if (!fs.existsSync(c2mePath)) {
       const c2meToml = [
         'version = 3',
+        `globalExecutorParallelism = ${c2meParallelism}`,
         '[ioSystem]',
         'async = true',
         'chunkStreamVersion = -1',

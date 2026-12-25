@@ -1,6 +1,6 @@
 {
   "name": "obsidian-lunar-client",
-  "version": "5.0.16",
+  "version": "6.0.0",
   "description": "Obsidian Client - Next-Gen Minecraft Client & Launcher (Lunar Parity, Cracked/Premium, Minecraft 26.3 & Autonomous Mod Engine)",
   "main": "./out/main/index.js",
   "author": "moschinodevz-debug",
@@ -18,9 +18,10 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "icon": "node scripts/generate-icon.cjs",
     "build:social-mod": "node scripts/build-social-mod.cjs",
-    "dist:win": "npm run icon && npm run build && electron-builder --win --publish never",
+    "build:le-basi-mod": "node scripts/build-le-basi-mod.cjs",
+    "dist:win": "npm run icon && npm run build:social-mod && npm run build:le-basi-mod && npm run build && electron-builder --win --publish never",
     "publish:blob": "node scripts/publish-vercel-blob.cjs",
-    "release": "npm run icon && npm run build && electron-builder --win --publish always"
+    "release": "npm run icon && npm run build:social-mod && npm run build:le-basi-mod && npm run build && electron-builder --win --publish always"
   },
   "dependencies": {
     "adm-zip": "^0.5.16",
@@ -80,7 +81,8 @@
         "from": "resources/mods",
         "to": "resources/mods",
         "filter": [
-          "obsidian-social-*.jar"
+          "obsidian-social-*.jar",
+          "obsidian-le-basi-*.jar"
         ]
       },
       {

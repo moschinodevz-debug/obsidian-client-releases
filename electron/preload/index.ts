@@ -47,6 +47,10 @@ const clientAPI: ClientAPI = {
   autoFixDependencies: (mcVersion: string, loader: LoaderType) =>
     ipcRenderer.invoke('system:autoFix', mcVersion, loader),
 
+  // Smart Crash Doctor
+  crashDoctorScan: (params) => ipcRenderer.invoke('crashDoctor:scan', params),
+  crashDoctorApplyFix: (params) => ipcRenderer.invoke('crashDoctor:applyFix', params),
+
   // Auth & Skins/Cosmetics
   createCrackedAccount: (username, skinSource, options) =>
     ipcRenderer.invoke('auth:createCracked', username, skinSource, options),
@@ -85,11 +89,29 @@ const clientAPI: ClientAPI = {
 
   // Modrinth Browser
   modrinthSearch: (params) => ipcRenderer.invoke('modrinth:search', params),
+  modrinthDetails: (slug, mcVersion) => ipcRenderer.invoke('modrinth:details', slug, mcVersion),
   modrinthInstall: (params) => ipcRenderer.invoke('modrinth:install', params),
-  listInstalledAddons: (mcVersion, gameDirectory) =>
-    ipcRenderer.invoke('addons:list', mcVersion, gameDirectory),
+  modrinthCheckUpdates: (mcVersion, gameDirectory, profileId) =>
+    ipcRenderer.invoke('modrinth:checkUpdates', mcVersion, gameDirectory, profileId),
+  listInstalledAddons: (mcVersion, gameDirectory, profileId) =>
+    ipcRenderer.invoke('addons:list', mcVersion, gameDirectory, profileId),
   toggleAddon: (filePath, enable) => ipcRenderer.invoke('addons:toggle', filePath, enable),
   deleteAddon: (filePath) => ipcRenderer.invoke('addons:delete', filePath),
+
+  // Cloud Sync 6.0
+  cloudSyncPush: (params) => ipcRenderer.invoke('cloudSync:push', params),
+  cloudSyncPull: (params) => ipcRenderer.invoke('cloudSync:pull', params),
+  cloudSyncStatus: (account) => ipcRenderer.invoke('cloudSync:status', account),
+  cloudSyncExportCode: (params) => ipcRenderer.invoke('cloudSync:exportCode', params),
+  cloudSyncImportCode: (params) => ipcRenderer.invoke('cloudSync:importCode', params),
+  cloudSyncRestoreSnapshot: (params) => ipcRenderer.invoke('cloudSync:restoreSnapshot', params),
+
+  // Galleria Screenshot F2 & Clip
+  mediaList: (gameDirectory) => ipcRenderer.invoke('media:list', gameDirectory),
+  mediaCopyToClipboard: (filePath) => ipcRenderer.invoke('media:copyToClipboard', filePath),
+  mediaDelete: (filePath) => ipcRenderer.invoke('media:delete', filePath),
+  mediaReveal: (filePath) => ipcRenderer.invoke('media:reveal', filePath),
+  mediaShareToFriend: (params) => ipcRenderer.invoke('media:shareToFriend', params),
 
   // Server Pinger
   pingServer: (address, port) => ipcRenderer.invoke('server:ping', address, port),
@@ -124,12 +146,12 @@ const clientAPI: ClientAPI = {
   socialSetVoiceSettings: (patch) => ipcRenderer.invoke('social:setVoiceSettings', patch),
 
   // Obsidian Schematics Studio
-  schematicsSaveActive: (schematic, mcVersion, gameDirectory) =>
-    ipcRenderer.invoke('schematics:saveActive', schematic, mcVersion, gameDirectory),
-  schematicsGetActive: (mcVersion, gameDirectory) =>
-    ipcRenderer.invoke('schematics:getActive', mcVersion, gameDirectory),
-  schematicsClearActive: (mcVersion, gameDirectory) =>
-    ipcRenderer.invoke('schematics:clearActive', mcVersion, gameDirectory),
+  schematicsSaveActive: (schematic, mcVersion, gameDirectory, profileId) =>
+    ipcRenderer.invoke('schematics:saveActive', schematic, mcVersion, gameDirectory, profileId),
+  schematicsGetActive: (mcVersion, gameDirectory, profileId) =>
+    ipcRenderer.invoke('schematics:getActive', mcVersion, gameDirectory, profileId),
+  schematicsClearActive: (mcVersion, gameDirectory, profileId) =>
+    ipcRenderer.invoke('schematics:clearActive', mcVersion, gameDirectory, profileId),
   schematicsImportFile: () => ipcRenderer.invoke('schematics:importFile'),
 
   // Real-time Event Listeners

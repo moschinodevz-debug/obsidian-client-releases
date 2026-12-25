@@ -714,6 +714,12 @@ interface AuthStoreState {
   saveCurrentOutfit: (name: string) => void
   applySavedOutfit: (id: string) => void
   deleteSavedOutfit: (id: string) => void
+  importLockerBundle: (bundle: {
+    savedOutfits?: SavedOutfit[]
+    activeCosmetics?: CosmeticEquip
+    skinModel?: SkinModel
+    skinSourceName?: string
+  }) => void
 }
 
 function readStoredLaunchMeta(): { version: string; gameDirectory: string } {
@@ -919,7 +925,29 @@ export const useAuthStore = create<AuthStoreState>()(
       deleteSavedOutfit: (id) =>
         set((state) => ({
           savedOutfits: state.savedOutfits.filter((o) => o.id !== id)
-        }))
+        })),
+
+      importLockerBundle: (bundle) =>
+        set((state) => {
+          const nextOutfits = Array.isArray(bundle.savedOutfits)
+            ? bundle.savedOutfits.slice(0, 24)
+            : state.savedOutfits
+          const nextAccounts = state.accounts.map((a) =>
+            a.id === state.activeAccountId
+              ? {
+                  ...a,
+                  skinModel: bundle.skinModel ?? a.skinModel,
+                  skinSourceName: bundle.skinSourceName ?? a.skinSourceName,
+                  cosmetics: bundle.activeCosmetics
+                    ? { ...a.cosmetics, ...bundle.activeCosmetics }
+                    : a.cosmetics
+                }
+              : a
+          )
+          const active = nextAccounts.find((a) => a.id === state.activeAccountId)
+          syncActiveAccountEverywhere(active, nextAccounts)
+          return { savedOutfits: nextOutfits, accounts: nextAccounts }
+        })
     }),
     {
       name: 'obsidian-auth-store-v2',

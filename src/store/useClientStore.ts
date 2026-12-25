@@ -202,7 +202,10 @@ export const DEFAULT_SERVERS: ServerEntry[] = [
 
 const DEFAULT_PROFILE: ClientProfile = {
   id: 'obsidian-default',
-  name: 'Obsidian Ultra Fluid',
+  name: 'Obsidian HyperFPS 6.0',
+  icon: 'flame',
+  isolatedDir: false,
+  createdAt: Date.now(),
   version: '26.4',
   loader: 'fabric',
   graphicsEngine: 'vulkan',
@@ -227,6 +230,79 @@ const DEFAULT_PROFILE: ClientProfile = {
   autoOptifine: false,
   shaderPotatoBoost: false
 }
+
+export const PROFILE_TEMPLATES: {
+  id: string
+  name: string
+  description: string
+  icon: NonNullable<ClientProfile['icon']>
+  patch: Partial<ClientProfile>
+}[] = [
+  {
+    id: 'hyperfps',
+    name: 'HyperFPS 6.0',
+    description: 'Java 25 ZGC, grafica bella intatta, Sodium/Vulkan + Exordium + EBE + ModernFix.',
+    icon: 'zap',
+    patch: {
+      fpsPreset: 'ultra-smooth',
+      gcPreset: 'zgc-ultra',
+      graphicsEngine: 'vulkan',
+      loader: 'fabric',
+      ramMB: 4096,
+      autoInjectFpsStack: true,
+      autoOptifine: false,
+      isolatedDir: true
+    }
+  },
+  {
+    id: 'pvp',
+    name: 'PvP Competitivo',
+    description: 'Frame-time stabile 35ms, input raw immediato e HUD pulito per BedWars / Practice.',
+    icon: 'swords',
+    patch: {
+      fpsPreset: 'competitive-pvp',
+      gcPreset: 'g1gc-lunar',
+      graphicsEngine: 'opengl-sodium',
+      loader: 'fabric',
+      ramMB: 4096,
+      autoInjectFpsStack: true,
+      autoOptifine: false,
+      isolatedDir: true
+    }
+  },
+  {
+    id: 'shaders',
+    name: 'Survival SMP + Shaders',
+    description: 'Iris Shaders, Continuity, EMF/ETF e illuminazione dinamica per mondi curati.',
+    icon: 'sparkles',
+    patch: {
+      fpsPreset: 'balanced-shaders',
+      gcPreset: 'zgc-ultra',
+      graphicsEngine: 'opengl-sodium',
+      loader: 'fabric',
+      ramMB: 6144,
+      autoInjectFpsStack: true,
+      autoOptifine: true,
+      isolatedDir: true
+    }
+  },
+  {
+    id: 'modpack',
+    name: 'Modpack Isolato',
+    description: 'Cartella mods dedicata completamente isolata per pacchetti Modrinth (.mrpack).',
+    icon: 'box',
+    patch: {
+      fpsPreset: 'ultra-smooth',
+      gcPreset: 'g1gc-lunar',
+      graphicsEngine: 'opengl-sodium',
+      loader: 'fabric',
+      ramMB: 6144,
+      autoInjectFpsStack: false,
+      autoOptifine: false,
+      isolatedDir: true
+    }
+  }
+]
 
 const DEFAULT_LAUNCH_PROGRESS: LaunchProgressPayload = {
   stage: 'idle',
@@ -254,6 +330,8 @@ const DEFAULT_METRICS: SystemMetrics = {
 
 interface ClientStoreState {
   activeView: ViewId
+  profiles: ClientProfile[]
+  activeProfileId: string
   profile: ClientProfile
   availableVersions: MinecraftVersionInfo[]
   launchProgress: LaunchProgressPayload
@@ -269,10 +347,23 @@ interface ClientStoreState {
   accountModalOpen: boolean
   nametagModalOpen: boolean
   commandPaletteOpen: boolean
+  crashDoctorModalOpen: boolean
+  profileManagerModalOpen: boolean
   selectedModIdForModal: string | null
+  autoCloudSync: boolean
+  lastCloudSyncAt: number | null
 
   setActiveView: (view: ViewId) => void
   updateProfile: (partial: Partial<ClientProfile>) => void
+  switchProfile: (id: string) => void
+  createProfile: (input: { name: string; version?: string; icon?: ClientProfile['icon']; patch?: Partial<ClientProfile> }) => ClientProfile
+  duplicateProfile: (id: string) => ClientProfile | null
+  updateProfileMeta: (id: string, patch: Partial<ClientProfile>) => void
+  deleteProfile: (id: string) => void
+  importProfile: (incoming: ClientProfile) => ClientProfile
+  replaceProfilesBundle: (bundle: { profiles: ClientProfile[]; activeProfileId: string }) => void
+  setAutoCloudSync: (enabled: boolean) => void
+  setLastCloudSyncAt: (ts: number | null) => void
   setVersion: (version: string) => void
   setLoader: (loader: LoaderType) => void
   setGraphicsEngine: (engine: GraphicsEngine) => void
@@ -295,6 +386,8 @@ interface ClientStoreState {
   setAccountModalOpen: (open: boolean) => void
   setNametagModalOpen: (open: boolean) => void
   setCommandPaletteOpen: (open: boolean) => void
+  setCrashDoctorModalOpen: (open: boolean) => void
+  setProfileManagerModalOpen: (open: boolean) => void
   setSelectedModIdForModal: (modId: string | null) => void
 }
 
@@ -304,6 +397,8 @@ export const useClientStore = create<ClientStoreState>()(
   persist(
     (set, get) => ({
       activeView: 'home',
+      profiles: [DEFAULT_PROFILE],
+      activeProfileId: DEFAULT_PROFILE.id,
       profile: DEFAULT_PROFILE,
       availableVersions: DEFAULT_VERSIONS,
       launchProgress: DEFAULT_LAUNCH_PROGRESS,
@@ -317,7 +412,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v4.0.0 inizializzato — Vulkan Nativo 26.4 (RenderPearl + Sodium VK + Iris VK) + GPU Dedicata, C2ME/Krypton Ultra-FPS, Self-Host World 1-Click, Sistema Amici Completo, Dynamic Island & Protezione Obsidian ID.'
+            'Obsidian Client v6.0.0 inizializzato — HyperFPS Engine (Sodium/Vulkan + Exordium + EBE + ModernFix + ScalableLux), Fix CoralMC Proxy, Smart Crash Doctor, Profili Modulari, Modrinth Modpacks, Cloud Sync 6.0 & Galleria F2.'
         }
       ],
       crashReport: null,
@@ -328,18 +423,162 @@ export const useClientStore = create<ClientStoreState>()(
       accountModalOpen: false,
       nametagModalOpen: false,
       commandPaletteOpen: false,
+      crashDoctorModalOpen: false,
+      profileManagerModalOpen: false,
       selectedModIdForModal: null,
+      autoCloudSync: true,
+      lastCloudSyncAt: null,
 
       setActiveView: (activeView) => set({ activeView }),
 
       updateProfile: (partial) =>
         set((state) => {
           const next = { ...state.profile, ...partial }
+          const nextProfiles = state.profiles.map((p) => (p.id === next.id ? next : p))
           if (window.clientAPI) {
             window.clientAPI.configSet('profile', next).catch(() => {})
           }
-          return { profile: next }
+          return {
+            profile: next,
+            profiles: nextProfiles.length > 0 ? nextProfiles : [next]
+          }
         }),
+
+      switchProfile: (id) =>
+        set((state) => {
+          const found = state.profiles.find((p) => p.id === id)
+          if (!found) return state
+          if (window.clientAPI) {
+            window.clientAPI.configSet('profile', found).catch(() => {})
+          }
+          return {
+            activeProfileId: found.id,
+            profile: found,
+            launchProgress:
+              state.isLaunching || state.isGameRunning
+                ? state.launchProgress
+                : {
+                    stage: 'idle',
+                    message: `Pronto al lancio — ${found.name} (MC ${found.version})`,
+                    detail: `${found.loader === 'fabric' ? 'Fabric HyperFPS' : 'Vanilla'} • ${found.ramMB} MB RAM`,
+                    percent: 0
+                  }
+          }
+        }),
+
+      createProfile: (input) => {
+        const state = get()
+        const id = `prof-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
+        const created: ClientProfile = {
+          ...DEFAULT_PROFILE,
+          ...input.patch,
+          id,
+          name: input.name.trim() || `Profilo ${state.profiles.length + 1}`,
+          icon: input.icon ?? input.patch?.icon ?? 'flame',
+          version: input.version ?? input.patch?.version ?? state.profile.version,
+          gameDirectory: state.profile.gameDirectory,
+          isolatedDir: input.patch?.isolatedDir ?? true,
+          createdAt: Date.now()
+        }
+        set({
+          profiles: [...state.profiles, created],
+          activeProfileId: created.id,
+          profile: created
+        })
+        if (window.clientAPI) {
+          window.clientAPI.configSet('profile', created).catch(() => {})
+        }
+        return created
+      },
+
+      duplicateProfile: (id) => {
+        const state = get()
+        const src = state.profiles.find((p) => p.id === id)
+        if (!src) return null
+        const dupId = `prof-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
+        const dup: ClientProfile = {
+          ...src,
+          id: dupId,
+          name: `${src.name} (Copia)`,
+          isolatedDir: true,
+          createdAt: Date.now()
+        }
+        set({ profiles: [...state.profiles, dup] })
+        return dup
+      },
+
+      updateProfileMeta: (id, patch) =>
+        set((state) => {
+          const nextProfiles = state.profiles.map((p) => (p.id === id ? { ...p, ...patch, id: p.id } : p))
+          const nextActive = id === state.activeProfileId ? { ...state.profile, ...patch, id: state.profile.id } : state.profile
+          if (id === state.activeProfileId && window.clientAPI) {
+            window.clientAPI.configSet('profile', nextActive).catch(() => {})
+          }
+          return { profiles: nextProfiles, profile: nextActive }
+        }),
+
+      deleteProfile: (id) =>
+        set((state) => {
+          if (state.profiles.length <= 1) return state
+          const nextProfiles = state.profiles.filter((p) => p.id !== id)
+          if (nextProfiles.length === 0) return state
+          const nextActive =
+            id === state.activeProfileId ? nextProfiles[0] : state.profile
+          if (window.clientAPI && id === state.activeProfileId) {
+            window.clientAPI.configSet('profile', nextActive).catch(() => {})
+          }
+          return {
+            profiles: nextProfiles,
+            activeProfileId: nextActive.id,
+            profile: nextActive
+          }
+        }),
+
+      importProfile: (incoming) => {
+        const state = get()
+        const id = `prof-imp-${Date.now().toString(36)}`
+        const clean: ClientProfile = {
+          ...DEFAULT_PROFILE,
+          ...incoming,
+          id,
+          gameDirectory: state.profile.gameDirectory,
+          isolatedDir: true,
+          createdAt: Date.now()
+        }
+        set({
+          profiles: [...state.profiles, clean],
+          activeProfileId: clean.id,
+          profile: clean
+        })
+        if (window.clientAPI) {
+          window.clientAPI.configSet('profile', clean).catch(() => {})
+        }
+        return clean
+      },
+
+      replaceProfilesBundle: (bundle) =>
+        set((state) => {
+          if (!Array.isArray(bundle.profiles) || bundle.profiles.length === 0) return state
+          const localDir = state.profile.gameDirectory
+          const restored = bundle.profiles.map((p) => ({
+            ...DEFAULT_PROFILE,
+            ...p,
+            gameDirectory: p.gameDirectory || localDir
+          }))
+          const active =
+            restored.find((p) => p.id === bundle.activeProfileId) ?? restored[0]
+          if (window.clientAPI) {
+            window.clientAPI.configSet('profile', active).catch(() => {})
+          }
+          return {
+            profiles: restored,
+            activeProfileId: active.id,
+            profile: active
+          }
+        }),
+
+      setAutoCloudSync: (autoCloudSync) => set({ autoCloudSync }),
+      setLastCloudSyncAt: (lastCloudSyncAt) => set({ lastCloudSyncAt }),
 
       setVersion: (version) =>
         set((state) => {
@@ -347,18 +586,20 @@ export const useClientStore = create<ClientStoreState>()(
           const nextLoader: LoaderType =
             vInfo && !vInfo.fabricSupported ? 'vanilla' : state.profile.loader
           const next = { ...state.profile, version, loader: nextLoader }
+          const nextProfiles = state.profiles.map((p) => (p.id === next.id ? next : p))
           if (window.clientAPI) {
             window.clientAPI.configSet('profile', next).catch(() => {})
           }
           return {
             profile: next,
+            profiles: nextProfiles,
             launchProgress:
               state.isLaunching || state.isGameRunning
                 ? state.launchProgress
                 : {
                     stage: 'idle',
                     message: `Pronto al lancio — Minecraft ${version}`,
-                    detail: `Java ${vInfo?.javaMajor ?? (version.startsWith('26.') ? 25 : 21)} • ${nextLoader === 'fabric' ? 'Fabric + FPS Boost' : 'Vanilla Ottimizzato'}`,
+                    detail: `Java ${vInfo?.javaMajor ?? (version.startsWith('26.') ? 25 : 21)} • ${nextLoader === 'fabric' ? 'Fabric + HyperFPS 6.0' : 'Vanilla Ottimizzato'}`,
                     percent: 0
                   }
           }
@@ -509,26 +750,41 @@ export const useClientStore = create<ClientStoreState>()(
       setAccountModalOpen: (accountModalOpen) => set({ accountModalOpen }),
       setNametagModalOpen: (nametagModalOpen) => set({ nametagModalOpen }),
       setCommandPaletteOpen: (commandPaletteOpen) => set({ commandPaletteOpen }),
+      setCrashDoctorModalOpen: (crashDoctorModalOpen) => set({ crashDoctorModalOpen }),
+      setProfileManagerModalOpen: (profileManagerModalOpen) => set({ profileManagerModalOpen }),
       setSelectedModIdForModal: (selectedModIdForModal) => set({ selectedModIdForModal })
     }),
     {
       name: 'obsidian-client-store-v2',
       storage: createJSONStorage(() => localStorage),
-      version: 2,
+      version: 3,
       migrate: (persistedState: unknown, version: number) => {
         const state = (persistedState ?? {}) as Partial<ClientStoreState>
-        if (state.profile && version < 2) {
-          const profile = { ...state.profile }
-          if (profile.fpsPreset === 'ultra-smooth' && profile.gcPreset === 'balanced') {
-            profile.gcPreset = 'zgc-ultra'
+        const baseProfile: ClientProfile = {
+          ...DEFAULT_PROFILE,
+          ...(state.profile ?? {})
+        }
+        if (version < 2 && baseProfile.fpsPreset === 'ultra-smooth' && baseProfile.gcPreset === 'balanced') {
+          baseProfile.gcPreset = 'zgc-ultra'
+        }
+        if (!Array.isArray(state.profiles) || state.profiles.length === 0) {
+          return {
+            ...state,
+            profile: baseProfile,
+            profiles: [{ ...baseProfile, id: baseProfile.id || 'obsidian-default', isolatedDir: false }],
+            activeProfileId: baseProfile.id || 'obsidian-default',
+            autoCloudSync: state.autoCloudSync ?? true
           }
-          return { ...state, profile }
         }
         return state
       },
       partialize: (state) => ({
+        profiles: state.profiles,
+        activeProfileId: state.activeProfileId,
         profile: state.profile,
-        servers: state.servers
+        servers: state.servers,
+        autoCloudSync: state.autoCloudSync,
+        lastCloudSyncAt: state.lastCloudSyncAt
       })
     }
   )

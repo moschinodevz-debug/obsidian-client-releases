@@ -1690,6 +1690,7 @@ interface LunarModsStoreState {
   resetHudLayout: () => void
   enableAllInCategory: (category: ModConfig['category'], enabled: boolean) => void
   applyPresetProfile: (preset: 'pvp' | 'smp' | 'ultra-fps') => void
+  replaceAllMods: (incoming: ModConfig[]) => void
 }
 
 function broadcastModsSync(mods: ModConfig[], eventType: string, payload?: unknown): void {
@@ -1804,6 +1805,31 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
         const mods = get().mods.map((m) => ({ ...m, enabled: target.has(m.id) }))
         broadcastModsSync(mods, 'SYNC_FULL_STATE', { mods })
         set({ mods })
+      },
+
+      replaceAllMods: (incoming) => {
+        if (!Array.isArray(incoming) || incoming.length === 0) return
+        const savedMap = new Map(incoming.map((m) => [m.id, m]))
+        const mergedMods = INITIAL_LUNAR_MODS.map((def) => {
+          const saved = savedMap.get(def.id)
+          if (!saved) return def
+          return {
+            ...def,
+            enabled: saved.enabled,
+            favorite: saved.favorite ?? false,
+            color: saved.color ?? def.color,
+            backgroundColor: saved.backgroundColor ?? def.backgroundColor,
+            backgroundOpacity: saved.backgroundOpacity ?? def.backgroundOpacity,
+            borderEnabled: saved.borderEnabled ?? def.borderEnabled,
+            textShadow: saved.textShadow ?? def.textShadow,
+            chroma: saved.chroma ?? def.chroma,
+            keybind: saved.keybind ?? def.keybind,
+            hud: saved.hud ? { ...def.hud, ...saved.hud } : def.hud,
+            settings: { ...def.settings, ...saved.settings }
+          }
+        })
+        broadcastModsSync(mergedMods, 'SYNC_FULL_STATE', { mods: mergedMods })
+        set({ mods: mergedMods })
       }
     }),
     {

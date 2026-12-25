@@ -1,3 +1,24 @@
+# Obsidian Client v6.0.0
+
+Grande major release: design **Black & Violet Liquid Glass**, fix definitivo per l'ingresso nei server grandi (CoralMC), rimozione di ViaFabricPlus, **HyperFPS 6.0 Engine**, 12 schematiche default davvero funzionanti, **Smart Crash Doctor**, **Profili Modulari & Marketplace Modrinth**, **Cloud Sync 6.0** e **Galleria Screenshot F2 & Clip**.
+
+## Novita principali
+- **Fix ingresso server grandi (es. CoralMC — `Network Protocol Error`)**: `ObsidianRegistryFallback.mergeDynamicVanillaTags()` non crea piu holder unbound in `MappedRegistry.byKey` (lookup strettamente read-only + sweep pre-`freeze()`).
+- **Rimozione completa di ViaFabricPlus**: eliminato dallo stack gestito e ripulito automaticamente dai profili esistenti (`viafabricplus`/`viaversion`), riducendo overhead di rete e packet reset sui proxy multi-versione.
+- **HyperFPS 6.0 Engine (zero tagli grafici fuori da Low-End Max)**: aggiunte `modernfix`, `ebe` (Enhanced Block Entities), `exordium` (HUD decoupling 60 Hz), `scalablelux`, `threadtweak`, `fastquit`, `rrls` e `nvidium` condizionale; tuning Java 25 ZGC (`SoftMaxHeapSize`, `OptimizeStringConcat`, `UseFastUnorderedTimeStamps`, `NoChecks`), Sodium 0.9.4, ImmediatelyFast HUD/screen batching e C2ME; ridotte allocazioni render in-game in `Obsidian3DArmorLayer` e `ObsidianSchematicRenderer`.
+- **12 Schematiche Default Dettagliate & Funzionanti**: Iron Farm con lava blade sospesa su cartelli/cancelletti (zero ossidiana), Sugar Cane/Bamboo 10x tileabile Java, Melon/Pumpkin checkerboard con Hopper Minecart, Mob Grinder 22 blocchi, Super Smelter 8 fornaci con binari alimentati, Auto Item Sorter ImpulseSV 6 moduli senza collisioni, Farm Lana 4x, Sala Incantesimi Lv.30, Trading Hall 10 villager, Casa Medievale 2 piani, Torre Fortificata e Hub Portale Nether — tutte con badge difficolta e guida passo-passo.
+- **Smart Crash Doctor (Auto-Fix 1-Click)**: diagnostica automatica di `crash-reports/`, `hs_err_pid*.log`, `debug/disconnect-*.txt` e `latest.log`, identificazione mod/Mixin sospettata, quarantena `.disabled`, switch OpenGL sicuro, tuning RAM/G1GC, pulizia natives e pulsante **Ripara & Rilancia**.
+- **Profili Modulari & Marketplace Modrinth Integrato**: multi-profilo con template (HyperFPS 6.0, PvP, Survival Shaders, Modpack Isolato), cartelle mod isolate, export/import JSON; Marketplace con tab **Modpack (.mrpack)**, filtri categoria, ordinamento, modale dettagli con selettore versioni, auto-installazione dipendenze e controllo aggiornamenti SHA-1.
+- **Cloud Sync 6.0 & Galleria Screenshot F2 / Clip**: auto-backup (debounced 4s) di HUD, moduli, keybind, outfit del Locker, profili e impostazioni video portatili su Vault locale, Obsidian Cloud API e canale cifrato AES-256-GCM WSS, piu Codici Sync `OBS6-`; nuova **Galleria F2** con lightbox, copia negli appunti 1-click e condivisione inline nella chat DM Amici.
+
+# Obsidian Client v5.0.17
+
+Nuova mod inclusa per sostituire la musica dei dischi vanilla con le tue tracce (Tha Supreme — Le Basi), senza distribuire audio protetto.
+
+## Novita principali
+- **Mod "Obsidian Le Basi Discs"** (`obsidian-le-basi-26x.jar`, iniettata automaticamente dal launcher nei profili MC 26.x): legge i file `.ogg` dalla cartella `config/obsidian/le-basi-discs/` del profilo e genera un resource pack in `resourcepacks/obsidian-le-basi/` che redirige gli eventi `minecraft:music_disc.*` sui tuoi file. Al primo avvio crea `README.txt` e `slots.txt` con i 13 slot di default (`01.ogg`..`13.ogg`, mappati nell'ordine `13, cat, blocks, chirp, far, mall, mellohi, stal, strad, ward, 11, pigstep, otherside`). Supporta anche `<nome_disco>.ogg` per tutti i 23 dischi di MC 26.4.x, con priorita' sullo slot numerato. Premendo **F9** in gioco i file vengono riscansionati e i suoni ricaricati senza riavviare. I dischi senza `.ogg` restano originali; nessun file audio e' incluso nel client.
+- **Nessun taglio grafico**: shader e qualita' invariati fuori da Potato PC Turbo; i fix di stutter della v5.0.16 restano inclusi.
+
 # Obsidian Client v5.0.16
 
 Fix mirati allo stutter misurati con JFR in gioco, senza tagliare shader ne modificare la grafica fuori da Potato PC Turbo.

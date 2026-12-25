@@ -271,11 +271,13 @@ class FriendsService {
           }
           const key = from.toLowerCase()
           const list = this.db.messagesByFriend[key] ?? []
+          const isImg = msg.text.trim().startsWith('[OBS_IMG:')
+          const trimmedText = msg.text.trim().slice(0, isImg ? 75000 : 280)
           const entry: DirectMessageEntry = {
             id: `dm-${now}-${Math.random().toString(36).slice(2, 6)}`,
             from,
             to: self,
-            text: msg.text.trim().slice(0, 280),
+            text: trimmedText,
             timestamp: now
           }
           this.db.messagesByFriend[key] = [...list.slice(-79), entry]
@@ -285,7 +287,7 @@ class FriendsService {
             kind: 'dm',
             from,
             title: from,
-            subtitle: entry.text,
+            subtitle: isImg ? 'Ha condiviso uno screenshot F2' : entry.text,
             timestamp: now
           })
         } else if (msg.type === 'world_invite' && msg.roomCode) {
@@ -415,7 +417,9 @@ class FriendsService {
   public sendDirectMessage(toUsername: string, text: string): { ok: boolean; error?: string } {
     const self = this.getSelfUsername()
     const cleanTo = toUsername.trim()
-    const cleanText = text.trim().slice(0, 280)
+    const rawTrim = text.trim()
+    const isImg = rawTrim.startsWith('[OBS_IMG:')
+    const cleanText = rawTrim.slice(0, isImg ? 75000 : 280)
     if (!self || !cleanTo || !cleanText) {
       return { ok: false, error: 'Messaggio vuoto o destinatario mancante.' }
     }

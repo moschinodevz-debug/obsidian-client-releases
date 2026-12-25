@@ -57,10 +57,14 @@ class ConfigManager {
     return target
   }
 
-  public getProfileDirectory(gameDir: string, mcVersion: string): string {
+  public getProfileDirectory(gameDir: string, mcVersion: string, profileId?: string): string {
     const resolvedGameDir = this.resolveGameDirectory(gameDir)
-    const safeVersion = mcVersion.replace(/[^a-zA-Z0-9._-]/g, '_')
-    const profileDir = path.join(resolvedGameDir, 'profiles', safeVersion)
+    const rawKey =
+      profileId && profileId.trim().length > 0 && profileId !== 'default' && profileId !== 'obsidian-default'
+        ? `mod_${profileId.trim()}`
+        : mcVersion
+    const safeKey = rawKey.replace(/[^a-zA-Z0-9._-]/g, '_')
+    const profileDir = path.join(resolvedGameDir, 'profiles', safeKey)
     fs.mkdirSync(path.join(profileDir, 'mods'), { recursive: true })
     fs.mkdirSync(path.join(profileDir, 'config'), { recursive: true })
     fs.mkdirSync(path.join(profileDir, 'CustomSkinLoader'), { recursive: true })

@@ -25,7 +25,7 @@ import java.util.Set;
 
 /**
  * Intercepts server-sent registry and tag collection during Configuration to backfill any mandatory
- * vanilla registries and static registry tags omitted by ViaVersion proxies (fixes "Network Protocol Error" on CoralMC).
+ * vanilla registries and static registry tags omitted by server proxies (fixes "Network Protocol Error" on CoralMC).
  */
 @Mixin(value = RegistryDataCollector.class, remap = false)
 public abstract class RegistryDataCollectorMixin {

@@ -11,10 +11,16 @@ import {
   Loader2,
   Radio,
   Zap,
-  RefreshCw
+  RefreshCw,
+  Cloud,
+  Upload,
+  Copy,
+  History
 } from 'lucide-react'
 import { useClientStore } from '@/store/useClientStore'
-import type { JvmGcPreset, UpdateStatusPayload } from '@/types/client'
+import { useAuthStore } from '@/store/useAuthStore'
+import { useLunarModsStore } from '@/store/useLunarModsStore'
+import type { CloudSyncBundle, CloudSyncSnapshotInfo, JvmGcPreset, UpdateStatusPayload } from '@/types/client'
 
 const RESOLUTION_PRESETS = [
   { label: '1280 × 720 (HD)', w: 1280, h: 720 },
@@ -32,6 +38,13 @@ const JAVA_TARGETS = [
 
 export const SettingsView: React.FC = () => {
   const profile = useClientStore((s) => s.profile)
+  const profiles = useClientStore((s) => s.profiles)
+  const activeProfileId = useClientStore((s) => s.activeProfileId)
+  const autoCloudSync = useClientStore((s) => s.autoCloudSync)
+  const lastCloudSyncAt = useClientStore((s) => s.lastCloudSyncAt)
+  const setAutoCloudSync = useClientStore((s) => s.setAutoCloudSync)
+  const setLastCloudSyncAt = useClientStore((s) => s.setLastCloudSyncAt)
+  const replaceProfilesBundle = useClientStore((s) => s.replaceProfilesBundle)
   const metrics = useClientStore((s) => s.metrics)
   const updateProfile = useClientStore((s) => s.updateProfile)
   const pushToast = useClientStore((s) => s.pushToast)
@@ -41,6 +54,149 @@ export const SettingsView: React.FC = () => {
   const [cleaningCache, setCleaningCache] = useState(false)
   const [updateStatus, setUpdateStatus] = useState<UpdateStatusPayload | null>(null)
   const [checkingUpdate, setCheckingUpdate] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [snapshots, setSnapshots] = useState<CloudSyncSnapshotInfo[]>([])
+  const [importCode, setImportCode] = useState('')
+
+  const buildClientBundle = () => {
+    const auth = useAuthStore.getState()
+    const active = auth.getActiveAccount()
+    const mods = useLunarModsStore.getState().mods
+    return {
+      accountUsername: active.username,
+      hudAndMods: mods,
+      locker: {
+        savedOutfits: auth.savedOutfits,
+        activeCosmetics: active.cosmetics,
+        skinModel: active.skinModel,
+        skinSourceName: active.skinSourceName
+      },
+      profiles: {
+        profiles,
+        activeProfileId
+      }
+    }
+  }
+
+  const applyRestoredBundle = (bundle: CloudSyncBundle) => {
+    if (bundle.hudAndMods) {
+      useLunarModsStore.getState().replaceAllMods(bundle.hudAndMods)
+    }
+    if (bundle.locker) {
+      useAuthStore.getState().importLockerBundle(bundle.locker)
+    }
+    if (bundle.profiles) {
+      replaceProfilesBundle(bundle.profiles)
+    }
+    setLastCloudSyncAt(bundle.updatedAt || Date.now())
+  }
+
+  const refreshSyncStatus = async () => {
+    if (!window.clientAPI) return
+    const active = useAuthStore.getState().getActiveAccount()
+    const st = await window.clientAPI.cloudSyncStatus(active)
+    setSnapshots(st.snapshots)
+    if (st.lastSyncAt) setLastCloudSyncAt(st.lastSyncAt)
+  }
+
+  useEffect(() => {
+    void refreshSyncStatus()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const handleSyncPush = async () => {
+    if (!window.clientAPI) return
+    setSyncing(true)
+    try {
+      const active = useAuthStore.getState().getActiveAccount()
+      const res = await window.clientAPI.cloudSyncPush({
+        bundle: buildClientBundle(),
+        account: active,
+        gameDirectory: profile.gameDirectory,
+        mcVersion: profile.version,
+        profileId: profile.isolatedDir ? profile.id : undefined
+      })
+      if (res.ok) {
+        setLastCloudSyncAt(res.updatedAt)
+        await refreshSyncStatus()
+        pushToast({
+          type: 'success',
+          title: 'Cloud Sync completato',
+          description: `Salvato su: ${res.channels.join(' • ')}`
+        })
+      } else {
+        pushToast({ type: 'error', title: 'Sync fallito', description: res.error })
+      }
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  const handleSyncPull = async () => {
+    if (!window.clientAPI) return
+    setSyncing(true)
+    try {
+      const active = useAuthStore.getState().getActiveAccount()
+      const res = await window.clientAPI.cloudSyncPull({
+        account: active,
+        gameDirectory: profile.gameDirectory,
+        mcVersion: profile.version,
+        profileId: profile.isolatedDir ? profile.id : undefined
+      })
+      if (res.ok && res.bundle) {
+        applyRestoredBundle(res.bundle)
+        pushToast({
+          type: 'success',
+          title: 'Backup ripristinato',
+          description: `Ripristinato da ${res.source === 'cloud' ? 'Obsidian Cloud' : res.source === 'mqtt' ? 'Rete Cifrata WSS' : 'Vault Locale'}.`
+        })
+      } else {
+        pushToast({ type: 'warning', title: 'Nessun backup trovato', description: res.error })
+      }
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  const handleExportSyncCode = async () => {
+    if (!window.clientAPI) return
+    const res = await window.clientAPI.cloudSyncExportCode({
+      bundle: buildClientBundle(),
+      gameDirectory: profile.gameDirectory,
+      mcVersion: profile.version,
+      profileId: profile.isolatedDir ? profile.id : undefined
+    })
+    if (res.ok && res.code) {
+      await navigator.clipboard.writeText(res.code).catch(() => {})
+      pushToast({
+        type: 'success',
+        title: 'Codice Sync copiato',
+        description: 'Incollalo su un altro PC per trasferire HUD, outfit, profili e impostazioni video.'
+      })
+    }
+  }
+
+  const handleImportSyncCode = async () => {
+    if (!window.clientAPI || !importCode.trim()) return
+    const res = await window.clientAPI.cloudSyncImportCode({
+      code: importCode.trim(),
+      gameDirectory: profile.gameDirectory,
+      mcVersion: profile.version,
+      profileId: profile.isolatedDir ? profile.id : undefined
+    })
+    if (res.ok && res.bundle) {
+      applyRestoredBundle(res.bundle)
+      setImportCode('')
+      await refreshSyncStatus()
+      pushToast({
+        type: 'success',
+        title: 'Codice Sync importato!',
+        description: 'HUD, keybind, outfit del Locker e impostazioni video applicati.'
+      })
+    } else {
+      pushToast({ type: 'error', title: 'Codice non valido', description: res.error })
+    }
+  }
 
   useEffect(() => {
     const api = window.clientAPI
@@ -86,7 +242,7 @@ export const SettingsView: React.FC = () => {
       if (res.success) {
         pushToast({
           type: 'success',
-          title: `Java ${major} installato!`,
+          title: `Java ${major} installato`,
           description: 'Runtime portatile Eclipse Temurin configurato automaticamente.'
         })
         await refreshJavaStatuses()
@@ -105,7 +261,7 @@ export const SettingsView: React.FC = () => {
       const res = await window.clientAPI.clearCache()
       pushToast({
         type: 'success',
-        title: 'Cache & Log Puliti',
+        title: 'Cache & Log puliti',
         description: `Spazio liberato su disco: ${res.freedMB} MB.`
       })
     } finally {
@@ -150,36 +306,164 @@ export const SettingsView: React.FC = () => {
   ]
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+    <div className="px-5 py-4 space-y-5 max-w-6xl mx-auto">
       <div>
-        <h1 className="text-2xl font-extrabold text-white flex items-center gap-2.5">
-          <Settings className="w-6 h-6 text-violet-400" />
-          Impostazioni Client, Java 25 &amp; Tuning JVM
+        <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
+          <Settings className="w-5 h-5 text-violet-400" />
+          Impostazioni Client, Java 25 &amp; JVM
         </h1>
-        <p className="text-xs text-slate-400 mt-0.5">
-          Configura RAM, Garbage Collector zero-stutter per Minecraft 26.4, risoluzione, cartelle e servizi.
+        <p className="text-xs text-zinc-400 mt-0.5">
+          Configura memoria RAM, Garbage Collector, risoluzione, directory di gioco e automazioni.
         </p>
       </div>
 
+      {/* CLOUD SYNC 6.0 */}
+      <div className="liquid-glass rounded-2xl p-5 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+              <Cloud className="w-4 h-4 text-violet-300" />
+              Cloud Sync 6.0 — HUD, Keybind, Locker &amp; Video
+            </h2>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Salvataggio automatico sul profilo e snapshot cifrati per ritrovare tutto identico se cambi PC o aggiorni versione.
+            </p>
+          </div>
+          <label className="flex items-center gap-2 text-xs font-medium text-zinc-200 cursor-pointer glass-well px-3 py-1.5 rounded-xl self-start">
+            <span>Auto-Sync</span>
+            <input
+              type="checkbox"
+              checked={autoCloudSync}
+              onChange={(e) => setAutoCloudSync(e.target.checked)}
+              className="accent-violet-500 w-4 h-4"
+            />
+          </label>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          {['Layout HUD', 'Keybind & Moduli', 'Outfit Locker', 'Impostazioni Video'].map((pill) => (
+            <span
+              key={pill}
+              className="px-2.5 py-1 rounded-lg bg-violet-500/12 border border-violet-400/25 text-violet-200 font-medium"
+            >
+              {pill}
+            </span>
+          ))}
+          <span className="ml-auto font-mono text-zinc-400">
+            Ultimo backup:{' '}
+            {lastCloudSyncAt
+              ? new Date(lastCloudSyncAt).toLocaleString('it-IT')
+              : 'Mai ancora'}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={handleSyncPush}
+            disabled={syncing}
+            className="btn-liquid-primary px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5"
+          >
+            {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+            Sincronizza Ora
+          </button>
+          <button
+            onClick={handleSyncPull}
+            disabled={syncing}
+            className="btn-liquid-ghost px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5"
+          >
+            <Download className="w-3.5 h-3.5 text-violet-300" />
+            Ripristina dal Cloud
+          </button>
+          <button
+            onClick={handleExportSyncCode}
+            className="btn-liquid-ghost px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5"
+          >
+            <Copy className="w-3.5 h-3.5 text-violet-300" />
+            Copia Codice Sync
+          </button>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-white/[0.06]">
+          <input
+            type="text"
+            value={importCode}
+            onChange={(e) => setImportCode(e.target.value)}
+            placeholder="Incolla un Codice Sync (OBS6-...) da un altro PC..."
+            className="flex-1 glass-well rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-zinc-500"
+          />
+          <button
+            onClick={handleImportSyncCode}
+            disabled={!importCode.trim()}
+            className="btn-liquid-ghost px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-50"
+          >
+            Importa Codice
+          </button>
+        </div>
+
+        {snapshots.length > 0 && (
+          <div className="pt-2 border-t border-white/[0.06] space-y-1.5">
+            <div className="text-[11px] font-semibold text-zinc-400 flex items-center gap-1.5">
+              <History className="w-3.5 h-3.5 text-violet-300" />
+              Cronologia Backup Locali ({snapshots.length})
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-36 overflow-y-auto smooth-scroll">
+              {snapshots.slice(0, 4).map((snap) => (
+                <div
+                  key={snap.id}
+                  className="glass-well rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-[11px]"
+                >
+                  <div className="min-w-0">
+                    <div className="font-mono text-zinc-200 truncate">
+                      {new Date(snap.createdAt).toLocaleString('it-IT')}
+                    </div>
+                    <div className="text-zinc-500 truncate">
+                      {snap.deviceLabel} • {(snap.sizeBytes / 1024).toFixed(1)} KB
+                    </div>
+                  </div>
+                  <button
+                    onClick={async () => {
+                      if (!window.clientAPI) return
+                      const res = await window.clientAPI.cloudSyncRestoreSnapshot({
+                        snapshotId: snap.id,
+                        gameDirectory: profile.gameDirectory,
+                        mcVersion: profile.version,
+                        profileId: profile.isolatedDir ? profile.id : undefined
+                      })
+                      if (res.ok && res.bundle) {
+                        applyRestoredBundle(res.bundle)
+                        pushToast({ type: 'success', title: 'Snapshot ripristinato!' })
+                      }
+                    }}
+                    className="btn-liquid-ghost px-2.5 py-1 rounded-lg text-[10px] font-semibold shrink-0"
+                  >
+                    Ripristina
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* AUTO-UPDATE */}
-      <div className="lunar-card rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="liquid-glass rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
-            <RefreshCw className="w-4 h-4 text-emerald-400" />
+          <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+            <RefreshCw className="w-4 h-4 text-violet-300" />
             Aggiornamenti Automatici
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-zinc-400 mt-1">
             Versione installata:{' '}
-            <span className="font-mono text-cyan-300">v{updateStatus?.currentVersion ?? '—'}</span>
+            <span className="font-mono text-violet-300">v{updateStatus?.currentVersion ?? '—'}</span>
             {' • '}
-            {updateStatus?.message ?? 'Il client controlla da solo ogni 30 minuti e all’avvio.'}
+            {updateStatus?.message ?? 'Il client controlla automaticamente ogni 30 minuti e all’avvio.'}
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {updateStatus?.state === 'downloaded' && (
             <button
               onClick={() => window.clientAPI?.updaterInstall()}
-              className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-white"
+              className="px-4 py-2 rounded-xl bg-emerald-500/90 hover:bg-emerald-500 text-xs font-semibold text-white transition-colors"
             >
               Riavvia e Aggiorna a v{updateStatus.newVersion}
             </button>
@@ -187,23 +471,23 @@ export const SettingsView: React.FC = () => {
           <button
             onClick={handleCheckUpdate}
             disabled={checkingUpdate}
-            className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold text-white flex items-center gap-1.5"
+            className="btn-liquid-ghost px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdate ? 'animate-spin text-violet-300' : ''}`} />
             Controlla Ora
           </button>
         </div>
       </div>
 
-      {/* RAM & JVM GARBAGE COLLECTOR */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="lunar-card rounded-2xl p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
-              <MemoryStick className="w-4 h-4 text-cyan-400" />
+      {/* RAM & DISPLAY */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="liquid-glass rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+              <MemoryStick className="w-4 h-4 text-violet-300" />
               Allocazione Memoria RAM JVM
             </h2>
-            <span className="font-mono text-sm font-extrabold px-3 py-1 rounded-xl bg-violet-500/20 text-violet-200 border border-violet-500/40">
+            <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-lg bg-violet-500/15 text-violet-200 border border-violet-400/30">
               {profile.ramMB} MB ({(profile.ramMB / 1024).toFixed(1)} GB)
             </span>
           </div>
@@ -218,14 +502,14 @@ export const SettingsView: React.FC = () => {
             className="w-full lunar-slider"
           />
 
-          <div className="flex justify-between text-[11px] font-mono text-slate-400">
+          <div className="flex justify-between text-[11px] font-mono text-zinc-400">
             <span>1.5 GB (Min)</span>
-            <span className="text-emerald-400">Consigliato: 4–6 GB</span>
+            <span className="text-violet-300">Consigliato: 4–6 GB</span>
             <span>{(metrics.totalRamMB / 1024).toFixed(0)} GB PC</span>
           </div>
 
           <div className="pt-2 border-t border-white/[0.06]">
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
               Argomenti JVM Aggiuntivi (opzionale)
             </label>
             <input
@@ -233,15 +517,15 @@ export const SettingsView: React.FC = () => {
               value={profile.customJvmArgs}
               onChange={(e) => updateProfile({ customJvmArgs: e.target.value })}
               placeholder="Es. -XX:+UnlockDiagnosticVMOptions"
-              className="w-full bg-[#090A0F] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-cyan-300 outline-none focus:border-violet-500"
+              className="w-full glass-well rounded-xl px-3 py-2 text-xs font-mono text-violet-200 placeholder-zinc-500"
             />
           </div>
         </div>
 
         {/* Display & Window Settings */}
-        <div className="lunar-card rounded-2xl p-5 space-y-4">
-          <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
-            <Monitor className="w-4 h-4 text-violet-400" />
+        <div className="liquid-glass rounded-2xl p-5 space-y-4">
+          <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+            <Monitor className="w-4 h-4 text-violet-300" />
             Risoluzione &amp; Schermo
           </h2>
 
@@ -255,10 +539,8 @@ export const SettingsView: React.FC = () => {
                   onClick={() =>
                     updateProfile({ resolutionWidth: res.w, resolutionHeight: res.h })
                   }
-                  className={`py-2 px-3 rounded-xl text-xs font-mono font-bold border transition-colors ${
-                    active
-                      ? 'bg-violet-600/30 border-violet-400 text-white'
-                      : 'bg-[#090A0F] border-white/10 text-slate-400 hover:text-white'
+                  className={`py-2 px-3 rounded-xl text-xs font-mono font-semibold border transition-all ${
+                    active ? 'glass-pill-active' : 'glass-well text-zinc-400 hover:text-white hover:border-violet-400/25'
                   }`}
                 >
                   {res.label}
@@ -268,7 +550,7 @@ export const SettingsView: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-2 gap-3 pt-1">
-            <label className="flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/[0.06] text-xs font-semibold text-slate-200 cursor-pointer">
+            <label className="flex items-center justify-between p-3 rounded-xl glass-well hover:border-violet-400/25 text-xs font-medium text-zinc-200 cursor-pointer">
               Fullscreen Nativo
               <input
                 type="checkbox"
@@ -277,13 +559,13 @@ export const SettingsView: React.FC = () => {
                 className="accent-violet-500 w-4 h-4"
               />
             </label>
-            <label className="flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/[0.06] text-xs font-semibold text-slate-200 cursor-pointer">
-              Borderless (Fix F11 Zoom)
+            <label className="flex items-center justify-between p-3 rounded-xl glass-well hover:border-violet-400/25 text-xs font-medium text-zinc-200 cursor-pointer">
+              Borderless (Fix F11)
               <input
                 type="checkbox"
                 checked={profile.borderless}
                 onChange={(e) => updateProfile({ borderless: e.target.checked })}
-                className="accent-cyan-400 w-4 h-4"
+                className="accent-violet-500 w-4 h-4"
               />
             </label>
           </div>
@@ -291,10 +573,10 @@ export const SettingsView: React.FC = () => {
       </div>
 
       {/* JVM GC SELECTOR */}
-      <div className="lunar-card rounded-2xl p-5 space-y-3.5">
-        <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
-          <Zap className="w-4 h-4 text-emerald-400" />
-          Motore Garbage Collector &amp; Fluidità Frame-Time
+      <div className="liquid-glass rounded-2xl p-5 space-y-3.5">
+        <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+          <Zap className="w-4 h-4 text-violet-300" />
+          Motore Garbage Collector &amp; Frame-Time
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {gcOptions.map((gc) => {
@@ -305,35 +587,33 @@ export const SettingsView: React.FC = () => {
                 onClick={() => updateProfile({ gcPreset: gc.id })}
                 className={`text-left p-4 rounded-xl border transition-all ${
                   selected
-                    ? 'bg-violet-600/20 border-violet-400 shadow-lunar-sm'
-                    : 'bg-white/[0.025] border-white/[0.06] hover:border-white/15'
+                    ? 'liquid-glass-elevated border-violet-400/50'
+                    : 'glass-well hover:border-violet-400/25'
                 }`}
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-extrabold text-white">{gc.name}</span>
-                  <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300">
+                  <span className="text-xs font-semibold text-white">{gc.name}</span>
+                  <span className="text-[9px] font-mono font-semibold px-2 py-0.5 rounded bg-violet-500/15 border border-violet-400/25 text-violet-200">
                     {gc.tag}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 leading-relaxed">{gc.desc}</p>
+                <p className="text-[11px] text-zinc-400 leading-relaxed">{gc.desc}</p>
               </button>
             )
           })}
         </div>
       </div>
 
-      {/* PORTABLE JAVA RUNTIME MANAGER (8, 17, 21, 25 FOR 26.3!) */}
-      <div className="lunar-card rounded-2xl p-5 space-y-3.5">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-cyan-400" />
-              Java Runtime Auto-Downloader (JRE 8 / 17 / 21 / 25)
-            </h2>
-            <p className="text-xs text-slate-400">
-              Non serve avere Java installato su Windows: il client scarica automaticamente la versione richiesta (Java 25 per MC 26.4).
-            </p>
-          </div>
+      {/* PORTABLE JAVA RUNTIME MANAGER */}
+      <div className="liquid-glass rounded-2xl p-5 space-y-3.5">
+        <div>
+          <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+            <Cpu className="w-4 h-4 text-violet-300" />
+            Java Runtime Manager (JRE 8 / 17 / 21 / 25)
+          </h2>
+          <p className="text-xs text-zinc-400 mt-0.5">
+            Download automatico Eclipse Temurin isolato per ogni versione di Minecraft (Java 25 per MC 26.4).
+          </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -343,23 +623,23 @@ export const SettingsView: React.FC = () => {
             return (
               <div
                 key={jt.major}
-                className="p-4 rounded-xl bg-white/[0.03] border border-white/[0.07] flex flex-col justify-between gap-3"
+                className="p-4 rounded-xl glass-well flex flex-col justify-between gap-3"
               >
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-extrabold text-white">{jt.label}</span>
+                    <span className="text-sm font-semibold text-white">{jt.label}</span>
                     {st?.installed && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
                   </div>
-                  <p className="text-[11px] text-slate-400">{jt.usage}</p>
+                  <p className="text-[11px] text-zinc-400">{jt.usage}</p>
                 </div>
 
                 <button
                   onClick={() => handleInstallJava(jt.major)}
                   disabled={installingJava !== null}
-                  className={`w-full py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+                  className={`w-full py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
                     st?.installed
-                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                      : 'bg-lunar-gradient text-white shadow-lunar-sm'
+                      ? 'bg-emerald-500/12 text-emerald-300 border border-emerald-400/25'
+                      : 'btn-liquid-primary'
                   }`}
                 >
                   {isBusy ? (
@@ -377,11 +657,11 @@ export const SettingsView: React.FC = () => {
         </div>
       </div>
 
-      {/* DIRECTORY, AUTO-INJECTION, DISCORD RPC & CACHE */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="lunar-card rounded-2xl p-5 space-y-4">
-          <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
-            <FolderOpen className="w-4 h-4 text-amber-400" />
+      {/* DIRECTORY, AUTOMATIONS & CACHE */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="liquid-glass rounded-2xl p-5 space-y-4">
+          <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+            <FolderOpen className="w-4 h-4 text-violet-300" />
             Cartella di Gioco &amp; Manutenzione
           </h2>
           <div className="flex gap-2">
@@ -389,17 +669,17 @@ export const SettingsView: React.FC = () => {
               type="text"
               readOnly
               value={profile.gameDirectory || '%APPDATA%\\.obsidian-client (Predefinita)'}
-              className="flex-1 bg-[#090A0F] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-slate-300"
+              className="flex-1 glass-well rounded-xl px-3 py-2 text-xs font-mono text-zinc-300"
             />
             <button
               onClick={handleBrowseDir}
-              className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-xs font-bold text-white"
+              className="btn-liquid-ghost px-3.5 py-2 rounded-xl text-xs font-semibold"
             >
               Cambia
             </button>
             <button
               onClick={() => window.clientAPI?.openDirectory(profile.gameDirectory)}
-              className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-xs font-bold text-cyan-300"
+              className="btn-liquid-ghost px-3.5 py-2 rounded-xl text-xs font-semibold text-violet-300"
             >
               Apri
             </button>
@@ -407,16 +687,16 @@ export const SettingsView: React.FC = () => {
           <button
             onClick={handleClearCache}
             disabled={cleaningCache}
-            className="w-full py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-xs font-bold text-rose-200 flex items-center justify-center gap-2"
+            className="w-full py-2.5 rounded-xl bg-rose-500/12 hover:bg-rose-500/20 border border-rose-400/30 text-xs font-semibold text-rose-200 flex items-center justify-center gap-2 transition-colors"
           >
             {cleaningCache ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
             Pulisci Cache Log &amp; Crash Reports
           </button>
         </div>
 
-        <div className="lunar-card rounded-2xl p-5 space-y-3">
-          <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
-            <Radio className="w-4 h-4 text-violet-400" />
+        <div className="liquid-glass rounded-2xl p-5 space-y-2.5">
+          <h2 className="text-sm font-semibold text-white flex items-center gap-2 mb-1">
+            <Radio className="w-4 h-4 text-violet-300" />
             Automazioni &amp; Integrazioni
           </h2>
 
@@ -435,7 +715,7 @@ export const SettingsView: React.FC = () => {
             },
             {
               key: 'discordRpcEnabled' as const,
-              label: 'Discord Rich Presence (mostra "Obsidian Client" a tutti)'
+              label: 'Discord Rich Presence (mostra "Obsidian Client" su Discord)'
             },
             {
               key: 'christmasEffects' as const,
@@ -444,14 +724,14 @@ export const SettingsView: React.FC = () => {
           ].map((item) => (
             <label
               key={item.key}
-              className="flex items-center justify-between p-3 rounded-xl bg-purple-950/35 border border-purple-300/15 text-xs font-semibold text-slate-200 cursor-pointer"
+              className="flex items-center justify-between gap-3 p-3 rounded-xl glass-well hover:border-violet-400/25 text-xs font-medium text-zinc-200 cursor-pointer"
             >
               <span>{item.label}</span>
               <input
                 type="checkbox"
                 checked={item.key === 'christmasEffects' ? Boolean(profile[item.key]) : profile[item.key] !== false}
                 onChange={(e) => updateProfile({ [item.key]: e.target.checked })}
-                className="accent-purple-500 w-4 h-4"
+                className="accent-violet-500 w-4 h-4 shrink-0"
               />
             </label>
           ))}

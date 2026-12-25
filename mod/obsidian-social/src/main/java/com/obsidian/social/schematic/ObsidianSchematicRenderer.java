@@ -28,6 +28,7 @@ public final class ObsidianSchematicRenderer {
             Identifier.fromNamespaceAndPath("obsidian_social", "textures/white.png");
     private static final int MAX_GHOSTS_PER_FRAME = 1400;
     private static final double MAX_DIST_SQ = 56.0 * 56.0;
+    private static final List<GhostDraw> REUSABLE_DRAWS = new ArrayList<>(512);
 
     private record GhostDraw(
             float x, float y, float z,
@@ -41,7 +42,7 @@ public final class ObsidianSchematicRenderer {
     public static void render(PoseStack ps, LevelRenderState levelState, SubmitNodeCollector col) {
         if (!ObsidianSchematicManager.isVisible() || !ObsidianSchematicManager.isAnchored()) return;
         ObsidianSchematicManager.ActiveSchematic s = ObsidianSchematicManager.getActive();
-        if (s == null || ps == null || levelState == null || levelState.cameraRenderState == null || col == null) return;
+        if (s == null || s.blocks.isEmpty() || ps == null || levelState == null || levelState.cameraRenderState == null || col == null) return;
         Vec3 cam = levelState.cameraRenderState.pos;
         if (cam == null) return;
 
@@ -53,7 +54,8 @@ public final class ObsidianSchematicRenderer {
         long now = System.currentTimeMillis();
         float pulse = 0.5f + 0.5f * (float) Math.sin(now * 0.0065);
 
-        List<GhostDraw> draws = new ArrayList<>();
+        List<GhostDraw> draws = REUSABLE_DRAWS;
+        draws.clear();
         BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
 
         for (ObsidianSchematicManager.SchematicBlock sb : s.blocks) {

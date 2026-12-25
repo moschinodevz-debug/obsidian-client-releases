@@ -45,11 +45,11 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
- * ViaVersion / hybrid server compatibility helper:
+ * Server-side proxy / hybrid network compatibility helper:
  * 1) Backfills missing mandatory dynamic registries omitted by older proxies during Configuration.
  * 2) Backfills missing static registry tags (e.g. minecraft:block infiniburn_*) from vanilla SERVER_DATA.
- * 3) Merges missing dynamic registry tags (damage_type, enchantment, timeline, etc.) and binds any
- *    remaining unbound TagKeys to empty lists so MappedRegistry.freeze() never aborts login.
+ * 3) Merges missing dynamic registry tags using a strictly read-only bound-only lookup so older
+ *    proxies (CoralMC, Velocity, BungeeCord) never leave unbound Holder.Reference stubs in byKey.
  * 4) Recovers individual malformed/missing registry elements from the local vanilla trusted pack.
  */
 public final class ObsidianRegistryFallback {
@@ -101,7 +101,7 @@ public final class ObsidianRegistryFallback {
                 }
                 appender.accept(key, entries);
                 ObsidianSocialClient.LOGGER.info(
-                        "[ObsidianSocial] Backfilled missing server registry {} ({} vanilla entries) for ViaVersion compatibility",
+                        "[ObsidianSocial] Backfilled missing server registry {} ({} vanilla entries) for proxy compatibility",
                         key.identifier(),
                         entries.size()
                 );
@@ -206,7 +206,7 @@ public final class ObsidianRegistryFallback {
         if (!toAppend.isEmpty()) {
             appendTagsFn.accept(toAppend);
             ObsidianSocialClient.LOGGER.info(
-                    "[ObsidianSocial] Backfilled/merged vanilla static tags for {} registries (ViaVersion compatibility)",
+                    "[ObsidianSocial] Backfilled/merged vanilla static tags for {} registries (proxy compatibility)",
                     toAppend.size()
             );
         }
@@ -220,14 +220,31 @@ public final class ObsidianRegistryFallback {
         Map<TagKey<T>, List<Holder<T>>> merged = new HashMap<>();
         int vanillaAdded = 0;
         int emptyBound = 0;
+        int prunedUnbound = 0;
 
         CloseableResourceManager vanillaMgr = getVanillaDataManager();
         if (vanillaMgr != null && registry != null) {
             try {
-                TagLoader.ElementLookup<Holder<T>> lookup = TagLoader.ElementLookup.fromWritableRegistry(registry);
+                // Strictly read-only bound-only lookup: never use fromWritableRegistry() because
+                // createRegistrationLookup().get(key) allocates unbound Holder.Reference entries in
+                // MappedRegistry.byKey for 26.4 vanilla IDs omitted by older server proxies (CoralMC),
+                // causing MappedRegistry.freeze() to throw IllegalStateException: Unbound values!
+                TagLoader.ElementLookup<Holder<T>> lookup = (Identifier id, boolean required) ->
+                        registry.get(id).filter(Holder::isBound).map(h -> (Holder<T>) h);
                 Map<TagKey<T>, List<Holder<T>>> vanillaTags = TagLoader.loadTagsForRegistry(vanillaMgr, registry.key(), lookup);
                 if (vanillaTags != null && !vanillaTags.isEmpty()) {
-                    merged.putAll(vanillaTags);
+                    for (Map.Entry<TagKey<T>, List<Holder<T>>> e : vanillaTags.entrySet()) {
+                        List<Holder<T>> rawList = e.getValue();
+                        if (rawList == null || rawList.isEmpty()) {
+                            merged.put(e.getKey(), List.of());
+                            continue;
+                        }
+                        List<Holder<T>> boundOnly = new ArrayList<>(rawList.size());
+                        for (Holder<T> h : rawList) {
+                            if (h != null && h.isBound()) boundOnly.add(h);
+                        }
+                        merged.put(e.getKey(), boundOnly);
+                    }
                     vanillaAdded = vanillaTags.size();
                 }
             } catch (Throwable t) {
@@ -237,14 +254,25 @@ public final class ObsidianRegistryFallback {
         }
 
         if (networkTags != null && !networkTags.isEmpty()) {
-            merged.putAll(networkTags);
+            for (Map.Entry<TagKey<T>, List<Holder<T>>> e : networkTags.entrySet()) {
+                List<Holder<T>> rawList = e.getValue();
+                if (rawList == null || rawList.isEmpty()) {
+                    merged.put(e.getKey(), List.of());
+                    continue;
+                }
+                List<Holder<T>> boundOnly = new ArrayList<>(rawList.size());
+                for (Holder<T> h : rawList) {
+                    if (h != null && h.isBound()) boundOnly.add(h);
+                }
+                merged.put(e.getKey(), boundOnly);
+            }
         }
 
-        // Unbound-tag safety net: ensure any TagKey already referenced by registry elements is bound before freeze()
+        // Unbound-tag & unbound-holder safety net before MappedRegistry.freeze()
         if (registry instanceof MappedRegistryAccessor<?>) {
+            MappedRegistryAccessor<T> acc = (MappedRegistryAccessor<T>) registry;
             try {
-                Map<TagKey<T>, HolderSet.Named<T>> frozenTags =
-                        ((MappedRegistryAccessor<T>) registry).obsidian$getFrozenTags();
+                Map<TagKey<T>, HolderSet.Named<T>> frozenTags = acc.obsidian$getFrozenTags();
                 if (frozenTags != null) {
                     for (Map.Entry<TagKey<T>, HolderSet.Named<T>> e : frozenTags.entrySet()) {
                         TagKey<T> tk = e.getKey();
@@ -256,16 +284,41 @@ public final class ObsidianRegistryFallback {
                     }
                 }
             } catch (Throwable ignored) {}
+
+            try {
+                Map<ResourceKey<T>, Holder.Reference<T>> byKey = acc.obsidian$getByKey();
+                Map<Identifier, Holder.Reference<T>> byLocation = acc.obsidian$getByLocation();
+                if (byKey != null && !byKey.isEmpty()) {
+                    List<ResourceKey<T>> unboundKeys = new ArrayList<>();
+                    for (Map.Entry<ResourceKey<T>, Holder.Reference<T>> e : byKey.entrySet()) {
+                        Holder.Reference<T> holder = e.getValue();
+                        if (holder == null || !holder.isBound()) {
+                            unboundKeys.add(e.getKey());
+                        }
+                    }
+                    for (ResourceKey<T> rk : unboundKeys) {
+                        byKey.remove(rk);
+                        if (byLocation != null && rk != null) {
+                            byLocation.remove(rk.identifier());
+                        }
+                        prunedUnbound++;
+                    }
+                }
+            } catch (Throwable t) {
+                ObsidianSocialClient.LOGGER.warn("[ObsidianSocial] Failed pruning unbound holders in {}: {}",
+                        registry.key().identifier(), t.getMessage());
+            }
         }
 
-        if ((vanillaAdded > 0 || emptyBound > 0) && registry != null) {
+        if ((vanillaAdded > 0 || emptyBound > 0 || prunedUnbound > 0) && registry != null) {
             int serverCount = networkTags != null ? networkTags.size() : 0;
             ObsidianSocialClient.LOGGER.info(
-                    "[ObsidianSocial] Merged dynamic tags for {} (server={}, vanilla={}, emptyFallback={})",
+                    "[ObsidianSocial] Merged dynamic tags for {} (server={}, vanilla={}, emptyFallback={}, prunedUnbound={})",
                     registry.key().identifier(),
                     serverCount,
                     vanillaAdded,
-                    emptyBound
+                    emptyBound,
+                    prunedUnbound
             );
         }
         return merged;

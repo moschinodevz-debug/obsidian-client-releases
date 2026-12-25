@@ -240,6 +240,19 @@ class SkinCapeServer {
     { exists: boolean; sha256: string | null; variant: 'classic' | 'slim'; expiresAt: number }
   >()
   private activeSessionAlias: string | null = null
+  private allowedMediaFiles = new Map<string, string>()
+  private mediaTokenByPath = new Map<string, string>()
+
+  public registerAllowedMediaFile(realFilePath: string): string {
+    const existing = this.mediaTokenByPath.get(realFilePath)
+    if (existing) {
+      return `http://127.0.0.1:${this.port}/media/${existing}`
+    }
+    const token = crypto.createHash('sha256').update(realFilePath).digest('hex').slice(0, 24)
+    this.allowedMediaFiles.set(token, realFilePath)
+    this.mediaTokenByPath.set(realFilePath, token)
+    return `http://127.0.0.1:${this.port}/media/${token}`
+  }
 
   public setSkinPriority(priority: 'server' | 'obsidian'): void {
     this.skinPriority = priority === 'obsidian' ? 'obsidian' : 'server'
@@ -812,6 +825,34 @@ class SkinCapeServer {
           if (urlPath === '/health') {
             res.writeHead(200, { 'Content-Type': 'application/json' })
             res.end(JSON.stringify({ ok: true, service: 'ObsidianSkinCapeServer', port: this.port }))
+            return
+          }
+
+          // Allowlisted local screenshot/clip serving for Galleria F2
+          if (urlPath.startsWith('/media/')) {
+            const token = urlPath.slice('/media/'.length).replace(/[^a-f0-9]/gi, '')
+            const targetPath = this.allowedMediaFiles.get(token)
+            if (!targetPath || !fs.existsSync(targetPath)) {
+              res.writeHead(404)
+              res.end('Not found')
+              return
+            }
+            const ext = path.extname(targetPath).toLowerCase()
+            const mime =
+              ext === '.jpg' || ext === '.jpeg'
+                ? 'image/jpeg'
+                : ext === '.webp'
+                  ? 'image/webp'
+                  : ext === '.mp4'
+                    ? 'video/mp4'
+                    : ext === '.webm'
+                      ? 'video/webm'
+                      : 'image/png'
+            res.writeHead(200, {
+              'Content-Type': mime,
+              'Cache-Control': 'private, max-age=300'
+            })
+            fs.createReadStream(targetPath).pipe(res)
             return
           }
 

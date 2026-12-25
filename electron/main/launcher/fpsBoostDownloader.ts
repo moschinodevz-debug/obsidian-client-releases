@@ -1,17 +1,22 @@
 import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
+import AdmZip from 'adm-zip'
 import axios from 'axios'
 import type {
   FpsPreset,
   GraphicsEngine,
   InstalledAddon,
   ModConfig,
-  ModrinthSearchResult
+  ModrinthProjectDetails,
+  ModrinthProjectType,
+  ModrinthSearchResult,
+  ModrinthSortIndex,
+  ModrinthUpdateInfo
 } from '../../../src/types/client'
 
 const MODRINTH_API = 'https://api.modrinth.com/v2'
-const HEADERS = { 'User-Agent': 'ObsidianClient/2.7.3 (obsidian-minecraft-launcher)' }
+const HEADERS = { 'User-Agent': 'ObsidianClient/6.0.0 (obsidian-minecraft-launcher)' }
 export const MANAGED_PREFIX = 'obsidian-managed-'
 
 interface ModrinthVersionFile {
@@ -54,6 +59,14 @@ const FPS_STACK_SLUGS: { modId: string; slugs: string[] }[] = [
   { modId: 'perf-krypton', slugs: ['krypton'] },
   { modId: 'perf-c2me', slugs: ['c2me-fabric'] },
   { modId: 'perf-noisium', slugs: ['noisium'] },
+  // Obsidian 6.0.0 HyperFPS zero-visual-loss additions
+  { modId: 'perf-modernfix', slugs: ['modernfix'] },
+  { modId: 'perf-ebe', slugs: ['ebe'] },
+  { modId: 'perf-exordium', slugs: ['exordium'] },
+  { modId: 'perf-scalablelux', slugs: ['scalablelux'] },
+  { modId: 'perf-threadtweak', slugs: ['threadtweak'] },
+  { modId: 'perf-fastquit', slugs: ['fastquit'] },
+  { modId: 'perf-rrls', slugs: ['rrls'] },
   { modId: 'perf-iris', slugs: ['iris'] },
   { modId: 'perf-continuity', slugs: ['continuity'] }
 ]
@@ -96,7 +109,10 @@ export const VULKAN_INCOMPATIBLE_SLUGS = new Set([
   'moreculling',
   'continuity',
   'indium',
-  '3dskinlayers'
+  '3dskinlayers',
+  'exordium',
+  'ebe',
+  'nvidium'
 ])
 
 export function computeManagedRootSlugs(
@@ -110,6 +126,7 @@ export function computeManagedRootSlugs(
     enableWorldHost?: boolean
     autoOptifine?: boolean
     isLowSpecHardware?: boolean
+    hasNvidiaGpu?: boolean
   }
 ): string[] {
   const enabledMap = new Map(mods.map((m) => [m.id, m.enabled]))
@@ -175,8 +192,10 @@ export function computeManagedRootSlugs(
     }
   }
 
-  // Auto-OptiFine: opt-in 1-click Fabric OptiFine parity stack (skipped on Vulkan & Potato PC Turbo)
-  if (opts.autoOptifine && !isVulkan && !isPotatoPreset) {
+  // Auto-OptiFine: opt-in Fabric OptiFine parity stack.
+  // Obsidian 6.0.0 guards heavy CPU/entity visual extensions (EMF/ETF/LambDynLights/Continuity)
+  // to balanced-shaders so crowded hubs & PvP modes keep maximum FPS.
+  if (opts.autoOptifine && !isVulkan && !isPotatoPreset && shadersMode) {
     for (const optiSlug of [
       'iris',
       'entitytexturefeatures',
@@ -184,9 +203,6 @@ export function computeManagedRootSlugs(
       'lambdynamiclights',
       'continuity'
     ]) {
-      if (opts.isLowSpecHardware && !shadersMode && !opts.hasShaders && LOW_SPEC_NO_SHADER_HEAVY_SLUGS.has(optiSlug)) {
-        continue
-      }
       if (opts.isLowSpecHardware && MEDIOCRE_HEAVY_SLUGS.has(optiSlug)) {
         continue
       }
@@ -194,12 +210,24 @@ export function computeManagedRootSlugs(
     }
   }
 
+  // Optional NVIDIA GPU mesh-shader acceleration (OpenGL + Sodium + no active Iris shaders)
+  if (
+    opts.fpsStack &&
+    !isVulkan &&
+    !opts.isLowSpecHardware &&
+    opts.hasNvidiaGpu &&
+    !shadersMode &&
+    !opts.hasShaders &&
+    !roots.includes('nvidium')
+  ) {
+    roots.push('nvidium')
+  }
+
   if (opts.enableWorldHost !== false) {
     roots.push('e4mc')
   }
 
   roots.push('customskinloader')
-  roots.push('viafabricplus')
 
   // Final safety pass: never leave heavy dynamic lighting/entity-model/chunk-thread mods on
   // Potato PC Turbo or mediocre/integrated GPUs (even when Shader & Qualita is selected — Iris stays!)
@@ -231,6 +259,16 @@ async function verifySha512(filePath: string, expected?: string): Promise<boolea
     stream.on('data', (d) => hash.update(d))
     stream.on('end', () => resolve(hash.digest('hex').toLowerCase() === expected.toLowerCase()))
     stream.on('error', () => resolve(false))
+  })
+}
+
+async function computeSha1(filePath: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const hash = crypto.createHash('sha1')
+    const stream = fs.createReadStream(filePath)
+    stream.on('data', (d) => hash.update(d))
+    stream.on('end', () => resolve(hash.digest('hex').toLowerCase()))
+    stream.on('error', (err) => reject(err))
   })
 }
 
@@ -400,10 +438,16 @@ class FpsBoostDownloader {
     title?: string
     mcVersion: string
     profileDir: string
-    projectType: 'mod' | 'shader' | 'resourcepack'
+    projectType: ModrinthProjectType
     prefixTag?: string
-  }): Promise<{ installed: boolean; addon?: InstalledAddon; skippedReason?: string }> {
-    const version = await this.fetchCompatibleVersion(params.slug, params.mcVersion, params.projectType)
+    versionId?: string
+    installDependencies?: boolean
+  }): Promise<{ installed: boolean; addon?: InstalledAddon; installedDependencies?: string[]; skippedReason?: string }> {
+    const version = params.versionId
+      ? await this.fetchVersionById(params.versionId)
+      : params.projectType === 'modpack'
+        ? await this.fetchCompatibleModpackVersion(params.slug, params.mcVersion)
+        : await this.fetchCompatibleVersion(params.slug, params.mcVersion, params.projectType)
     if (!version) {
       return {
         installed: false,
@@ -414,6 +458,18 @@ class FpsBoostDownloader {
     const file = version.files.find((f) => f.primary) ?? version.files[0]
     if (!file) {
       return { installed: false, skippedReason: `Archivio vuoto su Modrinth per ${params.slug}` }
+    }
+
+    // Handle .mrpack Modpacks cleanly (download client files + extract overrides/)
+    if (params.projectType === 'modpack' || file.filename.toLowerCase().endsWith('.mrpack')) {
+      return this.installModpackMrpack({
+        slug: params.slug,
+        title: params.title,
+        mcVersion: params.mcVersion,
+        profileDir: params.profileDir,
+        version,
+        file
+      })
     }
 
     const folderName =
@@ -455,9 +511,60 @@ class FpsBoostDownloader {
       }
     }
 
+    // Auto-install required dependencies (depth <= 2) for mods installed from the Marketplace
+    const installedDependencies: string[] = []
+    if (params.projectType === 'mod' && params.installDependencies !== false) {
+      const visited = new Set<string>([version.project_id, params.slug])
+      const queue: { dep: ModrinthDependency; depth: number }[] = (version.dependencies ?? [])
+        .filter((d) => d.dependency_type === 'required')
+        .map((dep) => ({ dep, depth: 1 }))
+
+      while (queue.length > 0) {
+        const next = queue.shift()!
+        if (next.depth > 2) continue
+        const key = next.dep.project_id || next.dep.version_id
+        if (!key || visited.has(key)) continue
+        visited.add(key)
+        try {
+          const depVer = next.dep.version_id
+            ? await this.fetchVersionById(next.dep.version_id)
+            : next.dep.project_id
+              ? await this.fetchCompatibleVersion(next.dep.project_id, params.mcVersion, 'mod')
+              : null
+          if (!depVer) continue
+          visited.add(depVer.project_id)
+          const depFile = depVer.files.find((f) => f.primary) ?? depVer.files[0]
+          if (!depFile) continue
+          const depManualPath = path.join(targetDir, depFile.filename)
+          const depManagedPath = path.join(targetDir, `${MANAGED_PREFIX}${depFile.filename}`)
+          if (!fs.existsSync(depManualPath) && !fs.existsSync(depManagedPath)) {
+            const dlDep = await axios.get<ArrayBuffer>(depFile.url, {
+              responseType: 'arraybuffer',
+              headers: HEADERS,
+              timeout: 30000
+            })
+            fs.writeFileSync(depManualPath, Buffer.from(dlDep.data))
+            if (depFile.hashes?.sha512 && !(await verifySha512(depManualPath, depFile.hashes.sha512))) {
+              fs.unlinkSync(depManualPath)
+              continue
+            }
+            installedDependencies.push(depVer.name || depFile.filename)
+          }
+          for (const sub of depVer.dependencies ?? []) {
+            if (sub.dependency_type === 'required') {
+              queue.push({ dep: sub, depth: next.depth + 1 })
+            }
+          }
+        } catch {
+          // non-fatal dependency skip
+        }
+      }
+    }
+
     const stat = fs.statSync(destPath)
     return {
       installed: true,
+      installedDependencies,
       addon: {
         id: `${params.slug}-${version.id}`,
         slug: params.slug,
@@ -471,6 +578,134 @@ class FpsBoostDownloader {
         sha512: file.hashes?.sha512,
         sizeBytes: stat.size,
         installedAt: Date.now()
+      }
+    }
+  }
+
+  private async fetchCompatibleModpackVersion(
+    slug: string,
+    mcVersion: string
+  ): Promise<ModrinthVersionEntry | null> {
+    try {
+      const strict = await axios.get<ModrinthVersionEntry[]>(
+        `${MODRINTH_API}/project/${encodeURIComponent(slug)}/version`,
+        {
+          params: {
+            loaders: JSON.stringify(['fabric']),
+            game_versions: JSON.stringify([mcVersion])
+          },
+          headers: HEADERS,
+          timeout: 12000
+        }
+      )
+      if (Array.isArray(strict.data) && strict.data.length > 0) {
+        return strict.data.find((v) => v.version_type === 'release') ?? strict.data[0]
+      }
+      const fallback = await axios.get<ModrinthVersionEntry[]>(
+        `${MODRINTH_API}/project/${encodeURIComponent(slug)}/version`,
+        { params: { loaders: JSON.stringify(['fabric']) }, headers: HEADERS, timeout: 12000 }
+      )
+      return fallback.data?.[0] ?? null
+    } catch {
+      return null
+    }
+  }
+
+  private async installModpackMrpack(params: {
+    slug: string
+    title?: string
+    mcVersion: string
+    profileDir: string
+    version: ModrinthVersionEntry
+    file: ModrinthVersionFile
+  }): Promise<{ installed: boolean; addon?: InstalledAddon; installedDependencies?: string[]; skippedReason?: string }> {
+    const tmpPath = path.join(params.profileDir, `.tmp-${Date.now()}-${params.file.filename}`)
+    const dl = await axios.get<ArrayBuffer>(params.file.url, {
+      responseType: 'arraybuffer',
+      headers: HEADERS,
+      timeout: 60000
+    })
+    fs.writeFileSync(tmpPath, Buffer.from(dl.data))
+    const installedFiles: string[] = []
+    try {
+      const zip = new AdmZip(tmpPath)
+      const indexEntry = zip.getEntry('modrinth.index.json')
+      if (!indexEntry) {
+        return { installed: false, skippedReason: 'Archivio .mrpack privo di modrinth.index.json' }
+      }
+      const index = JSON.parse(indexEntry.getData().toString('utf8')) as {
+        files?: {
+          path: string
+          hashes?: { sha512?: string; sha1?: string }
+          env?: { client?: string }
+          downloads?: string[]
+        }[]
+      }
+      const files = index.files ?? []
+      const safeBase = path.resolve(params.profileDir)
+      for (const f of files) {
+        if (f.env?.client === 'unsupported') continue
+        const dlUrl = f.downloads?.[0]
+        if (!dlUrl || !f.path) continue
+        const rel = f.path.replace(/^[/\\]+/, '')
+        const dest = path.resolve(params.profileDir, rel)
+        if (!dest.startsWith(safeBase)) continue
+        fs.mkdirSync(path.dirname(dest), { recursive: true })
+        try {
+          if (!(await verifySha512(dest, f.hashes?.sha512))) {
+            const resp = await axios.get<ArrayBuffer>(dlUrl, {
+              responseType: 'arraybuffer',
+              headers: HEADERS,
+              timeout: 30000
+            })
+            fs.writeFileSync(dest, Buffer.from(resp.data))
+            if (f.hashes?.sha512 && !(await verifySha512(dest, f.hashes.sha512))) {
+              fs.unlinkSync(dest)
+              continue
+            }
+          }
+          installedFiles.push(path.basename(dest))
+        } catch {
+          // continue installing other pack files
+        }
+      }
+
+      // Extract overrides/ and client-overrides/ safely into profileDir
+      for (const entry of zip.getEntries()) {
+        if (entry.isDirectory) continue
+        const name = entry.entryName.replace(/\\/g, '/')
+        let rel = ''
+        if (name.startsWith('client-overrides/')) rel = name.slice('client-overrides/'.length)
+        else if (name.startsWith('overrides/')) rel = name.slice('overrides/'.length)
+        if (!rel) continue
+        const dest = path.resolve(params.profileDir, rel)
+        if (!dest.startsWith(safeBase)) continue
+        fs.mkdirSync(path.dirname(dest), { recursive: true })
+        fs.writeFileSync(dest, entry.getData())
+      }
+
+      return {
+        installed: true,
+        installedDependencies: installedFiles,
+        addon: {
+          id: `${params.slug}-${params.version.id}`,
+          slug: params.slug,
+          title: params.title ?? params.slug,
+          versionNumber: params.version.version_number,
+          fileName: params.file.filename,
+          filePath: params.profileDir,
+          mcVersion: params.mcVersion,
+          type: 'modpack',
+          enabled: true,
+          sizeBytes: params.file.size,
+          installedAt: Date.now()
+        }
+      }
+    } finally {
+      try {
+        if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath)
+      } catch {
+        // ignore
       }
     }
   }
@@ -491,9 +726,12 @@ class FpsBoostDownloader {
     const modsDir = path.join(profileDir, 'mods')
     fs.mkdirSync(modsDir, { recursive: true })
 
-    // 1. Legacy migration: remove all obsidian-fps-* jars
+    // 1. Legacy migration: remove all obsidian-fps-* and obsolete ViaFabricPlus/ViaVersion jars
     for (const existing of fs.readdirSync(modsDir)) {
-      if (existing.startsWith('obsidian-fps-')) {
+      if (
+        existing.startsWith('obsidian-fps-') ||
+        (/(viafabricplus|viaversion)/i.test(existing) && /\.(jar|jar\.disabled)$/i.test(existing))
+      ) {
         try {
           fs.unlinkSync(path.join(modsDir, existing))
         } catch {
@@ -581,37 +819,50 @@ class FpsBoostDownloader {
 
   public async searchModrinth(params: {
     query: string
-    projectType: 'mod' | 'shader' | 'resourcepack'
+    projectType: ModrinthProjectType
     mcVersion: string
     limit?: number
+    sortIndex?: ModrinthSortIndex
+    category?: string
   }): Promise<ModrinthSearchResult[]> {
     const facets: string[][] = [[`project_type:${params.projectType}`]]
-    if (params.projectType === 'mod') {
+    if (params.projectType === 'mod' || params.projectType === 'modpack') {
       facets.push(['categories:fabric'])
       if (params.mcVersion) {
         facets.push([`versions:${params.mcVersion}`])
       }
     }
+    if (params.category && params.category !== 'all') {
+      facets.push([`categories:${params.category}`])
+    }
 
+    const index = params.sortIndex ?? (params.query ? 'relevance' : 'downloads')
     const res = await axios.get<{ hits: ModrinthSearchResult[] }>(`${MODRINTH_API}/search`, {
       params: {
         query: params.query || '',
-        limit: params.limit ?? 20,
-        index: params.query ? 'relevance' : 'downloads',
+        limit: params.limit ?? 24,
+        index,
         facets: JSON.stringify(facets)
       },
       headers: HEADERS,
       timeout: 12000
     })
 
-    // If strict mcVersion filter returns 0 hits (e.g., brand-new 26.3 release), retry without strict version facet so user still sees top results
-    if (res.data.hits.length === 0 && params.projectType === 'mod' && params.mcVersion) {
-      const broadFacets = [[`project_type:mod`], ['categories:fabric']]
+    // Retry without strict version facet if brand-new MC version returns 0 hits
+    if (
+      res.data.hits.length === 0 &&
+      (params.projectType === 'mod' || params.projectType === 'modpack') &&
+      params.mcVersion
+    ) {
+      const broadFacets: string[][] = [[`project_type:${params.projectType}`], ['categories:fabric']]
+      if (params.category && params.category !== 'all') {
+        broadFacets.push([`categories:${params.category}`])
+      }
       const broadRes = await axios.get<{ hits: ModrinthSearchResult[] }>(`${MODRINTH_API}/search`, {
         params: {
           query: params.query || '',
-          limit: params.limit ?? 20,
-          index: params.query ? 'relevance' : 'downloads',
+          limit: params.limit ?? 24,
+          index,
           facets: JSON.stringify(broadFacets)
         },
         headers: HEADERS,
@@ -621,6 +872,132 @@ class FpsBoostDownloader {
     }
 
     return res.data.hits
+  }
+
+  public async getProjectDetails(slug: string, mcVersion: string): Promise<ModrinthProjectDetails | null> {
+    try {
+      const [projRes, versRes] = await Promise.all([
+        axios.get<{
+          id: string
+          slug: string
+          title: string
+          description: string
+          body: string
+          icon_url?: string
+          downloads: number
+          followers: number
+          categories: string[]
+          project_type: ModrinthProjectType
+          source_url?: string
+          wiki_url?: string
+          license?: { id?: string; name?: string }
+          gallery?: { url: string; title?: string; description?: string }[]
+        }>(`${MODRINTH_API}/project/${encodeURIComponent(slug)}`, { headers: HEADERS, timeout: 12000 }),
+        axios.get<ModrinthVersionEntry[]>(`${MODRINTH_API}/project/${encodeURIComponent(slug)}/version`, {
+          headers: HEADERS,
+          timeout: 12000
+        })
+      ])
+      const proj = projRes.data
+      const allVers = Array.isArray(versRes.data) ? versRes.data : []
+      const filtered = allVers.filter((v) => {
+        const loaderOk =
+          proj.project_type === 'mod' || proj.project_type === 'modpack'
+            ? v.loaders.includes('fabric')
+            : true
+        const verOk =
+          proj.project_type === 'mod' ? v.game_versions.includes(mcVersion) : true
+        return loaderOk && verOk
+      })
+      const displayVers = (filtered.length > 0 ? filtered : allVers).slice(0, 12)
+      return {
+        id: proj.id,
+        slug: proj.slug,
+        title: proj.title,
+        description: proj.description,
+        body: proj.body,
+        icon_url: proj.icon_url,
+        downloads: proj.downloads,
+        followers: proj.followers,
+        categories: proj.categories ?? [],
+        project_type: proj.project_type,
+        license: proj.license?.name || proj.license?.id,
+        source_url: proj.source_url,
+        gallery: (proj.gallery ?? []).slice(0, 6),
+        versions: displayVers.map((v) => ({
+          id: v.id,
+          name: v.name,
+          version_number: v.version_number,
+          version_type: v.version_type ?? 'release',
+          game_versions: v.game_versions,
+          loaders: v.loaders,
+          requiredDepsCount: (v.dependencies ?? []).filter((d) => d.dependency_type === 'required').length
+        }))
+      }
+    } catch {
+      return null
+    }
+  }
+
+  public async checkModrinthUpdates(
+    profileDir: string,
+    mcVersion: string
+  ): Promise<ModrinthUpdateInfo[]> {
+    const modsDir = path.join(profileDir, 'mods')
+    if (!fs.existsSync(modsDir)) return []
+    const byHash = new Map<string, string>()
+    const hashes: string[] = []
+    for (const fileName of fs.readdirSync(modsDir)) {
+      if (!fileName.endsWith('.jar')) continue
+      if (fileName.startsWith('obsidian-auto-') || fileName.startsWith('obsidian-lunar-core')) continue
+      if (fileName.startsWith('obsidian-managed-obsidian-')) continue
+      const fullPath = path.join(modsDir, fileName)
+      try {
+        if (!fs.statSync(fullPath).isFile()) continue
+        const sha1 = await computeSha1(fullPath)
+        byHash.set(sha1, fullPath)
+        hashes.push(sha1)
+      } catch {
+        // ignore unreadable jar
+      }
+    }
+    if (hashes.length === 0) return []
+
+    try {
+      const [currentRes, updateRes] = await Promise.all([
+        axios.post<Record<string, ModrinthVersionEntry>>(
+          `${MODRINTH_API}/version_files`,
+          { hashes, algorithm: 'sha1' },
+          { headers: HEADERS, timeout: 15000 }
+        ),
+        axios.post<Record<string, ModrinthVersionEntry>>(
+          `${MODRINTH_API}/version_files/update`,
+          { hashes, algorithm: 'sha1', loaders: ['fabric'], game_versions: [mcVersion] },
+          { headers: HEADERS, timeout: 15000 }
+        )
+      ])
+      const currentMap = currentRes.data ?? {}
+      const updateMap = updateRes.data ?? {}
+      const updates: ModrinthUpdateInfo[] = []
+      for (const [sha1, latest] of Object.entries(updateMap)) {
+        const current = currentMap[sha1]
+        const filePath = byHash.get(sha1)
+        if (!current || !filePath) continue
+        if (latest.id === current.id) continue
+        updates.push({
+          filePath,
+          fileName: path.basename(filePath),
+          projectId: latest.project_id,
+          currentVersion: current.version_number,
+          latestVersion: latest.version_number,
+          latestVersionId: latest.id,
+          title: latest.name || path.basename(filePath)
+        })
+      }
+      return updates
+    } catch {
+      return []
+    }
   }
 
   public listProfileAddons(profileDir: string, mcVersion: string): InstalledAddon[] {

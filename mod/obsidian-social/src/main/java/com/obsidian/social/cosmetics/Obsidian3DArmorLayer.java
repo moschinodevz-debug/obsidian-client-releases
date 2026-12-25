@@ -31,6 +31,19 @@ import static com.obsidian.social.cosmetics.ObsidianMeshBuilder.*;
 public final class Obsidian3DArmorLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 
     private static final float PX = 1.0f / 16.0f;
+    private static final int[] TINT_WHITE = {255, 255, 255};
+    private static final int[] TINT_LEATHER_DEFAULT = {132, 82, 54};
+    private static final int[] TRIM_AMETHYST = {192, 92, 252};
+    private static final int[] TRIM_EMERALD = {52, 211, 153};
+    private static final int[] TRIM_REDSTONE = {244, 63, 94};
+    private static final int[] TRIM_DIAMOND = {56, 224, 244};
+    private static final int[] TRIM_GOLD = {250, 204, 21};
+    private static final int[] TRIM_LAPIS = {59, 130, 246};
+    private static final int[] TRIM_COPPER = {249, 115, 22};
+    private static final int[] TRIM_QUARTZ = {241, 245, 249};
+    private static final int[] TRIM_RESIN = {251, 146, 60};
+    private static final int[] TRIM_NETHERITE = {168, 85, 247};
+    private static final int[] TRIM_DEFAULT = {216, 180, 254};
 
     public enum ArmorMat {
         GOLD,
@@ -91,7 +104,7 @@ public final class Obsidian3DArmorLayer extends RenderLayer<AvatarRenderState, P
      */
     private static int[] resolveBaseTint(ArmorMat mat, ItemStack stack) {
         if (mat != ArmorMat.LEATHER) {
-            return new int[]{255, 255, 255};
+            return TINT_WHITE;
         }
         DyedItemColor dyed = stack != null ? stack.get(DataComponents.DYED_COLOR) : null;
         if (dyed != null) {
@@ -102,7 +115,7 @@ public final class Obsidian3DArmorLayer extends RenderLayer<AvatarRenderState, P
             return new int[]{r, g, b};
         }
         // Rich Model Foundry undyed saddle-brown leather palette
-        return new int[]{132, 82, 54};
+        return TINT_LEATHER_DEFAULT;
     }
 
     private static int[] resolveTrimRgb(ItemStack stack) {
@@ -110,17 +123,17 @@ public final class Obsidian3DArmorLayer extends RenderLayer<AvatarRenderState, P
         ArmorTrim trim = stack.get(DataComponents.TRIM);
         if (trim == null || trim.material() == null || trim.material().value() == null) return null;
         String pId = trim.material().value().paletteId().getPath();
-        if (pId.contains("amethyst")) return new int[]{192, 92, 252};
-        if (pId.contains("emerald")) return new int[]{52, 211, 153};
-        if (pId.contains("redstone")) return new int[]{244, 63, 94};
-        if (pId.contains("diamond")) return new int[]{56, 224, 244};
-        if (pId.contains("gold")) return new int[]{250, 204, 21};
-        if (pId.contains("lapis")) return new int[]{59, 130, 246};
-        if (pId.contains("copper")) return new int[]{249, 115, 22};
-        if (pId.contains("quartz")) return new int[]{241, 245, 249};
-        if (pId.contains("resin")) return new int[]{251, 146, 60};
-        if (pId.contains("netherite")) return new int[]{168, 85, 247};
-        return new int[]{216, 180, 254};
+        if (pId.contains("amethyst")) return TRIM_AMETHYST;
+        if (pId.contains("emerald")) return TRIM_EMERALD;
+        if (pId.contains("redstone")) return TRIM_REDSTONE;
+        if (pId.contains("diamond")) return TRIM_DIAMOND;
+        if (pId.contains("gold")) return TRIM_GOLD;
+        if (pId.contains("lapis")) return TRIM_LAPIS;
+        if (pId.contains("copper")) return TRIM_COPPER;
+        if (pId.contains("quartz")) return TRIM_QUARTZ;
+        if (pId.contains("resin")) return TRIM_RESIN;
+        if (pId.contains("netherite")) return TRIM_NETHERITE;
+        return TRIM_DEFAULT;
     }
 
     @Override

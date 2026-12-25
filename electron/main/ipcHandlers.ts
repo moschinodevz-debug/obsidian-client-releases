@@ -32,7 +32,24 @@ import { friendsService } from './social/friendsService'
 import { partyVoiceService } from './social/partyVoiceService'
 import { worldHostService } from './social/worldHostService'
 import { importSchematicFile } from './launcher/schematicImporter'
-import type { ObsidianSchematic, VoiceSettings } from '../../src/types/client'
+import { scanProfileForIssues, applyDoctorFix } from './launcher/crashDoctor'
+import { cloudSyncService } from './cloud/cloudSyncService'
+import {
+  listMedia,
+  copyScreenshotToClipboard,
+  deleteMedia,
+  revealMedia,
+  shareScreenshotToFriend
+} from './media/mediaGalleryService'
+import type {
+  CloudSyncBundle,
+  CrashDoctorFixId,
+  GraphicsEngine,
+  ModrinthProjectType,
+  ModrinthSortIndex,
+  ObsidianSchematic,
+  VoiceSettings
+} from '../../src/types/client'
 
 // ============================================================================
 // REAL MINECRAFT SERVER LIST PING (TCP / SLP PROTOCOL — MODERN 1.7+ .. 26.3)
@@ -574,6 +591,69 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     }
   })
 
+  // Smart Crash Doctor (Obsidian 6.0.0)
+  ipcMain.handle(
+    'crashDoctor:scan',
+    (
+      _e,
+      params: {
+        mcVersion: string
+        loader: LoaderType
+        gameDirectory: string
+        profileId?: string
+        ramMB: number
+        graphicsEngine?: GraphicsEngine
+        tailLogs?: string[]
+        exitCode?: number
+      }
+    ) => {
+      const profileDir = configManager.getProfileDirectory(
+        params.gameDirectory,
+        params.mcVersion,
+        params.profileId
+      )
+      return scanProfileForIssues({
+        profileDir,
+        mcVersion: params.mcVersion,
+        loader: params.loader,
+        ramMB: params.ramMB,
+        graphicsEngine: params.graphicsEngine,
+        tailLogs: params.tailLogs,
+        exitCode: params.exitCode
+      })
+    }
+  )
+
+  ipcMain.handle(
+    'crashDoctor:applyFix',
+    async (
+      _e,
+      params: {
+        fixId: CrashDoctorFixId
+        mcVersion: string
+        loader: LoaderType
+        gameDirectory: string
+        profileId?: string
+        offendingFilePath?: string
+      }
+    ) => {
+      const profileDir = configManager.getProfileDirectory(
+        params.gameDirectory,
+        params.mcVersion,
+        params.profileId
+      )
+      const res = await applyDoctorFix({
+        fixId: params.fixId,
+        profileDir,
+        mcVersion: params.mcVersion,
+        loader: params.loader,
+        offendingFilePath: params.offendingFilePath
+      })
+      cachedJavaVersions.checkedAt = 0
+      return res
+    }
+  )
+
   // Auth & Skins
   ipcMain.handle(
     'auth:createCracked',
@@ -816,12 +896,19 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     }
   )
 
-  // Modrinth Browser
+  // Modrinth Browser (Obsidian 6.0.0 Marketplace)
   ipcMain.handle(
     'modrinth:search',
     async (
       _e,
-      params: { query: string; projectType: 'mod' | 'shader' | 'resourcepack'; mcVersion: string; limit?: number }
+      params: {
+        query: string
+        projectType: ModrinthProjectType
+        mcVersion: string
+        limit?: number
+        sortIndex?: ModrinthSortIndex
+        category?: string
+      }
     ) => {
       try {
         return await fpsBoostDownloader.searchModrinth(params)
@@ -831,6 +918,14 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     }
   )
 
+  ipcMain.handle('modrinth:details', async (_e, slug: string, mcVersion: string) => {
+    try {
+      return await fpsBoostDownloader.getProjectDetails(slug, mcVersion)
+    } catch {
+      return null
+    }
+  })
+
   ipcMain.handle(
     'modrinth:install',
     async (
@@ -838,34 +933,151 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
       params: {
         slug: string
         title: string
-        projectType: 'mod' | 'shader' | 'resourcepack'
+        projectType: ModrinthProjectType
         mcVersion: string
         gameDirectory: string
+        profileId?: string
+        versionId?: string
+        installDependencies?: boolean
       }
     ) => {
       try {
-        const profileDir = configManager.getProfileDirectory(params.gameDirectory, params.mcVersion)
+        const profileDir = configManager.getProfileDirectory(
+          params.gameDirectory,
+          params.mcVersion,
+          params.profileId
+        )
         const res = await fpsBoostDownloader.installSlugToProfile({
           slug: params.slug,
           title: params.title,
           mcVersion: params.mcVersion,
           profileDir,
-          projectType: params.projectType
+          projectType: params.projectType,
+          versionId: params.versionId,
+          installDependencies: params.installDependencies
         })
         if (!res.installed) {
           return { success: false, error: res.skippedReason ?? 'Versione non trovata' }
         }
-        return { success: true, addon: res.addon }
+        return {
+          success: true,
+          addon: res.addon,
+          installedDependencies: res.installedDependencies
+        }
       } catch (err) {
         return { success: false, error: err instanceof Error ? err.message : String(err) }
       }
     }
   )
 
-  ipcMain.handle('addons:list', (_e, mcVersion: string, gameDirectory: string) => {
-    const profileDir = configManager.getProfileDirectory(gameDirectory, mcVersion)
-    return fpsBoostDownloader.listProfileAddons(profileDir, mcVersion)
+  ipcMain.handle(
+    'modrinth:checkUpdates',
+    async (_e, mcVersion: string, gameDirectory: string, profileId?: string) => {
+      try {
+        const profileDir = configManager.getProfileDirectory(gameDirectory, mcVersion, profileId)
+        return await fpsBoostDownloader.checkModrinthUpdates(profileDir, mcVersion)
+      } catch {
+        return []
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'addons:list',
+    (_e, mcVersion: string, gameDirectory: string, profileId?: string) => {
+      const profileDir = configManager.getProfileDirectory(gameDirectory, mcVersion, profileId)
+      return fpsBoostDownloader.listProfileAddons(profileDir, mcVersion)
+    }
+  )
+
+  // Cloud Sync 6.0
+  ipcMain.handle(
+    'cloudSync:push',
+    async (
+      _e,
+      params: {
+        bundle: Omit<CloudSyncBundle, 'schemaVersion' | 'updatedAt' | 'deviceLabel' | 'videoAndKeybinds'>
+        account?: Account | null
+        gameDirectory: string
+        mcVersion: string
+        profileId?: string
+      }
+    ) => cloudSyncService.pushSync(params)
+  )
+
+  ipcMain.handle(
+    'cloudSync:pull',
+    async (
+      _e,
+      params: {
+        account?: Account | null
+        gameDirectory: string
+        mcVersion: string
+        profileId?: string
+      }
+    ) => cloudSyncService.pullSync(params)
+  )
+
+  ipcMain.handle('cloudSync:status', (_e, account?: Account | null) => {
+    const local = cloudSyncService.listLocalSnapshots()
+    return {
+      snapshots: local.snapshots,
+      lastSyncAt: local.lastSyncAt,
+      hasCloudToken: Boolean(account?.cloudToken)
+    }
   })
+
+  ipcMain.handle(
+    'cloudSync:exportCode',
+    (
+      _e,
+      params: {
+        bundle: Omit<CloudSyncBundle, 'schemaVersion' | 'updatedAt' | 'deviceLabel' | 'videoAndKeybinds'>
+        gameDirectory: string
+        mcVersion: string
+        profileId?: string
+      }
+    ) => cloudSyncService.exportSyncCode(params)
+  )
+
+  ipcMain.handle(
+    'cloudSync:importCode',
+    (
+      _e,
+      params: {
+        code: string
+        gameDirectory: string
+        mcVersion: string
+        profileId?: string
+      }
+    ) => cloudSyncService.importSyncCode(params)
+  )
+
+  ipcMain.handle(
+    'cloudSync:restoreSnapshot',
+    (
+      _e,
+      params: {
+        snapshotId: string
+        gameDirectory: string
+        mcVersion: string
+        profileId?: string
+      }
+    ) => cloudSyncService.restoreLocalSnapshot(params)
+  )
+
+  // Galleria Screenshot F2 & Clip
+  ipcMain.handle('media:list', (_e, gameDirectory: string) => listMedia(gameDirectory))
+  ipcMain.handle('media:copyToClipboard', (_e, filePath: string) =>
+    copyScreenshotToClipboard(filePath)
+  )
+  ipcMain.handle('media:delete', (_e, filePath: string) => deleteMedia(filePath))
+  ipcMain.handle('media:reveal', (_e, filePath: string) => revealMedia(filePath))
+  ipcMain.handle(
+    'media:shareToFriend',
+    (_e, params: { friendUsername: string; filePath: string; caption?: string }) =>
+      shareScreenshotToFriend(params)
+  )
 
   ipcMain.handle('addons:toggle', (_e, filePath: string, enable: boolean) => {
     try {
@@ -984,9 +1196,9 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
   // Obsidian Schematics Studio
   ipcMain.handle(
     'schematics:saveActive',
-    (_e, schematic: ObsidianSchematic, mcVersion: string, gameDirectory: string) => {
+    (_e, schematic: ObsidianSchematic, mcVersion: string, gameDirectory: string, profileId?: string) => {
       try {
-        const profileDir = configManager.getProfileDirectory(gameDirectory, mcVersion)
+        const profileDir = configManager.getProfileDirectory(gameDirectory, mcVersion, profileId)
         const targetDir = path.join(profileDir, 'config', 'obsidian')
         fs.mkdirSync(targetDir, { recursive: true })
         const outPath = path.join(targetDir, 'active-schematic.json')
@@ -1007,35 +1219,41 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     }
   )
 
-  ipcMain.handle('schematics:getActive', (_e, mcVersion: string, gameDirectory: string) => {
-    try {
-      const profileDir = configManager.getProfileDirectory(gameDirectory, mcVersion)
-      const p = path.join(profileDir, 'config', 'obsidian', 'active-schematic.json')
-      if (!fs.existsSync(p)) return null
-      return JSON.parse(fs.readFileSync(p, 'utf-8')) as ObsidianSchematic
-    } catch {
-      return null
+  ipcMain.handle(
+    'schematics:getActive',
+    (_e, mcVersion: string, gameDirectory: string, profileId?: string) => {
+      try {
+        const profileDir = configManager.getProfileDirectory(gameDirectory, mcVersion, profileId)
+        const p = path.join(profileDir, 'config', 'obsidian', 'active-schematic.json')
+        if (!fs.existsSync(p)) return null
+        return JSON.parse(fs.readFileSync(p, 'utf-8')) as ObsidianSchematic
+      } catch {
+        return null
+      }
     }
-  })
+  )
 
-  ipcMain.handle('schematics:clearActive', (_e, mcVersion: string, gameDirectory: string) => {
-    try {
-      const profileDir = configManager.getProfileDirectory(gameDirectory, mcVersion)
-      const p = path.join(profileDir, 'config', 'obsidian', 'active-schematic.json')
-      if (fs.existsSync(p)) fs.unlinkSync(p)
-      const shared = path.join(
-        configManager.resolveGameDirectory(gameDirectory),
-        'shared',
-        'config',
-        'obsidian',
-        'active-schematic.json'
-      )
-      if (fs.existsSync(shared)) fs.unlinkSync(shared)
-      return { ok: true }
-    } catch {
-      return { ok: false }
+  ipcMain.handle(
+    'schematics:clearActive',
+    (_e, mcVersion: string, gameDirectory: string, profileId?: string) => {
+      try {
+        const profileDir = configManager.getProfileDirectory(gameDirectory, mcVersion, profileId)
+        const p = path.join(profileDir, 'config', 'obsidian', 'active-schematic.json')
+        if (fs.existsSync(p)) fs.unlinkSync(p)
+        const shared = path.join(
+          configManager.resolveGameDirectory(gameDirectory),
+          'shared',
+          'config',
+          'obsidian',
+          'active-schematic.json'
+        )
+        if (fs.existsSync(shared)) fs.unlinkSync(shared)
+        return { ok: true }
+      } catch {
+        return { ok: false }
+      }
     }
-  })
+  )
 
   ipcMain.handle('schematics:importFile', async () => {
     try {

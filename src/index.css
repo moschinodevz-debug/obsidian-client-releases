@@ -10,13 +10,65 @@
     width: 100%;
     margin: 0;
     padding: 0;
-    background-color: #070510;
-    color: #ffffff;
+    background-color: #040307;
+    color: #f4f4f5;
     font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
     overflow: hidden;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+  }
+
+  select option {
+    background-color: #0c0916;
+    color: #f4f4f5;
+  }
+
+  /* Custom smoked obsidian & violet checkboxes (eliminates bright white native boxes) */
+  input[type='checkbox'] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    min-width: 15px;
+    border-radius: 5px;
+    background: rgba(3, 2, 7, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
+    display: inline-grid;
+    place-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+  }
+
+  input[type='checkbox']:hover {
+    border-color: rgba(168, 85, 247, 0.6);
+  }
+
+  input[type='checkbox']:checked {
+    background: linear-gradient(135deg, #7c3aed 0%, #9333ea 100%);
+    border-color: rgba(216, 180, 254, 0.65);
+    box-shadow: 0 0 10px -2px rgba(139, 92, 246, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+
+  input[type='checkbox']::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    transform: scale(0);
+    transition: transform 120ms ease-in-out;
+    background-color: #ffffff;
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+  }
+
+  input[type='checkbox']:checked::before {
+    transform: scale(1);
+  }
+
+  input[type='checkbox']:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.28);
   }
 }
 
@@ -28,46 +80,152 @@
   -webkit-app-region: no-drag;
 }
 
-/* Purple Semi-Liquid Glass surfaces */
-.lunar-card,
-.liquid-glass {
-  background: linear-gradient(
-    158deg,
-    rgba(30, 17, 58, 0.62) 0%,
-    rgba(13, 8, 28, 0.78) 100%
-  );
-  border: 1px solid rgba(192, 132, 252, 0.18);
-  backdrop-filter: blur(22px) saturate(155%);
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
-  box-shadow:
-    0 10px 32px rgba(4, 2, 12, 0.48),
-    inset 0 1px 0 rgba(243, 232, 255, 0.16),
-    inset 0 -1px 0 rgba(124, 58, 237, 0.1);
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    background 180ms ease;
-  will-change: transform;
-}
+@layer components {
+  /* Optical Obsidian Liquid Glass — smoked black & violet refraction */
+  .lunar-card,
+  .liquid-glass {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.045) 0%,
+        rgba(255, 255, 255, 0.008) 28%,
+        rgba(124, 58, 237, 0.04) 100%
+      ),
+      rgba(8, 6, 15, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    box-shadow:
+      0 18px 44px -12px rgba(0, 0, 0, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.15),
+      inset 0 -1px 0 rgba(139, 92, 246, 0.14);
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms ease,
+      box-shadow 180ms ease,
+      background 180ms ease;
+    will-change: transform;
+  }
 
-.lunar-card-hover:hover {
-  transform: translateY(-2px);
-  border-color: rgba(192, 132, 252, 0.45);
-  box-shadow:
-    0 14px 36px rgba(4, 2, 12, 0.56),
-    0 0 26px rgba(147, 51, 234, 0.24),
-    inset 0 1px 0 rgba(243, 232, 255, 0.24);
-}
+  .lunar-card-hover:hover {
+    transform: translateY(-1.5px);
+    border-color: rgba(168, 85, 247, 0.38);
+    box-shadow:
+      0 22px 48px -12px rgba(0, 0, 0, 0.9),
+      0 0 28px -8px rgba(124, 58, 237, 0.36),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      inset 0 -1px 0 rgba(168, 85, 247, 0.22);
+  }
 
-.liquid-glass-bar {
-  background: linear-gradient(
-    180deg,
-    rgba(22, 12, 44, 0.72) 0%,
-    rgba(11, 7, 23, 0.84) 100%
-  );
-  backdrop-filter: blur(26px) saturate(165%);
-  -webkit-backdrop-filter: blur(26px) saturate(165%);
-  box-shadow: inset 0 1px 0 rgba(243, 232, 255, 0.12);
+  /* High-elevation Liquid Glass for modals, command palette, toasts, hero capsule */
+  .liquid-glass-elevated {
+    background:
+      radial-gradient(120% 80% at 50% 0%, rgba(168, 85, 247, 0.14) 0%, transparent 55%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(10, 7, 19, 0.86) 100%);
+    border: 1px solid rgba(192, 132, 252, 0.22);
+    backdrop-filter: blur(36px) saturate(190%);
+    -webkit-backdrop-filter: blur(36px) saturate(190%);
+    box-shadow:
+      0 26px 64px -14px rgba(0, 0, 0, 0.92),
+      0 0 42px -16px rgba(124, 58, 237, 0.38),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      inset 0 -1px 0 rgba(139, 92, 246, 0.18);
+  }
+
+  /* Floating Shell Bars: Titlebar, Sidebar Dock, StatusFooter */
+  .liquid-glass-bar {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.038) 0%, rgba(6, 5, 12, 0.8) 100%);
+    backdrop-filter: blur(32px) saturate(185%);
+    -webkit-backdrop-filter: blur(32px) saturate(185%);
+    box-shadow:
+      0 14px 36px -10px rgba(0, 0, 0, 0.78),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      inset 0 -1px 0 rgba(139, 92, 246, 0.1);
+  }
+
+  /* Recessed Obsidian Well for inputs, selects, segmented controls, code boxes */
+  .glass-well {
+    background: rgba(3, 2, 7, 0.66);
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    box-shadow:
+      inset 0 2px 6px rgba(0, 0, 0, 0.6),
+      0 1px 0 rgba(255, 255, 255, 0.04);
+    transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+  }
+
+  .glass-well:focus,
+  .glass-well:focus-within {
+    border-color: rgba(168, 85, 247, 0.55);
+    box-shadow:
+      inset 0 2px 6px rgba(0, 0, 0, 0.6),
+      0 0 0 3px rgba(139, 92, 246, 0.16);
+    outline: none;
+  }
+
+  /* Primary Specular Violet Liquid Glass CTA */
+  .btn-liquid-primary {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 48%),
+      linear-gradient(135deg, #6d28d9 0%, #7c3aed 50%, #9333ea 100%);
+    border: 1px solid rgba(216, 180, 254, 0.38);
+    color: #ffffff;
+    box-shadow:
+      0 10px 28px -6px rgba(124, 58, 237, 0.55),
+      0 0 20px -6px rgba(168, 85, 247, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.32),
+      inset 0 -1px 0 rgba(59, 7, 100, 0.45);
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      filter 150ms ease,
+      box-shadow 150ms ease,
+      border-color 150ms ease;
+  }
+
+  .btn-liquid-primary:hover:not(:disabled) {
+    filter: brightness(1.08);
+    border-color: rgba(233, 213, 255, 0.56);
+    box-shadow:
+      0 12px 32px -6px rgba(139, 92, 246, 0.65),
+      0 0 28px -6px rgba(192, 132, 252, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.4),
+      inset 0 -1px 0 rgba(59, 7, 100, 0.45);
+  }
+
+  .btn-liquid-primary:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  /* Secondary Smoked Glass Button */
+  .btn-liquid-ghost {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    color: #e4e4e7;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  .btn-liquid-ghost:hover:not(:disabled) {
+    background: rgba(139, 92, 246, 0.15);
+    border-color: rgba(192, 132, 252, 0.34);
+    color: #ffffff;
+    box-shadow:
+      0 4px 14px -4px rgba(124, 58, 237, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  /* Active Pill for tabs, segmented selectors & filter chips */
+  .glass-pill-active {
+    background: linear-gradient(
+      180deg,
+      rgba(168, 85, 247, 0.26) 0%,
+      rgba(109, 40, 217, 0.18) 100%
+    );
+    border: 1px solid rgba(192, 132, 252, 0.42);
+    color: #ffffff;
+    box-shadow:
+      0 4px 16px -4px rgba(124, 58, 237, 0.38),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
 }
 
 /* Ultra-smooth custom scrollbars */
@@ -76,23 +234,23 @@
   overflow-x: hidden;
   scroll-behavior: smooth;
   scrollbar-width: thin;
-  scrollbar-color: rgba(168, 85, 247, 0.45) transparent;
+  scrollbar-color: rgba(139, 92, 246, 0.36) transparent;
   contain: layout style;
 }
 
 .smooth-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 .smooth-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
 .smooth-scroll::-webkit-scrollbar-thumb {
-  background: rgba(192, 132, 252, 0.22);
+  background: rgba(168, 85, 247, 0.22);
   border-radius: 9999px;
 }
 .smooth-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(168, 85, 247, 0.7);
+  background: rgba(168, 85, 247, 0.58);
 }
 
 /* RGB Chroma text effect */
@@ -109,27 +267,32 @@
 input[type='range'].lunar-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 6px;
+  height: 5px;
   border-radius: 9999px;
-  background: rgba(192, 132, 252, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
   outline: none;
 }
 
 input[type='range'].lunar-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   border-radius: 9999px;
-  background: linear-gradient(135deg, #9333ea, #d8b4fe);
-  border: 2px solid #ffffff;
+  background: linear-gradient(135deg, #a855f7, #ede9fe);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
   cursor: pointer;
-  box-shadow: 0 0 14px rgba(168, 85, 247, 0.75);
-  transition: transform 140ms ease;
+  box-shadow:
+    0 0 12px rgba(139, 92, 246, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  transition: transform 140ms ease, box-shadow 140ms ease;
 }
 
 input[type='range'].lunar-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.18);
+  transform: scale(1.16);
+  box-shadow: 0 0 16px rgba(192, 132, 252, 0.85);
 }
 
 /* Keep Minecraft face thumbnails sharp */

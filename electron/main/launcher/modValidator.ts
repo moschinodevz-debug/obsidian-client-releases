@@ -227,6 +227,19 @@ export function validateModsFolder(modsDir: string): { disabled: string[]; messa
   const messages: string[] = []
   if (!fs.existsSync(modsDir)) return { disabled, messages }
 
+  // 0. Remove obsolete ViaFabricPlus / ViaVersion jars (proxy servers handle multi-version natively)
+  for (const fileName of fs.readdirSync(modsDir)) {
+    if (/(viafabricplus|viaversion)/i.test(fileName) && /\.(jar|jar\.disabled)$/i.test(fileName)) {
+      try {
+        fs.unlinkSync(path.join(modsDir, fileName))
+        disabled.push(fileName)
+        messages.push(`Rimosso ${fileName} (ViaFabricPlus rimosso in Obsidian 6.0.0)`)
+      } catch {
+        // ignore locked file
+      }
+    }
+  }
+
   const metas: FabricModMeta[] = []
   for (const fileName of fs.readdirSync(modsDir)) {
     if (!/\.jar$/i.test(fileName)) continue
@@ -334,7 +347,10 @@ export function validateModsFolder(modsDir: string): { disabled: string[]; messa
         'continuity',
         'indium',
         'moreculling',
-        'skinlayers3d'
+        'skinlayers3d',
+        'exordium',
+        'enhancedblockentities',
+        'nvidium'
       ])
       for (const m of activeByFile.values()) {
         if (vulkanConflicts.has(m.id)) {

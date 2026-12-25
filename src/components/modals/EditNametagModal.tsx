@@ -64,7 +64,7 @@ export const EditNametagModal: React.FC = () => {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.15 }}
           onClick={() => setOpen(false)}
-          className="fixed inset-0 z-50 bg-[#05030D]/75 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/78 backdrop-blur-md flex items-center justify-center p-4"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: 10 }}
@@ -72,24 +72,24 @@ export const EditNametagModal: React.FC = () => {
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={{ type: 'spring', stiffness: 460, damping: 32 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl rounded-3xl liquid-glass border border-purple-400/35 shadow-lunar overflow-hidden"
+            className="w-full max-w-2xl rounded-3xl liquid-glass-elevated overflow-hidden"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-purple-300/15 bg-purple-950/35">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.08] bg-black/40">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-purple-500/20 border border-purple-400/35 flex items-center justify-center text-purple-200">
+                <div className="w-8 h-8 rounded-xl bg-violet-500/15 border border-violet-400/30 flex items-center justify-center text-violet-300">
                   <Tag className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="text-base font-extrabold text-white">Modifica Nametag</h2>
-                  <p className="text-[11px] text-purple-200/60">
+                  <h2 className="text-base font-semibold text-white">Modifica Nametag</h2>
+                  <p className="text-[11px] text-zinc-400">
                     Personalizza colore logo, stile e badge pixel su Nametag &amp; lista TAB
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setOpen(false)}
-                className="w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-purple-500/30 flex items-center justify-center text-purple-200 transition-colors"
+                className="btn-liquid-ghost w-8 h-8 rounded-xl flex items-center justify-center text-zinc-400"
                 aria-label="Chiudi"
               >
                 <X className="w-4 h-4" />
@@ -99,16 +99,16 @@ export const EditNametagModal: React.FC = () => {
             <div className="p-6 space-y-5 max-h-[82vh] smooth-scroll">
               {/* Live In-Game Nametag Preview Stage */}
               <div
-                className="rounded-2xl border border-purple-300/20 py-7 px-4 flex items-center justify-center relative overflow-hidden"
+                className="rounded-2xl border border-white/[0.08] py-7 px-4 flex items-center justify-center relative overflow-hidden"
                 style={{
                   background:
-                    'radial-gradient(circle at 50% 35%, rgba(124,58,237,0.22), rgba(7,5,16,0.94))'
+                    'radial-gradient(circle at 50% 35%, rgba(124,58,237,0.22), rgba(4,3,7,0.96))'
                 }}
               >
                 <div
                   className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg border transition-all"
                   style={{
-                    backgroundColor: 'rgba(10, 7, 22, 0.78)',
+                    backgroundColor: 'rgba(8, 6, 15, 0.84)',
                     borderColor: `${liveTintOverlay}55`,
                     boxShadow: `0 4px 24px ${liveTintOverlay}26`
                   }}
@@ -130,7 +130,7 @@ export const EditNametagModal: React.FC = () => {
                       currentLogoColor !== 'chroma' &&
                       currentLogoColor !== 'none' && (
                         <span
-                          className="w-2 h-2 rounded-full absolute -top-0.5 -right-0.5 border border-[#090A0F]"
+                          className="w-2 h-2 rounded-full absolute -top-0.5 -right-0.5 border border-[#040307]"
                           style={{ backgroundColor: selectedColorMeta.hex }}
                         />
                       )}
@@ -138,10 +138,10 @@ export const EditNametagModal: React.FC = () => {
 
                   {currentStyle === 'pill' && (
                     <span
-                      className="px-2 py-0.5 rounded-md text-[11px] font-extrabold tracking-wider text-purple-50 border border-purple-300/40"
+                      className="px-2 py-0.5 rounded-md text-[11px] font-bold tracking-wider text-violet-50 border border-violet-300/40"
                       style={{
                         background:
-                          'linear-gradient(135deg, rgba(124,58,237,0.92), rgba(168,85,247,0.86))'
+                          'linear-gradient(135deg, rgba(109,40,217,0.92), rgba(147,51,234,0.88))'
                       }}
                     >
                       OBSIDIAN
@@ -161,14 +161,14 @@ export const EditNametagModal: React.FC = () => {
                   )}
                 </div>
 
-                <span className="absolute bottom-2 right-3 text-[10px] font-mono text-purple-200/45 flex items-center gap-1">
-                  <Sparkles className="w-3 h-3 text-purple-300" /> Sync MQTT Live
+                <span className="absolute bottom-2 right-3 text-[10px] font-mono text-zinc-500 flex items-center gap-1">
+                  <Sparkles className="w-3 h-3 text-violet-400" /> Sync MQTT Live
                 </span>
               </div>
 
               {/* Logo Color Selector */}
               <div className="space-y-2.5">
-                <div className="text-xs font-extrabold uppercase tracking-wider text-purple-100/85">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
                   Colore Logo
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -178,10 +178,10 @@ export const EditNametagModal: React.FC = () => {
                       <button
                         key={c.id}
                         onClick={() => updateActiveCosmetics({ logoColor: c.id })}
-                        className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all ${
+                        className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all ${
                           active
-                            ? 'bg-emerald-500/15 border-emerald-400 text-white shadow-[0_0_14px_rgba(16,185,129,0.28)]'
-                            : 'bg-purple-950/40 border-purple-300/15 text-purple-100/80 hover:border-purple-300/40 hover:text-white'
+                            ? 'border-violet-400 bg-violet-500/20 text-white shadow-[0_0_14px_rgba(139,92,246,0.32)]'
+                            : 'glass-well text-zinc-300 hover:border-violet-400/35 hover:text-white'
                         }`}
                       >
                         <span
@@ -204,7 +204,7 @@ export const EditNametagModal: React.FC = () => {
 
               {/* Nametag Style Selector */}
               <div className="space-y-2.5">
-                <div className="text-xs font-extrabold uppercase tracking-wider text-purple-100/85">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
                   Stile Nametag
                 </div>
                 <div className="grid grid-cols-3 gap-2">
@@ -216,12 +216,12 @@ export const EditNametagModal: React.FC = () => {
                         onClick={() => updateActiveCosmetics({ nametagStyle: opt.id })}
                         className={`p-2.5 rounded-xl border text-left transition-all ${
                           active
-                            ? 'bg-purple-600/30 border-purple-400 text-white shadow-lunar-sm'
-                            : 'bg-purple-950/35 border-purple-300/15 text-purple-200/75 hover:border-purple-300/35'
+                            ? 'border-violet-400 bg-violet-500/20 text-white shadow-[0_0_14px_rgba(139,92,246,0.32)]'
+                            : 'glass-well text-zinc-300 hover:border-violet-400/35'
                         }`}
                       >
-                        <div className="text-xs font-bold">{opt.label}</div>
-                        <div className="text-[10px] font-mono text-purple-200/60 mt-0.5 truncate">
+                        <div className="text-xs font-semibold">{opt.label}</div>
+                        <div className="text-[10px] font-mono text-zinc-400 mt-0.5 truncate">
                           {opt.hint}
                         </div>
                       </button>
@@ -233,24 +233,23 @@ export const EditNametagModal: React.FC = () => {
               {/* Badge Gallery Grid */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <div className="text-xs font-extrabold uppercase tracking-wider text-purple-100/85">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
                     Badge ({NAMETAG_BADGE_CATALOG.length})
                   </div>
                   {selectedBadge && (
-                    <span className="text-[11px] font-semibold text-purple-200/80">
+                    <span className="text-[11px] font-medium text-zinc-400">
                       Selezionato: <span className="text-white">{selectedBadge.name}</span>
                     </span>
                   )}
                 </div>
 
                 <div className="grid grid-cols-7 sm:grid-cols-9 gap-2">
-                  {/* None tile */}
                   <button
                     onClick={() => updateActiveCosmetics({ badgeId: null })}
                     className={`aspect-square rounded-xl border flex items-center justify-center transition-all ${
                       currentBadgeId === null
-                        ? 'bg-emerald-500/20 border-emerald-400 text-white shadow-[0_0_12px_rgba(16,185,129,0.28)]'
-                        : 'bg-purple-950/40 border-purple-300/15 text-slate-400 hover:border-purple-300/40 hover:text-white'
+                        ? 'border-violet-400 bg-violet-500/20 text-white shadow-[0_0_14px_rgba(139,92,246,0.32)]'
+                        : 'glass-well text-zinc-500 hover:border-violet-400/35 hover:text-white'
                     }`}
                     title="Nessun Badge"
                   >
@@ -266,8 +265,8 @@ export const EditNametagModal: React.FC = () => {
                         title={badge.name}
                         className={`aspect-square rounded-xl border flex items-center justify-center p-2 transition-all hover:scale-105 ${
                           active
-                            ? 'bg-emerald-500/20 border-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.3)]'
-                            : 'bg-purple-950/40 border-purple-300/15 hover:border-purple-300/45'
+                            ? 'border-violet-400 bg-violet-500/20 shadow-[0_0_14px_rgba(139,92,246,0.32)]'
+                            : 'glass-well hover:border-violet-400/35'
                         }`}
                       >
                         <img
@@ -283,8 +282,8 @@ export const EditNametagModal: React.FC = () => {
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-3.5 border-t border-purple-300/15 bg-purple-950/35 flex items-center justify-between gap-3">
-              <span className="text-[11px] text-purple-200/65">
+            <div className="px-6 py-3.5 border-t border-white/[0.08] bg-black/40 flex items-center justify-between gap-3">
+              <span className="text-[11px] text-zinc-400">
                 Le modifiche si aggiornano istantaneamente su tutti i client Obsidian connessi.
               </span>
               <button
@@ -296,7 +295,7 @@ export const EditNametagModal: React.FC = () => {
                     description: 'Profilo sincronizzato in tempo reale con Minecraft.'
                   })
                 }}
-                className="px-4 py-2 rounded-xl bg-lunar-gradient hover:bg-lunar-gradient-hover text-xs font-bold text-white flex items-center gap-1.5 shadow-lunar-sm shrink-0"
+                className="btn-liquid-primary px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shrink-0"
               >
                 <Check className="w-3.5 h-3.5" /> Fatto
               </button>

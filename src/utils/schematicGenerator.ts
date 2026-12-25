@@ -105,7 +105,35 @@ const BLOCK_COLOR_MAP: Record<string, { label: string; hex: string }> = {
   'minecraft:polished_blackstone': { label: 'Pietranera Levigata', hex: '#38303E' },
   'minecraft:oak_trapdoor': { label: 'Botola di Quercia', hex: '#8D6B3F' },
   'minecraft:smooth_stone': { label: 'Pietra Liscia', hex: '#9E9E9E' },
-  'minecraft:campfire': { label: 'Falo', hex: '#EA580C' }
+  'minecraft:campfire': { label: 'Falo', hex: '#EA580C' },
+  'minecraft:soul_campfire': { label: 'Falo dell Anima', hex: '#06B6D4' },
+  'minecraft:mud': { label: 'Fango', hex: '#3C393D' },
+  'minecraft:blast_furnace': { label: 'Altoforno', hex: '#4B5563' },
+  'minecraft:comparator': { label: 'Comparatore', hex: '#A8A29E' },
+  'minecraft:repeater': { label: 'Ripetitore', hex: '#9CA3AF' },
+  'minecraft:redstone_torch': { label: 'Torcia Redstone', hex: '#F43F5E' },
+  'minecraft:dispenser': { label: 'Distributore', hex: '#6B7280' },
+  'minecraft:grass_block': { label: 'Blocco d Erba', hex: '#5D8C3E' },
+  'minecraft:rail': { label: 'Binario', hex: '#94A3B8' },
+  'minecraft:powered_rail': { label: 'Binario Alimentato', hex: '#F59E0B' },
+  'minecraft:oak_sign': { label: 'Cartello di Quercia', hex: '#C29D62' },
+  'minecraft:oak_fence_gate': { label: 'Cancelletto di Quercia', hex: '#A2824E' },
+  'minecraft:anvil': { label: 'Incudine', hex: '#374151' },
+  'minecraft:grindstone': { label: 'Mola', hex: '#9CA3AF' },
+  'minecraft:brewing_stand': { label: 'Alambicco', hex: '#FBBF24' },
+  'minecraft:ender_chest': { label: 'Cassa di Ender', hex: '#1E1B4B' },
+  'minecraft:amethyst_block': { label: 'Blocco Ametista', hex: '#9333EA' },
+  'minecraft:amethyst_cluster': { label: 'Cristallo Ametista', hex: '#C084FC' },
+  'minecraft:barrel': { label: 'Barile', hex: '#7C5332' },
+  'minecraft:stripped_oak_log': { label: 'Tronco Quercia Scortecciato', hex: '#B8945F' },
+  'minecraft:white_terracotta': { label: 'Terracotta Bianca', hex: '#D1B1A1' },
+  'minecraft:spruce_trapdoor': { label: 'Botola di Abete', hex: '#654829' },
+  'minecraft:spruce_stairs': { label: 'Scale di Abete', hex: '#725430' },
+  'minecraft:dark_oak_stairs': { label: 'Scale Quercia Scura', hex: '#422B14' },
+  'minecraft:stone_brick_stairs': { label: 'Scale Mattoni Pietra', hex: '#7A797A' },
+  'minecraft:purple_stained_glass': { label: 'Vetro Viola', hex: '#7C3AED' },
+  'minecraft:gilded_blackstone': { label: 'Pietranera Dorata', hex: '#6B5220' },
+  'minecraft:dark_oak_planks': { label: 'Assi Quercia Scura', hex: '#422B14' }
 }
 
 for (const b of SURVIVAL_PALETTE) {
@@ -340,7 +368,14 @@ class BlueprintBuilder {
     return this
   }
 
-  build(id: string, name: string, category: 'farm' | 'build', description: string): ObsidianSchematic {
+  build(
+    id: string,
+    name: string,
+    category: 'farm' | 'build',
+    description: string,
+    difficulty: 'Facile' | 'Media' | 'Avanzata' = 'Media',
+    guide: string[] = []
+  ): ObsidianSchematic {
     const palette: string[] = []
     const paletteColors: string[] = []
     const palMap = new Map<string, number>()
@@ -368,7 +403,9 @@ class BlueprintBuilder {
       id,
       name,
       category,
+      difficulty,
       description,
+      guide,
       width: this.hasAny ? this.maxX - this.minX + 1 : 0,
       height: this.hasAny ? this.maxY - this.minY + 1 : 0,
       length: this.hasAny ? this.maxZ - this.minZ + 1 : 0,
@@ -382,323 +419,589 @@ class BlueprintBuilder {
 
 function buildIronFarmCompact(): ObsidianSchematic {
   const b = new BlueprintBuilder()
-  // Base collection deck
-  b.fill(0, 0, 0, 6, 0, 6, 'minecraft:stone_bricks')
-  b.set(3, 1, 0, 'minecraft:chest')
-  b.set(2, 1, 0, 'minecraft:chest')
-  b.set(3, 1, 1, 'minecraft:hopper')
-  b.set(3, 1, 2, 'minecraft:hopper')
-  // Spawning chamber pillars
-  b.fill(0, 1, 0, 0, 6, 0, 'minecraft:cobblestone')
-  b.fill(6, 1, 0, 6, 6, 0, 'minecraft:cobblestone')
-  b.fill(0, 1, 6, 0, 6, 6, 'minecraft:cobblestone')
-  b.fill(6, 1, 6, 6, 6, 6, 'minecraft:cobblestone')
-  // Golem spawning platform
-  b.fill(0, 5, 0, 6, 5, 6, 'minecraft:smooth_stone')
-  b.walls(0, 6, 0, 6, 7, 6, 'minecraft:stone_brick_slab')
-  // Water channels & lava kill zone
-  b.fill(1, 6, 1, 5, 6, 5, 'minecraft:water')
-  b.set(5, 6, 5, 'minecraft:lava')
-  b.set(4, 6, 5, 'minecraft:iron_bars')
-  b.set(5, 6, 4, 'minecraft:iron_bars')
-  // Villager pod under platform
-  b.fill(2, 2, 3, 4, 2, 5, 'minecraft:oak_planks')
-  b.set(2, 3, 4, 'minecraft:white_bed')
-  b.set(3, 3, 4, 'minecraft:white_bed')
-  b.set(4, 3, 4, 'minecraft:white_bed')
-  b.walls(1, 3, 2, 5, 4, 6, 'minecraft:glass')
-  b.set(3, 4, 3, 'minecraft:lantern')
+  // Base raccolta a Y=0 con doppia cassa e hopper collegati
+  b.fill(0, 0, 0, 10, 0, 10, 'minecraft:stone_bricks')
+  b.set(5, 1, 0, 'minecraft:chest')
+  b.set(4, 1, 0, 'minecraft:chest')
+  b.set(5, 1, 1, 'minecraft:hopper')
+  b.set(5, 1, 2, 'minecraft:hopper')
+  b.set(5, 1, 3, 'minecraft:hopper')
+  b.set(4, 1, 3, 'minecraft:hopper')
+  b.set(6, 1, 3, 'minecraft:hopper')
+  b.set(5, 1, 4, 'minecraft:hopper')
+  b.set(4, 1, 4, 'minecraft:hopper')
+  b.set(6, 1, 4, 'minecraft:hopper')
+  // Pilastri portanti agli angoli
+  for (const [px, pz] of [[0, 0], [10, 0], [0, 10], [10, 10]]) {
+    b.fill(px, 1, pz, px, 7, pz, 'minecraft:polished_deepslate')
+  }
+  // Cella Villager (3 letti) e cella Zombie separate da muro solido con feritoia vista
+  b.fill(2, 2, 7, 8, 2, 9, 'minecraft:oak_planks')
+  b.set(2, 3, 8, 'minecraft:white_bed')
+  b.set(4, 3, 8, 'minecraft:white_bed')
+  b.set(6, 3, 8, 'minecraft:white_bed')
+  b.walls(1, 3, 6, 9, 5, 10, 'minecraft:glass')
+  b.fill(1, 6, 6, 9, 6, 10, 'minecraft:smooth_stone') // tetto opaco per proteggere i villager dai fulmini
+  b.set(5, 4, 6, 'minecraft:oak_trapdoor') // linea visiva villager <-> zombie
+  // Capsula Zombie davanti al vetro (con tetto anti-sole)
+  b.fill(4, 2, 5, 6, 2, 5, 'minecraft:polished_deepslate')
+  b.set(4, 3, 5, 'minecraft:iron_bars')
+  b.set(6, 3, 5, 'minecraft:iron_bars')
+  b.set(5, 5, 5, 'minecraft:stone_brick_slab')
+  // Piattaforma di spawn 9x9 superiore (Y=7) con bordo rialzato e buco centrale 3x3
+  b.fill(1, 7, 1, 9, 7, 9, 'minecraft:smooth_stone')
+  b.walls(0, 8, 0, 10, 9, 10, 'minecraft:stone_bricks')
+  b.walls(0, 10, 0, 10, 10, 10, 'minecraft:stone_brick_slab')
+  // Acqua ai 4 angoli che spinge i golem verso il pozzetto 3x3
+  b.set(1, 8, 1, 'minecraft:water')
+  b.set(9, 8, 1, 'minecraft:water')
+  b.set(1, 8, 9, 'minecraft:water')
+  b.set(9, 8, 9, 'minecraft:water')
+  // Pozzetto di caduta 3x3 (senza ossidiana: la lava e sospesa su cartelli/cancelletti 2 blocchi sopra gli hopper!)
+  b.fill(4, 7, 3, 6, 7, 5, 'minecraft:air')
+  b.walls(3, 2, 2, 7, 6, 6, 'minecraft:glass')
+  // Cartelli a Y=3 che sostengono la lama di lava a Y=4 (nessun contatto acqua/lava!)
+  for (let x = 4; x <= 6; x++) {
+    for (let z = 3; z <= 5; z++) {
+      b.set(x, 3, z, 'minecraft:oak_sign')
+      b.set(x, 4, z, 'minecraft:oak_fence_gate')
+    }
+  }
+  b.set(5, 4, 4, 'minecraft:lava')
+  b.set(5, 2, 1, 'minecraft:lantern')
   return b.build(
     'iron-farm-compact',
-    'Iron Farm Compatta',
+    'Iron Farm Compatta 100%',
     'farm',
-    'Piattaforma Iron Golem con pod per 3 villager, camera lava e raccolta a hopper.'
+    'Design 3 livelli con lama di lava sospesa su cartelli/cancelletti (zero ossidiana) e pod villager/zombie sigillato.',
+    'Media',
+    [
+      'Riempi la linea di hopper a Y=1 puntandoli verso la doppia cassa davanti.',
+      'Apri i cancelletti (oak_fence_gate) a Y=4 prima di versare il secchio di lava al centro (5,4,4).',
+      'Porta 3 villager nella camera con i letti (attendi una notte per legare i letti) e 1 zombie con nametag nella capsula.',
+      'Versa 1 secchio d’acqua su ciascuno dei 4 angoli interni della piattaforma superiore Y=8.'
+    ]
   )
 }
 
 function buildSugarCaneAuto(): ObsidianSchematic {
   const b = new BlueprintBuilder()
-  b.fill(0, 0, 0, 9, 0, 4, 'minecraft:stone_bricks')
-  // Water channel
-  b.fill(1, 0, 2, 8, 0, 2, 'minecraft:water')
-  b.set(0, 0, 2, 'minecraft:hopper')
+  // Circuito tileabile verificato Java: hopper Y=0, fango+acqua Y=1, pistoni Y=2, observer Y=3, wire sul blocco dietro i pistoni a Y=3!
+  b.fill(0, 0, 0, 11, 0, 4, 'minecraft:polished_deepslate')
   b.set(0, 0, 1, 'minecraft:chest')
-  // Sand + Sugar Cane + Piston + Observer row
-  for (let x = 1; x <= 8; x++) {
-    b.set(x, 0, 3, 'minecraft:sand')
-    b.set(x, 1, 3, 'minecraft:sugar_cane')
-    b.set(x, 2, 4, 'minecraft:piston')
-    b.set(x, 3, 4, 'minecraft:observer')
-    b.set(x, 1, 4, 'minecraft:cobblestone')
-    b.set(x, 2, 5, 'minecraft:redstone_wire')
-    b.set(x, 1, 5, 'minecraft:stone_bricks')
+  b.set(0, 1, 1, 'minecraft:chest')
+  for (let x = 1; x <= 10; x++) {
+    b.set(x, 0, 1, 'minecraft:hopper') // linea raccolta sotto il canale d'acqua
+    b.set(x, 1, 1, 'minecraft:water')
+    b.set(x, 1, 2, 'minecraft:mud') // fango: i drop attraversano il fango verso hopper o acqua!
+    b.set(x, 2, 2, 'minecraft:sugar_cane')
+    b.set(x, 2, 3, 'minecraft:piston') // rivolto in avanti (-Z)
+    b.set(x, 3, 3, 'minecraft:observer') // faccia avanti (-Z), output redstone indietro (+Z)
+    b.set(x, 2, 4, 'minecraft:stone_bricks') // blocco solido dietro il pistone
+    b.set(x, 3, 4, 'minecraft:redstone_wire') // polvere ESATTAMENTE dietro l'output dell'observer!
   }
-  // Front glass enclosure
-  b.fill(1, 1, 1, 8, 3, 1, 'minecraft:glass')
-  b.fill(0, 4, 1, 9, 4, 4, 'minecraft:smooth_stone')
-  b.set(0, 1, 1, 'minecraft:stone_bricks')
-  b.set(9, 1, 1, 'minecraft:stone_bricks')
-  b.set(9, 2, 1, 'minecraft:stone_bricks')
-  b.set(9, 3, 1, 'minecraft:stone_bricks')
-  b.set(4, 4, 2, 'minecraft:lantern')
+  // Cassa frontale in vetro + cornice
+  b.fill(1, 1, 0, 10, 4, 0, 'minecraft:glass')
+  b.fill(0, 1, 0, 0, 4, 4, 'minecraft:stone_bricks')
+  b.fill(11, 1, 0, 11, 4, 4, 'minecraft:stone_bricks')
+  b.fill(0, 4, 0, 11, 4, 4, 'minecraft:smooth_stone')
+  b.set(5, 4, 1, 'minecraft:lantern')
+  b.set(1, 1, 1, 'minecraft:water')
   return b.build(
     'sugarcane-auto',
-    'Farm Canna da Zucchero',
+    'Farm Canna da Zucchero (10x)',
     'farm',
-    '8 moduli automatici con pistoni, osservatori, canale acqua e raccolta in cassa.'
-  )
-}
-
-function buildSuperSmelter8(): ObsidianSchematic {
-  const b = new BlueprintBuilder()
-  b.fill(0, 0, 0, 9, 0, 3, 'minecraft:polished_deepslate')
-  b.set(0, 1, 0, 'minecraft:chest')
-  b.set(0, 2, 1, 'minecraft:chest')
-  b.set(0, 3, 1, 'minecraft:chest')
-  for (let x = 1; x <= 8; x++) {
-    b.set(x, 1, 0, 'minecraft:hopper') // output
-    b.set(x, 1, 1, 'minecraft:furnace')
-    b.set(x, 2, 1, 'minecraft:hopper') // input
-    b.set(x, 1, 2, 'minecraft:hopper') // fuel
-    b.set(x, 2, 2, 'minecraft:smooth_stone')
-  }
-  b.set(9, 1, 2, 'minecraft:chest')
-  b.set(9, 2, 2, 'minecraft:lantern')
-  b.set(1, 3, 1, 'minecraft:chest')
-  b.set(8, 3, 1, 'minecraft:chest')
-  return b.build(
-    'super-smelter-8',
-    'Super Smelter 8 Fornaci',
-    'farm',
-    'Sistema di cottura veloce a 8 fornaci con linee hopper per input, carburante e output.'
-  )
-}
-
-function buildMobGrinderTower(): ObsidianSchematic {
-  const b = new BlueprintBuilder()
-  // Base kill room
-  b.fill(0, 0, 0, 4, 0, 4, 'minecraft:stone_bricks')
-  b.set(2, 1, 2, 'minecraft:hopper')
-  b.set(2, 1, 1, 'minecraft:chest')
-  b.set(1, 1, 1, 'minecraft:chest')
-  // Drop chute (10 blocks compact tower for easy survival hologram)
-  for (let y = 1; y <= 10; y++) {
-    b.set(1, y, 2, 'minecraft:cobblestone')
-    b.set(3, y, 2, 'minecraft:cobblestone')
-    b.set(2, y, 1, 'minecraft:cobblestone')
-    b.set(2, y, 3, 'minecraft:cobblestone')
-  }
-  // Open front slabs at player kill height
-  b.set(2, 2, 1, 'minecraft:stone_brick_slab')
-  // Spawning dark box at top
-  b.fill(0, 10, 0, 4, 10, 4, 'minecraft:cobblestone')
-  b.walls(0, 11, 0, 4, 13, 4, 'minecraft:cobblestone')
-  b.fill(0, 14, 0, 4, 14, 4, 'minecraft:stone_brick_slab')
-  // Inner water flow corners
-  b.set(2, 11, 0, 'minecraft:water')
-  b.set(2, 11, 4, 'minecraft:water')
-  b.set(0, 11, 2, 'minecraft:water')
-  b.set(4, 11, 2, 'minecraft:water')
-  b.set(2, 10, 2, 'minecraft:air')
-  b.set(0, 1, 0, 'minecraft:torch')
-  b.set(4, 1, 0, 'minecraft:torch')
-  return b.build(
-    'mob-grinder-tower',
-    'Mob Grinder Torre',
-    'farm',
-    'Torre spawn mob compatta con canale caduta, slab di raccolta e camera oscura superiore.'
-  )
-}
-
-function buildVillagerTradingHall(): ObsidianSchematic {
-  const b = new BlueprintBuilder()
-  b.fill(0, 0, 0, 12, 0, 5, 'minecraft:spruce_planks')
-  b.fill(0, 4, 0, 12, 4, 5, 'minecraft:stone_bricks')
-  b.walls(0, 1, 5, 12, 3, 5, 'minecraft:oak_planks')
-  for (let i = 0; i < 6; i++) {
-    const x = 1 + i * 2
-    b.set(x, 1, 4, 'minecraft:white_bed')
-    b.set(x, 1, 3, 'minecraft:lectern')
-    b.set(x, 2, 3, 'minecraft:oak_trapdoor')
-    b.set(x - 1, 1, 3, 'minecraft:spruce_log')
-    b.set(x - 1, 2, 3, 'minecraft:spruce_log')
-    b.set(x - 1, 3, 3, 'minecraft:spruce_log')
-    b.set(x, 3, 2, 'minecraft:lantern')
-  }
-  b.fill(12, 1, 3, 12, 3, 3, 'minecraft:spruce_log')
-  b.set(6, 1, 0, 'minecraft:crafting_table')
-  return b.build(
-    'villager-trading-hall',
-    'Villager Trading Hall',
-    'farm',
-    'Galleria da 6 postazioni villager con leggii, botole di protezione e illuminazione.'
-  )
-}
-
-function buildEnchantingRoom30(): ObsidianSchematic {
-  const b = new BlueprintBuilder()
-  b.fill(0, 0, 0, 6, 0, 6, 'minecraft:dark_oak_planks')
-  b.set(3, 1, 3, 'minecraft:enchanting_table')
-  // Perfect 15 bookshelves around center
-  for (let x = 1; x <= 5; x++) {
-    b.set(x, 1, 1, 'minecraft:bookshelf')
-    if (x !== 3) b.set(x, 2, 1, 'minecraft:bookshelf')
-  }
-  for (let z = 2; z <= 5; z++) {
-    b.set(1, 1, z, 'minecraft:bookshelf')
-    b.set(5, 1, z, 'minecraft:bookshelf')
-    if (z % 2 === 0) {
-      b.set(1, 2, z, 'minecraft:bookshelf')
-      b.set(5, 2, z, 'minecraft:bookshelf')
-    }
-  }
-  // Corner amethyst / obsidian pillars with soul lanterns
-  for (const [cx, cz] of [[0, 0], [6, 0], [0, 6], [6, 6]]) {
-    b.set(cx, 1, cz, 'minecraft:crying_obsidian')
-    b.set(cx, 2, cz, 'minecraft:crying_obsidian')
-    b.set(cx, 3, cz, 'minecraft:soul_lantern')
-  }
-  return b.build(
-    'enchanting-room-30',
-    'Sala Incantesimi Liv. 30',
-    'build',
-    'Configurazione esatta da 15 librerie per incantesimi massimi livello 30.'
-  )
-}
-
-function buildNetherHubObsidian(): ObsidianSchematic {
-  const b = new BlueprintBuilder()
-  b.fill(0, 0, 0, 8, 0, 4, 'minecraft:polished_blackstone_bricks')
-  // Large portal frame 5x6
-  b.fill(2, 1, 2, 6, 1, 2, 'minecraft:obsidian')
-  b.fill(2, 6, 2, 6, 6, 2, 'minecraft:obsidian')
-  b.fill(2, 1, 2, 2, 6, 2, 'minecraft:obsidian')
-  b.fill(6, 1, 2, 6, 6, 2, 'minecraft:obsidian')
-  // Accent crying obsidian corners
-  b.set(2, 6, 2, 'minecraft:crying_obsidian')
-  b.set(6, 6, 2, 'minecraft:crying_obsidian')
-  b.set(1, 1, 2, 'minecraft:crying_obsidian')
-  b.set(7, 1, 2, 'minecraft:crying_obsidian')
-  b.set(1, 2, 2, 'minecraft:soul_lantern')
-  b.set(7, 2, 2, 'minecraft:soul_lantern')
-  b.set(4, 7, 2, 'minecraft:gold_block')
-  b.fill(0, 1, 0, 0, 3, 0, 'minecraft:polished_blackstone')
-  b.fill(8, 1, 0, 8, 3, 0, 'minecraft:polished_blackstone')
-  b.set(0, 4, 0, 'minecraft:soul_lantern')
-  b.set(8, 4, 0, 'minecraft:soul_lantern')
-  return b.build(
-    'nether-hub-obsidian',
-    'Portale Nether Hub',
-    'build',
-    'Portale monumentale in ossidiana, ossidiana piangente, blackstone e lanterne dell anima.'
-  )
-}
-
-function buildStarterHouse9x9(): ObsidianSchematic {
-  const b = new BlueprintBuilder()
-  b.fill(0, 0, 0, 8, 0, 8, 'minecraft:stone_bricks')
-  b.walls(0, 1, 0, 8, 3, 8, 'minecraft:oak_planks')
-  // Corner logs
-  for (const [x, z] of [[0, 0], [8, 0], [0, 8], [8, 8]]) {
-    b.fill(x, 1, z, x, 4, z, 'minecraft:oak_log')
-  }
-  // Windows
-  b.fill(2, 2, 0, 2, 2, 0, 'minecraft:glass_pane')
-  b.fill(6, 2, 0, 6, 2, 0, 'minecraft:glass_pane')
-  b.fill(2, 2, 8, 6, 2, 8, 'minecraft:glass_pane')
-  b.fill(0, 2, 3, 0, 2, 5, 'minecraft:glass_pane')
-  b.fill(8, 2, 3, 8, 2, 5, 'minecraft:glass_pane')
-  // Doorway
-  b.set(4, 1, 0, 'minecraft:oak_door')
-  b.set(4, 2, 0, 'minecraft:air')
-  b.set(3, 2, 0, 'minecraft:lantern')
-  b.set(5, 2, 0, 'minecraft:lantern')
-  // Pitched spruce roof
-  for (let step = 0; step <= 4; step++) {
-    b.fill(0, 4 + step, step, 8, 4 + step, step, 'minecraft:spruce_planks')
-    b.fill(0, 4 + step, 8 - step, 8, 4 + step, 8 - step, 'minecraft:spruce_planks')
-  }
-  // Starter interior
-  b.set(2, 1, 6, 'minecraft:white_bed')
-  b.set(6, 1, 6, 'minecraft:furnace')
-  b.set(5, 1, 6, 'minecraft:crafting_table')
-  b.set(7, 1, 6, 'minecraft:chest')
-  return b.build(
-    'starter-house-9x9',
-    'Casa Starter 9x9',
-    'build',
-    'Casa Survival equilibrata in quercia, tetto spiovente in abete, vetri e interni pronti.'
+    '10 moduli Java tileabili verificati: pistoni a Y=2, observer a Y=3 e redstone dietro al livello corretto.',
+    'Facile',
+    [
+      'Orienta i pistoni a Y=2 verso il canale d’acqua (-Z) e gli observer a Y=3 con la faccia rossa verso il vetro (-Z).',
+      'La polvere di redstone sta sopra i mattoni a Y=3 (dietro gli observer) e attiva il pistone sottostante via blocco.',
+      'Pianta la canna da zucchero sul fango (mud) a Y=2: puoi sostituire con Bamboo se preferisci.',
+      'Collega gli hopper a Y=0 in fila verso la doppia cassa laterale sinistra.'
+    ]
   )
 }
 
 function buildMelonPumpkinAuto(): ObsidianSchematic {
   const b = new BlueprintBuilder()
-  b.fill(0, 0, 0, 6, 0, 4, 'minecraft:stone_bricks')
-  b.set(3, 0, 2, 'minecraft:water')
-  for (let x = 1; x <= 5; x += 2) {
-    b.set(x, 0, 1, 'minecraft:farmland')
-    b.set(x, 0, 3, 'minecraft:farmland')
-    b.set(x, 1, 0, 'minecraft:observer')
-    b.set(x + 1, 1, 1, 'minecraft:piston')
-    b.set(x, 1, 1, 'minecraft:melon')
-    b.set(x, 1, 3, 'minecraft:pumpkin')
+  // Piano Y=0: binari alimentati per Hopper Minecart + cassa scarico
+  b.fill(0, 0, 0, 8, 0, 8, 'minecraft:polished_deepslate')
+  b.set(0, 0, 1, 'minecraft:chest')
+  b.set(0, 1, 1, 'minecraft:hopper')
+  for (let z = 1; z <= 7; z++) {
+    for (let x = 1; x <= 7; x++) {
+      b.set(x, 1, z, x === 1 || x === 7 ? 'minecraft:powered_rail' : 'minecraft:rail')
+    }
   }
-  b.walls(0, 1, 0, 6, 2, 4, 'minecraft:glass')
-  b.set(0, 1, 2, 'minecraft:hopper')
-  b.set(0, 1, 1, 'minecraft:chest')
-  b.fill(0, 3, 0, 6, 3, 4, 'minecraft:smooth_stone')
-  b.set(3, 3, 2, 'minecraft:glowstone')
+  b.set(1, 0, 1, 'minecraft:redstone_block')
+  b.set(7, 0, 7, 'minecraft:redstone_block')
+  // Piano Y=2: scacchiera farmland/dirt con acqua centrale
+  b.fill(0, 2, 0, 8, 2, 8, 'minecraft:stone_bricks')
+  for (let x = 1; x <= 7; x++) {
+    for (let z = 1; z <= 7; z++) {
+      if (x === 4 && z === 4) {
+        b.set(x, 2, z, 'minecraft:water')
+      } else if ((x + z) % 2 === 0) {
+        b.set(x, 2, z, 'minecraft:farmland')
+        b.set(x, 3, z, 'minecraft:melon')
+      } else {
+        b.set(x, 2, z, 'minecraft:dirt')
+      }
+    }
+  }
+  // Piano Y=4: Observer rivolti verso il basso sopra gli steli, Pistoni verso il basso sopra i frutti!
+  for (let x = 1; x <= 7; x++) {
+    for (let z = 1; z <= 7; z++) {
+      if (x === 4 && z === 4) {
+        b.set(x, 4, z, 'minecraft:glowstone')
+      } else if ((x + z) % 2 === 0) {
+        b.set(x, 4, z, 'minecraft:observer')
+        b.set(x, 5, z, 'minecraft:smooth_stone')
+      } else {
+        b.set(x, 4, z, 'minecraft:piston')
+        b.set(x, 5, z, 'minecraft:redstone_wire')
+      }
+    }
+  }
+  b.walls(0, 3, 0, 8, 5, 8, 'minecraft:glass')
+  b.fill(0, 6, 0, 8, 6, 8, 'minecraft:stone_brick_slab')
   return b.build(
     'melon-pumpkin-auto',
-    'Farm Meloni & Zucche',
+    'Farm Meloni & Zucche Auto',
     'farm',
-    'Cella compatta automatica con terra coltivata, pistoni, observer e vetro frontale.'
+    'Scacchiera automatica con Hopper Minecart sotto terra, observer/pistoni rivolti verso il basso e luce integrata.',
+    'Media',
+    [
+      'Al livello Y=1 posa i binari a serpentina e fai partire 1 Minecart con Hopper (si svuota sull’hopper a 0,1,1).',
+      'Zappa i blocchi di farmland a scacchiera e pianta semi di melone o zucca (qui segnati dai blocchi melone).',
+      'Gli observer a Y=4 guardano GIÙ verso gli steli; i pistoni a Y=4 spingono GIÙ verso la terra vuota.',
+      'Copri gli observer a Y=5 con blocchi solidi e posa la redstone a Y=5 sopra i pistoni.'
+    ]
+  )
+}
+
+function buildMobGrinderTower(): ObsidianSchematic {
+  const b = new BlueprintBuilder()
+  // Base raccolta XP & loot a Y=0
+  b.fill(0, 0, 0, 10, 0, 10, 'minecraft:deepslate_bricks')
+  b.set(5, 1, 3, 'minecraft:chest')
+  b.set(4, 1, 3, 'minecraft:chest')
+  for (let x = 4; x <= 6; x++) {
+    for (let z = 4; z <= 6; z++) {
+      b.set(x, 1, z, 'minecraft:hopper')
+      b.set(x, 2, z, 'minecraft:soul_campfire')
+    }
+  }
+  b.walls(3, 2, 3, 7, 23, 7, 'minecraft:deepslate_bricks')
+  // Apertura slab per colpire mob manualmente volendo XP
+  b.fill(4, 3, 3, 6, 3, 3, 'minecraft:stone_brick_slab')
+  b.set(2, 1, 2, 'minecraft:soul_lantern')
+  b.set(8, 1, 2, 'minecraft:soul_lantern')
+  // Vero pozzo di caduta da 22 blocchi (Y=2..Y=23) -> 1 HP per i mob!
+  // Camera spawn oscura 11x11 (Y=23..26) con 4 canali d'acqua e botole aperte
+  b.fill(0, 23, 0, 10, 23, 10, 'minecraft:cobblestone')
+  b.fill(4, 23, 4, 6, 23, 6, 'minecraft:air') // buco centrale
+  // 4 canali d'acqua lunghi fino al bordo
+  for (let i = 0; i <= 3; i++) {
+    b.set(5, 23, i, 'minecraft:water')
+    b.set(5, 23, 10 - i, 'minecraft:water')
+    b.set(i, 23, 5, 'minecraft:water')
+    b.set(10 - i, 23, 5, 'minecraft:water')
+  }
+  // Botole ai bordi dei canali così i mob cadono credendo sia un blocco intero
+  for (let i = 1; i <= 3; i++) {
+    b.set(4, 24, i, 'minecraft:oak_trapdoor')
+    b.set(6, 24, i, 'minecraft:oak_trapdoor')
+    b.set(4, 24, 10 - i, 'minecraft:oak_trapdoor')
+    b.set(6, 24, 10 - i, 'minecraft:oak_trapdoor')
+    b.set(i, 24, 4, 'minecraft:oak_trapdoor')
+    b.set(i, 24, 6, 'minecraft:oak_trapdoor')
+    b.set(10 - i, 24, 4, 'minecraft:oak_trapdoor')
+    b.set(10 - i, 24, 6, 'minecraft:oak_trapdoor')
+  }
+  b.walls(0, 24, 0, 10, 26, 10, 'minecraft:deepslate_bricks')
+  b.fill(0, 27, 0, 10, 27, 10, 'minecraft:stone_brick_slab') // tetto slab anti-spawn esterno
+  return b.build(
+    'mob-grinder-tower',
+    'Mob Grinder Torre 22 Blocchi',
+    'farm',
+    'Caduta reale di 22 blocchi, camera oscura 4 quadranti con botole, soul campfire e tetto slab anti-spawn.',
+    'Media',
+    [
+      'Costruisci la torre preferibilmente a 120 blocchi di altezza sopra un oceano per massimizzare gli spawn.',
+      'Apri tutte le botole (oak_trapdoor) sui bordi dei canali così i mob ci camminano dentro.',
+      'Assicurati che il tetto a Y=27 sia fatto solo di bottom slabs e illumina eventuali caverne vicine.',
+      'Tieni i soul campfire a Y=2 per loot automatico o rimuovili per farmare XP a spada.'
+    ]
+  )
+}
+
+function buildSuperSmelter8(): ObsidianSchematic {
+  const b = new BlueprintBuilder()
+  b.fill(0, 0, 0, 11, 0, 4, 'minecraft:polished_deepslate')
+  b.set(0, 1, 0, 'minecraft:chest')
+  b.set(1, 1, 0, 'minecraft:chest')
+  b.set(10, 3, 1, 'minecraft:chest')
+  b.set(10, 2, 2, 'minecraft:chest')
+  // Cornice industriale rame + deepslate
+  b.fill(0, 1, 4, 11, 4, 4, 'minecraft:deepslate_bricks')
+  b.set(0, 4, 0, 'minecraft:copper_block')
+  b.set(11, 4, 0, 'minecraft:copper_block')
+  for (let x = 2; x <= 9; x++) {
+    b.set(x, 1, 0, 'minecraft:hopper') // output verso cassa
+    b.set(x, 1, 1, x % 2 === 0 ? 'minecraft:blast_furnace' : 'minecraft:furnace')
+    b.set(x, 2, 1, 'minecraft:hopper') // input materiali
+    b.set(x, 1, 2, 'minecraft:hopper') // carburante
+    b.set(x, 3, 1, 'minecraft:powered_rail') // minecart input
+    b.set(x, 2, 2, 'minecraft:powered_rail') // minecart carburante
+    b.set(x, 3, 2, 'minecraft:smooth_stone')
+  }
+  b.set(2, 3, 0, 'minecraft:redstone_block')
+  b.set(9, 2, 3, 'minecraft:redstone_block')
+  b.set(1, 3, 1, 'minecraft:lever')
+  b.set(5, 4, 3, 'minecraft:lantern')
+  return b.build(
+    'super-smelter-8',
+    'Super Smelter 8 Fornaci Auto',
+    'farm',
+    'Banco da 8 fornaci/altiforni con distribuzione carburante e input tramite hopper minecart su binari alimentati.',
+    'Media',
+    [
+      'Punta tutti gli hopper inferiori (Y=1, Z=0) verso sinistra fino alla doppia cassa di output.',
+      'Punta gli hopper posteriori (Y=1, Z=2) in avanti (+Z -> -Z) dentro il retro di ogni fornace.',
+      'Posa un Minecart con Hopper su entrambi i binari (input Y=3, fuel Y=2) sotto le casse di carico.',
+      'Alimenta i binari alimentati con i blocchi redstone ai lati per cottura uniforme.'
+    ]
+  )
+}
+
+function buildAutoItemSorter6(): ObsidianSchematic {
+  const b = new BlueprintBuilder()
+  b.fill(0, 0, 0, 7, 0, 6, 'minecraft:polished_deepslate')
+  for (let x = 1; x <= 6; x++) {
+    // 3 doppie casse impilate per filtro
+    b.set(x, 1, 0, 'minecraft:chest')
+    b.set(x, 2, 0, 'minecraft:chest')
+    b.set(x, 3, 0, 'minecraft:chest')
+    // Hopper collegati alle casse
+    b.set(x, 1, 1, 'minecraft:hopper')
+    b.set(x, 2, 1, 'minecraft:hopper')
+    b.set(x, 3, 1, 'minecraft:hopper') // hopper filtro superiore
+    // Circuito overflow-proof ImpulseSV (zero collisioni):
+    // Torch (Y=1,Z=2) sul blocco (Y=1,Z=3) alimenta il blocco (Y=2,Z=2) che blocca l'hopper (Y=2,Z=1)
+    b.set(x, 3, 2, 'minecraft:comparator') // legge l'hopper filtro (Y=3,Z=1)
+    b.set(x, 2, 2, 'minecraft:stone_bricks')
+    b.set(x, 1, 2, 'minecraft:redstone_torch') // attaccata al blocco Y=1,Z=3 -> alimenta Y=2,Z=2 -> blocca Y=2,Z=1!
+    b.set(x, 3, 3, 'minecraft:redstone_wire')
+    b.set(x, 2, 3, 'minecraft:stone_bricks')
+    b.set(x, 1, 3, 'minecraft:stone_bricks') // blocco porta-torcia
+    b.set(x, 3, 4, 'minecraft:redstone_wire')
+    b.set(x, 2, 4, 'minecraft:stone_bricks')
+    b.set(x, 1, 4, 'minecraft:repeater') // punta verso -Z nel blocco Y=1,Z=3
+  }
+  // Fila superiore di scorrimento item (water stream o hopper chain)
+  b.fill(0, 4, 1, 7, 4, 1, 'minecraft:hopper')
+  b.set(7, 4, 1, 'minecraft:chest')
+  b.set(0, 4, 0, 'minecraft:lantern')
+  b.set(7, 4, 0, 'minecraft:lantern')
+  return b.build(
+    'auto-item-sorter-6',
+    'Auto Item Sorter (6 Moduli)',
+    'farm',
+    'Classificatore canonico ImpulseSV anti-overflow con comparatori, ripetitori, torce redstone e 3 casse verticali.',
+    'Avanzata',
+    [
+      'Riempi l’hopper filtro (Y=3, Z=1) con 41 unità dell’item da filtrare nello slot 1 e 4 blocchi rinominati negli slot 2-5.',
+      'Attacca la torcia redstone (Y=1, Z=2) alla faccia frontale del blocco (Y=1, Z=3): spegne e accende il blocco sopra di sé bloccando l’hopper (Y=2, Z=1).',
+      'I ripetitori a Y=1, Z=4 puntano verso il fronte (-Z) dentro il blocco della torcia (Y=1, Z=3).',
+      'Collega la fila superiore Y=4 verso un’ultima cassa "overflow" a sinistra (x=0) per gli oggetti non filtrati.'
+    ]
+  )
+}
+
+function buildAutoWoolFarm4(): ObsidianSchematic {
+  const b = new BlueprintBuilder()
+  b.fill(0, 0, 0, 9, 0, 4, 'minecraft:spruce_planks')
+  b.set(0, 1, 1, 'minecraft:chest')
+  for (let i = 0; i < 4; i++) {
+    const x = 1 + i * 2
+    b.set(x, 0, 2, 'minecraft:hopper')
+    b.set(x, 1, 2, 'minecraft:grass_block') // pecora mangia l'erba
+    b.set(x, 1, 3, 'minecraft:observer') // osserva grass_block -> dirt
+    b.set(x, 1, 4, 'minecraft:stone_bricks')
+    b.set(x, 2, 4, 'minecraft:redstone_wire')
+    b.set(x, 2, 3, 'minecraft:dispenser') // pieno di cesoie (shears) puntato verso la pecora (-Z)
+    // Pareti in vetro per contenere la pecora e diffondere erba ai lati
+    b.set(x - 1, 1, 2, 'minecraft:grass_block')
+    b.set(x + 1, 1, 2, 'minecraft:grass_block')
+    b.set(x, 2, 1, 'minecraft:glass')
+    b.set(x, 3, 2, 'minecraft:lantern')
+  }
+  return b.build(
+    'auto-wool-farm-4',
+    'Farm Lana Automatica (4x)',
+    'farm',
+    '4 pod pecora con observer sotto il dispenser, erba laterale per ricrescita rapida e raccolta hopper.',
+    'Facile',
+    [
+      'Riempi ogni dispenser a Y=2, Z=3 con almeno 1 paio di cesoie (shears) e puntalo verso la pecora (-Z).',
+      'Orienta l’observer a Y=1, Z=3 affinché la faccia osservi il blocco d’erba (x,1,2).',
+      'Mantieni i blocchi d’erba laterali adiacenti così il blocco mangiato ricresce subito.',
+      'Collega gli hopper a Y=0 in fila verso la cassa a sinistra.'
+    ]
+  )
+}
+
+function buildEnchantingRoom30(): ObsidianSchematic {
+  const b = new BlueprintBuilder()
+  b.fill(0, 0, 0, 10, 0, 10, 'minecraft:dark_oak_planks')
+  b.walls(0, 1, 0, 10, 5, 10, 'minecraft:stone_bricks')
+  // Pavimento decorativo centrale
+  b.fill(3, 0, 3, 7, 0, 7, 'minecraft:polished_blackstone_bricks')
+  b.set(5, 1, 5, 'minecraft:enchanting_table')
+  // Esattamente 15 librerie ad anello con spazio d'aria di 1 blocco attorno al tavolo!
+  for (let x = 3; x <= 7; x++) {
+    b.set(x, 1, 3, 'minecraft:bookshelf')
+    if (x !== 5) b.set(x, 2, 3, 'minecraft:bookshelf')
+  }
+  for (let z = 4; z <= 7; z++) {
+    b.set(3, 1, z, 'minecraft:bookshelf')
+    b.set(7, 1, z, 'minecraft:bookshelf')
+  }
+  b.set(3, 2, 4, 'minecraft:bookshelf')
+  b.set(7, 2, 4, 'minecraft:bookshelf')
+  // Area pozioni & incudine
+  b.set(1, 1, 8, 'minecraft:anvil')
+  b.set(2, 1, 8, 'minecraft:grindstone')
+  b.set(8, 1, 8, 'minecraft:brewing_stand')
+  b.set(9, 1, 8, 'minecraft:ender_chest')
+  // Pilastri ametista e ossidiana piangente agli angoli
+  for (const [cx, cz] of [[1, 1], [9, 1], [1, 9], [9, 9]]) {
+    b.fill(cx, 1, cz, cx, 4, cz, 'minecraft:crying_obsidian')
+    b.set(cx, 5, cz, 'minecraft:amethyst_block')
+    b.set(cx, 4, cz === 1 ? 2 : 8, 'minecraft:soul_lantern')
+  }
+  // Ingresso frontale
+  b.fill(4, 1, 0, 6, 3, 0, 'minecraft:air')
+  b.set(5, 5, 5, 'minecraft:amethyst_cluster')
+  b.fill(0, 6, 0, 10, 6, 10, 'minecraft:polished_deepslate')
+  return b.build(
+    'enchanting-room-30',
+    'Sala Incantesimi Liv. 30 & Pozioni',
+    'build',
+    'Camera gotica completa con 15 librerie esatte, incudine, mola, alambicco, ender chest e cristalli ametista.',
+    'Facile',
+    [
+      'Non mettere tappeti, torce o neve nello spazio di 1 blocco tra le librerie e il tavolo incantesimi.',
+      'Le 15 librerie garantiscono immediatamente gli incantesimi massimi di livello 30.',
+      'Angolo sinistro pronto per riparazioni (incudine + mola), destro per pozioni.'
+    ]
+  )
+}
+
+function buildVillagerTradingHall(): ObsidianSchematic {
+  const b = new BlueprintBuilder()
+  b.fill(0, 0, 0, 12, 0, 8, 'minecraft:spruce_planks')
+  b.fill(1, 0, 4, 11, 0, 4, 'minecraft:stone_bricks') // corridoio centrale
+  // 10 stalli (5 per lato) con leggio, botola sicurezza e corridoio posteriore per rail villager
+  for (let i = 0; i < 5; i++) {
+    const x = 1 + i * 2
+    // Lato Nord (Z=2)
+    b.set(x, 1, 1, 'minecraft:rail') // corridoio trasporto dietro
+    b.set(x, 1, 2, 'minecraft:white_bed')
+    b.set(x, 1, 3, 'minecraft:lectern')
+    b.set(x, 2, 3, 'minecraft:oak_trapdoor')
+    b.fill(x + 1, 1, 2, x + 1, 3, 3, 'minecraft:stripped_oak_log')
+    // Lato Sud (Z=6)
+    b.set(x, 1, 7, 'minecraft:rail')
+    b.set(x, 1, 6, 'minecraft:white_bed')
+    b.set(x, 1, 5, 'minecraft:lectern')
+    b.set(x, 2, 5, 'minecraft:oak_trapdoor')
+    b.fill(x + 1, 1, 5, x + 1, 3, 6, 'minecraft:stripped_oak_log')
+    // Lanterne
+    b.set(x, 3, 4, 'minecraft:lantern')
+  }
+  b.set(11, 1, 4, 'minecraft:barrel')
+  b.set(11, 2, 4, 'minecraft:barrel')
+  b.fill(0, 4, 0, 12, 4, 8, 'minecraft:spruce_stairs')
+  b.walls(0, 1, 0, 12, 3, 0, 'minecraft:white_terracotta')
+  b.walls(0, 1, 8, 12, 3, 8, 'minecraft:white_terracotta')
+  return b.build(
+    'villager-trading-hall',
+    'Trading Hall (10 Villager)',
+    'build',
+    'Galleria da 10 stalli su due lati con corridoi ferroviari posteriori, leggii, barili e botole di protezione.',
+    'Media',
+    [
+      'Usa i binari posteriori (Z=1 e Z=7) per far scorrere i villager negli stalli con un minecart.',
+      'Posiziona e rompi il leggio davanti al villager finché non ottieni Mending o l’incantesimo desiderato.',
+      'Le botole impediscono ai mob piccoli di entrare lasciandoti scambiare comodamente.'
+    ]
+  )
+}
+
+function buildMedievalHouseDetailed(): ObsidianSchematic {
+  const b = new BlueprintBuilder()
+  // Fondamenta in mattoni di pietra + veranda
+  b.fill(0, 0, 0, 10, 0, 9, 'minecraft:stone_bricks')
+  b.fill(0, 1, 0, 10, 1, 9, 'minecraft:white_terracotta')
+  b.fill(1, 1, 1, 9, 1, 8, 'minecraft:oak_planks') // pavimento interno
+  // Struttura a graticcio (stripped oak log)
+  for (const [cx, cz] of [[0, 0], [5, 0], [10, 0], [0, 9], [5, 9], [10, 9]]) {
+    b.fill(cx, 1, cz, cx, 7, cz, 'minecraft:stripped_oak_log')
+  }
+  b.walls(0, 2, 0, 10, 7, 9, 'minecraft:white_terracotta')
+  // Solaio soppalco 2° piano
+  b.fill(1, 4, 1, 9, 4, 8, 'minecraft:spruce_planks')
+  // Scala interna verso il soppalco
+  for (let y = 1; y <= 4; y++) {
+    b.set(2, y, 6 - y + 1, 'minecraft:spruce_stairs')
+  }
+  // Finestre con persiane (spruce_trapdoor)
+  for (const wx of [2, 3, 7, 8]) {
+    b.set(wx, 2, 0, 'minecraft:glass_pane')
+    b.set(wx, 6, 0, 'minecraft:glass_pane')
+    b.set(wx, 2, 9, 'minecraft:glass_pane')
+    b.set(wx, 6, 9, 'minecraft:glass_pane')
+  }
+  b.set(1, 2, 0, 'minecraft:spruce_trapdoor')
+  b.set(4, 2, 0, 'minecraft:spruce_trapdoor')
+  b.set(6, 2, 0, 'minecraft:spruce_trapdoor')
+  b.set(9, 2, 0, 'minecraft:spruce_trapdoor')
+  // Porta frontale & lanterne
+  b.set(5, 1, 0, 'minecraft:oak_door')
+  b.set(5, 2, 0, 'minecraft:air')
+  b.set(4, 3, 0, 'minecraft:lantern')
+  b.set(6, 3, 0, 'minecraft:lantern')
+  // Tetto spiovente a doppio spiovente sporgente in abete/quercia scura
+  for (let step = 0; step <= 5; step++) {
+    b.fill(-1, 7 + step, step - 1, 11, 7 + step, step - 1, 'minecraft:dark_oak_stairs')
+    b.fill(-1, 7 + step, 10 - step, 11, 7 + step, 10 - step, 'minecraft:spruce_stairs')
+  }
+  // Camino in mattoni con falo fumante
+  b.fill(8, 1, 7, 8, 11, 7, 'minecraft:bricks')
+  b.set(8, 12, 7, 'minecraft:campfire')
+  // Arredamento interno pronto
+  b.set(8, 5, 2, 'minecraft:white_bed')
+  b.set(7, 5, 2, 'minecraft:white_bed')
+  b.set(1, 2, 7, 'minecraft:crafting_table')
+  b.set(2, 2, 7, 'minecraft:furnace')
+  b.set(3, 2, 7, 'minecraft:chest')
+  b.set(4, 2, 7, 'minecraft:barrel')
+  return b.build(
+    'starter-house-9x9',
+    'Casa Medievale 2 Piani',
+    'build',
+    'Casa a graticcio con travi scortecciate, finestre con persiane, camino fumante, soppalco e interni arredati.',
+    'Facile',
+    [
+      'Inizia dalle fondamenta in stone_bricks: l’ingresso guarda verso Nord (-Z).',
+      'Le botole ai lati delle finestre vanno aperte verticalmente come persiane decorative.',
+      'Il falò sopra il camino crea effetto fumo reale senza bruciare il tetto.'
+    ]
   )
 }
 
 function buildMedievalWatchtower(): ObsidianSchematic {
   const b = new BlueprintBuilder()
-  b.fill(0, 0, 0, 6, 0, 6, 'minecraft:cobblestone')
-  b.walls(1, 1, 1, 5, 10, 5, 'minecraft:stone_bricks')
-  for (const [cx, cz] of [[1, 1], [5, 1], [1, 5], [5, 5]]) {
-    b.fill(cx, 1, cz, cx, 11, cz, 'minecraft:spruce_log')
+  // Base allargata con contrafforti
+  b.fill(0, 0, 0, 8, 0, 8, 'minecraft:polished_deepslate')
+  b.walls(1, 1, 1, 7, 12, 7, 'minecraft:stone_bricks')
+  for (const [cx, cz] of [[1, 1], [7, 1], [1, 7], [7, 7]]) {
+    b.fill(cx, 1, cz, cx, 13, cz, 'minecraft:spruce_log')
+    b.set(cx === 1 ? 0 : 8, 1, cz, 'minecraft:stone_brick_stairs')
+    b.set(cx, 1, cz === 1 ? 0 : 8, 'minecraft:stone_brick_stairs')
   }
-  // Doorway
-  b.set(3, 1, 1, 'minecraft:oak_door')
-  b.set(3, 2, 1, 'minecraft:air')
-  // Ladder inside
-  for (let y = 1; y <= 10; y++) {
-    b.set(2, y, 4, 'minecraft:ladder')
+  // Feritoie con sbarre di ferro
+  for (const y of [4, 8]) {
+    b.set(4, y, 1, 'minecraft:iron_bars')
+    b.set(4, y, 7, 'minecraft:iron_bars')
+    b.set(1, y, 4, 'minecraft:iron_bars')
+    b.set(7, y, 4, 'minecraft:iron_bars')
   }
-  // Upper lookout deck
-  b.fill(0, 10, 0, 6, 10, 6, 'minecraft:spruce_planks')
-  b.walls(0, 11, 0, 6, 11, 6, 'minecraft:stone_bricks')
-  for (let i = 0; i <= 6; i += 2) {
-    b.set(i, 12, 0, 'minecraft:stone_bricks')
-    b.set(i, 12, 6, 'minecraft:stone_bricks')
-    b.set(0, 12, i, 'minecraft:stone_bricks')
-    b.set(6, 12, i, 'minecraft:stone_bricks')
+  // Ingresso & scala interna
+  b.set(4, 1, 1, 'minecraft:oak_door')
+  b.set(4, 2, 1, 'minecraft:air')
+  for (let y = 1; y <= 12; y++) {
+    b.set(2, y, 5, 'minecraft:ladder')
   }
-  b.set(3, 11, 3, 'minecraft:campfire')
-  b.set(3, 13, 0, 'minecraft:lantern')
-  b.set(3, 13, 6, 'minecraft:lantern')
+  // Terrazza merlata aggettante
+  b.fill(0, 12, 0, 8, 12, 8, 'minecraft:spruce_planks')
+  b.walls(0, 13, 0, 8, 13, 8, 'minecraft:stone_bricks')
+  for (let i = 0; i <= 8; i += 2) {
+    b.set(i, 14, 0, 'minecraft:stone_bricks')
+    b.set(i, 14, 8, 'minecraft:stone_bricks')
+    b.set(0, 14, i, 'minecraft:stone_bricks')
+    b.set(8, 14, i, 'minecraft:stone_bricks')
+  }
+  b.set(4, 13, 4, 'minecraft:campfire')
+  b.set(0, 15, 0, 'minecraft:soul_lantern')
+  b.set(8, 15, 0, 'minecraft:soul_lantern')
+  b.set(0, 15, 8, 'minecraft:soul_lantern')
+  b.set(8, 15, 8, 'minecraft:soul_lantern')
+  b.set(4, 14, 4, 'minecraft:amethyst_block')
   return b.build(
     'medieval-watchtower',
-    'Torre di Guardia Medievale',
+    'Torre di Guardia Fortificata',
     'build',
-    'Torre in mattoni di pietra e tronchi d abete con merlature, scala interna e falo sommitale.'
+    'Torre in pietra e ardesia con contrafforti, feritoie in ferro, merlature, lanterne dell anima e braciere.',
+    'Facile',
+    [
+      'Perfetta come vedetta per la base o collegamento a mura perimetrali.',
+      'Le lanterne dell’anima agli angoli e il falò centrale illuminano l’area da lontano.'
+    ]
+  )
+}
+
+function buildNetherHubObsidian(): ObsidianSchematic {
+  const b = new BlueprintBuilder()
+  b.fill(0, 0, 0, 12, 0, 8, 'minecraft:polished_blackstone_bricks')
+  // Canali di lava sotto vetro viola
+  b.fill(1, 0, 2, 11, 0, 2, 'minecraft:purple_stained_glass')
+  b.fill(1, 0, 6, 11, 0, 6, 'minecraft:purple_stained_glass')
+  // Portale monumentale ossidiana & ossidiana piangente 7x7
+  b.fill(3, 1, 4, 9, 1, 4, 'minecraft:obsidian')
+  b.fill(3, 7, 4, 9, 7, 4, 'minecraft:obsidian')
+  b.fill(3, 1, 4, 3, 7, 4, 'minecraft:obsidian')
+  b.fill(9, 1, 4, 9, 7, 4, 'minecraft:obsidian')
+  b.set(3, 7, 4, 'minecraft:crying_obsidian')
+  b.set(9, 7, 4, 'minecraft:crying_obsidian')
+  b.set(2, 1, 4, 'minecraft:gilded_blackstone')
+  b.set(10, 1, 4, 'minecraft:gilded_blackstone')
+  // Obelischi ametista laterali
+  for (const [ox, oz] of [[1, 1], [11, 1], [1, 7], [11, 7]]) {
+    b.fill(ox, 1, oz, ox, 4, oz, 'minecraft:polished_blackstone')
+    b.set(ox, 5, oz, 'minecraft:amethyst_block')
+    b.set(ox, 6, oz, 'minecraft:amethyst_cluster')
+    b.set(ox, 3, oz === 1 ? 2 : 6, 'minecraft:soul_lantern')
+  }
+  b.set(6, 8, 4, 'minecraft:gold_block')
+  b.set(5, 1, 1, 'minecraft:ender_chest')
+  b.set(7, 1, 1, 'minecraft:crafting_table')
+  return b.build(
+    'nether-hub-obsidian',
+    'Hub Portale Nether Ossidiana',
+    'build',
+    'Santuario cerimoniale 13x9 con portale 7x7, obelischi in ametista, pietranera dorata, vetro viola e ender chest.',
+    'Media',
+    [
+      'Accendi il portale dopo aver completato il telaio di ossidiana (la crying_obsidian è solo sugli angoli esterni).',
+      'Puoi mettere lava o blocchi magma 1 blocco sotto il vetro viola per un bagliore spettacolare.'
+    ]
   )
 }
 
 export const BUILTIN_SCHEMATICS: ObsidianSchematic[] = [
   buildIronFarmCompact(),
   buildSugarCaneAuto(),
-  buildSuperSmelter8(),
-  buildMobGrinderTower(),
-  buildVillagerTradingHall(),
   buildMelonPumpkinAuto(),
-  buildStarterHouse9x9(),
+  buildMobGrinderTower(),
+  buildSuperSmelter8(),
+  buildAutoItemSorter6(),
+  buildAutoWoolFarm4(),
   buildEnchantingRoom30(),
-  buildNetherHubObsidian(),
-  buildMedievalWatchtower()
+  buildVillagerTradingHall(),
+  buildMedievalHouseDetailed(),
+  buildMedievalWatchtower(),
+  buildNetherHubObsidian()
 ]

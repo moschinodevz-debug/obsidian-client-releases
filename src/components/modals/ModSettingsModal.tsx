@@ -46,7 +46,7 @@ export const ModSettingsModal: React.FC = () => {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.14 }}
           onClick={() => setModId(null)}
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/78 backdrop-blur-md flex items-center justify-center p-4"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: 8 }}
@@ -54,22 +54,22 @@ export const ModSettingsModal: React.FC = () => {
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ type: 'spring', stiffness: 460, damping: 32 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[85vh] rounded-2xl liquid-glass border border-purple-300/30 shadow-lunar flex flex-col overflow-hidden"
+            className="w-full max-w-2xl max-h-[85vh] rounded-2xl liquid-glass-elevated flex flex-col overflow-hidden"
           >
             {/* Header */}
-            <div className="px-6 py-4 border-b border-purple-300/15 flex items-center justify-between bg-gradient-to-r from-purple-700/30 via-transparent to-fuchsia-600/15">
+            <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between bg-black/40">
               <div>
                 <div className="flex items-center gap-2.5">
                   <h2 className="text-lg font-extrabold text-white">{mod.name}</h2>
-                  <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-white/[0.07] text-slate-300">
+                  <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-white/[0.07] text-zinc-300">
                     {mod.category}
                   </span>
                 </div>
-                <p className="text-xs text-slate-400 mt-0.5">{mod.description}</p>
+                <p className="text-xs text-zinc-400 mt-0.5">{mod.description}</p>
               </div>
               <button
                 onClick={() => setModId(null)}
-                className="w-8 h-8 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] flex items-center justify-center text-slate-300 transition-colors"
+                className="w-8 h-8 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] flex items-center justify-center text-zinc-300 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -81,13 +81,13 @@ export const ModSettingsModal: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-4 rounded-xl bg-white/[0.03] border border-white/[0.06] space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-300">Stato Modulo</span>
+                    <span className="text-xs font-semibold text-zinc-300">Stato Modulo</span>
                     <button
                       onClick={() => updateMod(mod.id, { enabled: !mod.enabled })}
                       className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors ${
                         mod.enabled
                           ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                          : 'bg-white/[0.06] text-slate-400 border border-white/10'
+                          : 'bg-white/[0.06] text-zinc-400 border border-white/10'
                       }`}
                     >
                       {mod.enabled ? 'ATTIVO' : 'DISATTIVATO'}
@@ -95,8 +95,8 @@ export const ModSettingsModal: React.FC = () => {
                   </div>
 
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                      <Keyboard className="w-3.5 h-3.5 text-cyan-400" />
+                    <span className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
+                      <Keyboard className="w-3.5 h-3.5 text-violet-400" />
                       Keybind Rapido
                     </span>
                     <button
@@ -104,7 +104,7 @@ export const ModSettingsModal: React.FC = () => {
                       className={`px-3 py-1 rounded-lg text-xs font-mono font-bold border transition-all ${
                         recordingKey
                           ? 'bg-violet-500/30 border-violet-400 text-white animate-pulse'
-                          : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-cyan-300'
+                          : 'bg-white/[0.05] hover:bg-white/[0.1] border-white/10 text-violet-300'
                       }`}
                     >
                       {recordingKey ? 'Premi un tasto... (ESC reset)' : mod.keybind}
@@ -112,7 +112,7 @@ export const ModSettingsModal: React.FC = () => {
                   </div>
 
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-violet-400" />
                       Modalità RGB Chroma
                     </span>
@@ -128,7 +128,7 @@ export const ModSettingsModal: React.FC = () => {
                 {/* Color & HUD Style */}
                 <div className="p-4 rounded-xl bg-white/[0.03] border border-white/[0.06] space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-300">Colore Principale</span>
+                    <span className="text-xs font-semibold text-zinc-300">Colore Principale</span>
                     <div className="flex items-center gap-2">
                       <input
                         type="color"
@@ -136,7 +136,7 @@ export const ModSettingsModal: React.FC = () => {
                         onChange={(e) => updateMod(mod.id, { color: e.target.value })}
                         className="w-7 h-7 rounded-lg bg-transparent border border-white/15 cursor-pointer"
                       />
-                      <span className="text-xs font-mono text-slate-300">{mod.color.toUpperCase()}</span>
+                      <span className="text-xs font-mono text-zinc-300">{mod.color.toUpperCase()}</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -157,8 +157,8 @@ export const ModSettingsModal: React.FC = () => {
                   {mod.isHud && (
                     <div className="pt-1 space-y-2 border-t border-white/[0.06]">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-slate-400">Opacità Sfondo HUD</span>
-                        <span className="font-mono text-cyan-300">
+                        <span className="text-zinc-400">Opacità Sfondo HUD</span>
+                        <span className="font-mono text-violet-300">
                           {Math.round(mod.backgroundOpacity * 100)}%
                         </span>
                       </div>
@@ -173,7 +173,7 @@ export const ModSettingsModal: React.FC = () => {
                         }
                         className="w-full lunar-slider"
                       />
-                      <div className="flex items-center gap-4 text-xs text-slate-300">
+                      <div className="flex items-center gap-4 text-xs text-zinc-300">
                         <label className="flex items-center gap-1.5 cursor-pointer">
                           <input
                             type="checkbox"
@@ -200,7 +200,7 @@ export const ModSettingsModal: React.FC = () => {
 
               {/* Mod-Specific Dynamic Schema Controls */}
               <div className="space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
                   Opzioni Specifiche del Modulo
                 </h3>
 
@@ -213,7 +213,7 @@ export const ModSettingsModal: React.FC = () => {
                         key={field.key}
                         className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.025] border border-white/[0.05]"
                       >
-                        <span className="text-sm font-medium text-slate-200">{field.label}</span>
+                        <span className="text-sm font-medium text-zinc-200">{field.label}</span>
                         <button
                           onClick={() => updateModSetting(mod.id, field.key, !val)}
                           className={`w-11 h-6 rounded-full p-0.5 transition-colors duration-150 ${
@@ -238,7 +238,7 @@ export const ModSettingsModal: React.FC = () => {
                         className="p-3.5 rounded-xl bg-white/[0.025] border border-white/[0.05] space-y-2"
                       >
                         <div className="flex items-center justify-between text-sm">
-                          <span className="font-medium text-slate-200">{field.label}</span>
+                          <span className="font-medium text-zinc-200">{field.label}</span>
                           <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-violet-500/20 text-violet-200">
                             {numVal}
                             {field.unit ?? ''}
@@ -265,11 +265,11 @@ export const ModSettingsModal: React.FC = () => {
                         key={field.key}
                         className="p-3.5 rounded-xl bg-white/[0.025] border border-white/[0.05] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
-                        <span className="text-sm font-medium text-slate-200">{field.label}</span>
+                        <span className="text-sm font-medium text-zinc-200">{field.label}</span>
                         <select
                           value={String(val ?? '')}
                           onChange={(e) => updateModSetting(mod.id, field.key, e.target.value)}
-                          className="bg-[#090A0F] border border-white/15 rounded-lg px-3 py-1.5 text-xs font-semibold text-white outline-none focus:border-violet-500"
+                          className="glass-well rounded-lg px-3 py-1.5 text-xs font-semibold text-white"
                         >
                           {field.options.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -287,7 +287,7 @@ export const ModSettingsModal: React.FC = () => {
                         key={field.key}
                         className="p-3.5 rounded-xl bg-white/[0.025] border border-white/[0.05] flex items-center justify-between"
                       >
-                        <span className="text-sm font-medium text-slate-200">{field.label}</span>
+                        <span className="text-sm font-medium text-zinc-200">{field.label}</span>
                         <div className="flex items-center gap-2">
                           <input
                             type="color"
@@ -295,7 +295,7 @@ export const ModSettingsModal: React.FC = () => {
                             onChange={(e) => updateModSetting(mod.id, field.key, e.target.value)}
                             className="w-8 h-7 rounded bg-transparent border border-white/15 cursor-pointer"
                           />
-                          <span className="text-xs font-mono text-slate-300">
+                          <span className="text-xs font-mono text-zinc-300">
                             {String(val || '#7C3AED').toUpperCase()}
                           </span>
                         </div>
@@ -309,12 +309,12 @@ export const ModSettingsModal: React.FC = () => {
                         key={field.key}
                         className="p-3.5 rounded-xl bg-white/[0.025] border border-white/[0.05] space-y-1.5"
                       >
-                        <label className="text-sm font-medium text-slate-200">{field.label}</label>
+                        <label className="text-sm font-medium text-zinc-200">{field.label}</label>
                         <input
                           type="text"
                           value={String(val ?? '')}
                           onChange={(e) => updateModSetting(mod.id, field.key, e.target.value)}
-                          className="w-full bg-[#090A0F] border border-white/10 rounded-lg px-3 py-2 text-xs font-mono text-white outline-none focus:border-cyan-400"
+                          className="w-full glass-well rounded-lg px-3 py-2 text-xs font-mono text-white"
                         />
                       </div>
                     )
@@ -329,12 +329,12 @@ export const ModSettingsModal: React.FC = () => {
                       >
                         <div className="flex items-center justify-between">
                           <span className="text-sm font-bold text-white flex items-center gap-2">
-                            <Crosshair className="w-4 h-4 text-cyan-400" />
+                            <Crosshair className="w-4 h-4 text-violet-400" />
                             {field.label}
                           </span>
                           <button
                             onClick={() => updateModSetting(mod.id, field.key, new Array(121).fill(0))}
-                            className="text-xs text-slate-400 hover:text-white flex items-center gap-1"
+                            className="text-xs text-zinc-400 hover:text-white flex items-center gap-1"
                           >
                             <RotateCcw className="w-3 h-3" /> Pulisci
                           </button>
@@ -345,7 +345,7 @@ export const ModSettingsModal: React.FC = () => {
                             <button
                               key={pKey}
                               onClick={() => updateModSetting(mod.id, field.key, [...preset.grid])}
-                              className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-violet-500/25 border border-white/10 text-[11px] font-semibold text-slate-200 transition-colors"
+                              className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-violet-500/25 border border-white/10 text-[11px] font-semibold text-zinc-200 transition-colors"
                             >
                               {preset.label}
                             </button>
@@ -354,7 +354,7 @@ export const ModSettingsModal: React.FC = () => {
 
                         <div className="flex flex-col sm:flex-row items-center gap-6">
                           <div
-                            className="grid gap-1 p-3 rounded-xl bg-[#090A0F] border border-white/10"
+                            className="grid gap-1 p-3 rounded-xl glass-well"
                             style={{ gridTemplateColumns: 'repeat(11, 20px)' }}
                           >
                             {matrix.map((cell, idx) => (
@@ -369,7 +369,7 @@ export const ModSettingsModal: React.FC = () => {
                                   cell
                                     ? 'border-white/50 shadow-[0_0_8px_rgba(34,211,238,0.6)]'
                                     : idx === 60
-                                      ? 'bg-white/10 border-cyan-500/40'
+                                      ? 'bg-white/10 border-violet-400/40'
                                       : 'bg-white/[0.03] border-white/[0.06] hover:bg-white/10'
                                 }`}
                                 style={cell ? { backgroundColor: mod.color } : undefined}
@@ -377,7 +377,7 @@ export const ModSettingsModal: React.FC = () => {
                             ))}
                           </div>
                           <div className="flex-1 text-center space-y-2">
-                            <div className="text-xs text-slate-400">Anteprima In-Game</div>
+                            <div className="text-xs text-zinc-400">Anteprima In-Game</div>
                             <div className="w-28 h-28 mx-auto rounded-xl bg-gradient-to-br from-sky-900/50 via-slate-800 to-emerald-950/60 border border-white/10 flex items-center justify-center">
                               <div
                                 className="grid"
@@ -414,14 +414,14 @@ export const ModSettingsModal: React.FC = () => {
                             value={newMacroKey}
                             onChange={(e) => setNewMacroKey(e.target.value.toUpperCase())}
                             placeholder="KEY_H"
-                            className="w-28 bg-[#090A0F] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-mono text-cyan-300"
+                            className="w-28 glass-well rounded-lg px-2.5 py-1.5 text-xs font-mono text-violet-300"
                           />
                           <input
                             type="text"
                             value={newMacroCmd}
                             onChange={(e) => setNewMacroCmd(e.target.value)}
                             placeholder="/spawn"
-                            className="flex-1 bg-[#090A0F] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white"
+                            className="flex-1 glass-well rounded-lg px-2.5 py-1.5 text-xs font-mono text-white"
                           />
                           <button
                             onClick={() => {
@@ -431,7 +431,7 @@ export const ModSettingsModal: React.FC = () => {
                                 `${newMacroKey.trim()}:${newMacroCmd.trim()}`
                               ])
                             }}
-                            className="px-3 py-1.5 rounded-lg bg-lunar-gradient text-xs font-bold text-white flex items-center gap-1"
+                            className="px-3 py-1.5 rounded-lg btn-liquid-primary text-xs font-semibold flex items-center gap-1"
                           >
                             <Plus className="w-3.5 h-3.5" /> Aggiungi
                           </button>
@@ -442,13 +442,13 @@ export const ModSettingsModal: React.FC = () => {
                             return (
                               <div
                                 key={`${entry}-${idx}`}
-                                className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#090A0F] border border-white/[0.06] text-xs font-mono"
+                                className="flex items-center justify-between px-3 py-2 rounded-lg glass-well rounded-lg text-xs font-mono"
                               >
                                 <div className="flex items-center gap-3">
                                   <span className="px-2 py-0.5 rounded bg-violet-500/20 text-violet-300">
                                     {k}
                                   </span>
-                                  <span className="text-slate-200">{rest.join(':')}</span>
+                                  <span className="text-zinc-200">{rest.join(':')}</span>
                                 </div>
                                 <button
                                   onClick={() =>
@@ -458,7 +458,7 @@ export const ModSettingsModal: React.FC = () => {
                                       list.filter((_, i) => i !== idx)
                                     )
                                   }
-                                  className="text-slate-500 hover:text-rose-400"
+                                  className="text-zinc-500 hover:text-rose-400"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -476,11 +476,11 @@ export const ModSettingsModal: React.FC = () => {
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-3.5 border-t border-white/[0.08] bg-[#0B0D14] flex items-center justify-between text-xs text-slate-400">
+            <div className="px-6 py-3.5 border-t border-white/[0.08] bg-black/45 flex items-center justify-between text-xs text-zinc-400">
               <span>Le modifiche vengono sincronizzate in tempo reale su WebSocket Bridge (25585).</span>
               <button
                 onClick={() => setModId(null)}
-                className="px-4 py-2 rounded-xl bg-lunar-gradient text-white font-bold text-xs shadow-lunar-sm"
+                className="px-4 py-2 rounded-xl btn-liquid-primary font-semibold text-xs"
               >
                 Salva &amp; Chiudi
               </button>

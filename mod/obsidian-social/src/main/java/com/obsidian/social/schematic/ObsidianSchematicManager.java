@@ -388,7 +388,10 @@ public final class ObsidianSchematicManager {
 
     private static Block resolveBlock(String blockId) {
         try {
-            Identifier id = Identifier.parse(blockId);
+            String clean = blockId;
+            int bracketIdx = clean.indexOf('[');
+            if (bracketIdx > 0) clean = clean.substring(0, bracketIdx);
+            Identifier id = Identifier.parse(clean.trim());
             Block b = BuiltInRegistries.BLOCK.getValue(id);
             if (b != null && b != Blocks.AIR) return b;
         } catch (Throwable ignored) {}

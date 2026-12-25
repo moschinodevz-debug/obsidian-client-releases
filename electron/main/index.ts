@@ -82,7 +82,7 @@ function createWindow(): void {
     minHeight: 680,
     frame: false,
     titleBarStyle: 'hidden',
-    backgroundColor: '#090A0F',
+    backgroundColor: '#040307',
     show: false,
     icon: appIcon,
     webPreferences: {

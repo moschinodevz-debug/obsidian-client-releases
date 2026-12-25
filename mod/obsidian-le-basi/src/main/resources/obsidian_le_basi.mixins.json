@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.obsidian.lebas.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "OptionsMixin",
+    "KeyboardHandlerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
