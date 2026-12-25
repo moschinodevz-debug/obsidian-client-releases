@@ -228,7 +228,8 @@ const DEFAULT_PROFILE: ClientProfile = {
   skinPriority: 'server',
   autoSyncSkinsRestorer: true,
   autoOptifine: false,
-  shaderPotatoBoost: false
+  shaderPotatoBoost: false,
+  autoHardwareBoost: true
 }
 
 export const PROFILE_TEMPLATES: {
@@ -352,6 +353,7 @@ interface ClientStoreState {
   selectedModIdForModal: string | null
   autoCloudSync: boolean
   lastCloudSyncAt: number | null
+  hardwareCalibratedSignature: string | null
 
   setActiveView: (view: ViewId) => void
   updateProfile: (partial: Partial<ClientProfile>) => void
@@ -364,6 +366,7 @@ interface ClientStoreState {
   replaceProfilesBundle: (bundle: { profiles: ClientProfile[]; activeProfileId: string }) => void
   setAutoCloudSync: (enabled: boolean) => void
   setLastCloudSyncAt: (ts: number | null) => void
+  setHardwareCalibratedSignature: (sig: string | null) => void
   setVersion: (version: string) => void
   setLoader: (loader: LoaderType) => void
   setGraphicsEngine: (engine: GraphicsEngine) => void
@@ -412,7 +415,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v6.0.1 inizializzato — HyperFPS Zero-Barrier (G1GC+, MoreCulling, Krypton, Particle Core, VMP, Nvidium OpenGL, Iris Shadow-Pass Align & Minimap GPU Texture).'
+            'Obsidian Client v6.0.2 inizializzato — Smart Hardware Boost (CPU/RAM/GPU/VRAM auto-calibrazione), HyperFPS Zero-Barrier, MoreCulling, Krypton, Particle Core, VMP, Nvidium OpenGL & Iris Shadow-Pass Align.'
         }
       ],
       crashReport: null,
@@ -428,6 +431,7 @@ export const useClientStore = create<ClientStoreState>()(
       selectedModIdForModal: null,
       autoCloudSync: true,
       lastCloudSyncAt: null,
+      hardwareCalibratedSignature: null,
 
       setActiveView: (activeView) => set({ activeView }),
 
@@ -579,6 +583,7 @@ export const useClientStore = create<ClientStoreState>()(
 
       setAutoCloudSync: (autoCloudSync) => set({ autoCloudSync }),
       setLastCloudSyncAt: (lastCloudSyncAt) => set({ lastCloudSyncAt }),
+      setHardwareCalibratedSignature: (hardwareCalibratedSignature) => set({ hardwareCalibratedSignature }),
 
       setVersion: (version) =>
         set((state) => {
@@ -798,7 +803,8 @@ export const useClientStore = create<ClientStoreState>()(
         profile: state.profile,
         servers: state.servers,
         autoCloudSync: state.autoCloudSync,
-        lastCloudSyncAt: state.lastCloudSyncAt
+        lastCloudSyncAt: state.lastCloudSyncAt,
+        hardwareCalibratedSignature: state.hardwareCalibratedSignature
       })
     }
   )

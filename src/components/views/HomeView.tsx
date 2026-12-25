@@ -14,7 +14,10 @@ import {
   Gauge,
   Sliders,
   Server,
-  Radio
+  Radio,
+  MemoryStick,
+  Monitor,
+  Wand2
 } from 'lucide-react'
 import { useClientStore } from '@/store/useClientStore'
 import { useAuthStore } from '@/store/useAuthStore'
@@ -58,6 +61,7 @@ export const HomeView: React.FC = () => {
   const updateProfile = useClientStore((s) => s.updateProfile)
   const setActiveView = useClientStore((s) => s.setActiveView)
   const setProfileManagerModalOpen = useClientStore((s) => s.setProfileManagerModalOpen)
+  const setHardwareCalibratedSignature = useClientStore((s) => s.setHardwareCalibratedSignature)
   const pushToast = useClientStore((s) => s.pushToast)
 
   const activeAccount = useAuthStore((s) => s.getActiveAccount())
@@ -228,7 +232,7 @@ export const HomeView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-semibold tracking-wider uppercase bg-violet-500/15 text-violet-200 border border-violet-400/30">
                 <Sparkles className="w-3 h-3 text-violet-300" />
-                Release v6.0.1
+                Release v6.0.2
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-mono font-semibold border ${
@@ -566,6 +570,160 @@ export const HomeView: React.FC = () => {
             )
           })}
         </div>
+
+        {/* SMART HARDWARE BOOST (CPU / RAM / GPU / VRAM) */}
+        {metrics.boostPlan && (
+          <div className="liquid-glass rounded-2xl p-4 sm:p-5 space-y-3.5 relative overflow-hidden">
+            <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-violet-400/60 to-transparent" />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="w-7 h-7 rounded-xl bg-violet-500/15 border border-violet-400/30 flex items-center justify-center text-violet-300 shrink-0">
+                  <Wand2 className="w-3.5 h-3.5" />
+                </span>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-semibold text-white">
+                      Smart Hardware Boost — Adattivo al tuo PC
+                    </h3>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-500/18 border border-violet-400/30 text-violet-200">
+                      {metrics.boostPlan.hardware.deviceClassLabel}
+                    </span>
+                    <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-400/25 text-emerald-300">
+                      Score {metrics.boostPlan.hardware.hardwareScore}/100
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    const next = profile.autoHardwareBoost === false
+                    updateProfile({ autoHardwareBoost: next })
+                    pushToast({
+                      type: next ? 'success' : 'info',
+                      title: next ? 'Auto-Boost Hardware attivo' : 'Auto-Boost Hardware disattivo',
+                      description: next
+                        ? 'Thread Sodium/C2ME, GC, culling e atlanti VRAM verranno calibrati automaticamente sul tuo PC.'
+                        : 'Puoi comunque regolare manualmente tutti i parametri.'
+                    })
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition-all ${
+                    profile.autoHardwareBoost !== false
+                      ? 'glass-pill-active'
+                      : 'btn-liquid-ghost text-zinc-400'
+                  }`}
+                >
+                  Auto-Boost: {profile.autoHardwareBoost !== false ? 'ON' : 'OFF'}
+                </button>
+                <button
+                  onClick={async () => {
+                    const plan = window.clientAPI?.getHardwareBoostPlan
+                      ? await window.clientAPI.getHardwareBoostPlan(profile.version, profile.fpsPreset)
+                      : metrics.boostPlan
+                    if (!plan) return
+                    const targetRam =
+                      profile.fpsPreset === 'balanced-shaders'
+                        ? plan.recommendedShaderRamMB
+                        : plan.recommendedRamMB
+                    updateProfile({
+                      ramMB: targetRam,
+                      gcPreset: plan.recommendedGcPreset,
+                      graphicsEngine: plan.recommendedGraphicsEngine,
+                      fpsPreset: plan.recommendedFpsPreset,
+                      autoHardwareBoost: true
+                    })
+                    if (plan.recommendedFpsPreset === 'low-end-max') {
+                      updateMod('auto-optifine', { enabled: false })
+                    }
+                    setHardwareCalibratedSignature(plan.hardware.signature)
+                    pushToast({
+                      type: 'success',
+                      title: 'PC Auto-Calibrato!',
+                      description: `${targetRam} MB RAM • ${plan.recommendedGcPreset.toUpperCase()} • ${plan.recommendedGraphicsEngine === 'opengl-sodium' ? 'OpenGL + Sodium' : 'Vulkan Nativo'} • ${plan.activeBoostBadges.slice(1, 4).join(' • ')}.`
+                    })
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl text-[11px] font-semibold bg-violet-500/25 hover:bg-violet-500/35 border border-violet-400/45 text-white flex items-center gap-1.5 transition-all"
+                >
+                  <Zap className="w-3 h-3 text-violet-200" />
+                  Auto-Calibra PC
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              <div className="glass-well rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
+                <Cpu className="w-4 h-4 text-violet-300 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold">CPU</div>
+                  <div className="text-xs font-semibold text-zinc-100 truncate">
+                    {metrics.boostPlan.hardware.cpuShortName}
+                  </div>
+                  <div className="text-[10px] font-mono text-zinc-400">
+                    {metrics.boostPlan.hardware.logicalThreads}T
+                    {metrics.boostPlan.hardware.isHybridIntelCpu ? ' • Hybrid P/E' : ''}
+                    {' • '}
+                    Sodium {metrics.boostPlan.sodiumChunkThreads}T
+                  </div>
+                </div>
+              </div>
+
+              <div className="glass-well rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
+                <MemoryStick className="w-4 h-4 text-violet-300 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold">RAM</div>
+                  <div className="text-xs font-semibold text-zinc-100">
+                    {Math.round(metrics.boostPlan.hardware.totalRamMB / 1024)} GB totali •{' '}
+                    <span className="text-emerald-300 font-mono">
+                      {(metrics.boostPlan.hardware.freeRamMB / 1024).toFixed(1)} GB liberi
+                    </span>
+                  </div>
+                  <div className="text-[10px] font-mono text-zinc-400">
+                    Consigliata: {metrics.boostPlan.recommendedRamMB} MB (Shader {metrics.boostPlan.recommendedShaderRamMB} MB)
+                  </div>
+                </div>
+              </div>
+
+              <div className="glass-well rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
+                <Monitor className="w-4 h-4 text-violet-300 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold">GPU</div>
+                  <div className="text-xs font-semibold text-zinc-100 truncate">
+                    {metrics.boostPlan.hardware.primaryGpu}
+                  </div>
+                  <div className="text-[10px] font-mono text-zinc-400">
+                    {metrics.boostPlan.hardware.primaryVramMB
+                      ? `${Math.round(metrics.boostPlan.hardware.primaryVramMB / 1024)} GB VRAM`
+                      : metrics.boostPlan.hardware.isIntegratedOnlyGpu
+                        ? 'Grafica integrata'
+                        : 'GPU dedicata'}
+                    {metrics.boostPlan.enableNvidiumOnOpenGl ? ' • Nvidium Ready' : ''}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {metrics.boostPlan.activeBoostBadges.map((badge) => (
+                <span
+                  key={badge}
+                  className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-lg bg-violet-500/14 border border-violet-400/25 text-violet-200"
+                >
+                  {badge}
+                </span>
+              ))}
+            </div>
+
+            <ul className="space-y-1 text-[11px] text-zinc-400">
+              {metrics.boostPlan.activeBoostReasons.map((reason, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <span className="mt-1.5 w-1 h-1 rounded-full bg-violet-400 shrink-0" />
+                  <span>{reason}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       {/* QUICK JOIN SERVERS + ARCHITECTURE SUMMARY */}

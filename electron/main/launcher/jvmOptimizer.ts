@@ -1,8 +1,8 @@
 import os from 'os'
 import fs from 'fs'
 import path from 'path'
-import { execFileSync } from 'child_process'
-import type { ClientProfile, FpsPreset, JvmGcPreset } from '../../../src/types/client'
+import type { ClientProfile, FpsPreset, HardwareBoostPlan, JvmGcPreset } from '../../../src/types/client'
+import { buildHardwareBoostPlan, detectHardwareProfile } from './hardwareProfiler'
 
 export interface JvmOptimizationPlan {
   args: string[]
@@ -22,88 +22,33 @@ export interface HardwareTierInfo {
 
 let cachedHardwareTier: HardwareTierInfo | null = null
 
-function queryWindowsGpuNames(): string[] {
-  if (process.platform !== 'win32') return []
-  try {
-    const out = execFileSync(
-      'reg.exe',
-      [
-        'query',
-        'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}',
-        '/s',
-        '/v',
-        'DriverDesc'
-      ],
-      { encoding: 'utf8', windowsHide: true, timeout: 1500 }
-    )
-    const names: string[] = []
-    for (const line of out.split(/\r?\n/)) {
-      const m = /DriverDesc\s+REG_SZ\s+(.+)/i.exec(line)
-      if (!m) continue
-      const name = m[1].trim()
-      if (!name) continue
-      if (/microsoft basic|parsec|virtual|citrix|remote display|spacedesk|mirror/i.test(name)) {
-        continue
-      }
-      if (!names.includes(name)) names.push(name)
-    }
-    return names
-  } catch {
-    return []
-  }
-}
-
-function isStrongDedicatedGpuName(name: string): boolean {
-  return (
-    /rtx\s*[2-9]\d{3}|gtx\s*(10[6-8]\d|166\d|9[78]\d)|quadro\s*rtx|titan/i.test(name) ||
-    /radeon\s*rx\s*(5[7-9]\d|[5-9]\d{3})|radeon\s*pro\s*w[6-9]/i.test(name) ||
-    /intel.*arc\s*(a[57]\d\d|b[57]\d\d)/i.test(name)
-  )
-}
-
-function isIntegratedGpuName(name: string): boolean {
-  return /intel.*(uhd|hd graphics|iris|graphics)|amd.*radeon\(tm\)\s*graphics|vega\s*[3-9]|vega\s*1[01]|radeon\s*r[2-7]\s*graphics/i.test(
-    name
-  )
-}
-
 /**
- * Fast, cached hardware & GPU tier detector (Windows registry read <15ms, zero WMI/PowerShell stall).
- * Distinguishes:
- * - 'potato': <= 4 cores or <= 8 GB RAM without a strong dedicated GPU
- * - 'mediocre': integrated GPU (Intel UHD/Iris Xe/AMD Vega) or entry-level GPU (MX/GT/GTX 1050/RX 560)
- * - 'strong': RTX / RX 570+ / Arc A580+ class dedicated GPU
+ * Backward-compatible wrapper delegating to hardwareProfiler.detectHardwareProfile()
+ * so Windows GPU/VRAM registry discovery only executes once per session.
  */
 export function detectHardwareTier(): HardwareTierInfo {
   if (cachedHardwareTier) return cachedHardwareTier
-  const cpuCores = os.cpus().length
-  const totalRamMB = Math.floor(os.totalmem() / 1024 / 1024)
-  const gpuNames = queryWindowsGpuNames()
-  const hasStrongDedicatedGpu = gpuNames.some((g) => isStrongDedicatedGpuName(g))
-  const isIntegratedOnlyGpu =
-    gpuNames.length > 0 &&
-    !hasStrongDedicatedGpu &&
-    gpuNames.every((g) => isIntegratedGpuName(g))
+  const hw = detectHardwareProfile(false)
   const isMediocreOrWeakGpu =
-    gpuNames.length > 0
-      ? !hasStrongDedicatedGpu
-      : cpuCores <= 6 || totalRamMB <= 8192
+    hw.gpuNames.length > 0
+      ? !hw.hasStrongDedicatedGpu
+      : hw.logicalThreads <= 6 || hw.totalRamMB <= 8192
 
   let tier: HardwareTierInfo['tier'] = 'strong'
-  if ((cpuCores <= 4 || totalRamMB <= 8192) && !hasStrongDedicatedGpu) {
+  if ((hw.logicalThreads <= 4 || hw.totalRamMB <= 8192) && !hw.hasStrongDedicatedGpu) {
     tier = 'potato'
-  } else if (!hasStrongDedicatedGpu && (gpuNames.length > 0 || cpuCores <= 6)) {
+  } else if (!hw.hasStrongDedicatedGpu && (hw.gpuNames.length > 0 || hw.logicalThreads <= 6)) {
     tier = 'mediocre'
   }
 
   cachedHardwareTier = {
     tier,
-    gpuNames,
-    hasStrongDedicatedGpu,
-    isIntegratedOnlyGpu,
+    gpuNames: hw.gpuNames,
+    hasStrongDedicatedGpu: hw.hasStrongDedicatedGpu,
+    isIntegratedOnlyGpu: hw.isIntegratedOnlyGpu,
     isMediocreOrWeakGpu,
-    cpuCores,
-    totalRamMB
+    cpuCores: hw.logicalThreads,
+    totalRamMB: hw.totalRamMB
   }
   return cachedHardwareTier
 }
@@ -145,11 +90,15 @@ export function buildOptimizedJvmArgs(params: {
   fpsPreset?: FpsPreset
   javaMajor: number
   customJvmArgs?: string
+  hardwareBoostPlan?: HardwareBoostPlan
+  autoHardwareBoost?: boolean
 }): JvmOptimizationPlan {
   const totalSystemMB = Math.floor(os.totalmem() / 1024 / 1024)
   const freeSystemMB = Math.floor(os.freemem() / 1024 / 1024)
   const cpuCores = Math.max(1, os.cpus().length)
   const isPotato = detectPotatoPc()
+  const useHwBoost = params.autoHardwareBoost !== false
+  const hwPlan = useHwBoost ? params.hardwareBoostPlan ?? buildHardwareBoostPlan({ fpsPreset: params.fpsPreset }) : null
 
   const headRoomMB = totalSystemMB <= 8192 ? 1536 : 2048
   const maxByTotal = Math.max(1536, totalSystemMB - headRoomMB)
@@ -175,7 +124,7 @@ export function buildOptimizedJvmArgs(params: {
   const minHeapMB = Math.max(512, Math.min(effectiveRamMB, desiredXmsMB))
 
   // Cap Minecraft's Worker-Main background thread pool so hybrid CPUs keep P-cores free for rendering.
-  const maxBgThreads = Math.max(2, Math.min(4, Math.floor(cpuCores / 3)))
+  const maxBgThreads = hwPlan ? hwPlan.mcBgThreads : Math.max(2, Math.min(4, Math.floor(cpuCores / 3)))
 
   const args: string[] = [
     `-Xms${minHeapMB}M`,
@@ -215,9 +164,16 @@ export function buildOptimizedJvmArgs(params: {
     gcLabel = 'Shenandoah Low-Pause GC'
   } else {
     // Hyper-Tuned Zero-Barrier G1GC compatible with Java 8, 17, 21, and 25
-    const g1RegionSize = effectiveRamMB >= 4096 ? '16M' : '8M'
-    const parallelThreads = Math.max(2, Math.min(6, Math.floor(cpuCores / 2)))
-    const concThreads = Math.max(1, Math.min(2, Math.floor(cpuCores / 6)))
+    const g1RegionSize =
+      effectiveRamMB >= 4096
+        ? hwPlan
+          ? `${hwPlan.g1HeapRegionSizeMB === 16 ? 16 : 8}M`
+          : '16M'
+        : effectiveRamMB <= 2048
+          ? '4M'
+          : '8M'
+    const parallelThreads = hwPlan ? hwPlan.parallelGcThreads : Math.max(2, Math.min(6, Math.floor(cpuCores / 2)))
+    const concThreads = hwPlan ? hwPlan.concGcThreads : Math.max(1, Math.min(2, Math.floor(cpuCores / 6)))
     args.push(
       '-XX:+UseG1GC',
       '-XX:+ParallelRefProcEnabled',
@@ -582,6 +538,14 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
   const isPotatoMode = profile.fpsPreset === 'low-end-max'
   const shadersActive = hasActiveIrisShaders(profileDir)
   const shadersPresent = shadersActive
+  const useHwBoost = profile.autoHardwareBoost !== false
+  const boostPlan = useHwBoost
+    ? buildHardwareBoostPlan({
+        mcVersion: profile.version,
+        fpsPreset: profile.fpsPreset,
+        shadersActive
+      })
+    : null
   const enableMediocreShaderBoost =
     (shadersPresent || isShadersPreset) &&
     (isPotatoMode || profile.shaderPotatoBoost === true || isMediocreHw)
@@ -608,8 +572,9 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       existingQuality.pixel_filtering_mode === 'LINEAR' ? 'LINEAR' : 'NEAREST'
 
     const cpuCores = Math.max(1, os.cpus().length)
-    const chunkBuilderThreads =
-      isPotatoMode || isMediocreHw
+    const chunkBuilderThreads = boostPlan
+      ? boostPlan.sodiumChunkThreads
+      : isPotatoMode || isMediocreHw
         ? Math.max(1, Math.min(2, Math.floor(cpuCores / 4)))
         : cpuCores >= 20
           ? 4
@@ -769,10 +734,10 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       configVersion: Number(existingEc.configVersion ?? 9),
       safeMode: true,
       renderNametagsThroughWalls: true,
-      tracingDistance: isPotatoMode ? 48 : isMediocreHw ? 72 : 96,
+      tracingDistance: boostPlan ? boostPlan.entityCullingDistance : isPotatoMode ? 48 : isMediocreHw ? 72 : 96,
       debugMode: false,
       sleepDelay: isPotatoMode ? 15 : 10,
-      hitboxLimit: isPotatoMode ? 32 : isMediocreHw ? 40 : 50,
+      hitboxLimit: boostPlan ? boostPlan.entityHitboxLimit : isPotatoMode ? 32 : isMediocreHw ? 40 : 50,
       captureRate: 5,
       tickCulling: true,
       disableF3: false,
@@ -781,7 +746,7 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     }
     fs.writeFileSync(ecPath, JSON.stringify(entityCulling, null, 2), 'utf-8')
 
-    // 4. ImmediatelyFast 1.18+ exact schema (+ HUD/screen batching for HyperFPS 6.0)
+    // 4. ImmediatelyFast 1.18+ exact schema (+ HUD/screen batching + VRAM-aware atlases)
     const ifPath = path.join(configDir, 'immediatelyfast.json')
     const existingIf = readJsonObject(ifPath)
     const immediatelyFast = {
@@ -789,9 +754,9 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       hud_batching: true,
       enhanced_batching: true,
       font_atlas_resizing: true,
-      font_atlas_size: 1024,
+      font_atlas_size: boostPlan ? boostPlan.fontAtlasSize : 1024,
       map_atlas_generation: true,
-      map_atlas_size: 2048,
+      map_atlas_size: boostPlan ? boostPlan.mapAtlasSize : 2048,
       skip_text_translucency_sorting: true,
       fast_text_lookup: true,
       fast_buffer_upload: true,
@@ -1019,38 +984,42 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
 
     // 6. C2ME (Multi-Core Chunk Engine) tuning — conservative parallelism so chunk gen never starves rendering
     const c2mePath = path.join(configDir, 'c2me.toml')
-    const c2meParallelism = Math.max(1, Math.min(3, Math.floor(Math.max(1, os.cpus().length) / 6)))
-    if (!fs.existsSync(c2mePath)) {
-      const c2meToml = [
-        'version = 3',
-        `globalExecutorParallelism = ${c2meParallelism}`,
-        '[ioSystem]',
-        'async = true',
-        'chunkStreamVersion = -1',
-        '[threadedWorldGen]',
-        'enabled = true',
-        'allowThreadedFeatures = true',
-        'reduceLockRadius = true',
-        '[generalOptimizations]',
-        'optimizeAsyncChunkRequest = true'
-      ].join('\n')
-      fs.writeFileSync(c2mePath, c2meToml, 'utf-8')
-    } else {
-      try {
-        const curC2me = fs.readFileSync(c2mePath, 'utf-8')
-        const mPar = /^globalExecutorParallelism\s*=\s*(\d+)/m.exec(curC2me)
-        if (mPar && parseInt(mPar[1], 10) > c2meParallelism) {
-          fs.writeFileSync(
-            c2mePath,
-            curC2me.replace(
-              /^globalExecutorParallelism\s*=\s*\d+/m,
-              `globalExecutorParallelism = ${c2meParallelism}`
-            ),
-            'utf-8'
-          )
+    const c2meParallelism = boostPlan
+      ? Math.max(1, boostPlan.c2meParallelism)
+      : Math.max(1, Math.min(3, Math.floor(Math.max(1, os.cpus().length) / 6)))
+    if (!boostPlan || boostPlan.enableC2me) {
+      if (!fs.existsSync(c2mePath)) {
+        const c2meToml = [
+          'version = 3',
+          `globalExecutorParallelism = ${c2meParallelism}`,
+          '[ioSystem]',
+          'async = true',
+          'chunkStreamVersion = -1',
+          '[threadedWorldGen]',
+          'enabled = true',
+          'allowThreadedFeatures = true',
+          'reduceLockRadius = true',
+          '[generalOptimizations]',
+          'optimizeAsyncChunkRequest = true'
+        ].join('\n')
+        fs.writeFileSync(c2mePath, c2meToml, 'utf-8')
+      } else {
+        try {
+          const curC2me = fs.readFileSync(c2mePath, 'utf-8')
+          const mPar = /^globalExecutorParallelism\s*=\s*(\d+)/m.exec(curC2me)
+          if (mPar && parseInt(mPar[1], 10) > c2meParallelism) {
+            fs.writeFileSync(
+              c2mePath,
+              curC2me.replace(
+                /^globalExecutorParallelism\s*=\s*\d+/m,
+                `globalExecutorParallelism = ${c2meParallelism}`
+              ),
+              'utf-8'
+            )
+          }
+        } catch {
+          // ignore unreadable c2me.toml
         }
-      } catch {
-        // ignore unreadable c2me.toml
       }
     }
 

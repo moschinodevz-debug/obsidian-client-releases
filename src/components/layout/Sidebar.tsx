@@ -207,7 +207,7 @@ export const Sidebar: React.FC = () => {
           <div className="flex items-center justify-between mb-1">
             <span className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-100">
               <Zap className="w-3.5 h-3.5 text-violet-400" />
-              Obsidian v6.0.1
+              Obsidian v6.0.2
             </span>
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981]" />
           </div>

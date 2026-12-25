@@ -108,7 +108,41 @@ export const App: React.FC = () => {
     // Poll lightweight system telemetry every 3s (throttled to 15s while Minecraft runs, paused when hidden)
     const refreshMetrics = () => {
       if (document.hidden) return
-      api.getSystemMetrics().then(setMetrics).catch(() => {})
+      api
+        .getSystemMetrics()
+        .then((m) => {
+          setMetrics(m)
+          if (m.hardware && m.boostPlan) {
+            const store = useClientStore.getState()
+            if (
+              store.profile.autoHardwareBoost !== false &&
+              store.hardwareCalibratedSignature !== m.hardware.signature
+            ) {
+              const targetRam =
+                store.profile.fpsPreset === 'balanced-shaders'
+                  ? m.boostPlan.recommendedShaderRamMB
+                  : m.boostPlan.recommendedRamMB
+              const patch: Partial<typeof store.profile> = {
+                ramMB: targetRam,
+                gcPreset: m.boostPlan.recommendedGcPreset
+              }
+              if (m.hardware.deviceClass === 'potato') {
+                patch.fpsPreset = 'low-end-max'
+              }
+              if (m.boostPlan.forceOpenGlOn264) {
+                patch.graphicsEngine = 'opengl-sodium'
+              }
+              store.updateProfile(patch)
+              store.setHardwareCalibratedSignature(m.hardware.signature)
+              pushToast({
+                type: 'success',
+                title: `Smart Hardware Boost calibrato (${m.hardware.deviceClassLabel})`,
+                description: `${m.hardware.cpuShortName} (${m.hardware.logicalThreads}T) • ${Math.round(m.hardware.totalRamMB / 1024)} GB RAM → ${targetRam} MB & ${m.boostPlan.activeBoostBadges.slice(1, 4).join(' • ')}.`
+              })
+            }
+          }
+        })
+        .catch(() => {})
     }
     refreshMetrics()
     let tickCount = 0

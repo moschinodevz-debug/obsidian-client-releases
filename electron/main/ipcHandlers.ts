@@ -33,6 +33,7 @@ import { partyVoiceService } from './social/partyVoiceService'
 import { worldHostService } from './social/worldHostService'
 import { importSchematicFile } from './launcher/schematicImporter'
 import { scanProfileForIssues, applyDoctorFix } from './launcher/crashDoctor'
+import { buildHardwareBoostPlan, detectHardwareProfile } from './launcher/hardwareProfiler'
 import { cloudSyncService } from './cloud/cloudSyncService'
 import {
   listMedia,
@@ -44,6 +45,7 @@ import {
 import type {
   CloudSyncBundle,
   CrashDoctorFixId,
+  FpsPreset,
   GraphicsEngine,
   ModrinthProjectType,
   ModrinthSortIndex,
@@ -484,6 +486,9 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
       }
     }
 
+    const hardware = detectHardwareProfile(true)
+    const boostPlan = buildHardwareBoostPlan()
+
     return {
       totalRamMB,
       freeRamMB,
@@ -499,9 +504,17 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
       bridgePort: liveBridgeServer.getPort(),
       skinServerPort: skinCapeServer.getPort(),
       installedJavaVersions: cachedJavaVersions.versions,
-      onlinePeersCount: obsidianPresenceService.getOnlineCount()
+      onlinePeersCount: obsidianPresenceService.getOnlineCount(),
+      hardware,
+      boostPlan
     }
   })
+
+  ipcMain.handle(
+    'system:hardwareBoost',
+    (_e, mcVersion?: string, fpsPreset?: FpsPreset) =>
+      buildHardwareBoostPlan({ mcVersion, fpsPreset })
+  )
 
   ipcMain.handle('mc:fetchVersions', async () => {
     try {

@@ -205,6 +205,7 @@ export interface ClientProfile {
   autoSyncSkinsRestorer?: boolean
   autoOptifine?: boolean
   shaderPotatoBoost?: boolean
+  autoHardwareBoost?: boolean
 }
 
 export interface ObsidianSchematic {
@@ -625,6 +626,65 @@ export interface MediaItem {
   profileTag: string
 }
 
+export type HardwareDeviceClass =
+  | 'potato'
+  | 'budget-laptop'
+  | 'midrange-gaming'
+  | 'high-end-gaming'
+  | 'workstation'
+
+export interface HardwareProfile {
+  signature: string
+  cpuModel: string
+  cpuShortName: string
+  logicalThreads: number
+  estimatedPhysicalCores: number
+  cpuBaseMhz: number
+  isHybridIntelCpu: boolean
+  isLaptop: boolean
+  cpuTier: 'low' | 'mid' | 'high' | 'enthusiast'
+  totalRamMB: number
+  freeRamMB: number
+  ramTier: 'constrained' | 'standard' | 'abundant'
+  gpuNames: string[]
+  primaryGpu: string
+  gpuVendor: 'nvidia' | 'amd' | 'intel' | 'unknown'
+  gpuTier: 'integrated' | 'entry' | 'mid-dedicated' | 'high-dedicated'
+  primaryVramMB: number | null
+  hasStrongDedicatedGpu: boolean
+  isIntegratedOnlyGpu: boolean
+  hasNvidiaMeshShaders: boolean
+  isOptimusDualGpu: boolean
+  deviceClass: HardwareDeviceClass
+  deviceClassLabel: string
+  hardwareScore: number
+}
+
+export interface HardwareBoostPlan {
+  hardware: HardwareProfile
+  recommendedRamMB: number
+  recommendedShaderRamMB: number
+  recommendedGcPreset: JvmGcPreset
+  recommendedGraphicsEngine: GraphicsEngine
+  recommendedFpsPreset: FpsPreset
+  sodiumChunkThreads: number
+  c2meParallelism: number
+  enableC2me: boolean
+  mcBgThreads: number
+  parallelGcThreads: number
+  concGcThreads: number
+  g1HeapRegionSizeMB: 4 | 8 | 16
+  entityCullingDistance: number
+  entityHitboxLimit: number
+  fontAtlasSize: 512 | 1024
+  mapAtlasSize: 1024 | 2048
+  processPriority: 'NORMAL' | 'ABOVE_NORMAL'
+  enableNvidiumOnOpenGl: boolean
+  forceOpenGlOn264: boolean
+  activeBoostBadges: string[]
+  activeBoostReasons: string[]
+}
+
 export interface SystemMetrics {
   totalRamMB: number
   freeRamMB: number
@@ -641,6 +701,8 @@ export interface SystemMetrics {
   skinServerPort: number
   installedJavaVersions: number[]
   onlinePeersCount?: number
+  hardware?: HardwareProfile
+  boostPlan?: HardwareBoostPlan
 }
 
 export interface ToastMessage {
@@ -703,6 +765,7 @@ export interface ClientAPI {
 
   // System & Diagnostics
   getSystemMetrics: () => Promise<SystemMetrics>
+  getHardwareBoostPlan: (mcVersion?: string, fpsPreset?: FpsPreset) => Promise<HardwareBoostPlan>
   fetchMinecraftVersions: () => Promise<MinecraftVersionInfo[]>
   checkJavaStatus: (majorVersion: number) => Promise<{ installed: boolean; path: string | null; version: string | null }>
   installJava: (majorVersion: number) => Promise<{ success: boolean; path?: string; error?: string }>

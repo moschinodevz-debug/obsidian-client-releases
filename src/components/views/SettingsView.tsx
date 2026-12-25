@@ -47,6 +47,7 @@ export const SettingsView: React.FC = () => {
   const replaceProfilesBundle = useClientStore((s) => s.replaceProfilesBundle)
   const metrics = useClientStore((s) => s.metrics)
   const updateProfile = useClientStore((s) => s.updateProfile)
+  const setHardwareCalibratedSignature = useClientStore((s) => s.setHardwareCalibratedSignature)
   const pushToast = useClientStore((s) => s.pushToast)
 
   const [javaStatus, setJavaStatus] = useState<Record<number, { installed: boolean; version: string | null }>>({})
@@ -504,8 +505,57 @@ export const SettingsView: React.FC = () => {
 
           <div className="flex justify-between text-[11px] font-mono text-zinc-400">
             <span>1.5 GB (Min)</span>
-            <span className="text-violet-300">Consigliato: 4–6 GB</span>
+            <span className="text-violet-300">
+              Consigliato per questo PC:{' '}
+              {(
+                ((profile.fpsPreset === 'balanced-shaders'
+                  ? metrics.boostPlan?.recommendedShaderRamMB
+                  : metrics.boostPlan?.recommendedRamMB) ?? 4096) / 1024
+              ).toFixed(1)}{' '}
+              GB
+            </span>
             <span>{(metrics.totalRamMB / 1024).toFixed(0)} GB PC</span>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.06]">
+            <label className="flex items-center gap-2 text-xs font-medium text-zinc-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={profile.autoHardwareBoost !== false}
+                onChange={(e) => updateProfile({ autoHardwareBoost: e.target.checked })}
+                className="accent-violet-500 w-4 h-4"
+              />
+              <span>Smart Hardware Boost automatico (CPU / RAM / GPU)</span>
+            </label>
+            <button
+              onClick={async () => {
+                const plan = window.clientAPI?.getHardwareBoostPlan
+                  ? await window.clientAPI.getHardwareBoostPlan(profile.version, profile.fpsPreset)
+                  : metrics.boostPlan
+                if (!plan) return
+                const targetRam =
+                  profile.fpsPreset === 'balanced-shaders'
+                    ? plan.recommendedShaderRamMB
+                    : plan.recommendedRamMB
+                updateProfile({
+                  ramMB: targetRam,
+                  gcPreset: plan.recommendedGcPreset,
+                  graphicsEngine: plan.recommendedGraphicsEngine,
+                  fpsPreset: plan.recommendedFpsPreset,
+                  autoHardwareBoost: true
+                })
+                setHardwareCalibratedSignature(plan.hardware.signature)
+                pushToast({
+                  type: 'success',
+                  title: `Calibrazione ${plan.hardware.deviceClassLabel} applicata`,
+                  description: `${targetRam} MB RAM • ${plan.recommendedGcPreset.toUpperCase()} • ${plan.activeBoostBadges.slice(1, 4).join(' • ')}.`
+                })
+              }}
+              className="btn-liquid-ghost px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5"
+            >
+              <Zap className="w-3 h-3 text-violet-300" />
+              Applica Calibrazione Hardware
+            </button>
           </div>
 
           <div className="pt-2 border-t border-white/[0.06]">

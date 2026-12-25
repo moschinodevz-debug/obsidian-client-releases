@@ -32,6 +32,7 @@ import {
   detectHardwareTier,
   type JvmOptimizationPlan
 } from './jvmOptimizer'
+import { buildHardwareBoostPlan } from './hardwareProfiler'
 import { syncAutoTexturePack } from './autoTexturePackBuilder'
 import { syncSharedProfileBeforeLaunch, syncSharedProfileAfterExit } from './sharedProfileSync'
 import { lunarCoreBuilder } from '../automod/lunarCoreBuilder'
@@ -398,6 +399,12 @@ class ProcessRunner {
       const shaderPacksInstalled = hasInstalledShaderPacks(profileDir)
       const hw = detectHardwareTier()
       const isWeakOrMediocre = hw.tier !== 'strong'
+      const useAutoHwBoost = profile.autoHardwareBoost !== false
+      const hwPlan = buildHardwareBoostPlan({
+        mcVersion,
+        fpsPreset: profile.fpsPreset,
+        shadersActive: activeIrisShaders
+      })
       let keepIrisLoadedForBackend =
         profile.fpsPreset === 'balanced-shaders' ||
         shaderPacksInstalled ||
@@ -407,8 +414,8 @@ class ProcessRunner {
       hooks.onLog(
         makeLog(
           'INFO',
-          'FPSOptimizer',
-          `Hardware: ${hw.tier.toUpperCase()} | GPU: ${hw.gpuNames.join(', ') || 'n/d'} | CPU: ${hw.cpuCores} thread | RAM: ${hw.totalRamMB} MB`
+          'HardwareBoost',
+          `Rilevato: ${hwPlan.hardware.cpuShortName} (${hwPlan.hardware.logicalThreads}T) • ${(hwPlan.hardware.totalRamMB / 1024).toFixed(0)} GB RAM • ${hwPlan.hardware.primaryGpu}${hwPlan.hardware.primaryVramMB ? ` (${(hwPlan.hardware.primaryVramMB / 1024).toFixed(0)} GB VRAM)` : ''} -> [${hwPlan.activeBoostBadges.join(' • ')}]${useAutoHwBoost ? '' : ' (auto-boost disattivato)'}`
         )
       )
 
@@ -422,7 +429,8 @@ class ProcessRunner {
         try {
           const wantsVulkan = profile.graphicsEngine !== 'opengl-sodium'
           const nativeVulkan264 = isNativeVulkanMcVersion(mcVersion)
-          const forceOpenGlOnIntegrated = nativeVulkan264 && hw.isIntegratedOnlyGpu
+          const forceOpenGlOnIntegrated =
+            nativeVulkan264 && (useAutoHwBoost ? hwPlan.forceOpenGlOn264 : hw.isIntegratedOnlyGpu)
           const nativeVulkanActive = wantsVulkan && nativeVulkan264 && !forceOpenGlOnIntegrated
           let effectiveEngine: 'opengl-sodium' | 'vulkan' = 'opengl-sodium'
 
@@ -485,7 +493,9 @@ class ProcessRunner {
               !isWeakOrMediocre
           )
           const hasNvidiaGpu = /nvidia|geforce|rtx|gtx/i.test(hw.gpuNames.join(' '))
-          const hasMeshShaderNvidiaGpu = /rtx\s*[2-9]\d{3}|gtx\s*16\d{2}|quadro\s*rtx/i.test(hw.gpuNames.join(' '))
+          const hasMeshShaderNvidiaGpu = useAutoHwBoost
+            ? hwPlan.enableNvidiumOnOpenGl
+            : /rtx\s*[2-9]\d{3}|gtx\s*16\d{2}|quadro\s*rtx/i.test(hw.gpuNames.join(' '))
           keepIrisLoadedForBackend = keepIrisLoaded
 
           if (!wantsVulkan && hasMeshShaderNvidiaGpu && effectiveEngine === 'opengl-sodium') {
@@ -510,7 +520,8 @@ class ProcessRunner {
             isLowSpecHardware: isWeakOrMediocre,
             hasNvidiaGpu,
             hasMeshShaderNvidiaGpu,
-            cpuCores: hw.cpuCores
+            cpuCores: hw.cpuCores,
+            enableC2me: useAutoHwBoost ? hwPlan.enableC2me : undefined
           })
           const syncRes = await fpsBoostDownloader.syncManagedMods({
             profileDir,
@@ -718,7 +729,9 @@ class ProcessRunner {
         gcPreset: profile.gcPreset,
         fpsPreset: profile.fpsPreset,
         javaMajor: requiredJavaMajor,
-        customJvmArgs: profile.customJvmArgs
+        customJvmArgs: profile.customJvmArgs,
+        hardwareBoostPlan: hwPlan,
+        autoHardwareBoost: useAutoHwBoost
       })
 
       // Deduplicate classpath keeping Fabric libraries before vanilla so KnotClient/ASM resolves cleanly
@@ -858,8 +871,8 @@ class ProcessRunner {
         this.child = child
         this.activePid = child.pid ?? null
 
-        // Pin Minecraft's Render & Vulkan submission threads onto High-Frequency P-Cores on Windows 11 (Intel Alder Lake / AMD)
-        if (this.activePid) {
+        // Pin Minecraft's Render & Vulkan submission threads onto High-Frequency P-Cores on 6+ thread systems
+        if (this.activePid && hwPlan.processPriority === 'ABOVE_NORMAL') {
           try {
             os.setPriority(this.activePid, os.constants.priority.PRIORITY_ABOVE_NORMAL)
           } catch {

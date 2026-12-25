@@ -41,6 +41,8 @@ const clientAPI: ClientAPI = {
 
   // System & Diagnostics
   getSystemMetrics: () => ipcRenderer.invoke('system:metrics'),
+  getHardwareBoostPlan: (mcVersion, fpsPreset) =>
+    ipcRenderer.invoke('system:hardwareBoost', mcVersion, fpsPreset),
   fetchMinecraftVersions: () => ipcRenderer.invoke('mc:fetchVersions'),
   checkJavaStatus: (majorVersion) => ipcRenderer.invoke('java:check', majorVersion),
   installJava: (majorVersion) => ipcRenderer.invoke('java:install', majorVersion),

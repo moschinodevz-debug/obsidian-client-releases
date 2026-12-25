@@ -17,7 +17,7 @@ import type {
 } from '../../../src/types/client'
 
 const MODRINTH_API = 'https://api.modrinth.com/v2'
-const HEADERS = { 'User-Agent': 'ObsidianClient/6.0.1 (obsidian-minecraft-launcher)' }
+const HEADERS = { 'User-Agent': 'ObsidianClient/6.0.2 (obsidian-minecraft-launcher)' }
 export const MANAGED_PREFIX = 'obsidian-managed-'
 
 interface ModrinthVersionFile {
@@ -134,6 +134,7 @@ export function computeManagedRootSlugs(
     hasNvidiaGpu?: boolean
     hasMeshShaderNvidiaGpu?: boolean
     cpuCores?: number
+    enableC2me?: boolean
   }
 ): string[] {
   const enabledMap = new Map(mods.map((m) => [m.id, m.enabled]))
@@ -148,7 +149,7 @@ export function computeManagedRootSlugs(
       roots.push('vulkanmod')
     }
     for (const item of FPS_STACK_SLUGS) {
-      if (item.modId === 'perf-c2me' && (opts.isLowSpecHardware || lowCoreCpu)) {
+      if (item.modId === 'perf-c2me' && (opts.enableC2me === false || opts.isLowSpecHardware || lowCoreCpu)) {
         continue
       }
       if (
