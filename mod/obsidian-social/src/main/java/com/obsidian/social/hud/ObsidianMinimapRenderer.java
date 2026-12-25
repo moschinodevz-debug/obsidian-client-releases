@@ -1,11 +1,15 @@
 package com.obsidian.social.hud;
 
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import com.obsidian.social.ObsidianSocialClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.Animal;
@@ -56,6 +60,12 @@ public final class ObsidianMinimapRenderer {
     private static int lastCoordTextY = Integer.MIN_VALUE;
     private static int lastCoordTextZ = Integer.MIN_VALUE;
 
+    // Single 56x56 GPU texture upload (1 blit/frame instead of 150-400 fill rects/frame)
+    private static NativeImage minimapImage = null;
+    private static TextureResources minimapTexture = null;
+    private static volatile boolean minimapTextureDirty = true;
+    private static boolean minimapTextureFailed = false;
+
     static {
         rebuildRunsFromColorGrid();
     }
@@ -96,14 +106,17 @@ public final class ObsidianMinimapRenderer {
                 stepIncrementalScan(level, blocksPerCell, 3);
             }
 
-            // Draw pre-computed 2D terrain rectangles (pixel-identical, far fewer GUI fill calls)
-            for (int gz = 0; gz < GRID_SIZE; gz++) {
-                int py = 2 + gz * PIXEL_STEP;
-                int runStart = ROW_RUN_START[gz];
-                int runEndRow = ROW_RUN_START[gz + 1];
-                for (int r = runStart; r < runEndRow; r++) {
-                    g.fill(2 + RUN_START_X[r] * PIXEL_STEP, py,
-                            2 + RUN_END_X[r] * PIXEL_STEP, py + RUN_ROWS[r] * PIXEL_STEP, RUN_COLOR[r]);
+            // Draw the 56x56 terrain with 1 single GPU texture blit (pixel-identical NEAREST).
+            // Falls back to merged fill rectangles automatically if texture upload fails.
+            if (!drawTerrainAsSingleTexture(g)) {
+                for (int gz = 0; gz < GRID_SIZE; gz++) {
+                    int py = 2 + gz * PIXEL_STEP;
+                    int runStart = ROW_RUN_START[gz];
+                    int runEndRow = ROW_RUN_START[gz + 1];
+                    for (int r = runStart; r < runEndRow; r++) {
+                        g.fill(2 + RUN_START_X[r] * PIXEL_STEP, py,
+                                2 + RUN_END_X[r] * PIXEL_STEP, py + RUN_ROWS[r] * PIXEL_STEP, RUN_COLOR[r]);
+                    }
                 }
             }
 
@@ -320,7 +333,51 @@ public final class ObsidianMinimapRenderer {
                     COLOR_GRID[idx] = 0xFF000000 | (r << 16) | (gr << 8) | b;
                 }
             }
+            minimapTextureDirty = true;
+            if (minimapTextureFailed) {
+                rebuildRunsFromColorGrid();
+            }
+        }
+    }
+
+    private static boolean drawTerrainAsSingleTexture(GuiGraphicsExtractor g) {
+        if (minimapTextureFailed) return false;
+        try {
+            if (minimapTextureDirty || minimapTexture == null) {
+                if (minimapImage == null || minimapImage.isClosed()) {
+                    minimapImage = new NativeImage(NativeImage.Format.RGBA, GRID_SIZE, GRID_SIZE, false);
+                }
+                for (int gz = 0; gz < GRID_SIZE; gz++) {
+                    int rowOff = gz * GRID_SIZE;
+                    for (int gx = 0; gx < GRID_SIZE; gx++) {
+                        minimapImage.setPixel(gx, gz, COLOR_GRID[rowOff + gx]);
+                    }
+                }
+                if (minimapTexture == null) {
+                    minimapTexture = TextureResources.from2dImage(
+                            () -> "obsidian_minimap_56",
+                            minimapImage,
+                            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+                    );
+                } else {
+                    minimapImage.writeToGpuTexture(
+                            RenderSystem.getDevice().createCommandEncoder(),
+                            minimapTexture.texture()
+                    );
+                }
+                minimapTextureDirty = false;
+            }
+            g.blit(
+                    minimapTexture.textureView(),
+                    minimapTexture.sampler(),
+                    2, 2, 2 + MAP_SIZE, 2 + MAP_SIZE,
+                    0.0f, 1.0f, 0.0f, 1.0f
+            );
+            return true;
+        } catch (Throwable ignored) {
+            minimapTextureFailed = true;
             rebuildRunsFromColorGrid();
+            return false;
         }
     }
 

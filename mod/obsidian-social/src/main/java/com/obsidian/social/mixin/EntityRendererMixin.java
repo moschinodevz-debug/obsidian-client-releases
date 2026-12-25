@@ -12,8 +12,23 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+
 @Mixin(value = EntityRenderer.class, remap = false)
 public abstract class EntityRendererMixin {
+
+    private record CachedTag(
+            Component original,
+            String style,
+            int logoRgb,
+            String badge,
+            String badgeId,
+            Component formatted
+    ) {}
+
+    private static final Map<String, CachedTag> OBSIDIAN_TAG_CACHE = new ConcurrentHashMap<>();
 
     @Inject(method = "getNameTag", at = @At("RETURN"), cancellable = true, remap = false)
     private void obsidian$appendObsidianBadge(Entity entity, CallbackInfoReturnable<Component> cir) {
@@ -22,7 +37,8 @@ public abstract class EntityRendererMixin {
         String playerName = player.getScoreboardName();
         ObsidianSocialClient.PeerInfo peer = ObsidianSocialClient.getPeer(playerName);
         if (peer == null && player.getGameProfile() != null) {
-            peer = ObsidianSocialClient.getPeer(player.getGameProfile().name());
+            playerName = player.getGameProfile().name();
+            peer = ObsidianSocialClient.getPeer(playerName);
         }
         if (peer == null) return;
 
@@ -30,6 +46,17 @@ public abstract class EntityRendererMixin {
         Component namePart = original != null ? original : player.getDisplayName();
         String style = peer.nametagStyle != null ? peer.nametagStyle : "minimal";
         int logoRgb = ObsidianSocialClient.resolveNametagIconRgb(peer.logoColor);
+
+        CachedTag cached = OBSIDIAN_TAG_CACHE.get(playerName);
+        if (cached != null
+                && (cached.original == namePart || Objects.equals(cached.original, namePart))
+                && Objects.equals(cached.style, style)
+                && cached.logoRgb == logoRgb
+                && Objects.equals(cached.badge, peer.badge)
+                && Objects.equals(cached.badgeId, peer.badgeId)) {
+            cir.setReturnValue(cached.formatted);
+            return;
+        }
 
         // Put only \uE900 and badge glyphs inside obsidian_social:icons and separating spaces in default font.
         MutableComponent formatted = Component.empty()
@@ -60,6 +87,10 @@ public abstract class EntityRendererMixin {
         }
 
         ObsidianSocialClient.rememberTagPeer(formatted.getString(), peer);
+        if (OBSIDIAN_TAG_CACHE.size() > 128) {
+            OBSIDIAN_TAG_CACHE.clear();
+        }
+        OBSIDIAN_TAG_CACHE.put(playerName, new CachedTag(namePart, style, logoRgb, peer.badge, peer.badgeId, formatted));
         cir.setReturnValue(formatted);
     }
 }

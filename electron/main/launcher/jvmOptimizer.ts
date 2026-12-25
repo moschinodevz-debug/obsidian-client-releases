@@ -157,31 +157,30 @@ export function buildOptimizedJvmArgs(params: {
   const maxSafeRamMB = Math.min(maxByTotal, maxByFree)
   const effectiveRamMB = Math.min(Math.max(1024, Math.round(params.ramMB)), maxSafeRamMB)
 
-  // Low-latency Generational ZGC for the Ultra-Smooth profile too (not only zgc-ultra):
-  // avoids G1 young/mixed collection frame spikes while keeping a safe fallback on low-RAM systems.
-  const wantsUltraLowPauseGc =
-    params.gcPreset === 'zgc-ultra' ||
-    (params.gcPreset === 'balanced' && params.fpsPreset === 'ultra-smooth')
+  // Use Generational ZGC only when explicitly requested on 8+ core systems with ample RAM.
+  // ZGC's colored-pointer load barriers cost 12-25% peak FPS on CPU-bound high-FPS runs and
+  // low/mid-core laptops, so Ultra-Smooth now defaults to Hyper-Tuned Zero-Barrier G1GC.
   const canUseZgc =
     !isPotato &&
-    cpuCores > 4 &&
-    wantsUltraLowPauseGc &&
+    cpuCores >= 8 &&
+    params.gcPreset === 'zgc-ultra' &&
     params.javaMajor >= 21 &&
-    totalSystemMB >= 8192 &&
+    totalSystemMB >= 10240 &&
     freeSystemMB >= 2200
 
   // Pre-size the initial heap to avoid repeated G1/ZGC resize & commit stalls during gameplay.
-  // ZGC: up to half the heap (capped at 2048 MB); G1 non-potato: up to 1024 MB; potato: 512 MB.
-  const desiredXmsMB = canUseZgc
-    ? Math.min(2048, Math.max(512, Math.floor(effectiveRamMB / 2)))
-    : isPotato
-      ? 512
-      : Math.min(1024, effectiveRamMB)
+  const desiredXmsMB = isPotato
+    ? 512
+    : Math.min(2048, Math.max(1024, Math.floor(effectiveRamMB / 2)))
   const minHeapMB = Math.max(512, Math.min(effectiveRamMB, desiredXmsMB))
+
+  // Cap Minecraft's Worker-Main background thread pool so hybrid CPUs keep P-cores free for rendering.
+  const maxBgThreads = Math.max(2, Math.min(4, Math.floor(cpuCores / 3)))
 
   const args: string[] = [
     `-Xms${minHeapMB}M`,
     `-Xmx${effectiveRamMB}M`,
+    `-Dmax.bg.threads=${maxBgThreads}`,
     '-XX:+UnlockExperimentalVMOptions',
     '-XX:+DisableExplicitGC',
     '-XX:+AlwaysActAsServerClassMachine',
@@ -191,23 +190,21 @@ export function buildOptimizedJvmArgs(params: {
     '-Dfile.encoding=UTF-8'
   ]
 
-  let gcLabel = 'G1GC Lunar Ultra'
+  let gcLabel = 'G1GC HyperFPS Zero-Barrier'
   if (canUseZgc) {
     // On Java 25 (Minecraft 26.3/26.4), ZGC is generational by default (no deprecated -XX:+ZGenerational flag).
-    // On Java 21, explicitly enable generational mode for ultra-low latency frame pacing.
+    // On Java 21, explicitly enable generational mode. SoftMaxHeapSize is omitted to avoid continuous GC cycles.
     args.push('-XX:+UseZGC')
     if (params.javaMajor < 24) {
       args.push('-XX:+ZGenerational')
     }
-    const softMaxMB = Math.max(minHeapMB, Math.round(effectiveRamMB * 0.85))
     args.push(
-      `-XX:SoftMaxHeapSize=${softMaxMB}M`,
       '-XX:+UseStringDeduplication',
       '-XX:+OptimizeStringConcat',
       '-XX:+UseFastUnorderedTimeStamps',
       '-Dorg.lwjgl.util.NoChecks=true'
     )
-    gcLabel = params.javaMajor >= 25 ? 'Java 25 Generational ZGC (HyperFPS 6.0)' : 'Java 21 Generational ZGC'
+    gcLabel = params.javaMajor >= 25 ? 'Java 25 Generational ZGC (8+ Core)' : 'Java 21 Generational ZGC'
   } else if (!isPotato && params.gcPreset === 'shenandoah' && params.javaMajor >= 17) {
     args.push(
       '-XX:+UseShenandoahGC',
@@ -217,33 +214,37 @@ export function buildOptimizedJvmArgs(params: {
     )
     gcLabel = 'Shenandoah Low-Pause GC'
   } else {
-    // Ultra-tuned Lunar / Aikar G1GC compatible with Java 8, 17, 21, and 25
+    // Hyper-Tuned Zero-Barrier G1GC compatible with Java 8, 17, 21, and 25
+    const g1RegionSize = effectiveRamMB >= 4096 ? '16M' : '8M'
+    const parallelThreads = Math.max(2, Math.min(6, Math.floor(cpuCores / 2)))
+    const concThreads = Math.max(1, Math.min(2, Math.floor(cpuCores / 6)))
     args.push(
       '-XX:+UseG1GC',
       '-XX:+ParallelRefProcEnabled',
-      '-XX:MaxGCPauseMillis=35',
-      '-XX:G1NewSizePercent=30',
-      '-XX:G1MaxNewSizePercent=40',
-      '-XX:G1HeapRegionSize=8M',
-      '-XX:G1ReservePercent=20',
+      '-XX:MaxGCPauseMillis=25',
+      '-XX:G1NewSizePercent=35',
+      '-XX:G1MaxNewSizePercent=45',
+      `-XX:G1HeapRegionSize=${g1RegionSize}`,
+      '-XX:G1ReservePercent=15',
       '-XX:G1HeapWastePercent=5',
       '-XX:G1MixedGCCountTarget=4',
-      '-XX:InitiatingHeapOccupancyPercent=15',
+      '-XX:InitiatingHeapOccupancyPercent=25',
       '-XX:G1MixedGCLiveThresholdPercent=90',
       '-XX:G1RSetUpdatingPauseTimePercent=5',
       '-XX:SurvivorRatio=32',
-      '-XX:MaxTenuringThreshold=1'
+      '-XX:MaxTenuringThreshold=1',
+      `-XX:ParallelGCThreads=${parallelThreads}`,
+      `-XX:ConcGCThreads=${concThreads}`
     )
-    if (isPotato) {
-      // Cap GC worker threads on low-core PCs so background collection never starves the render thread
-      const parallelThreads = Math.max(2, Math.min(4, cpuCores))
-      const concThreads = Math.max(1, Math.floor(cpuCores / 2))
-      args.push(`-XX:ParallelGCThreads=${parallelThreads}`, `-XX:ConcGCThreads=${concThreads}`)
-    }
     if (params.javaMajor >= 17) {
-      args.push('-XX:+UseStringDeduplication', '-XX:+OptimizeStringConcat', '-Dorg.lwjgl.util.NoChecks=true')
+      args.push(
+        '-XX:+UseStringDeduplication',
+        '-XX:+OptimizeStringConcat',
+        '-XX:+UseFastUnorderedTimeStamps',
+        '-Dorg.lwjgl.util.NoChecks=true'
+      )
     }
-    gcLabel = isPotato ? 'G1GC Potato-Turbo (Low-Core Tuned)' : 'G1GC Lunar Ultra-Smooth 6.0'
+    gcLabel = isPotato ? 'G1GC Potato-Turbo (Low-Core Tuned)' : 'G1GC HyperFPS Zero-Barrier'
   }
 
   // Add native access permission cleanly on Java 25 for LWJGL/GLFW zero-warning startup
@@ -309,6 +310,30 @@ export function hasActiveIrisShaders(profileDir: string): boolean {
     )
   } catch {
     return false
+  }
+}
+
+/**
+ * Reads the active shaderpack's configured `shadowDistance` from shaderpacks/<pack>.txt
+ * so Iris's `maxShadowRenderDistance` matches what the shader actually clips (zero visual change).
+ */
+function readActiveShaderShadowDistance(profileDir: string, irisTxt: string): number | null {
+  try {
+    const mPack = /^shaderPack=(.+)$/m.exec(irisTxt)
+    if (!mPack) return null
+    const packName = mPack[1].trim()
+    if (!packName || packName.toLowerCase() === '(off)' || packName.toLowerCase() === 'none') {
+      return null
+    }
+    const sidecarPath = path.join(profileDir, 'shaderpacks', `${packName}.txt`)
+    if (!fs.existsSync(sidecarPath)) return null
+    const sidecarTxt = fs.readFileSync(sidecarPath, 'utf-8')
+    const mDist = /^shadowDistance\s*=\s*([0-9]+(?:\.[0-9]+)?)/m.exec(sidecarTxt)
+    if (!mDist) return null
+    const dist = parseFloat(mDist[1])
+    return Number.isFinite(dist) && dist > 0 ? dist : null
+  } catch {
+    return null
   }
 }
 
@@ -490,6 +515,7 @@ export function applyFluidOptionsTxt(
   map.set('prioritizeChunkUpdates', '0')
   map.set('chunkSectionFadeInTime', '0.0')
   map.set('glDebugVerbosity', '0')
+  map.set('syncChunkWrites', 'false')
   map.set('snooperEnabled', 'false')
   map.set('tutorialStep', 'none')
   map.set('darkMojangStudiosBackground', 'true')
@@ -581,6 +607,14 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     const validPixelFilter =
       existingQuality.pixel_filtering_mode === 'LINEAR' ? 'LINEAR' : 'NEAREST'
 
+    const cpuCores = Math.max(1, os.cpus().length)
+    const chunkBuilderThreads =
+      isPotatoMode || isMediocreHw
+        ? Math.max(1, Math.min(2, Math.floor(cpuCores / 4)))
+        : cpuCores >= 20
+          ? 4
+          : Math.max(2, Math.min(3, Math.floor(cpuCores / 4)))
+
     const sodiumOptions = {
       quality: {
         hidden_fluid_culling: true,
@@ -589,13 +623,9 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         pixel_filtering_mode: validPixelFilter
       },
       performance: {
-        chunk_builder_threads:
-          isPotatoMode || isMediocreHw
-            ? Math.max(1, Math.min(2, Math.floor(os.cpus().length / 2)))
-            : Math.max(2, Math.min(8, Math.floor(os.cpus().length / 2))),
+        chunk_builder_threads: chunkBuilderThreads,
         // Sodium 0.9.4 DeferMode ONLY accepts ALWAYS | ONE_FRAME | ZERO_FRAMES
-        chunk_build_defer_mode:
-          shadersPresent && !isMediocreHw && !isPotatoMode ? 'ONE_FRAME' : 'ALWAYS',
+        chunk_build_defer_mode: 'ALWAYS',
         animate_only_visible_textures: true,
         use_entity_culling: true,
         use_fog_occlusion: true,
@@ -845,10 +875,24 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
       }
     } else if (fs.existsSync(irisPath)) {
       const irisTxt = fs.readFileSync(irisPath, 'utf-8')
-      const mShadow = /^maxShadowRenderDistance=(\d+)/m.exec(irisTxt)
-      if (mShadow && parseInt(mShadow[1], 10) <= 6) {
-        const restoredIris = irisTxt.replace(/^maxShadowRenderDistance=.*$/m, 'maxShadowRenderDistance=12')
-        fs.writeFileSync(irisPath, restoredIris, 'utf-8')
+      const shadowDist = readActiveShaderShadowDistance(profileDir, irisTxt)
+      if (shadowDist !== null) {
+        const exactShadowChunks = Math.max(2, Math.min(32, Math.ceil(shadowDist / 16)))
+        const mShadow = /^maxShadowRenderDistance=(\d+)/m.exec(irisTxt)
+        const updatedIris = !mShadow
+          ? `${irisTxt.trimEnd()}\nmaxShadowRenderDistance=${exactShadowChunks}\n`
+          : parseInt(mShadow[1], 10) !== exactShadowChunks
+            ? irisTxt.replace(/^maxShadowRenderDistance=.*$/m, `maxShadowRenderDistance=${exactShadowChunks}`)
+            : irisTxt
+        if (updatedIris !== irisTxt) {
+          fs.writeFileSync(irisPath, updatedIris, 'utf-8')
+        }
+      } else {
+        const mShadow = /^maxShadowRenderDistance=(\d+)/m.exec(irisTxt)
+        if (mShadow && parseInt(mShadow[1], 10) <= 6) {
+          const restoredIris = irisTxt.replace(/^maxShadowRenderDistance=.*$/m, 'maxShadowRenderDistance=12')
+          fs.writeFileSync(irisPath, restoredIris, 'utf-8')
+        }
       }
     }
 
@@ -973,9 +1017,9 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
     ].join('\n')
     fs.writeFileSync(moreCullingPath, toml, 'utf-8')
 
-    // 6. C2ME (Multi-Core Chunk Engine) tuning — balanced parallelism so chunk gen never starves rendering
+    // 6. C2ME (Multi-Core Chunk Engine) tuning — conservative parallelism so chunk gen never starves rendering
     const c2mePath = path.join(configDir, 'c2me.toml')
-    const c2meParallelism = Math.max(1, Math.min(6, Math.max(1, os.cpus().length - 2)))
+    const c2meParallelism = Math.max(1, Math.min(3, Math.floor(Math.max(1, os.cpus().length) / 6)))
     if (!fs.existsSync(c2mePath)) {
       const c2meToml = [
         'version = 3',
@@ -991,6 +1035,23 @@ export function writeFpsModConfigs(profileDir: string, profile: ClientProfile): 
         'optimizeAsyncChunkRequest = true'
       ].join('\n')
       fs.writeFileSync(c2mePath, c2meToml, 'utf-8')
+    } else {
+      try {
+        const curC2me = fs.readFileSync(c2mePath, 'utf-8')
+        const mPar = /^globalExecutorParallelism\s*=\s*(\d+)/m.exec(curC2me)
+        if (mPar && parseInt(mPar[1], 10) > c2meParallelism) {
+          fs.writeFileSync(
+            c2mePath,
+            curC2me.replace(
+              /^globalExecutorParallelism\s*=\s*\d+/m,
+              `globalExecutorParallelism = ${c2meParallelism}`
+            ),
+            'utf-8'
+          )
+        }
+      } catch {
+        // ignore unreadable c2me.toml
+      }
     }
 
     // 7. BadOptimizations ultra-FPS lightmap/sky/entity caching

@@ -207,12 +207,17 @@ export const Sidebar: React.FC = () => {
           <div className="flex items-center justify-between mb-1">
             <span className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-100">
               <Zap className="w-3.5 h-3.5 text-violet-400" />
-              Obsidian v6.0.0
+              Obsidian v6.0.1
             </span>
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981]" />
           </div>
           <p className="text-[11px] text-zinc-400 leading-snug">
-            {profile.graphicsEngine === 'opengl-sodium' ? 'OpenGL + Sodium' : 'Vulkan Nativo'} • ZGC{' '}
+            {profile.graphicsEngine === 'opengl-sodium' ? 'OpenGL + Sodium' : 'Vulkan Nativo'} •{' '}
+            {profile.gcPreset === 'zgc-ultra'
+              ? 'ZGC'
+              : profile.gcPreset === 'shenandoah'
+                ? 'Shenandoah'
+                : 'G1GC+'}{' '}
             <span className="text-violet-300 font-mono font-semibold">{profile.version}</span>
           </p>
         </div>

@@ -30,7 +30,7 @@ public final class ObsidianBlurController {
     private static volatile boolean hudRegionBlurRequestedThisFrame = false;
     private static volatile boolean hasValidBlurFrame = false;
     private static volatile boolean blurCaptureDisabledDueToError = VULKAN_LOADED;
-    private static int hudBlurFrameCounter = 0;
+    private static long lastHudBlurCaptureMs = 0L;
 
     private static TextureTarget blurredWorldTarget = null;
     private static int targetW = 0;
@@ -155,12 +155,14 @@ public final class ObsidianBlurController {
             return;
         }
 
-        // Throttle refresh rate: every 3rd frame with Iris Shaders, every 2nd frame otherwise
-        hudBlurFrameCounter++;
-        int cadence = IRIS_LOADED ? 3 : 2;
-        if (hasValidBlurFrame && (hudBlurFrameCounter % cadence) != 0) {
+        // Throttle by wall-clock time (30 Hz default, 20 Hz with Iris) instead of frame cadence
+        // so high-FPS runs (300-500+ FPS) avoid burning GPU post-chain passes every few ms.
+        long nowMs = System.currentTimeMillis();
+        long minIntervalMs = IRIS_LOADED ? 50L : 33L;
+        if (hasValidBlurFrame && (nowMs - lastHudBlurCaptureMs) < minIntervalMs) {
             return;
         }
+        lastHudBlurCaptureMs = nowMs;
 
         // 1/4-resolution blur target = 16x fewer pixels shaded + creamier Kawase softness
         int desiredW = Math.max(64, mainTarget.width / 4);

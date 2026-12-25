@@ -280,16 +280,16 @@ export const SettingsView: React.FC = () => {
 
   const gcOptions: { id: JvmGcPreset; name: string; desc: string; tag: string }[] = [
     {
-      id: 'zgc-ultra',
-      name: 'Generational ZGC Ultra-Smooth',
-      desc: 'Pause GC sotto 0.5ms su Java 25 (Minecraft 26.4 / 26.3) e Java 21. Massima fluidità senza micro-scatti.',
-      tag: 'TOP 26.4'
+      id: 'g1gc-lunar',
+      name: 'G1GC HyperFPS Zero-Barrier',
+      desc: 'Zero read-barrier, pause 25ms e thread GC calibrati — massimi FPS su tutti i PC (4–24 core).',
+      tag: 'CONSIGLIATO • MAX FPS'
     },
     {
-      id: 'g1gc-lunar',
-      name: 'G1GC Obsidian / Aikar Tuned',
-      desc: 'Compatibile con tutte le versioni (Java 8–25) con limite pausa 35ms ottimizzato per PvP.',
-      tag: 'UNIVERSALE'
+      id: 'zgc-ultra',
+      name: 'Generational ZGC Ultra-Smooth',
+      desc: 'Generational ZGC senza SoftMaxHeapSize: pause <0.5ms su CPU 8+ core / 12+ GB RAM (leggero calo FPS di picco).',
+      tag: '8+ CORE • 0.5MS'
     },
     {
       id: 'shenandoah',

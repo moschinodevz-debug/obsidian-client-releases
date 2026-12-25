@@ -422,16 +422,27 @@ class ProcessRunner {
         try {
           const wantsVulkan = profile.graphicsEngine !== 'opengl-sodium'
           const nativeVulkan264 = isNativeVulkanMcVersion(mcVersion)
+          const forceOpenGlOnIntegrated = nativeVulkan264 && hw.isIntegratedOnlyGpu
+          const nativeVulkanActive = wantsVulkan && nativeVulkan264 && !forceOpenGlOnIntegrated
           let effectiveEngine: 'opengl-sodium' | 'vulkan' = 'opengl-sodium'
 
-          if (wantsVulkan && nativeVulkan264) {
+          if (wantsVulkan && nativeVulkan264 && !forceOpenGlOnIntegrated) {
             // Minecraft 26.4+ has native RenderPearl Vulkan + Sodium 0.9.4 VKIndirectDrawBatch + Iris 1.12.4 VulkanRenderBackend!
             effectiveEngine = 'opengl-sodium'
             hooks.onLog(
               makeLog(
                 'SUCCESS',
                 'VulkanEngine',
-                `Motore VULKAN NATIVO attivo su Minecraft ${mcVersion}: RenderPearl Vulkan + Sodium VK + Iris VK + C2ME + Krypton + GPU Dedicata (High Performance).`
+                `Motore VULKAN NATIVO attivo su Minecraft ${mcVersion}: RenderPearl Vulkan + Sodium VK + Iris VK + MoreCulling + Particle Core + Krypton.`
+              )
+            )
+          } else if (forceOpenGlOnIntegrated) {
+            effectiveEngine = 'opengl-sodium'
+            hooks.onLog(
+              makeLog(
+                'INFO',
+                'VulkanEngine',
+                `GPU integrata (${hw.gpuNames.join(', ')}) rilevata su ${mcVersion}: uso OpenGL + Sodium per evitare cali FPS Vulkan su driver integrati.`
               )
             )
           } else if (wantsVulkan) {
@@ -474,7 +485,18 @@ class ProcessRunner {
               !isWeakOrMediocre
           )
           const hasNvidiaGpu = /nvidia|geforce|rtx|gtx/i.test(hw.gpuNames.join(' '))
+          const hasMeshShaderNvidiaGpu = /rtx\s*[2-9]\d{3}|gtx\s*16\d{2}|quadro\s*rtx/i.test(hw.gpuNames.join(' '))
           keepIrisLoadedForBackend = keepIrisLoaded
+
+          if (!wantsVulkan && hasMeshShaderNvidiaGpu && effectiveEngine === 'opengl-sodium') {
+            hooks.onLog(
+              makeLog(
+                'SUCCESS',
+                'NvidiumEngine',
+                'OpenGL + Sodium + Nvidium Mesh Shaders attivo per GPU NVIDIA (auto-switch a Iris quando attivi una shaderpack).'
+              )
+            )
+          }
 
           const rootSlugs = computeManagedRootSlugs(mods, {
             fpsStack: profile.autoInjectFpsStack,
@@ -482,10 +504,13 @@ class ProcessRunner {
             fpsPreset: profile.fpsPreset,
             hasShaders: keepIrisLoaded,
             graphicsEngine: effectiveEngine,
+            nativeVulkanActive,
             enableWorldHost: profile.enableWorldHost !== false,
             autoOptifine: wantsAutoOptifine,
             isLowSpecHardware: isWeakOrMediocre,
-            hasNvidiaGpu
+            hasNvidiaGpu,
+            hasMeshShaderNvidiaGpu,
+            cpuCores: hw.cpuCores
           })
           const syncRes = await fpsBoostDownloader.syncManagedMods({
             profileDir,
@@ -649,15 +674,8 @@ class ProcessRunner {
 
       // Apply fluid options.txt tuning & FPS mod configurations (Sodium, Sodium Extra, EntityCulling, ImmediatelyFast, MoreCulling)
       const optionsOverrides: Record<string, string> = {}
-      if (isNativeVulkanMcVersion(mcVersion) && hw.isIntegratedOnlyGpu && keepIrisLoadedForBackend) {
+      if (isNativeVulkanMcVersion(mcVersion) && hw.isIntegratedOnlyGpu) {
         optionsOverrides.preferredGraphicsBackend = '"opengl"'
-        hooks.onLog(
-          makeLog(
-            'INFO',
-            'VulkanEngine',
-            `GPU integrata (${hw.gpuNames.join(', ')}) rilevata con Iris Shaders: uso OpenGL + Sodium + Iris per evitare cali FPS Vulkan su driver integrati.`
-          )
-        )
       }
       applyFluidOptionsTxt(profileDir, profile, optionsOverrides)
       syncAutoTexturePack(profileDir, mods)

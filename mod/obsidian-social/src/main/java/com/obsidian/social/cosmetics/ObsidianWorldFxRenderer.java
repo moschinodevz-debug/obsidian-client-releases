@@ -272,9 +272,27 @@ public final class ObsidianWorldFxRenderer {
     public static void renderWorldFx(PoseStack ps, LevelRenderState levelState, SubmitNodeCollector col) {
         if (ps == null || levelState == null || levelState.cameraRenderState == null || col == null) return;
         if (IrisBridge.isRenderingShadowPass()) return;
-        try {
-            com.obsidian.social.schematic.ObsidianSchematicRenderer.render(ps, levelState, col);
-        } catch (Throwable ignored) {}
+
+        boolean hasTrails = !TRAILS.isEmpty();
+        boolean hasKills;
+        synchronized (ACTIVE_KILLS) {
+            hasKills = !ACTIVE_KILLS.isEmpty();
+        }
+        boolean hasSlashes;
+        synchronized (ACTIVE_SLASHES) {
+            hasSlashes = !ACTIVE_SLASHES.isEmpty();
+        }
+        boolean hasShockwaves;
+        synchronized (ACTIVE_SHOCKWAVES) {
+            hasShockwaves = !ACTIVE_SHOCKWAVES.isEmpty();
+        }
+        boolean mayHaveReactiveAuras = ObsidianHudConfig.isReactiveAurasEnabled()
+                && (ObsidianHudConfig.isReactiveFallAura()
+                || (ObsidianHudConfig.isReactiveCombatAura() && !LAST_COMBAT_MS.isEmpty()));
+        if (!hasTrails && !hasKills && !hasSlashes && !hasShockwaves && !mayHaveReactiveAuras) {
+            return;
+        }
+
         Vec3 cam = levelState.cameraRenderState.pos;
         if (cam == null) return;
 
@@ -282,74 +300,84 @@ public final class ObsidianWorldFxRenderer {
         if (mc == null || mc.level == null) return;
         long now = System.currentTimeMillis();
 
+        RenderType ribbonType = null;
+        RenderType crystalType = null;
+
         // 1. Render Liquid Ribbon Trails (Scia a Nastro)
-        RenderType ribbonType = RenderTypes.entityTranslucentEmissive(TEX_WHITE);
-        for (Player p : mc.level.players()) {
-            if (p == null || p.isInvisible() || p.isSpectator()) continue;
-            ObsidianSocialClient.PeerInfo peer = ObsidianSocialClient.getPeer(p.getScoreboardName());
-            if (peer == null || peer.trailId == null || peer.trailId.isBlank()) continue;
-            if (mc.player == p && mc.options != null && mc.options.getCameraType().isFirstPerson()) continue;
-            if (p.distanceToSqr(cam.x, cam.y, cam.z) > 48.0 * 48.0) continue;
+        if (hasTrails) {
+            ribbonType = RenderTypes.entityTranslucentEmissive(TEX_WHITE);
+            for (Player p : mc.level.players()) {
+                if (p == null || p.isInvisible() || p.isSpectator()) continue;
+                ObsidianSocialClient.PeerInfo peer = ObsidianSocialClient.getPeer(p.getScoreboardName());
+                if (peer == null || peer.trailId == null || peer.trailId.isBlank()) continue;
+                if (mc.player == p && mc.options != null && mc.options.getCameraType().isFirstPerson()) continue;
+                if (p.distanceToSqr(cam.x, cam.y, cam.z) > 48.0 * 48.0) continue;
 
-            List<TrailPoint> pts = TRAILS.get(p.getId());
-            if (pts == null) continue;
-            final List<TrailPoint> snapshot;
-            synchronized (pts) {
-                if (pts.size() < 2) continue;
-                snapshot = new ArrayList<>(pts);
-            }
-
-            final String trailStyle = peer.trailId;
-            final double camX = cam.x, camY = cam.y, camZ = cam.z;
-            col.submitCustomGeometry(ps, ribbonType, (pose, vc) -> {
-                int count = snapshot.size();
-                for (int i = 0; i < count - 1; i++) {
-                    TrailPoint a = snapshot.get(i);
-                    TrailPoint b = snapshot.get(i + 1);
-                    float f0 = (float) i / (count - 1);
-                    float f1 = (float) (i + 1) / (count - 1);
-                    float ageAlpha0 = Math.max(0.0f, 1.0f - (now - a.ts) / (float) TRAIL_MAX_AGE_MS);
-                    float ageAlpha1 = Math.max(0.0f, 1.0f - (now - b.ts) / (float) TRAIL_MAX_AGE_MS);
-                    float wave0 = (float) Math.sin(now * 0.008 - i * 0.55) * 0.09f;
-                    float wave1 = (float) Math.sin(now * 0.008 - (i + 1) * 0.55) * 0.09f;
-
-                    float x0 = (float) (a.x - camX), y0 = (float) (a.y - camY) + wave0, z0 = (float) (a.z - camZ);
-                    float x1 = (float) (b.x - camX), y1 = (float) (b.y - camY) + wave1, z1 = (float) (b.z - camZ);
-
-                    int[] col0 = resolveTrailColor(trailStyle, f0, now);
-                    float halfH0 = 0.24f * (0.25f + f0 * 0.75f);
-                    float halfH1 = 0.24f * (0.25f + f1 * 0.75f);
-                    int alpha = Math.round(Math.min(ageAlpha0, ageAlpha1) * 195);
-                    if (alpha < 6) continue;
-
-                    // Outer silk ribbon
-                    quadDoubleSided(pose, vc,
-                            x0, y0 - halfH0, z0, f0, 0f,
-                            x1, y1 - halfH1, z1, f1, 0f,
-                            x1, y1 + halfH1, z1, f1, 1f,
-                            x0, y0 + halfH0, z0, f0, 1f,
-                            col0[0], col0[1], col0[2], alpha, FULL_BRIGHT);
-
-                    // Luminous core filament inside ribbon
-                    quadDoubleSided(pose, vc,
-                            x0, y0 - halfH0 * 0.34f, z0, f0, 0f,
-                            x1, y1 - halfH1 * 0.34f, z1, f1, 0f,
-                            x1, y1 + halfH1 * 0.34f, z1, f1, 1f,
-                            x0, y0 + halfH0 * 0.34f, z0, f0, 1f,
-                            250, 245, 255, Math.min(255, alpha + 45), FULL_BRIGHT);
+                List<TrailPoint> pts = TRAILS.get(p.getId());
+                if (pts == null) continue;
+                final List<TrailPoint> snapshot;
+                synchronized (pts) {
+                    if (pts.size() < 2) continue;
+                    snapshot = new ArrayList<>(pts);
                 }
-            });
+
+                final String trailStyle = peer.trailId;
+                final double camX = cam.x, camY = cam.y, camZ = cam.z;
+                col.submitCustomGeometry(ps, ribbonType, (pose, vc) -> {
+                    int count = snapshot.size();
+                    for (int i = 0; i < count - 1; i++) {
+                        TrailPoint a = snapshot.get(i);
+                        TrailPoint b = snapshot.get(i + 1);
+                        float f0 = (float) i / (count - 1);
+                        float f1 = (float) (i + 1) / (count - 1);
+                        float ageAlpha0 = Math.max(0.0f, 1.0f - (now - a.ts) / (float) TRAIL_MAX_AGE_MS);
+                        float ageAlpha1 = Math.max(0.0f, 1.0f - (now - b.ts) / (float) TRAIL_MAX_AGE_MS);
+                        float wave0 = (float) Math.sin(now * 0.008 - i * 0.55) * 0.09f;
+                        float wave1 = (float) Math.sin(now * 0.008 - (i + 1) * 0.55) * 0.09f;
+
+                        float x0 = (float) (a.x - camX), y0 = (float) (a.y - camY) + wave0, z0 = (float) (a.z - camZ);
+                        float x1 = (float) (b.x - camX), y1 = (float) (b.y - camY) + wave1, z1 = (float) (b.z - camZ);
+
+                        int[] col0 = resolveTrailColor(trailStyle, f0, now);
+                        float halfH0 = 0.24f * (0.25f + f0 * 0.75f);
+                        float halfH1 = 0.24f * (0.25f + f1 * 0.75f);
+                        int alpha = Math.round(Math.min(ageAlpha0, ageAlpha1) * 195);
+                        if (alpha < 6) continue;
+
+                        // Outer silk ribbon
+                        quadDoubleSided(pose, vc,
+                                x0, y0 - halfH0, z0, f0, 0f,
+                                x1, y1 - halfH1, z1, f1, 0f,
+                                x1, y1 + halfH1, z1, f1, 1f,
+                                x0, y0 + halfH0, z0, f0, 1f,
+                                col0[0], col0[1], col0[2], alpha, FULL_BRIGHT);
+
+                        // Luminous core filament inside ribbon
+                        quadDoubleSided(pose, vc,
+                                x0, y0 - halfH0 * 0.34f, z0, f0, 0f,
+                                x1, y1 - halfH1 * 0.34f, z1, f1, 0f,
+                                x1, y1 + halfH1 * 0.34f, z1, f1, 1f,
+                                x0, y0 + halfH0 * 0.34f, z0, f0, 1f,
+                                250, 245, 255, Math.min(255, alpha + 45), FULL_BRIGHT);
+                    }
+                });
+            }
         }
 
         // 2. Render Reactive Kill FX bursts
         final List<KillBurst> bursts;
-        synchronized (ACTIVE_KILLS) {
-            ACTIVE_KILLS.removeIf(b -> now - b.startMs >= KILL_DURATION_MS);
-            bursts = ACTIVE_KILLS.isEmpty() ? null : new ArrayList<>(ACTIVE_KILLS);
+        if (hasKills) {
+            synchronized (ACTIVE_KILLS) {
+                ACTIVE_KILLS.removeIf(b -> now - b.startMs >= KILL_DURATION_MS);
+                bursts = ACTIVE_KILLS.isEmpty() ? null : new ArrayList<>(ACTIVE_KILLS);
+            }
+        } else {
+            bursts = null;
         }
 
-        RenderType crystalType = RenderTypes.entityTranslucentEmissive(TEX_CRYSTAL);
         if (bursts != null) {
+            if (ribbonType == null) ribbonType = RenderTypes.entityTranslucentEmissive(TEX_WHITE);
+            crystalType = RenderTypes.entityTranslucentEmissive(TEX_CRYSTAL);
             for (KillBurst kb : bursts) {
                 float p = Math.max(0.0f, Math.min(1.0f, (now - kb.startMs) / (float) KILL_DURATION_MS));
                 float ease = 1.0f - (float) Math.pow(1.0f - p, 3.0);
@@ -364,10 +392,18 @@ public final class ObsidianWorldFxRenderer {
         }
 
         // 3. Render 3D Sword Slashes & Sparks
-        renderSwordSlashes(ps, col, cam, ribbonType, crystalType, now);
+        if (hasSlashes && ObsidianHudConfig.isSword3dSlashEnabled()) {
+            if (ribbonType == null) ribbonType = RenderTypes.entityTranslucentEmissive(TEX_WHITE);
+            if (crystalType == null) crystalType = RenderTypes.entityTranslucentEmissive(TEX_CRYSTAL);
+            renderSwordSlashes(ps, col, cam, ribbonType, crystalType, now);
+        }
 
         // 4. Render Reactive Auras (Free-Fall Slipstream, Combat Runes & Landing Shockwaves)
-        renderReactiveAurasAndShockwaves(ps, col, mc, cam, ribbonType, crystalType, now);
+        if (hasShockwaves || mayHaveReactiveAuras) {
+            if (ribbonType == null) ribbonType = RenderTypes.entityTranslucentEmissive(TEX_WHITE);
+            if (crystalType == null) crystalType = RenderTypes.entityTranslucentEmissive(TEX_CRYSTAL);
+            renderReactiveAurasAndShockwaves(ps, col, mc, cam, ribbonType, crystalType, now);
+        }
     }
 
     private static boolean isSlashWeapon(ItemStack stack) {

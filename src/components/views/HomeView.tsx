@@ -96,8 +96,8 @@ export const HomeView: React.FC = () => {
     } else {
       pushToast({
         type: 'info',
-        title: 'Motore grafico OpenGL (Sodium + Iris) attivo',
-        description: 'OpenGL classico + Sodium + C2ME + Krypton + MoreCulling + supporto Shader Iris.'
+        title: 'Motore grafico OpenGL (Sodium + Nvidium/Iris) attivo',
+        description: 'OpenGL + Sodium + Nvidium Mesh Shaders automatico su GPU NVIDIA RTX/GTX 16xx (500+ FPS vanilla, auto-switch a Iris con shader attive).'
       })
     }
   }
@@ -106,7 +106,7 @@ export const HomeView: React.FC = () => {
     {
       id: 'ultra-smooth',
       title: 'Ultra Fluido',
-      subtitle: 'Java 25 ZGC + C2ME + Sodium/Vulkan con grafica e shader intatti',
+      subtitle: 'G1GC Zero-Barrier + Sodium/Vulkan + MoreCulling + Particle Core — grafica e shader intatti',
       tag: 'CONSIGLIATO'
     },
     {
@@ -228,7 +228,7 @@ export const HomeView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-semibold tracking-wider uppercase bg-violet-500/15 text-violet-200 border border-violet-400/30">
                 <Sparkles className="w-3 h-3 text-violet-300" />
-                Release v6.0.0
+                Release v6.0.1
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-mono font-semibold border ${

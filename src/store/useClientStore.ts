@@ -211,7 +211,7 @@ const DEFAULT_PROFILE: ClientProfile = {
   graphicsEngine: 'vulkan',
   enableWorldHost: true,
   ramMB: 4096,
-  gcPreset: 'zgc-ultra',
+  gcPreset: 'g1gc-lunar',
   fpsPreset: 'ultra-smooth',
   resolutionWidth: 1280,
   resolutionHeight: 720,
@@ -241,11 +241,11 @@ export const PROFILE_TEMPLATES: {
   {
     id: 'hyperfps',
     name: 'HyperFPS 6.0',
-    description: 'Java 25 ZGC, grafica bella intatta, Sodium/Vulkan + Exordium + EBE + ModernFix.',
+    description: 'G1GC Zero-Barrier calibrato, grafica bella intatta, Sodium/Vulkan + MoreCulling + Particle Core.',
     icon: 'zap',
     patch: {
       fpsPreset: 'ultra-smooth',
-      gcPreset: 'zgc-ultra',
+      gcPreset: 'g1gc-lunar',
       graphicsEngine: 'vulkan',
       loader: 'fabric',
       ramMB: 4096,
@@ -412,7 +412,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v6.0.0 inizializzato — HyperFPS Engine (Sodium/Vulkan + Exordium + EBE + ModernFix + ScalableLux), Fix CoralMC Proxy, Smart Crash Doctor, Profili Modulari, Modrinth Modpacks, Cloud Sync 6.0 & Galleria F2.'
+            'Obsidian Client v6.0.1 inizializzato — HyperFPS Zero-Barrier (G1GC+, MoreCulling, Krypton, Particle Core, VMP, Nvidium OpenGL, Iris Shadow-Pass Align & Minimap GPU Texture).'
         }
       ],
       crashReport: null,
@@ -757,15 +757,17 @@ export const useClientStore = create<ClientStoreState>()(
     {
       name: 'obsidian-client-store-v2',
       storage: createJSONStorage(() => localStorage),
-      version: 3,
+      version: 4,
       migrate: (persistedState: unknown, version: number) => {
         const state = (persistedState ?? {}) as Partial<ClientStoreState>
         const baseProfile: ClientProfile = {
           ...DEFAULT_PROFILE,
           ...(state.profile ?? {})
         }
-        if (version < 2 && baseProfile.fpsPreset === 'ultra-smooth' && baseProfile.gcPreset === 'balanced') {
-          baseProfile.gcPreset = 'zgc-ultra'
+        if (version < 4 && baseProfile.fpsPreset === 'ultra-smooth' && baseProfile.gcPreset === 'zgc-ultra') {
+          baseProfile.gcPreset = 'g1gc-lunar'
+        } else if (version < 2 && baseProfile.fpsPreset === 'ultra-smooth' && baseProfile.gcPreset === 'balanced') {
+          baseProfile.gcPreset = 'g1gc-lunar'
         }
         if (!Array.isArray(state.profiles) || state.profiles.length === 0) {
           return {
@@ -776,7 +778,19 @@ export const useClientStore = create<ClientStoreState>()(
             autoCloudSync: state.autoCloudSync ?? true
           }
         }
-        return state
+        const migratedProfiles =
+          version < 4
+            ? state.profiles.map((p) =>
+                p.fpsPreset === 'ultra-smooth' && p.gcPreset === 'zgc-ultra'
+                  ? { ...p, gcPreset: 'g1gc-lunar' as JvmGcPreset }
+                  : p
+              )
+            : state.profiles
+        return {
+          ...state,
+          profile: baseProfile,
+          profiles: migratedProfiles
+        }
       },
       partialize: (state) => ({
         profiles: state.profiles,

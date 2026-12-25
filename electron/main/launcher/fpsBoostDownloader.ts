@@ -3,6 +3,7 @@ import path from 'path'
 import crypto from 'crypto'
 import AdmZip from 'adm-zip'
 import axios from 'axios'
+import { matchesPredicate, readFabricModMeta } from './modValidator'
 import type {
   FpsPreset,
   GraphicsEngine,
@@ -16,7 +17,7 @@ import type {
 } from '../../../src/types/client'
 
 const MODRINTH_API = 'https://api.modrinth.com/v2'
-const HEADERS = { 'User-Agent': 'ObsidianClient/6.0.0 (obsidian-minecraft-launcher)' }
+const HEADERS = { 'User-Agent': 'ObsidianClient/6.0.1 (obsidian-minecraft-launcher)' }
 export const MANAGED_PREFIX = 'obsidian-managed-'
 
 interface ModrinthVersionFile {
@@ -59,17 +60,20 @@ const FPS_STACK_SLUGS: { modId: string; slugs: string[] }[] = [
   { modId: 'perf-krypton', slugs: ['krypton'] },
   { modId: 'perf-c2me', slugs: ['c2me-fabric'] },
   { modId: 'perf-noisium', slugs: ['noisium'] },
-  // Obsidian 6.0.0 HyperFPS zero-visual-loss additions
+  // Obsidian 6.0 HyperFPS zero-visual-loss additions
   { modId: 'perf-modernfix', slugs: ['modernfix'] },
   { modId: 'perf-ebe', slugs: ['ebe'] },
   { modId: 'perf-exordium', slugs: ['exordium'] },
   { modId: 'perf-scalablelux', slugs: ['scalablelux'] },
   { modId: 'perf-threadtweak', slugs: ['threadtweak'] },
   { modId: 'perf-fastquit', slugs: ['fastquit'] },
-  { modId: 'perf-rrls', slugs: ['rrls'] },
-  { modId: 'perf-iris', slugs: ['iris'] },
-  { modId: 'perf-continuity', slugs: ['continuity'] }
+  { modId: 'perf-particle-core', slugs: ['particle-core'] },
+  { modId: 'perf-vmp', slugs: ['vmp-fabric'] },
+  { modId: 'perf-alternate-current', slugs: ['alternate-current'] },
+  { modId: 'perf-iris', slugs: ['iris'] }
 ]
+
+const PATCH_FALLBACK_COMPAT_SLUGS = new Set(['moreculling', 'krypton'])
 
 export const FEATURE_MOD_SLUGS: { modIds: string[]; slugs: string[] }[] = [
   { modIds: ['3d-skin-layers'], slugs: ['3dskinlayers'] }
@@ -123,10 +127,13 @@ export function computeManagedRootSlugs(
     fpsPreset?: FpsPreset
     hasShaders?: boolean
     graphicsEngine?: GraphicsEngine
+    nativeVulkanActive?: boolean
     enableWorldHost?: boolean
     autoOptifine?: boolean
     isLowSpecHardware?: boolean
     hasNvidiaGpu?: boolean
+    hasMeshShaderNvidiaGpu?: boolean
+    cpuCores?: number
   }
 ): string[] {
   const enabledMap = new Map(mods.map((m) => [m.id, m.enabled]))
@@ -134,21 +141,25 @@ export function computeManagedRootSlugs(
   const isVulkan = opts.graphicsEngine === 'vulkan'
   const isPotatoPreset = opts.fpsPreset === 'low-end-max'
   const shadersMode = !isVulkan && opts.fpsPreset === 'balanced-shaders'
+  const lowCoreCpu = opts.cpuCores !== undefined && opts.cpuCores <= 6
 
   if (opts.fpsStack) {
     if (isVulkan) {
       roots.push('vulkanmod')
     }
     for (const item of FPS_STACK_SLUGS) {
+      if (item.modId === 'perf-c2me' && (opts.isLowSpecHardware || lowCoreCpu)) {
+        continue
+      }
       if (
-        (item.modId === 'perf-iris' || item.modId === 'perf-continuity') &&
+        item.modId === 'perf-iris' &&
         !shadersMode &&
         !opts.hasShaders &&
         (isPotatoPreset || enabledMap.get(item.modId) !== true)
       ) {
         continue
       }
-      const enabled = shadersMode && (item.modId === 'perf-iris' || item.modId === 'perf-continuity')
+      const enabled = shadersMode && item.modId === 'perf-iris'
         ? true
         : (enabledMap.get(item.modId) ?? true)
       if (enabled) {
@@ -187,9 +198,6 @@ export function computeManagedRootSlugs(
 
   if (!isVulkan && (shadersMode || opts.hasShaders)) {
     if (!roots.includes('iris')) roots.push('iris')
-    if (shadersMode && !opts.isLowSpecHardware && !roots.includes('continuity')) {
-      roots.push('continuity')
-    }
   }
 
   // Auto-OptiFine: opt-in Fabric OptiFine parity stack.
@@ -210,14 +218,18 @@ export function computeManagedRootSlugs(
     }
   }
 
-  // Optional NVIDIA GPU mesh-shader acceleration (OpenGL + Sodium + no active Iris shaders)
+  // NVIDIA Mesh Shaders acceleration (OpenGL + Sodium ONLY; NEVER under native Vulkan or VulkanMod).
+  // Nvidium 0.4.5+ includes IrisCheck.checkIrisShouldDisable(), so it safely coexists with Iris and
+  // accelerates non-shader gameplay while automatically yielding when Iris shaders are toggled on.
+  const canUseNvidium = Boolean(
+    opts.hasMeshShaderNvidiaGpu ?? (opts.hasNvidiaGpu && !opts.isLowSpecHardware)
+  )
   if (
     opts.fpsStack &&
     !isVulkan &&
-    !opts.isLowSpecHardware &&
-    opts.hasNvidiaGpu &&
-    !shadersMode &&
-    !opts.hasShaders &&
+    !opts.nativeVulkanActive &&
+    !isPotatoPreset &&
+    canUseNvidium &&
     !roots.includes('nvidium')
   ) {
     roots.push('nvidium')
@@ -312,6 +324,31 @@ class FpsBoostDownloader {
         const stable = res.data.find((v) => v.version_type === 'release')
         const beta = res.data.find((v) => v.version_type === 'beta')
         return stable ?? beta ?? res.data[0]
+      }
+
+      // Safe patch-version fallback (e.g. 26.4.1 -> 26.4) ONLY for verified binary-compatible FPS mods.
+      // syncManagedMods double-checks fabric.mod.json depends.minecraft via matchesPredicate before keeping the jar.
+      if (projectType === 'mod' && PATCH_FALLBACK_COMPAT_SLUGS.has(slug)) {
+        const patchMatch = /^(\d+\.\d+)\.\d+$/.exec(mcVersion.trim())
+        if (patchMatch) {
+          const minorBase = patchMatch[1]
+          const baseRes = await axios.get<ModrinthVersionEntry[]>(
+            `${MODRINTH_API}/project/${encodeURIComponent(slug)}/version`,
+            {
+              params: {
+                game_versions: JSON.stringify([minorBase]),
+                loaders: JSON.stringify(['fabric'])
+              },
+              headers: HEADERS,
+              timeout: 12000
+            }
+          )
+          if (Array.isArray(baseRes.data) && baseRes.data.length > 0) {
+            const stable = baseRes.data.find((v) => v.version_type === 'release')
+            const beta = baseRes.data.find((v) => v.version_type === 'beta')
+            return stable ?? beta ?? baseRes.data[0]
+          }
+        }
       }
 
       // Fallback for shaders/resourcepacks which work across adjacent versions
@@ -787,6 +824,15 @@ class FpsBoostDownloader {
             fs.unlinkSync(destPath)
             throw new Error(`Verifica integrità SHA-512 fallita per ${file.filename}`)
           }
+        }
+        const meta = readFabricModMeta(destPath)
+        const mcDep = meta?.depends?.minecraft
+        if (mcDep && !matchesPredicate(mcVersion, mcDep, true)) {
+          fs.unlinkSync(destPath)
+          keepManagedFiles.delete(managedName)
+          skipped.push(`${label} (fabric.mod.json richiede minecraft ${Array.isArray(mcDep) ? mcDep.join(' | ') : mcDep})`)
+          completed++
+          continue
         }
         installed.push(label)
       } catch (err) {

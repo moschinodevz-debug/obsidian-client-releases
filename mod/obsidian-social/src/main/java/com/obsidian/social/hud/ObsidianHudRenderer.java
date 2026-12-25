@@ -47,6 +47,26 @@ public final class ObsidianHudRenderer {
     private static int lastPingTextValue = Integer.MIN_VALUE;
     private static String pingTextCache = "[0 ms]";
     private static int pingTextWidth = 0;
+    private static int lastLeftCpsCache = Integer.MIN_VALUE;
+    private static int lastRightCpsCache = Integer.MIN_VALUE;
+    private static String cpsTextCache = "[0 | 0 CPS]";
+    private static int cpsTextWidth = 0;
+    private static int lastBpsCentiCache = Integer.MIN_VALUE;
+    private static String bpsTextCache = "[0.00 b/s]";
+    private static int bpsTextWidth = 0;
+    private static boolean lastSprintCacheInit = false;
+    private static boolean lastSprintToggledCache = false;
+    private static String sprintTextCache = "[Walking]";
+    private static int sprintTextWidth = 0;
+    private static int lastRamPctCache = Integer.MIN_VALUE;
+    private static String ramTextCache = "[RAM 25%]";
+    private static int ramTextWidth = 0;
+    private static String lastClockTextCache = "";
+    private static int clockTextWidth = 0;
+    private static String lastServerTextCache = "";
+    private static int serverTextWidth = 0;
+    private static String[] lastMeasuredCoordLines = null;
+    private static int coordLinesMaxWidth = 0;
     private static boolean potionCacheValid = false;
     private static long potionCacheMs = 0L;
     private static boolean potionCachePreview = false;
@@ -126,15 +146,134 @@ public final class ObsidianHudRenderer {
 
     private static int getPingTextWidth(Font font, Minecraft mc) {
         getPingText(mc);
-        if (metricCacheFont != font) {
-            metricCacheFont = font;
-            fpsTextWidth = 0;
-            pingTextWidth = 0;
-        }
+        ensureMetricFont(font);
         if (pingTextWidth == 0) {
             pingTextWidth = font.width(pingTextCache);
         }
         return pingTextWidth;
+    }
+
+    private static void ensureMetricFont(Font font) {
+        if (metricCacheFont != font) {
+            metricCacheFont = font;
+            fpsTextWidth = 0;
+            pingTextWidth = 0;
+            cpsTextWidth = 0;
+            bpsTextWidth = 0;
+            sprintTextWidth = 0;
+            ramTextWidth = 0;
+            clockTextWidth = 0;
+            serverTextWidth = 0;
+            coordLinesMaxWidth = 0;
+            lastMeasuredCoordLines = null;
+        }
+    }
+
+    private static String getCpsText() {
+        int l = ObsidianInputTracker.getLeftCps();
+        int r = ObsidianInputTracker.getRightCps();
+        if (l != lastLeftCpsCache || r != lastRightCpsCache) {
+            lastLeftCpsCache = l;
+            lastRightCpsCache = r;
+            cpsTextCache = "[" + l + " | " + r + " CPS]";
+            cpsTextWidth = 0;
+        }
+        return cpsTextCache;
+    }
+
+    private static int getCpsTextWidth(Font font) {
+        getCpsText();
+        ensureMetricFont(font);
+        if (cpsTextWidth == 0) cpsTextWidth = font.width(cpsTextCache);
+        return cpsTextWidth;
+    }
+
+    private static String getBpsText(Minecraft mc) {
+        double bps = mc != null && mc.player != null ? ObsidianInputTracker.updateAndGetBps(mc.player) : 0.0;
+        int centi = (int) Math.round(bps * 100.0);
+        if (centi != lastBpsCentiCache) {
+            lastBpsCentiCache = centi;
+            bpsTextCache = String.format("[%.2f b/s]", centi / 100.0);
+            bpsTextWidth = 0;
+        }
+        return bpsTextCache;
+    }
+
+    private static int getBpsTextWidth(Font font, Minecraft mc) {
+        getBpsText(mc);
+        ensureMetricFont(font);
+        if (bpsTextWidth == 0) bpsTextWidth = font.width(bpsTextCache);
+        return bpsTextWidth;
+    }
+
+    private static String getSprintText() {
+        boolean on = ObsidianInputTracker.isSprintToggled();
+        if (!lastSprintCacheInit || on != lastSprintToggledCache) {
+            lastSprintCacheInit = true;
+            lastSprintToggledCache = on;
+            sprintTextCache = on ? "[Sprinting (Toggled)]" : "[Walking]";
+            sprintTextWidth = 0;
+        }
+        return sprintTextCache;
+    }
+
+    private static int getSprintTextWidth(Font font) {
+        getSprintText();
+        ensureMetricFont(font);
+        if (sprintTextWidth == 0) sprintTextWidth = font.width(sprintTextCache);
+        return sprintTextWidth;
+    }
+
+    private static String getRamText() {
+        int pct = getUsedMemoryPct();
+        if (pct != lastRamPctCache) {
+            lastRamPctCache = pct;
+            ramTextCache = "[RAM " + pct + "%]";
+            ramTextWidth = 0;
+        }
+        return ramTextCache;
+    }
+
+    private static int getRamTextWidth(Font font) {
+        getRamText();
+        ensureMetricFont(font);
+        if (ramTextWidth == 0) ramTextWidth = font.width(ramTextCache);
+        return ramTextWidth;
+    }
+
+    private static int getClockTextWidth(Font font) {
+        String txt = getCachedClockTimerText();
+        ensureMetricFont(font);
+        if (!txt.equals(lastClockTextCache) || clockTextWidth == 0) {
+            lastClockTextCache = txt;
+            clockTextWidth = font.width(txt);
+        }
+        return clockTextWidth;
+    }
+
+    private static String getServerText(Minecraft mc) {
+        ServerData srv = mc != null ? mc.getCurrentServer() : null;
+        return srv != null && srv.ip != null ? srv.ip : "Singleplayer";
+    }
+
+    private static int getServerTextWidth(Font font, Minecraft mc) {
+        String txt = getServerText(mc);
+        ensureMetricFont(font);
+        if (!txt.equals(lastServerTextCache) || serverTextWidth == 0) {
+            lastServerTextCache = txt;
+            serverTextWidth = font.width(txt);
+        }
+        return serverTextWidth;
+    }
+
+    private static int getCoordLinesMaxWidth(Font font, Minecraft mc) {
+        String[] lines = buildCoordLines(mc);
+        ensureMetricFont(font);
+        if (lines != lastMeasuredCoordLines || coordLinesMaxWidth == 0) {
+            lastMeasuredCoordLines = lines;
+            coordLinesMaxWidth = Math.max(font.width(lines[0]), font.width(lines[1]));
+        }
+        return coordLinesMaxWidth;
     }
 
     private static void refreshArmorCache(Minecraft mc, Font font, boolean preview, long now) {
@@ -293,7 +432,13 @@ public final class ObsidianHudRenderer {
         if (alpha <= 4 && !borderEnabled) return;
         int finalAlpha = Math.max(115, alpha);
         int tintRgb = borderEnabled ? 0x241642 : 0x18102D;
-        ObsidianThemeRenderer.drawSmoothGlassPanel(g, -1, -1, w + 2, h + 2, (finalAlpha << 24) | tintRgb);
+        int argb = (finalAlpha << 24) | tintRgb;
+        if (h <= 22) {
+            // 3-blit SDF glass pill fast path (3x fewer GUI quadtree inserts than 9-slice)
+            ObsidianThemeRenderer.drawSmoothPill(g, -1, -1, w + 2, h + 2, false, argb);
+        } else {
+            ObsidianThemeRenderer.drawSmoothGlassPanel(g, -1, -1, w + 2, h + 2, argb);
+        }
     }
 
     private static void drawPillBox(GuiGraphicsExtractor g, Font font, ObsidianHudConfig.WidgetConfig cfg, String text, int textColor, int w, int h) {
@@ -312,8 +457,7 @@ public final class ObsidianHudRenderer {
                 return;
             }
             case "cps-counter": {
-                String txt = "[" + ObsidianInputTracker.getLeftCps() + " | " + ObsidianInputTracker.getRightCps() + " CPS]";
-                out[0] = font.width(txt) + 10;
+                out[0] = getCpsTextWidth(font) + 10;
                 out[1] = 16;
                 return;
             }
@@ -323,41 +467,32 @@ public final class ObsidianHudRenderer {
                 return;
             }
             case "speedometer-bps": {
-                double bps = mc.player != null ? ObsidianInputTracker.updateAndGetBps(mc.player) : 0.0;
-                String txt = String.format("[%.2f b/s]", bps);
-                out[0] = font.width(txt) + 10;
+                out[0] = getBpsTextWidth(font, mc) + 10;
                 out[1] = 16;
                 return;
             }
             case "togglesprint-sneak": {
-                String txt = ObsidianInputTracker.isSprintToggled() ? "[Sprinting (Toggled)]" : "[Walking]";
-                out[0] = font.width(txt) + 10;
+                out[0] = getSprintTextWidth(font) + 10;
                 out[1] = 16;
                 return;
             }
             case "memory-usage-bar": {
-                String txt = "[RAM " + getUsedMemoryPct() + "%]";
-                out[0] = Math.max(82, font.width(txt) + 10);
+                out[0] = Math.max(82, getRamTextWidth(font) + 10);
                 out[1] = 19;
                 return;
             }
             case "clock-session-timer": {
-                String txt = getCachedClockTimerText();
-                out[0] = font.width(txt) + 10;
+                out[0] = getClockTextWidth(font) + 10;
                 out[1] = 16;
                 return;
             }
             case "server-ip-display": {
-                ServerData srv = mc.getCurrentServer();
-                String txt = srv != null && srv.ip != null ? srv.ip : "Singleplayer";
-                out[0] = font.width(txt) + 10;
+                out[0] = getServerTextWidth(font, mc) + 10;
                 out[1] = 16;
                 return;
             }
             case "coordinates-hud": {
-                String[] lines = buildCoordLines(mc);
-                int maxW = Math.max(font.width(lines[0]), font.width(lines[1]));
-                out[0] = maxW + 10;
+                out[0] = getCoordLinesMaxWidth(font, mc) + 10;
                 out[1] = 27;
                 return;
             }
@@ -403,8 +538,7 @@ public final class ObsidianHudRenderer {
                 break;
             }
             case "cps-counter": {
-                String txt = "[" + ObsidianInputTracker.getLeftCps() + " | " + ObsidianInputTracker.getRightCps() + " CPS]";
-                drawPillBox(g, font, cfg, txt, resolveAccentColor(cfg), w, h);
+                drawPillBox(g, font, cfg, getCpsText(), resolveAccentColor(cfg), w, h);
                 break;
             }
             case "ping-display": {
@@ -416,20 +550,18 @@ public final class ObsidianHudRenderer {
                 break;
             }
             case "speedometer-bps": {
-                double bps = mc.player != null ? ObsidianInputTracker.updateAndGetBps(mc.player) : 0.0;
-                drawPillBox(g, font, cfg, String.format("[%.2f b/s]", bps), resolveAccentColor(cfg), w, h);
+                drawPillBox(g, font, cfg, getBpsText(mc), resolveAccentColor(cfg), w, h);
                 break;
             }
             case "togglesprint-sneak": {
-                String txt = ObsidianInputTracker.isSprintToggled() ? "[Sprinting (Toggled)]" : "[Walking]";
-                drawPillBox(g, font, cfg, txt, resolveAccentColor(cfg), w, h);
+                drawPillBox(g, font, cfg, getSprintText(), resolveAccentColor(cfg), w, h);
                 break;
             }
             case "memory-usage-bar": {
                 int pct = getUsedMemoryPct();
                 int bgAlpha = (int) Math.round(cfg.bgOpacity * 255.0);
                 drawGlassPanel(g, w, h, bgAlpha, 0x66A855F7, cfg.borderEnabled);
-                g.text(font, "[RAM " + pct + "%]", 5, 3, resolveAccentColor(cfg), cfg.textShadow);
+                g.text(font, getRamText(), 5, 3, resolveAccentColor(cfg), cfg.textShadow);
                 g.fill(5, 13, w - 5, 16, 0x38E9D5FF);
                 int barFill = (int) Math.round(((w - 10) * pct) / 100.0);
                 g.fill(5, 13, 5 + barFill, 16, pct > 85 ? 0xFFF43F5E : 0xFFC084FC);
@@ -440,9 +572,7 @@ public final class ObsidianHudRenderer {
                 break;
             }
             case "server-ip-display": {
-                ServerData srv = mc.getCurrentServer();
-                String txt = srv != null && srv.ip != null ? srv.ip : "Singleplayer";
-                drawPillBox(g, font, cfg, txt, resolveAccentColor(cfg), w, h);
+                drawPillBox(g, font, cfg, getServerText(mc), resolveAccentColor(cfg), w, h);
                 break;
             }
             case "coordinates-hud": {
