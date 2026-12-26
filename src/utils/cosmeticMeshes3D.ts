@@ -4,10 +4,13 @@ import {
   AURA_CATALOG,
   BACK_CATALOG,
   BANDANA_CATALOG,
+  COMPANION_CATALOG,
   HALO_CATALOG,
   PET_CATALOG,
+  SUIT_CATALOG,
   WINGS_CATALOG
 } from '@/store/useAuthStore'
+import { buildCompanion3D, buildSuit3D } from '@/utils/cosmeticSuitsCompanions3D'
 import {
   buildExtraAuras3D,
   buildExtraBackGear3D,
@@ -23,6 +26,10 @@ export interface Cosmetics3DHandle {
   rootGroup: THREE.Group
   headGroup: THREE.Group
   bodyGroup: THREE.Group
+  rightArmGroup: THREE.Group
+  leftArmGroup: THREE.Group
+  rightLegGroup: THREE.Group
+  leftLegGroup: THREE.Group
   update: (timeSec: number) => void
   dispose: () => void
 }
@@ -456,6 +463,10 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
   const group = new THREE.Group()
   const headGroup = new THREE.Group()
   const bodyGroup = new THREE.Group()
+  const rightArmGroup = new THREE.Group()
+  const leftArmGroup = new THREE.Group()
+  const rightLegGroup = new THREE.Group()
+  const leftLegGroup = new THREE.Group()
   const updaters: Array<(t: number) => void> = []
 
   const helperKit: MeshHelperKit = {
@@ -2474,16 +2485,37 @@ export function buildCosmetics3DScene(cosmetics: CosmeticEquip): Cosmetics3DHand
     })
   }
 
+  // =========================================================================
+  // 8. FULL-BODY 3D SUITS & BESIDE-PLAYER 3D COMPANIONS (v6.4.0)
+  // =========================================================================
+  const suitSpec = SUIT_CATALOG.find((s) => s.id === cosmetics.suitId)
+  if (suitSpec) {
+    buildSuit3D(
+      suitSpec,
+      { headGroup, bodyGroup, rightArmGroup, leftArmGroup, rightLegGroup, leftLegGroup },
+      updaters,
+      helperKit
+    )
+  }
+  const compSpec = COMPANION_CATALOG.find((c) => c.id === cosmetics.companionId)
+  if (compSpec) {
+    buildCompanion3D(compSpec, group, updaters, helperKit)
+  }
+
   return {
     group,
     rootGroup: group,
     headGroup,
     bodyGroup,
+    rightArmGroup,
+    leftArmGroup,
+    rightLegGroup,
+    leftLegGroup,
     update: (t: number) => {
       for (const fn of updaters) fn(t)
     },
     dispose: () => {
-      for (const container of [group, headGroup, bodyGroup]) {
+      for (const container of [group, headGroup, bodyGroup, rightArmGroup, leftArmGroup, rightLegGroup, leftLegGroup]) {
         container.traverse((obj) => {
           const mesh = obj as THREE.Mesh
           if (mesh.geometry) mesh.geometry.dispose()

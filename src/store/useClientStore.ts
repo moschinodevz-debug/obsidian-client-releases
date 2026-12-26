@@ -415,7 +415,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v6.3.0 inizializzato — Minimappa & Waypoints stile Lunar, copia/invia coordinate in chat e menu [K], Luci Dinamiche reali (torcia in mano).'
+            'Obsidian Client v6.4.0 inizializzato — Nuovi Suits 3D & Companions 3D, 28 nuovi cosmetici 3D in tutte le categorie, L Dance (Take the L) fedele e 12 nuove emote iconiche.'
         }
       ],
       crashReport: null,

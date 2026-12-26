@@ -53,19 +53,19 @@ public final class ObsidianEmoteController {
     }
 
     public static final List<String> DEFAULT_WHEEL_IDS = List.of(
-            "meditate",
-            "wave",
-            "dab",
-            "floss",
-            "bow",
-            "hype_clap",
             "take_the_l",
-            "breakdance"
+            "floss",
+            "griddy",
+            "billy_bounce",
+            "infinite_dab",
+            "gangnam_style",
+            "orange_justice",
+            "backflip"
     );
 
     public static final List<EmoteDef> EMOTES = List.of(
             new EmoteDef("meditate", "Levita Ossidiana", "Fluttuazione zen & cristalli", "azioni", "LEGGENDARIA", "levitate", 0xC084FC, true, 60000L),
-            new EmoteDef("take_the_l", "Take the L", "L sulla fronte & calci ritmici", "balli", "LEGGENDARIA", "takel", 0xEC4899, true, 60000L),
+            new EmoteDef("take_the_l", "L Dance (Take the L)", "L netta alla fronte & calci 0.8s", "balli", "LEGGENDARIA", "takel", 0xEC4899, true, 60000L),
             new EmoteDef("floss", "Floss", "Oscillazione fianchi & braccia 4-beat", "balli", "EPICA", "floss", 0x38BDF8, true, 60000L),
             new EmoteDef("wave", "Saluto (Wave)", "Braccio alzato & cenno amichevole", "azioni", "COMUNE", "wave", 0xA855F7, false, 2600L),
             new EmoteDef("dab", "Dab", "Posa iconica rapida e pulita", "azioni", "RARA", "dab", 0xFACC15, false, 2100L),
@@ -103,7 +103,19 @@ public final class ObsidianEmoteController {
             new EmoteDef("robot_lock", "Cyber Pop-Lock", "Freeze meccanici e wave elettriche", "balli", "EPICA", "star", 0x38BDF8, true, 60000L),
             new EmoteDef("obsidian_throne", "Obsidian Throne", "Posa sovrana sospesa con braccia aperte", "azioni", "LEGGENDARIA", "levitate", 0xC084FC, true, 60000L),
             new EmoteDef("shuffle_glide", "Shuffle Glide", "Scivolata fluida laterale stile club", "balli", "EPICA", "sport", 0x34D399, true, 60000L),
-            new EmoteDef("samba_wave", "Samba Wave", "Ritmo brasiliano fluido e festoso", "balli", "RARA", "hype", 0xFDE047, true, 60000L)
+            new EmoteDef("samba_wave", "Samba Wave", "Ritmo brasiliano fluido e festoso", "balli", "RARA", "hype", 0xFDE047, true, 60000L),
+            new EmoteDef("billy_bounce", "Billy Bounce", "Mani dietro la testa & ginocchia alte", "balli", "LEGGENDARIA", "dance", 0xA855F7, true, 60000L),
+            new EmoteDef("infinite_dab", "Infinite Dab", "Doppio dab rapidissimo alternato 0.9s", "balli", "EPICA", "dab", 0xFACC15, true, 60000L),
+            new EmoteDef("gangnam_style", "Gangnam Style", "Passo a cavallo & mani incrociate", "balli", "LEGGENDARIA", "hype", 0x38BDF8, true, 60000L),
+            new EmoteDef("hype_dance", "Hype", "Rimbalzo energico & spinte al petto", "balli", "EPICA", "hype", 0xF43F5E, true, 60000L),
+            new EmoteDef("squat_kick", "Squat Kick", "Calci cosacchi rapidi in accosciata", "balli", "LEGGENDARIA", "sport", 0xEF4444, true, 60000L),
+            new EmoteDef("naruto_run", "Naruto Run", "Corsa shinobi con braccia indietro", "custom", "LEGGENDARIA", "sport", 0x06B6D4, true, 60000L),
+            new EmoteDef("head_spin", "Head Spin", "Rotazione continua invertita b-boy", "custom", "LEGGENDARIA", "flip", 0xC084FC, true, 60000L),
+            new EmoteDef("laughing", "Laughing", "Risata incontrollabile piegato in due", "azioni", "RARA", "clap", 0xFB923C, true, 60000L),
+            new EmoteDef("disco_fever", "Disco Fever", "Punta cielo e terra con fianchi groovy", "balli", "EPICA", "dance", 0xE879F9, true, 60000L),
+            new EmoteDef("fresh_dance", "Fresh", "Groove spalle & oscillazione fluida", "balli", "EPICA", "dance", 0x34D399, true, 60000L),
+            new EmoteDef("blow_kiss", "Blow Kiss", "Bacio inviato con elegante slancio", "azioni", "RARA", "wave", 0xF472B6, false, 2400L),
+            new EmoteDef("make_it_rain", "Make It Rain", "Pioggia di banconote rapida", "azioni", "EPICA", "star", 0x10B981, true, 60000L)
     );
 
     private static volatile EmoteDef activeLocalEmote = null;
@@ -447,45 +459,43 @@ public final class ObsidianEmoteController {
 
         switch (emote.id) {
             case "take_the_l" -> {
-                // Authentic ~132 BPM hop-kick cadence
-                float omega = sec * 6.95f;
+                // Exact Lunar Client 0.8s L Dance loop (0.4s per crisp half-beat)
+                float omega = (float) (sec * (Math.PI / 0.4));
                 float step = (float) Math.sin(omega);
                 float absStep = Math.abs(step);
-                // Energetic upward hop on every beat (peaks sharply at mid-kick, lands smoothly on center)
-                float hop = (float) Math.pow(absStep, 0.75);
-                float kickR = (float) Math.pow(Math.max(0.0f, step), 1.15);
-                float kickL = (float) Math.pow(Math.max(0.0f, -step), 1.15);
+                float hop = (float) Math.pow(absStep, 0.72);
+                float kickR = (float) Math.pow(Math.max(0.0f, step), 1.05);
+                float kickL = (float) Math.pow(Math.max(0.0f, -step), 1.05);
 
-                // Shift weight over planted foot & lean torso back/away from kicking leg for physical realism
-                bodyOffY = -hop * 2.25f;
-                hipShiftX = -step * 1.15f;
-                bodyX = -0.14f - hop * 0.04f;
-                bodyZ = -step * 0.17f;
-                bodyY = step * 0.14f;
+                bodyOffY = -hop * 2.55f;
+                hipShiftX = -step * 1.1f;
+                bodyX = -0.10f - hop * 0.04f;
+                bodyZ = -step * 0.19f;
+                bodyY = step * 0.12f;
 
-                // Sassy rhythmic head nod & tilt matching the kick
-                headX = -0.10f + hop * 0.12f;
-                headY = -step * 0.14f;
-                headZ = step * 0.18f;
+                // Upright head with subtle counter-tilt
+                headX = -0.05f + hop * 0.08f;
+                headY = -step * 0.12f;
+                headZ = step * 0.16f;
 
-                // Right hand locked cleanly on forehead (-0.48, -5.50, -4.84) with subtle beat bounce
-                rArmX = -2.55f + hop * 0.06f;
-                rArmY = -0.52f;
-                rArmZ = 0.22f - bodyZ * 0.35f;
+                // Right arm locked sharply at forehead in L salute
+                rArmX = -2.28f;
+                rArmY = -0.35f;
+                rArmZ = 0.62f - bodyZ * 0.25f;
 
-                // Left fist planted snugly on the left hip with slight rhythmic elbow swagger
-                lArmX = -0.14f - hop * 0.08f;
-                lArmY = 0.08f;
-                lArmZ = 0.22f - hop * 0.06f;
+                // Left arm bent cleanly across lower chest/hip
+                lArmX = -0.68f - hop * 0.06f;
+                lArmY = 0.42f;
+                lArmZ = -0.78f;
 
-                // Alternating sharp outward-forward heel kicks while standing leg plants firmly
-                rLegX = -kickR * 1.08f + kickL * 0.24f;
-                rLegY = kickR * 0.26f;
-                rLegZ = 0.10f + kickR * 0.30f;
+                // Snappy alternating high side-kicks synced to every 0.4s hop
+                rLegX = -kickR * 1.18f + kickL * 0.22f;
+                rLegY = kickR * 0.28f;
+                rLegZ = 0.14f + kickR * 0.42f;
 
-                lLegX = -kickL * 1.08f + kickR * 0.24f;
-                lLegY = -kickL * 0.26f;
-                lLegZ = -0.10f - kickL * 0.30f;
+                lLegX = -kickL * 1.18f + kickR * 0.22f;
+                lLegY = -kickL * 0.28f;
+                lLegZ = -0.14f - kickL * 0.42f;
             }
             case "floss" -> {
                 // Continuous unbroken figure-8 pendulum (~156 BPM, zero discontinuities forever)
@@ -990,6 +1000,142 @@ public final class ObsidianEmoteController {
                 lArmZ = -0.65f + s * 0.25f;
                 rLegX = s * 0.42f;
                 lLegX = -s * 0.42f;
+            }
+            case "billy_bounce" -> {
+                float b = (float) Math.sin(sec * 7.8f);
+                float k = Math.abs(b);
+                bodyOffY = -k * 1.85f;
+                bodyZ = b * 0.16f;
+                headZ = -b * 0.14f;
+                rArmX = -2.35f;
+                rArmZ = 0.72f;
+                lArmX = -2.35f;
+                lArmZ = -0.72f;
+                rLegX = -Math.max(0f, b) * 0.92f;
+                lLegX = -Math.max(0f, -b) * 0.92f;
+            }
+            case "infinite_dab" -> {
+                float cyc = (float) Math.sin(sec * (Math.PI / 0.45));
+                boolean right = cyc >= 0f;
+                bodyY = right ? 0.32f : -0.32f;
+                headX = 0.48f;
+                headY = right ? 0.52f : -0.52f;
+                rArmX = right ? -1.45f : -2.05f;
+                rArmZ = right ? -0.45f : 1.15f;
+                lArmX = right ? -2.05f : -1.45f;
+                lArmZ = right ? -1.15f : 0.45f;
+                rLegZ = 0.18f;
+                lLegZ = -0.18f;
+            }
+            case "gangnam_style" -> {
+                float hop = Math.abs((float) Math.sin(sec * (Math.PI / 0.45)));
+                float pump = (float) Math.sin(sec * (Math.PI / 0.225));
+                bodyOffY = -hop * 2.1f;
+                bodyX = 0.12f;
+                rArmX = -1.15f + pump * 0.25f;
+                rArmY = -0.72f;
+                lArmX = -1.05f + pump * 0.25f;
+                lArmY = 0.72f;
+                rLegZ = 0.34f;
+                lLegZ = -0.34f;
+                rLegX = -0.28f * hop;
+                lLegX = -0.28f * hop;
+            }
+            case "hype_dance" -> {
+                float b = (float) Math.sin(sec * 8.4f);
+                bodyOffY = -Math.abs(b) * 2.0f;
+                bodyX = 0.22f;
+                headX = -0.15f;
+                rArmX = -1.25f + b * 0.65f;
+                rArmY = -0.52f;
+                lArmX = -1.25f - b * 0.65f;
+                lArmY = 0.52f;
+                rLegX = -Math.max(0f, b) * 0.95f;
+                lLegX = -Math.max(0f, -b) * 0.95f;
+            }
+            case "squat_kick" -> {
+                float k = (float) Math.sin(sec * 9.0f);
+                bodyOffY = 6.2f - Math.abs(k) * 0.8f;
+                bodyX = 0.18f;
+                rArmZ = 1.15f;
+                lArmZ = -1.15f;
+                rArmX = -0.45f;
+                lArmX = -0.45f;
+                rLegX = -Math.max(0f, k) * 1.48f - 0.32f;
+                lLegX = -Math.max(0f, -k) * 1.48f - 0.32f;
+            }
+            case "naruto_run" -> {
+                float stride = (float) Math.sin(sec * 13.0f);
+                bodyOffY = -Math.abs(stride) * 0.9f;
+                bodyX = 0.62f;
+                headX = -0.52f;
+                rArmX = 1.28f + stride * 0.10f;
+                lArmX = 1.28f - stride * 0.10f;
+                rArmZ = 0.22f;
+                lArmZ = -0.22f;
+                rLegX = stride * 1.15f;
+                lLegX = -stride * 1.15f;
+            }
+            case "head_spin" -> {
+                float spin = sec * 8.2f;
+                bodyOffY = 12.0f;
+                bodyX = (float) Math.PI;
+                headX = (float) Math.PI;
+                bodyY = spin;
+                headY = spin;
+                rArmZ = 0.95f;
+                lArmZ = -0.95f;
+                rLegZ = 0.62f;
+                lLegZ = -0.62f;
+            }
+            case "laughing" -> {
+                float chuckle = (float) Math.sin(sec * 12.0f);
+                bodyX = 0.52f + chuckle * 0.18f;
+                headX = 0.36f - chuckle * 0.18f;
+                bodyOffY = 1.8f + Math.abs(chuckle) * 0.65f;
+                rArmX = -0.95f;
+                rArmY = -0.45f;
+                lArmX = -0.95f;
+                lArmY = 0.45f;
+            }
+            case "disco_fever" -> {
+                float s = (float) Math.sin(sec * 5.2f);
+                boolean highR = s >= 0f;
+                bodyZ = s * 0.18f;
+                bodyY = s * 0.25f;
+                rArmX = highR ? -2.65f : -0.35f;
+                rArmZ = highR ? 0.55f : 0.22f;
+                lArmX = highR ? -0.35f : -2.65f;
+                lArmZ = highR ? -0.22f : -0.55f;
+                rLegZ = 0.20f;
+                lLegZ = -0.20f;
+            }
+            case "fresh_dance" -> {
+                float s = (float) Math.sin(sec * 6.6f);
+                bodyOffY = -Math.abs(s) * 1.4f;
+                bodyZ = s * 0.16f;
+                headZ = -s * 0.14f;
+                rArmX = -0.82f + s * 0.55f;
+                rArmZ = 0.48f;
+                lArmX = -0.82f - s * 0.55f;
+                lArmZ = -0.48f;
+                rLegX = s * 0.34f;
+                lLegX = -s * 0.34f;
+            }
+            case "blow_kiss" -> {
+                float p = Math.min(1.0f, (sec % 2.4f) / 1.4f);
+                bodyX = p * 0.18f;
+                rArmX = p < 0.45f ? -2.18f : -1.55f;
+                rArmY = p < 0.45f ? -0.38f : 0.05f;
+                lArmZ = -0.22f;
+            }
+            case "make_it_rain" -> {
+                float flick = (float) Math.sin(sec * 11.5f);
+                lArmX = -1.15f;
+                lArmY = 0.28f;
+                rArmX = -1.35f + flick * 0.42f;
+                rArmY = -0.15f;
+                bodyY = flick * 0.08f;
             }
         }
 

@@ -466,6 +466,8 @@ export async function createCrackedAccount(
       wingsId: null,
       haloId: null,
       bandanaId: null,
+      suitId: null,
+      companionId: null,
       auraColor: '#7C3AED'
     },
     protected: true,

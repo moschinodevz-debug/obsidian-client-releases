@@ -105,6 +105,12 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
         if (peer.backId != null && !peer.backId.isBlank()) {
             renderBackGear3D(poseStack, collector, model, lightCoords, peer.backId, t, fastMotion);
         }
+        if (peer.suitId != null && !peer.suitId.isBlank()) {
+            ObsidianSuitsCompanionsRenderer.renderSuit3D(poseStack, collector, model, lightCoords, peer.suitId, t);
+        }
+        if (peer.companionId != null && !peer.companionId.isBlank()) {
+            ObsidianSuitsCompanionsRenderer.renderCompanion3D(poseStack, collector, lightCoords, peer.companionId, t, fastMotion);
+        }
     }
 
     // =========================================================================

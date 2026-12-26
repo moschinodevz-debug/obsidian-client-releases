@@ -148,6 +148,14 @@ export interface WingCatalogItem {
     | 'celestial-seraph'
     | 'cyber-valkyrie'
     | 'butterfly-prism'
+    | 'dragon-emerald'
+    | 'demon-crimson'
+    | 'earth-elemental'
+    | 'crystal-amethyst'
+    | 'cyber-blade-orange'
+    | 'ice-frost'
+    | 'eye-seraph'
+    | 'galaxy-black'
 }
 
 export interface HaloCatalogItem {
@@ -177,6 +185,12 @@ export interface HaloCatalogItem {
     | 'eclipse-rings'
     | 'amethyst-antlers'
     | 'starlight-crown'
+    | 'glitched-mask'
+    | 'skull-mask'
+    | 'samurai-mask'
+    | 'astronaut-helm'
+    | 'devil-horns-black'
+    | 'straw-hat'
 }
 
 export interface BandanaCatalogItem {
@@ -213,6 +227,12 @@ export interface PetCatalogItem {
     | 'turtle'
     | 'kitsune-spirit'
     | 'mini-astronaut'
+    | 'dragon-black'
+    | 'capybara'
+    | 'cockatiel'
+    | 'black-hole'
+    | 'grim-reaper'
+    | 'bunny'
 }
 
 export interface AuraCatalogItem {
@@ -238,6 +258,10 @@ export interface AuraCatalogItem {
     | 'bats'
     | 'dragon-spirit'
     | 'lotus'
+    | 'mini-dragons'
+    | 'floating-skulls'
+    | 'koi-fish'
+    | 'wind-cyclone'
 }
 
 export interface BackGearCatalogItem {
@@ -263,6 +287,47 @@ export interface BackGearCatalogItem {
     | 'cannons'
     | 'dual-scythes'
     | 'arcane-grimoire'
+    | 'katana-sheathed'
+    | 'astronaut-pack'
+    | 'devil-tail'
+    | 'heart-balloon'
+}
+
+export interface SuitCatalogItem {
+  id: string
+  name: string
+  subtitle: string
+  rarity: 'Mitico' | 'Leggendario' | 'Epico'
+  animated?: boolean
+  primaryColor: string
+  accentColor: string
+  style:
+    | 'void'
+    | 'elemental-fire'
+    | 'elemental-air'
+    | 'elemental-earth'
+    | 'plague-doctor'
+    | 'samurai-gold'
+    | 'cyber-exosuit'
+    | 'reaper-cloak'
+}
+
+export interface CompanionCatalogItem {
+  id: string
+  name: string
+  subtitle: string
+  rarity: 'Mitico' | 'Leggendario' | 'Epico'
+  primaryColor: string
+  accentColor: string
+  style:
+    | 'yeti'
+    | 'lava-tiger'
+    | 'santa-sled'
+    | 'black-cat'
+    | 'snow-owl'
+    | 'death-hound'
+    | 'mini-me'
+    | 'black-spider'
 }
 
 export const CAPE_CATALOG: CapeCatalogItem[] = [
@@ -542,7 +607,15 @@ export const WINGS_CATALOG: WingCatalogItem[] = [
   { id: 'wings-solar-cherub', name: 'Ali Cherubino Solare', color: '#FB923C', glowColor: '#FDE047', style: 'cherub' },
   { id: 'wings-celestial-seraph', name: 'Ali Serafino Celeste', color: '#E0F2FE', glowColor: '#FDE047', style: 'celestial-seraph' },
   { id: 'wings-cyber-valkyrie', name: 'Ali Valchiria Cyber', color: '#0EA5E9', glowColor: '#A855F7', style: 'cyber-valkyrie' },
-  { id: 'wings-butterfly-prism', name: 'Ali Farfalla Prisma', color: '#F472B6', glowColor: '#38BDF8', style: 'butterfly-prism' }
+  { id: 'wings-butterfly-prism', name: 'Ali Farfalla Prisma', color: '#F472B6', glowColor: '#38BDF8', style: 'butterfly-prism' },
+  { id: 'wings-dragon-emerald', name: 'Ali Drago Smeraldo', color: '#10B981', glowColor: '#6EE7B7', style: 'dragon-emerald' },
+  { id: 'wings-demon-crimson', name: 'Ali Demone Cremisi', color: '#991B1B', glowColor: '#F43F5E', style: 'demon-crimson' },
+  { id: 'wings-earth-elemental', name: 'Ali Elemento Terra', color: '#334155', glowColor: '#84CC16', style: 'earth-elemental' },
+  { id: 'wings-crystal-amethyst', name: 'Ali Schegge Ametista', color: '#D946EF', glowColor: '#F5D0FE', style: 'crystal-amethyst' },
+  { id: 'wings-cyber-blade-orange', name: 'Ali Lame Cyber Arancio', color: '#1E293B', glowColor: '#FB923C', style: 'cyber-blade-orange' },
+  { id: 'wings-ice-frost', name: 'Ali Ghiaccio Boreale', color: '#38BDF8', glowColor: '#E0F2FE', style: 'ice-frost' },
+  { id: 'wings-eye-seraph', name: 'Ali Serafino Occhi', color: '#F8FAFC', glowColor: '#A855F7', style: 'eye-seraph' },
+  { id: 'wings-galaxy-black', name: 'Ali Cosmo Notturno', color: '#09090B', glowColor: '#818CF8', style: 'galaxy-black' }
 ]
 
 export const HALO_CATALOG: HaloCatalogItem[] = [
@@ -567,7 +640,13 @@ export const HALO_CATALOG: HaloCatalogItem[] = [
   { id: 'halo-lightning-diadem', name: 'Diadema Saette Ciano', color: '#06B6D4', style: 'diadem' },
   { id: 'halo-eclipse-rings', name: 'Anelli Eclissi 3D', color: '#C084FC', style: 'eclipse-rings' },
   { id: 'halo-amethyst-antlers', name: 'Palchi Ametista 3D', color: '#9333EA', style: 'amethyst-antlers' },
-  { id: 'halo-starlight-crown', name: 'Corona Stellare 3D', color: '#FDE047', style: 'starlight-crown' }
+  { id: 'halo-starlight-crown', name: 'Corona Stellare 3D', color: '#FDE047', style: 'starlight-crown' },
+  { id: 'halo-glitched-mask', name: 'Maschera Glitch 3D', color: '#06B6D4', style: 'glitched-mask' },
+  { id: 'halo-skull-mask', name: 'Maschera Teschio Oro', color: '#2563EB', style: 'skull-mask' },
+  { id: 'halo-samurai-mask', name: 'Maschera Samurai Menpo', color: '#DC2626', style: 'samurai-mask' },
+  { id: 'halo-astronaut-helm', name: 'Casco Astronauta 3D', color: '#F8FAFC', style: 'astronaut-helm' },
+  { id: 'halo-devil-horns-black', name: 'Corna Devil Nero', color: '#18181B', style: 'devil-horns-black' },
+  { id: 'halo-straw-hat', name: 'Cappello di Paglia', color: '#EAB308', style: 'straw-hat' }
 ]
 
 export const PET_CATALOG: PetCatalogItem[] = [
@@ -590,7 +669,13 @@ export const PET_CATALOG: PetCatalogItem[] = [
   { id: 'pet-star-whale', name: 'Balena Cosmica Stellare', subtitle: 'Pinne eteree & anello planetario', color: '#1D4ED8', accentColor: '#F472B6', style: 'whale' },
   { id: 'pet-amethyst-turtle', name: 'Tartaruga Geode Ametista', subtitle: 'Guscio con 7 punte cristalline viola', color: '#065F46', accentColor: '#C084FC', style: 'turtle' },
   { id: 'pet-kitsune-spirit', name: 'Spirito Kitsune Blu', subtitle: 'Volpe eterea ciano-viola con 3 code luminose', color: '#E0F2FE', accentColor: '#38BDF8', style: 'kitsune-spirit' },
-  { id: 'pet-mini-astronaut', name: 'Mini Astronauta 3D', subtitle: 'Casco a visore dorato e jetpack orbitante', color: '#F8FAFC', accentColor: '#FACC15', style: 'mini-astronaut' }
+  { id: 'pet-mini-astronaut', name: 'Mini Astronauta 3D', subtitle: 'Casco a visore dorato e jetpack orbitante', color: '#F8FAFC', accentColor: '#FACC15', style: 'mini-astronaut' },
+  { id: 'pet-dragon-black', name: 'Drago Nero Spalla', subtitle: 'Compatto drago voxel d ossidiana con ali mobili', color: '#18181B', accentColor: '#A855F7', style: 'dragon-black' },
+  { id: 'pet-capybara', name: 'Capibara Chill', subtitle: 'Morbido capibara marrone dal muso squadrato', color: '#92400E', accentColor: '#FCD34D', style: 'capybara' },
+  { id: 'pet-cockatiel', name: 'Calopsite Crestata', subtitle: 'Uccellino da spalla con cresta gialla & guance', color: '#FEF08A', accentColor: '#FB923C', style: 'cockatiel' },
+  { id: 'pet-black-hole', name: 'Buco Nero Mini', subtitle: 'Sfera d orizzonte degli eventi con anello viola', color: '#09090B', accentColor: '#C084FC', style: 'black-hole' },
+  { id: 'pet-grim-reaper', name: 'Mini Mietitore 3D', subtitle: 'Spirito incappucciato con falce in miniatura', color: '#1E1B4B', accentColor: '#22D3EE', style: 'grim-reaper' },
+  { id: 'pet-bunny', name: 'Coniglietto Neo', subtitle: 'Compagno con lunghe orecchie mobili e coda batuffolo', color: '#F8FAFC', accentColor: '#F472B6', style: 'bunny' }
 ]
 
 export const AURA_CATALOG: AuraCatalogItem[] = [
@@ -609,7 +694,11 @@ export const AURA_CATALOG: AuraCatalogItem[] = [
   { id: 'aura-solar-planets', name: 'Sistema Solare Orbitante', subtitle: 'Pianeti colorati con anelli intorno a te', color: '#F59E0B', accentColor: '#38BDF8', style: 'planets' },
   { id: 'aura-blood-bats', name: 'Sciame Pipistrelli Ombra', subtitle: 'Pipistrelli 3D svolazzanti intorno al player', color: '#991B1B', accentColor: '#F43F5E', style: 'bats' },
   { id: 'aura-dragon-spirit', name: 'Spirito Drago Serpente', subtitle: 'Serpente energetico ametista in orbita', color: '#6D28D9', accentColor: '#22D3EE', style: 'dragon-spirit' },
-  { id: 'aura-emerald-lotus', name: 'Loto Smeraldo Fiorito', subtitle: 'Petali verdi & corona floreale sacra', color: '#059669', accentColor: '#6EE7B7', style: 'lotus' }
+  { id: 'aura-emerald-lotus', name: 'Loto Smeraldo Fiorito', subtitle: 'Petali verdi & corona floreale sacra', color: '#059669', accentColor: '#6EE7B7', style: 'lotus' },
+  { id: 'aura-mini-dragons', name: 'Orbita Mini Draghi', subtitle: 'Piccoli draghi smeraldo che volano in cerchio', color: '#10B981', accentColor: '#6EE7B7', style: 'mini-dragons' },
+  { id: 'aura-floating-skulls', name: 'Teschi Spettrali 3D', subtitle: 'Teschi fluttuanti dagli occhi ciano incandescenti', color: '#1E293B', accentColor: '#22D3EE', style: 'floating-skulls' },
+  { id: 'aura-koi-fish', name: 'Carpe Koi Dorate', subtitle: 'Pesci koi oro-arancio in danza orbitale fluida', color: '#F97316', accentColor: '#FDE047', style: 'koi-fish' },
+  { id: 'aura-wind-cyclone', name: 'Ciclone Vento Oscuro', subtitle: 'Nastri d aria neri e ciano avvolti a spirale', color: '#0F172A', accentColor: '#38BDF8', style: 'wind-cyclone' }
 ]
 
 export const BACK_CATALOG: BackGearCatalogItem[] = [
@@ -628,7 +717,33 @@ export const BACK_CATALOG: BackGearCatalogItem[] = [
   { id: 'back-angel-harp', name: 'Arpa Angelica Dorata', subtitle: 'Cornice d oro alata con corde luminescenti', color: '#EAB308', accentColor: '#FEF9C3', style: 'harp' },
   { id: 'back-mecha-cannons', name: 'Cannoni Spalla Mecha', subtitle: 'Doppi cannoni a rotaia montati sulle spalle', color: '#1E293B', accentColor: '#38BDF8', style: 'cannons' },
   { id: 'back-dual-scythes', name: 'Doppie Falci Void 3D', subtitle: 'Due falci incrociate con lame ametista', color: '#6D28D9', accentColor: '#E879F9', style: 'dual-scythes' },
-  { id: 'back-arcane-grimoire', name: 'Grimorio Arcano 3D', subtitle: 'Libro magico fluttuante con anello runico', color: '#4C1D95', accentColor: '#38BDF8', style: 'arcane-grimoire' }
+  { id: 'back-arcane-grimoire', name: 'Grimorio Arcano 3D', subtitle: 'Libro magico fluttuante con anello runico', color: '#4C1D95', accentColor: '#38BDF8', style: 'arcane-grimoire' },
+  { id: 'back-katana-sheathed', name: 'Katana Fodero Blu', subtitle: 'Katana diagonale con fodero blu notte e tsuba oro', color: '#1E3A8A', accentColor: '#FACC15', style: 'katana-sheathed' },
+  { id: 'back-astronaut-pack', name: 'Zaino Astronauta 3D', subtitle: 'Modulo spaziale bianco con nucleo circolare', color: '#F8FAFC', accentColor: '#38BDF8', style: 'astronaut-pack' },
+  { id: 'back-devil-tail', name: 'Coda Demone Articolata', subtitle: 'Coda sinuosa nero lucido con punta a lancia', color: '#18181B', accentColor: '#EF4444', style: 'devil-tail' },
+  { id: 'back-heart-balloon', name: 'Palloncino Cuore 3D', subtitle: 'Cuore cremisi lucido legato a un filo fluttuante', color: '#E11D48', accentColor: '#FDA4AF', style: 'heart-balloon' }
+]
+
+export const SUIT_CATALOG: SuitCatalogItem[] = [
+  { id: 'suit-void', name: 'Void Suit', subtitle: 'Cappuccio d ombra, occhi e sorriso bianco luminescente', rarity: 'Mitico', animated: true, primaryColor: '#0F0A1E', accentColor: '#FFFFFF', style: 'void' },
+  { id: 'suit-elemental-fire', name: 'Elemental Fire Suit', subtitle: 'Corazza ossidiana con magma incandescente e cresta fiamma', rarity: 'Mitico', animated: true, primaryColor: '#2B0B0E', accentColor: '#F97316', style: 'elemental-fire' },
+  { id: 'suit-elemental-air', name: 'Elemental Air Suit', subtitle: 'Armatura bianco-ciano aerodinamica con pinne di vento', rarity: 'Leggendario', animated: true, primaryColor: '#E2E8F0', accentColor: '#38BDF8', style: 'elemental-air' },
+  { id: 'suit-elemental-earth', name: 'Elemental Earth Suit', subtitle: 'Piastre di basalto con cristalli di smeraldo sfaccettati', rarity: 'Leggendario', primaryColor: '#1E293B', accentColor: '#10B981', style: 'elemental-earth' },
+  { id: 'suit-plague-doctor', name: 'Plague Doctor Suit', subtitle: 'Cappello a tesa larga, maschera a becco e lenti verdi', rarity: 'Leggendario', primaryColor: '#111827', accentColor: '#22C55E', style: 'plague-doctor' },
+  { id: 'suit-samurai-gold', name: 'Samurai Gold Suit', subtitle: 'Armatura lamellare rosso-oro con elmo kabuto cornuto', rarity: 'Leggendario', primaryColor: '#991B1B', accentColor: '#FACC15', style: 'samurai-gold' },
+  { id: 'suit-cyber-exosuit', name: 'Cyber Exosuit', subtitle: 'Esoscheletro titanio con visore olografico e reattori ciano', rarity: 'Mitico', animated: true, primaryColor: '#0F172A', accentColor: '#06B6D4', style: 'cyber-exosuit' },
+  { id: 'suit-reaper-cloak', name: 'Shadow Reaper Suit', subtitle: 'Mantello fluttuante oscuro con nucleo d anima ametista', rarity: 'Mitico', animated: true, primaryColor: '#09050F', accentColor: '#A855F7', style: 'reaper-cloak' }
+]
+
+export const COMPANION_CATALOG: CompanionCatalogItem[] = [
+  { id: 'comp-yeti', name: 'Yeti', subtitle: 'Compagno artico muscoloso con corna ricurve', rarity: 'Leggendario', primaryColor: '#E0F2FE', accentColor: '#38BDF8', style: 'yeti' },
+  { id: 'comp-lava-tiger', name: 'Lava Tiger', subtitle: 'Tigre nera a strisce di magma incandescenti', rarity: 'Mitico', primaryColor: '#111116', accentColor: '#FB923C', style: 'lava-tiger' },
+  { id: 'comp-santa-sled', name: 'Mini Sled', subtitle: 'Slitta rosso-oro con pattini ricurvi e sacco regali', rarity: 'Leggendario', primaryColor: '#DC2626', accentColor: '#FACC15', style: 'santa-sled' },
+  { id: 'comp-black-cat', name: 'Shadow Cat', subtitle: 'Gatto nero elegante dagli occhi ambrati e coda sinuosa', rarity: 'Epico', primaryColor: '#18181B', accentColor: '#F59E0B', style: 'black-cat' },
+  { id: 'comp-snow-owl', name: 'Snow Owl', subtitle: 'Gufo delle nevi con ali piumate in volo stazionario', rarity: 'Epico', primaryColor: '#F8FAFC', accentColor: '#FDE047', style: 'snow-owl' },
+  { id: 'comp-death-hound', name: 'Phantom Hound', subtitle: 'Segugio spettrale monocromo con sguardo ciano', rarity: 'Leggendario', primaryColor: '#0F172A', accentColor: '#22D3EE', style: 'death-hound' },
+  { id: 'comp-mini-me', name: 'Tiny Mini-Me', subtitle: 'Mini guerriero Obsidian con corona ametista e mantello', rarity: 'Mitico', primaryColor: '#3B0764', accentColor: '#C084FC', style: 'mini-me' },
+  { id: 'comp-black-spider', name: 'Obsidian Arachnid', subtitle: 'Ragno d ossidiana con 8 zampe articolate e occhi rossi', rarity: 'Epico', primaryColor: '#09090B', accentColor: '#EF4444', style: 'black-spider' }
 ]
 
 export const BANDANA_CATALOG: BandanaCatalogItem[] = [
@@ -679,6 +794,8 @@ const DEFAULT_ACCOUNT: Account = {
     petId: 'pet-obsidian-dragon',
     auraId: 'aura-obsidian-crystals',
     backId: null,
+    suitId: null,
+    companionId: null,
     trailId: 'trail-liquid-obsidian',
     killEffectId: 'kill-obsidian-shatter',
     emoteWheel: [...DEFAULT_EMOTE_WHEEL],

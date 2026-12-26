@@ -114,6 +114,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
         public final String petId;
         public final String auraId;
         public final String backId;
+        public final String suitId;
+        public final String companionId;
         public final String trailId;
         public final String killEffectId;
         public final String animationPack;
@@ -136,6 +138,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
                 String petId,
                 String auraId,
                 String backId,
+                String suitId,
+                String companionId,
                 String trailId,
                 String killEffectId,
                 String animationPack,
@@ -157,6 +161,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
             this.petId = petId;
             this.auraId = auraId;
             this.backId = backId;
+            this.suitId = suitId;
+            this.companionId = companionId;
             this.trailId = trailId;
             this.killEffectId = killEffectId;
             this.animationPack = (animationPack != null && !animationPack.isBlank()) ? animationPack.toLowerCase(Locale.ROOT) : "default";
@@ -167,7 +173,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
 
         public boolean hasAny3DCosmetic() {
             return notBlank(wingsId) || notBlank(haloId) || notBlank(bandanaId)
-                    || notBlank(petId) || notBlank(auraId) || notBlank(backId);
+                    || notBlank(petId) || notBlank(auraId) || notBlank(backId)
+                    || notBlank(suitId) || notBlank(companionId);
         }
 
         private static boolean notBlank(String s) {
@@ -526,6 +533,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
             String petId = optStr(obj, "petId");
             String auraId = optStr(obj, "auraId");
             String backId = optStr(obj, "backId");
+            String suitId = optStr(obj, "suitId");
+            String companionId = optStr(obj, "companionId");
             String trailId = optStr(obj, "trailId");
             String killEffectId = optStr(obj, "killEffectId");
             String animationPack = optStr(obj, "animationPack");
@@ -570,6 +579,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
                             petId,
                             auraId,
                             backId,
+                            suitId,
+                            companionId,
                             trailId,
                             killEffectId,
                             animationPack,
@@ -610,6 +621,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
                     "obsidian_plus",
                     "minimal",
                     false,
+                    null,
+                    null,
                     null,
                     null,
                     null,

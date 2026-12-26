@@ -96,6 +96,8 @@ export interface CosmeticEquip {
   petId?: string | null
   auraId?: string | null
   backId?: string | null
+  suitId?: string | null
+  companionId?: string | null
   trailId?: string | null
   killEffectId?: string | null
   emoteWheel?: string[]

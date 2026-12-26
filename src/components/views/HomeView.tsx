@@ -179,7 +179,7 @@ export const HomeView: React.FC = () => {
             <span className="text-emerald-400">{activeAccount.username}</span>
           </h2>
           <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-zinc-400">
-            v6.3.0
+            v6.4.0
           </span>
         </div>
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -227,7 +227,7 @@ export const HomeView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-semibold tracking-wider uppercase bg-emerald-500/12 text-emerald-300 border border-emerald-500/25">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                Release v6.3.0
+                Release v6.4.0
               </span>
               <span
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-semibold border ${

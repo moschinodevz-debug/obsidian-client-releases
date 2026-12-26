@@ -145,6 +145,8 @@ class AuthService {
         wingsId: null,
         haloId: null,
         bandanaId: null,
+        suitId: null,
+        companionId: null,
         auraColor: '#7C3AED'
       },
       protected: true,
@@ -213,6 +215,8 @@ class AuthService {
         wingsId: null,
         haloId: null,
         bandanaId: null,
+        suitId: null,
+        companionId: null,
         auraColor: '#7C3AED'
       },
       protected: true,
@@ -434,6 +438,8 @@ class AuthService {
           wingsId: null,
           haloId: null,
           bandanaId: null,
+          suitId: null,
+          companionId: null,
           auraColor: '#06B6D4'
         },
         createdAt: Date.now(),

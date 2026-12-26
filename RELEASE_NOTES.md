@@ -1,3 +1,22 @@
+# Obsidian Client v6.4.0
+
+Grande espansione dell'Armadietto Cosmetici 3D: nuove categorie **Suits 3D** e **Companions 3D**, **28 nuovi modelli 3D** tra Ali, Pet, Maschere/Halo, Accessori Schiena e Aure, **L Dance (Take the L)** riprogettata con loop 0.8s nitido e **12 nuove emote iconiche** sincronizzate 1:1 tra Launcher e client in-game.
+
+## Novita principali
+- **Nuova categoria Suits 3D (`suitId`)**: 8 completi 3D articolati che avvolgono testa, busto, braccia e gambe in tempo reale sia nell'anteprima Three.js del Launcher che in-game tramite `ObsidianSuitsCompanionsRenderer` (sincronizzati anche via MQTT tra utenti Obsidian):
+  - `Void Suit`, `Elemental Fire Suit`, `Elemental Air Suit`, `Elemental Earth Suit`, `Plague Doctor Suit`, `Samurai Gold Suit`, `Cyber Exosuit` e `Shadow Reaper Suit`.
+- **Nuova categoria Companions 3D (`companionId`)**: 8 compagni 3D animati a terra/in volo accanto al lato sinistro del giocatore (senza sovrapporsi ai Pet sulla spalla):
+  - `Yeti`, `Lava Tiger`, `Mini Sled`, `Shadow Cat`, `Snow Owl`, `Phantom Hound`, `Tiny Mini-Me` e `Obsidian Arachnid`.
+- **28 nuovi modelli 3D nelle categorie esistenti**:
+  - **Ali (+8)**: Drago Smeraldo, Demone Cremisi, Elemento Terra, Schegge Ametista, Lame Cyber Arancio, Ghiaccio Boreale, Serafino Occhi e Cosmo Notturno.
+  - **Pet da spalla (+6)**: Drago Nero Spalla, Capibara Chill, Calopsite Crestata, Buco Nero Mini, Mini Mietitore 3D e Coniglietto Neo.
+  - **Halo & Maschere (+6)**: Maschera Glitch 3D, Maschera Teschio Oro, Maschera Samurai Menpo, Casco Astronauta 3D, Corna Devil Nero e Cappello di Paglia.
+  - **Schiena (+4)**: Katana Fodero Blu, Zaino Astronauta 3D, Coda Demone Articolata e Palloncino Cuore 3D.
+  - **Aure (+4)**: Orbita Mini Draghi, Teschi Spettrali 3D, Carpe Koi Dorate e Ciclone Vento Oscuro.
+- **Emote — L Dance (Take the L) e 12 nuove emote iconiche (Java + Three.js 1:1)**:
+  - **`L Dance (Take the L)`** aggiornata con loop continuo da `0.8s` (`0.4s` per calcio alternato + hop sincronizzato, saluto a L bloccato alla fronte e torso inclinato con testa dritta), ora nello **Slot #1** della ruota predefinita `[B]`.
+  - **12 nuove emote**: `Billy Bounce`, `Infinite Dab`, `Gangnam Style`, `Hype`, `Squat Kick`, `Naruto Run`, `Head Spin`, `Laughing`, `Disco Fever`, `Fresh`, `Blow Kiss` e `Make It Rain`.
+
 # Obsidian Client v6.3.0
 
 Minimappa e **Waypoints moderni stile Lunar Client**, copia/condivisione **coordinate direttamente in chat e dal menu `[K]`**, e **Luci Dinamiche reali (torcia in mano)** identiche a OptiFine.

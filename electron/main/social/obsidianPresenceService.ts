@@ -31,6 +31,8 @@ export interface ObsidianPeer {
   petId: string | null
   auraId: string | null
   backId?: string | null
+  suitId?: string | null
+  companionId?: string | null
   trailId?: string | null
   killEffectId?: string | null
   animationPack?: string | null
@@ -376,6 +378,8 @@ class ObsidianPresenceService {
       petId: account.cosmetics?.petId ?? null,
       auraId: account.cosmetics?.auraId ?? null,
       backId: account.cosmetics?.backId ?? null,
+      suitId: account.cosmetics?.suitId ?? null,
+      companionId: account.cosmetics?.companionId ?? null,
       trailId: account.cosmetics?.trailId ?? null,
       killEffectId: account.cosmetics?.killEffectId ?? null,
       animationPack: account.cosmetics?.animationPack ?? 'default',

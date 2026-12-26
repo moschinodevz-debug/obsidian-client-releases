@@ -62,19 +62,19 @@ export const KILL_EFFECT_CATALOG: KillEffectCatalogItem[] = [
 ]
 
 export const DEFAULT_EMOTE_WHEEL: string[] = [
-  'meditate',
-  'wave',
-  'dab',
-  'floss',
-  'bow',
-  'hype_clap',
   'take_the_l',
-  'breakdance'
+  'floss',
+  'griddy',
+  'billy_bounce',
+  'infinite_dab',
+  'gangnam_style',
+  'orange_justice',
+  'backflip'
 ]
 
 export const EMOTE_CATALOG: EmoteCatalogItem[] = [
   { id: 'meditate', name: 'Levita Ossidiana', subtitle: 'Fluttuazione zen & cristalli', category: 'chill', accentColor: '#C084FC', looping: true, durationMs: 60000, iconKey: 'levitate' },
-  { id: 'take_the_l', name: 'Take the L', subtitle: 'L sulla fronte & calci a ritmo', category: 'fun', accentColor: '#EC4899', looping: true, durationMs: 60000, iconKey: 'takel' },
+  { id: 'take_the_l', name: 'L Dance (Take the L)', subtitle: 'L netta alla fronte & calci 0.8s', category: 'danze', accentColor: '#EC4899', looping: true, durationMs: 60000, iconKey: 'takel' },
   { id: 'floss', name: 'Floss', subtitle: 'Oscillazione fianchi & braccia 4-beat', category: 'danze', accentColor: '#38BDF8', looping: true, durationMs: 60000, iconKey: 'floss' },
   { id: 'wave', name: 'Saluto', subtitle: 'Braccio alzato & cenno amichevole', category: 'stile', accentColor: '#A855F7', looping: false, durationMs: 2600, iconKey: 'wave' },
   { id: 'victory_dance', name: 'Ballo Vittoria', subtitle: 'Groove festoso con braccia su', category: 'danze', accentColor: '#22D3EE', looping: true, durationMs: 60000, iconKey: 'dance' },
@@ -112,7 +112,19 @@ export const EMOTE_CATALOG: EmoteCatalogItem[] = [
   { id: 'robot_lock', name: 'Cyber Pop-Lock', subtitle: 'Freeze meccanici e wave elettriche', category: 'danze', accentColor: '#38BDF8', looping: true, durationMs: 60000, iconKey: 'star' },
   { id: 'obsidian_throne', name: 'Obsidian Throne', subtitle: 'Posa sovrana sospesa con braccia aperte', category: 'stile', accentColor: '#C084FC', looping: true, durationMs: 60000, iconKey: 'levitate' },
   { id: 'shuffle_glide', name: 'Shuffle Glide', subtitle: 'Scivolata fluida laterale stile club', category: 'danze', accentColor: '#34D399', looping: true, durationMs: 60000, iconKey: 'sport' },
-  { id: 'samba_wave', name: 'Samba Wave', subtitle: 'Ritmo brasiliano fluido e festoso', category: 'danze', accentColor: '#FDE047', looping: true, durationMs: 60000, iconKey: 'hype' }
+  { id: 'samba_wave', name: 'Samba Wave', subtitle: 'Ritmo brasiliano fluido e festoso', category: 'danze', accentColor: '#FDE047', looping: true, durationMs: 60000, iconKey: 'hype' },
+  { id: 'billy_bounce', name: 'Billy Bounce', subtitle: 'Mani dietro la testa & ginocchia alte', category: 'danze', accentColor: '#A855F7', looping: true, durationMs: 60000, iconKey: 'dance' },
+  { id: 'infinite_dab', name: 'Infinite Dab', subtitle: 'Doppio dab rapidissimo alternato 0.9s', category: 'danze', accentColor: '#FACC15', looping: true, durationMs: 60000, iconKey: 'dab' },
+  { id: 'gangnam_style', name: 'Gangnam Style', subtitle: 'Passo a cavallo & mani incrociate', category: 'danze', accentColor: '#38BDF8', looping: true, durationMs: 60000, iconKey: 'hype' },
+  { id: 'hype_dance', name: 'Hype', subtitle: 'Rimbalzo energico & spinte al petto', category: 'danze', accentColor: '#F43F5E', looping: true, durationMs: 60000, iconKey: 'hype' },
+  { id: 'squat_kick', name: 'Squat Kick', subtitle: 'Calci cosacchi rapidi in accosciata', category: 'acrobazie', accentColor: '#EF4444', looping: true, durationMs: 60000, iconKey: 'sport' },
+  { id: 'naruto_run', name: 'Naruto Run', subtitle: 'Corsa shinobi con braccia indietro', category: 'acrobazie', accentColor: '#06B6D4', looping: true, durationMs: 60000, iconKey: 'sport' },
+  { id: 'head_spin', name: 'Head Spin', subtitle: 'Rotazione continua invertita b-boy', category: 'acrobazie', accentColor: '#C084FC', looping: true, durationMs: 60000, iconKey: 'flip' },
+  { id: 'laughing', name: 'Laughing', subtitle: 'Risata incontrollabile piegato in due', category: 'fun', accentColor: '#FB923C', looping: true, durationMs: 60000, iconKey: 'clap' },
+  { id: 'disco_fever', name: 'Disco Fever', subtitle: 'Punta cielo e terra con fianchi groovy', category: 'danze', accentColor: '#E879F9', looping: true, durationMs: 60000, iconKey: 'dance' },
+  { id: 'fresh_dance', name: 'Fresh', subtitle: 'Groove spalle & oscillazione fluida', category: 'danze', accentColor: '#34D399', looping: true, durationMs: 60000, iconKey: 'dance' },
+  { id: 'blow_kiss', name: 'Blow Kiss', subtitle: 'Bacio inviato con elegante slancio', category: 'stile', accentColor: '#F472B6', looping: false, durationMs: 2400, iconKey: 'wave' },
+  { id: 'make_it_rain', name: 'Make It Rain', subtitle: 'Pioggia di banconote rapida', category: 'stile', accentColor: '#10B981', looping: true, durationMs: 60000, iconKey: 'star' }
 ]
 
 export const ANIMATION_PACK_CATALOG: AnimationPackItem[] = [
@@ -186,31 +198,31 @@ export function applyEmotePoseToSkinViewer(player: PlayerObject, emoteId: string
 
   switch (emoteId) {
     case 'take_the_l': {
-      const omega = sec * 6.95
+      const omega = sec * (Math.PI / 0.4)
       const step = Math.sin(omega)
-      const hop = Math.pow(Math.abs(step), 0.75)
-      const kickR = Math.pow(Math.max(0, step), 1.15)
-      const kickL = Math.pow(Math.max(0, -step), 1.15)
-      player.position.y = hop * 2.25
-      player.position.x = -step * 1.15
-      player.rotation.x = -0.14 - hop * 0.04
-      player.rotation.z = step * 0.17
-      player.rotation.y = step * 0.14
-      s.head.rotation.x = -0.10 + hop * 0.12
-      s.head.rotation.y = -step * 0.14
-      s.head.rotation.z = -step * 0.18
-      s.rightArm.rotation.x = -2.55 + hop * 0.06
-      s.rightArm.rotation.y = -0.52
-      s.rightArm.rotation.z = -0.22 - player.rotation.z * 0.35
-      s.leftArm.rotation.x = -0.14 - hop * 0.08
-      s.leftArm.rotation.y = 0.08
-      s.leftArm.rotation.z = -0.22 + hop * 0.06
-      s.rightLeg.rotation.x = -kickR * 1.08 + kickL * 0.24
-      s.rightLeg.rotation.y = kickR * 0.26
-      s.rightLeg.rotation.z = -0.10 - kickR * 0.30
-      s.leftLeg.rotation.x = -kickL * 1.08 + kickR * 0.24
-      s.leftLeg.rotation.y = -kickL * 0.26
-      s.leftLeg.rotation.z = 0.10 + kickL * 0.30
+      const hop = Math.pow(Math.abs(step), 0.72)
+      const kickR = Math.pow(Math.max(0, step), 1.05)
+      const kickL = Math.pow(Math.max(0, -step), 1.05)
+      player.position.y = hop * 2.55
+      player.position.x = -step * 1.1
+      player.rotation.x = -0.10 - hop * 0.04
+      player.rotation.z = step * 0.19
+      player.rotation.y = step * 0.12
+      s.head.rotation.x = -0.05 + hop * 0.08
+      s.head.rotation.y = -step * 0.12
+      s.head.rotation.z = -step * 0.16
+      s.rightArm.rotation.x = -2.28
+      s.rightArm.rotation.y = -0.35
+      s.rightArm.rotation.z = -0.62 + player.rotation.z * 0.25
+      s.leftArm.rotation.x = -0.68 - hop * 0.06
+      s.leftArm.rotation.y = 0.42
+      s.leftArm.rotation.z = 0.78
+      s.rightLeg.rotation.x = -kickR * 1.18 + kickL * 0.22
+      s.rightLeg.rotation.y = kickR * 0.28
+      s.rightLeg.rotation.z = -0.14 - kickR * 0.42
+      s.leftLeg.rotation.x = -kickL * 1.18 + kickR * 0.22
+      s.leftLeg.rotation.y = -kickL * 0.28
+      s.leftLeg.rotation.z = 0.14 + kickL * 0.42
       break
     }
     case 'wave': {
@@ -572,6 +584,138 @@ export function applyEmotePoseToSkinViewer(player: PlayerObject, emoteId: string
       s.leftArm.rotation.x = -0.45
       s.rightLeg.rotation.x = -0.42
       s.leftLeg.rotation.x = -0.18
+      break
+    }
+    case 'billy_bounce': {
+      const b = Math.sin(sec * 7.8)
+      player.position.y = Math.abs(b) * 1.85
+      player.rotation.z = -b * 0.16
+      s.head.rotation.z = b * 0.14
+      s.rightArm.rotation.x = -2.35
+      s.rightArm.rotation.z = -0.72
+      s.leftArm.rotation.x = -2.35
+      s.leftArm.rotation.z = 0.72
+      s.rightLeg.rotation.x = -Math.max(0, b) * 0.92
+      s.leftLeg.rotation.x = -Math.max(0, -b) * 0.92
+      break
+    }
+    case 'infinite_dab': {
+      const right = Math.sin(sec * (Math.PI / 0.45)) >= 0
+      player.rotation.y = right ? 0.32 : -0.32
+      s.head.rotation.x = 0.48
+      s.head.rotation.y = right ? 0.52 : -0.52
+      s.rightArm.rotation.x = right ? -1.45 : -2.05
+      s.rightArm.rotation.z = right ? 0.45 : -1.15
+      s.leftArm.rotation.x = right ? -2.05 : -1.45
+      s.leftArm.rotation.z = right ? 1.15 : -0.45
+      break
+    }
+    case 'gangnam_style': {
+      const hop = Math.abs(Math.sin(sec * (Math.PI / 0.45)))
+      const pump = Math.sin(sec * (Math.PI / 0.225))
+      player.position.y = hop * 2.1
+      player.rotation.x = 0.12
+      s.rightArm.rotation.x = -1.15 + pump * 0.25
+      s.rightArm.rotation.y = -0.72
+      s.leftArm.rotation.x = -1.05 + pump * 0.25
+      s.leftArm.rotation.y = 0.72
+      s.rightLeg.rotation.z = -0.34
+      s.leftLeg.rotation.z = 0.34
+      s.rightLeg.rotation.x = -0.28 * hop
+      s.leftLeg.rotation.x = -0.28 * hop
+      break
+    }
+    case 'hype_dance': {
+      const b = Math.sin(sec * 8.4)
+      player.position.y = Math.abs(b) * 2.0
+      player.rotation.x = 0.22
+      s.head.rotation.x = -0.15
+      s.rightArm.rotation.x = -1.25 + b * 0.65
+      s.rightArm.rotation.y = -0.52
+      s.leftArm.rotation.x = -1.25 - b * 0.65
+      s.leftArm.rotation.y = 0.52
+      s.rightLeg.rotation.x = -Math.max(0, b) * 0.95
+      s.leftLeg.rotation.x = -Math.max(0, -b) * 0.95
+      break
+    }
+    case 'squat_kick': {
+      const k = Math.sin(sec * 9.0)
+      player.position.y = -5.6 + Math.abs(k) * 0.8
+      player.rotation.x = 0.18
+      s.rightArm.rotation.z = -1.15
+      s.leftArm.rotation.z = 1.15
+      s.rightLeg.rotation.x = -Math.max(0, k) * 1.48 - 0.32
+      s.leftLeg.rotation.x = -Math.max(0, -k) * 1.48 - 0.32
+      break
+    }
+    case 'naruto_run': {
+      const stride = Math.sin(sec * 13.0)
+      player.position.y = Math.abs(stride) * 0.9
+      player.rotation.x = 0.62
+      s.head.rotation.x = -0.52
+      s.rightArm.rotation.x = 1.28 + stride * 0.1
+      s.leftArm.rotation.x = 1.28 - stride * 0.1
+      s.rightLeg.rotation.x = stride * 1.15
+      s.leftLeg.rotation.x = -stride * 1.15
+      break
+    }
+    case 'head_spin': {
+      player.position.y = 0.5
+      player.rotation.x = Math.PI
+      player.rotation.y = sec * 8.2
+      s.rightArm.rotation.z = -0.95
+      s.leftArm.rotation.z = 0.95
+      s.rightLeg.rotation.z = -0.62
+      s.leftLeg.rotation.z = 0.62
+      break
+    }
+    case 'laughing': {
+      const chuckle = Math.sin(sec * 12.0)
+      player.rotation.x = 0.52 + chuckle * 0.18
+      s.head.rotation.x = 0.36 - chuckle * 0.18
+      s.rightArm.rotation.x = -0.95
+      s.rightArm.rotation.y = -0.45
+      s.leftArm.rotation.x = -0.95
+      s.leftArm.rotation.y = 0.45
+      break
+    }
+    case 'disco_fever': {
+      const s0 = Math.sin(sec * 5.2)
+      const highR = s0 >= 0
+      player.rotation.z = -s0 * 0.18
+      player.rotation.y = s0 * 0.25
+      s.rightArm.rotation.x = highR ? -2.65 : -0.35
+      s.rightArm.rotation.z = highR ? -0.55 : -0.22
+      s.leftArm.rotation.x = highR ? -0.35 : -2.65
+      s.leftArm.rotation.z = highR ? 0.22 : 0.55
+      break
+    }
+    case 'fresh_dance': {
+      const s0 = Math.sin(sec * 6.6)
+      player.position.y = Math.abs(s0) * 1.4
+      player.rotation.z = -s0 * 0.16
+      s.head.rotation.z = s0 * 0.14
+      s.rightArm.rotation.x = -0.82 + s0 * 0.55
+      s.rightArm.rotation.z = -0.48
+      s.leftArm.rotation.x = -0.82 - s0 * 0.55
+      s.leftArm.rotation.z = 0.48
+      s.rightLeg.rotation.x = s0 * 0.34
+      s.leftLeg.rotation.x = -s0 * 0.34
+      break
+    }
+    case 'blow_kiss': {
+      const p = (sec % 2.4) / 1.4
+      player.rotation.x = Math.min(1, p) * 0.18
+      s.rightArm.rotation.x = p < 0.45 ? -2.18 : -1.55
+      s.rightArm.rotation.y = p < 0.45 ? -0.38 : 0.05
+      break
+    }
+    case 'make_it_rain': {
+      const flick = Math.sin(sec * 11.5)
+      s.leftArm.rotation.x = -1.15
+      s.leftArm.rotation.y = 0.28
+      s.rightArm.rotation.x = -1.35 + flick * 0.42
+      player.rotation.y = flick * 0.08
       break
     }
   }

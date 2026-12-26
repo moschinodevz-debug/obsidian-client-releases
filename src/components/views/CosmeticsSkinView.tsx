@@ -30,6 +30,8 @@ import {
   PET_CATALOG,
   AURA_CATALOG,
   BACK_CATALOG,
+  SUIT_CATALOG,
+  COMPANION_CATALOG,
   NAMETAG_BADGE_CATALOG,
   NAMETAG_LOGO_COLORS,
   type CapeCatalogItem
@@ -161,6 +163,10 @@ export const CosmeticsSkinView: React.FC = () => {
   const rootCosmeticsRef = useRef<THREE.Group | null>(null)
   const headCosmeticsRef = useRef<THREE.Group | null>(null)
   const bodyCosmeticsRef = useRef<THREE.Group | null>(null)
+  const rightArmCosmeticsRef = useRef<THREE.Group | null>(null)
+  const leftArmCosmeticsRef = useRef<THREE.Group | null>(null)
+  const rightLegCosmeticsRef = useRef<THREE.Group | null>(null)
+  const leftLegCosmeticsRef = useRef<THREE.Group | null>(null)
   const cosmeticsHandleRef = useRef<Cosmetics3DHandle | null>(null)
 
   const [stealName, setStealName] = useState('')
@@ -172,7 +178,7 @@ export const CosmeticsSkinView: React.FC = () => {
   const [activeWheelSlot, setActiveWheelSlot] = useState<number>(0)
   const [emoteSearch, setEmoteSearch] = useState('')
   const [emoteCategory, setEmoteCategory] = useState<'all' | EmoteCategory>('all')
-  const [cosmeticTab, setCosmeticTab] = useState<'capes' | 'wings' | 'back' | 'halo' | 'pets' | 'aura' | 'trails' | 'bandana' | 'emotes' | 'animpacks' | 'outfits'>('wings')
+  const [cosmeticTab, setCosmeticTab] = useState<'capes' | 'wings' | 'back' | 'halo' | 'pets' | 'suits' | 'companions' | 'aura' | 'trails' | 'bandana' | 'emotes' | 'animpacks' | 'outfits'>('wings')
   const [webglError, setWebglError] = useState(false)
 
   // Initialize smooth 60fps Three.js / skinview3d Canvas
@@ -196,12 +202,24 @@ export const CosmeticsSkinView: React.FC = () => {
       const rootGroup = new THREE.Group()
       const headGroup = new THREE.Group()
       const bodyGroup = new THREE.Group()
+      const rightArmGroup = new THREE.Group()
+      const leftArmGroup = new THREE.Group()
+      const rightLegGroup = new THREE.Group()
+      const leftLegGroup = new THREE.Group()
       viewer.playerObject.add(rootGroup as unknown as Parameters<typeof viewer.playerObject.add>[0])
       viewer.playerObject.skin.head.add(headGroup as unknown as Parameters<typeof viewer.playerObject.skin.head.add>[0])
       viewer.playerObject.skin.body.add(bodyGroup as unknown as Parameters<typeof viewer.playerObject.skin.body.add>[0])
+      viewer.playerObject.skin.rightArm.add(rightArmGroup as unknown as Parameters<typeof viewer.playerObject.skin.rightArm.add>[0])
+      viewer.playerObject.skin.leftArm.add(leftArmGroup as unknown as Parameters<typeof viewer.playerObject.skin.leftArm.add>[0])
+      viewer.playerObject.skin.rightLeg.add(rightLegGroup as unknown as Parameters<typeof viewer.playerObject.skin.rightLeg.add>[0])
+      viewer.playerObject.skin.leftLeg.add(leftLegGroup as unknown as Parameters<typeof viewer.playerObject.skin.leftLeg.add>[0])
       rootCosmeticsRef.current = rootGroup
       headCosmeticsRef.current = headGroup
       bodyCosmeticsRef.current = bodyGroup
+      rightArmCosmeticsRef.current = rightArmGroup
+      leftArmCosmeticsRef.current = leftArmGroup
+      rightLegCosmeticsRef.current = rightLegGroup
+      leftLegCosmeticsRef.current = leftLegGroup
       viewerRef.current = viewer
 
       let rafId = 0
@@ -224,6 +242,10 @@ export const CosmeticsSkinView: React.FC = () => {
         rootCosmeticsRef.current = null
         headCosmeticsRef.current = null
         bodyCosmeticsRef.current = null
+        rightArmCosmeticsRef.current = null
+        leftArmCosmeticsRef.current = null
+        rightLegCosmeticsRef.current = null
+        leftLegCosmeticsRef.current = null
       }
     } catch {
       setWebglError(true)
@@ -247,7 +269,11 @@ export const CosmeticsSkinView: React.FC = () => {
     const rootGroup = rootCosmeticsRef.current
     const headGroup = headCosmeticsRef.current
     const bodyGroup = bodyCosmeticsRef.current
-    if (!viewer || !rootGroup || !headGroup || !bodyGroup) return
+    const rightArmGroup = rightArmCosmeticsRef.current
+    const leftArmGroup = leftArmCosmeticsRef.current
+    const rightLegGroup = rightLegCosmeticsRef.current
+    const leftLegGroup = leftLegCosmeticsRef.current
+    if (!viewer || !rootGroup || !headGroup || !bodyGroup || !rightArmGroup || !leftArmGroup || !rightLegGroup || !leftLegGroup) return
 
     // Cape
     const capeObj = CAPE_CATALOG.find((c) => c.id === activeAccount.cosmetics.capeId)
@@ -257,15 +283,19 @@ export const CosmeticsSkinView: React.FC = () => {
       viewer.resetCape()
     }
 
-    // Clear previous 3D cosmetic meshes cleanly from all 3 bone containers
+    // Clear previous 3D cosmetic meshes cleanly from all bone containers
     if (cosmeticsHandleRef.current) {
       rootGroup.remove(cosmeticsHandleRef.current.rootGroup)
       headGroup.remove(cosmeticsHandleRef.current.headGroup)
       bodyGroup.remove(cosmeticsHandleRef.current.bodyGroup)
+      rightArmGroup.remove(cosmeticsHandleRef.current.rightArmGroup)
+      leftArmGroup.remove(cosmeticsHandleRef.current.leftArmGroup)
+      rightLegGroup.remove(cosmeticsHandleRef.current.rightLegGroup)
+      leftLegGroup.remove(cosmeticsHandleRef.current.leftLegGroup)
       cosmeticsHandleRef.current.dispose()
       cosmeticsHandleRef.current = null
     }
-    for (const c of [rootGroup, headGroup, bodyGroup]) {
+    for (const c of [rootGroup, headGroup, bodyGroup, rightArmGroup, leftArmGroup, rightLegGroup, leftLegGroup]) {
       while (c.children.length > 0) c.remove(c.children[0])
     }
 
@@ -276,6 +306,10 @@ export const CosmeticsSkinView: React.FC = () => {
     rootGroup.add(handle.rootGroup)
     headGroup.add(handle.headGroup)
     bodyGroup.add(handle.bodyGroup)
+    rightArmGroup.add(handle.rightArmGroup)
+    leftArmGroup.add(handle.leftArmGroup)
+    rightLegGroup.add(handle.rightLegGroup)
+    leftLegGroup.add(handle.leftLegGroup)
     // Auto-broadcast cosmetics live over MQTT to all Obsidian players in-game
     if (window.clientAPI) {
       window.clientAPI
@@ -680,6 +714,8 @@ export const CosmeticsSkinView: React.FC = () => {
             <h2 className="text-base font-extrabold text-white">Armadietto Cosmetici 3D</h2>
             <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl glass-well">
               {[
+                { id: 'suits' as const, label: 'Suits 3D' },
+                { id: 'companions' as const, label: 'Companions 3D' },
                 { id: 'wings' as const, label: 'Ali 3D' },
                 { id: 'back' as const, label: 'Schiena 3D' },
                 { id: 'halo' as const, label: 'Halo & Corna' },
@@ -688,7 +724,7 @@ export const CosmeticsSkinView: React.FC = () => {
                 { id: 'trails' as const, label: 'Scie & Kill FX' },
                 { id: 'capes' as const, label: 'Mantelli HD' },
                 { id: 'bandana' as const, label: 'Bandane' },
-                { id: 'emotes' as const, label: 'Emote (30)' },
+                { id: 'emotes' as const, label: `Emote (${EMOTE_CATALOG.length})` },
                 { id: 'animpacks' as const, label: 'Animazioni (5)' },
                 { id: 'outfits' as const, label: `Outfit (${savedOutfits.length})` }
               ].map((tab) => (
@@ -755,6 +791,90 @@ export const CosmeticsSkinView: React.FC = () => {
                         <span>{cape.rarity}</span>
                         {cape.animated && <span className="text-violet-300 font-mono">ANIMATO</span>}
                       </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {cosmeticTab === 'suits' && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <button
+                onClick={() => updateActiveCosmetics({ suitId: null })}
+                className={`p-4 rounded-xl border text-xs font-bold ${
+                  !activeAccount.cosmetics.suitId
+                    ? 'border-violet-400/50 bg-violet-500/15 text-white'
+                    : 'border-white/[0.07] bg-black/35 text-zinc-400 hover:border-violet-400/30 hover:text-zinc-100'
+                }`}
+              >
+                Disattiva Suit 3D
+              </button>
+              {SUIT_CATALOG.map((su) => {
+                const eq = activeAccount.cosmetics.suitId === su.id
+                return (
+                  <button
+                    key={su.id}
+                    onClick={() => updateActiveCosmetics({ suitId: su.id })}
+                    className={`p-4 rounded-xl border text-left space-y-1.5 transition-all relative ${
+                      eq ? 'border-violet-400/45 bg-violet-500/15 shadow-lunar-sm' : 'border-white/[0.07] bg-black/35 hover:border-violet-400/30'
+                    }`}
+                  >
+                    {eq && (
+                      <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                        <Check className="w-3 h-3" />
+                      </span>
+                    )}
+                    <div
+                      className="w-9 h-9 rounded-xl border border-white/20"
+                      style={{ background: `linear-gradient(135deg, ${su.primaryColor}, ${su.accentColor})` }}
+                    />
+                    <div className="text-xs font-bold text-white">{su.name}</div>
+                    <div className="text-[10px] text-zinc-400">{su.subtitle}</div>
+                    <div className="text-[9px] text-violet-300 font-mono uppercase">
+                      {su.rarity} • SUIT 3D
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {cosmeticTab === 'companions' && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <button
+                onClick={() => updateActiveCosmetics({ companionId: null })}
+                className={`p-4 rounded-xl border text-xs font-bold ${
+                  !activeAccount.cosmetics.companionId
+                    ? 'border-violet-400/50 bg-violet-500/15 text-white'
+                    : 'border-white/[0.07] bg-black/35 text-zinc-400 hover:border-violet-400/30 hover:text-zinc-100'
+                }`}
+              >
+                Disattiva Companion 3D
+              </button>
+              {COMPANION_CATALOG.map((co) => {
+                const eq = activeAccount.cosmetics.companionId === co.id
+                return (
+                  <button
+                    key={co.id}
+                    onClick={() => updateActiveCosmetics({ companionId: co.id })}
+                    className={`p-4 rounded-xl border text-left space-y-1.5 transition-all relative ${
+                      eq ? 'border-violet-400/45 bg-violet-500/15 shadow-lunar-sm' : 'border-white/[0.07] bg-black/35 hover:border-violet-400/30'
+                    }`}
+                  >
+                    {eq && (
+                      <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                        <Check className="w-3 h-3" />
+                      </span>
+                    )}
+                    <div
+                      className="w-9 h-9 rounded-xl border border-white/20"
+                      style={{ background: `linear-gradient(135deg, ${co.primaryColor}, ${co.accentColor})` }}
+                    />
+                    <div className="text-xs font-bold text-white">{co.name}</div>
+                    <div className="text-[10px] text-zinc-400">{co.subtitle}</div>
+                    <div className="text-[9px] text-cyan-300 font-mono uppercase">
+                      {co.rarity} • COMPANION 3D
                     </div>
                   </button>
                 )
@@ -1162,7 +1282,7 @@ export const CosmeticsSkinView: React.FC = () => {
                       type="text"
                       value={emoteSearch}
                       onChange={(e) => setEmoteSearch(e.target.value)}
-                      placeholder="Cerca tra 30 emote (es. Take the L, Griddy, Backflip)..."
+                      placeholder={`Cerca tra ${EMOTE_CATALOG.length} emote (es. L Dance, Billy Bounce, Griddy)...`}
                       className="w-full glass-well rounded-xl pl-8 pr-3 py-1.5 text-xs text-white outline-none"
                     />
                   </div>
