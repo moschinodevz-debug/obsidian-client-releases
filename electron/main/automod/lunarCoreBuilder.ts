@@ -149,18 +149,18 @@ class LunarCoreBuilder {
     if (dynLightsMod) {
       const dynEnabled = Boolean(dynLightsMod.enabled)
       const dynSettings = (dynLightsMod.settings as Record<string, unknown> | undefined) ?? {}
-      const rawMode = typeof dynSettings.mode === 'string' ? dynSettings.mode : 'fancy'
+      const rawMode = typeof dynSettings.mode === 'string' ? dynSettings.mode : 'fast'
       const allowedModes = new Set(['off', 'fastest', 'fast', 'fancy'])
       const effectiveMode = !dynEnabled
         ? 'off'
-        : lowEndGpu && rawMode === 'fancy'
-          ? 'fast'
+        : potatoMode || lowEndGpu
+          ? 'fastest'
           : allowedModes.has(rawMode)
             ? rawMode
-            : 'fancy'
+            : 'fast'
       const waterSensitive = dynSettings.waterSensitive === true ? 'true' : 'false'
-      const blockEntities = dynSettings.blockEntities === false ? 'false' : 'true'
-      const entities = dynSettings.entities === false ? 'false' : 'true'
+      const blockEntities = dynSettings.blockEntities === true ? 'true' : 'false'
+      const entities = dynSettings.entities === true ? 'true' : 'false'
       const ldlTomlPath = path.join(profileDir, 'config', 'lambdynlights.toml')
       const ldlLines = [
         '# Obsidian Client - LambDynamicLights 4.x Managed Configuration',

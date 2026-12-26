@@ -56,7 +56,7 @@ public final class ObsidianHudConfig {
     private static volatile boolean kawaseBlurEnabled = true;
     private static volatile int kawaseBlurRadius = 8;
     private static volatile boolean kawaseBlurMenus = true;
-    private static volatile boolean kawaseBlurHud = true;
+    private static volatile boolean kawaseBlurHud = false;
     private static volatile boolean holographicTooltipsEnabled = true;
     private static volatile boolean tooltipRarityBorder = true;
     private static volatile boolean tooltipCursorSheen = true;
@@ -95,8 +95,12 @@ public final class ObsidianHudConfig {
     private static volatile String fullbrightMode = "super-bright";
     private static volatile double fullbrightGamma = 1500.0;
     private static volatile boolean dynamicLightsEnabled = true;
-    private static volatile String dynamicLightsMode = "fancy";
+    private static volatile String dynamicLightsMode = "fast";
     private static volatile boolean dynamicLightsWaterSensitive = false;
+    private static volatile boolean playerHealthIndicatorEnabled = false;
+    private static volatile String playerHealthStyle = "hearts";
+    private static volatile boolean playerHealthShowAbsorption = true;
+    private static volatile String playerHealthPosition = "above";
     private static volatile boolean waypointsExplicitlyDisabled = false;
     private static volatile boolean noHurtCamEnabled = true;
     private static volatile double noHurtCamIntensity = 15.0;
@@ -134,6 +138,10 @@ public final class ObsidianHudConfig {
     public static boolean isDynamicLightsEnabled() { return dynamicLightsEnabled; }
     public static String getDynamicLightsMode() { return dynamicLightsMode; }
     public static boolean isDynamicLightsWaterSensitive() { return dynamicLightsWaterSensitive; }
+    public static boolean isPlayerHealthIndicatorEnabled() { return playerHealthIndicatorEnabled; }
+    public static String getPlayerHealthStyle() { return playerHealthStyle; }
+    public static boolean isPlayerHealthShowAbsorption() { return playerHealthShowAbsorption; }
+    public static String getPlayerHealthPosition() { return playerHealthPosition; }
     public static boolean isNoHurtCamEnabled() { return noHurtCamEnabled; }
     public static boolean isWaypointsEnabled() {
         WidgetConfig cfg = WIDGETS.get("minimap-xaero");
@@ -522,7 +530,7 @@ public final class ObsidianHudConfig {
                 JsonObject s = getSettingsObj(mBlur);
                 kawaseBlurRadius = (int) clamp(getInt(s, "blurRadius", 8), 4, 14);
                 kawaseBlurMenus = getBool(s, "blurMenus", true);
-                kawaseBlurHud = getBool(s, "blurHudPanels", true);
+                kawaseBlurHud = getBool(s, "blurHudPanels", false);
             }
             JsonObject mTip = getModObj(modsObj, "holographic-tooltips");
             if (mTip != null) {
@@ -583,8 +591,16 @@ public final class ObsidianHudConfig {
             if (mDyn != null) {
                 dynamicLightsEnabled = getBool(mDyn, "enabled", true);
                 JsonObject s = getSettingsObj(mDyn);
-                dynamicLightsMode = getStr(s, "mode", "fancy");
+                dynamicLightsMode = getStr(s, "mode", "fast");
                 dynamicLightsWaterSensitive = getBool(s, "waterSensitive", false);
+            }
+            JsonObject mHealth = getModObj(modsObj, "player-health-indicator");
+            if (mHealth != null) {
+                playerHealthIndicatorEnabled = getBool(mHealth, "enabled", false);
+                JsonObject s = getSettingsObj(mHealth);
+                playerHealthStyle = getStr(s, "style", "hearts");
+                playerHealthShowAbsorption = getBool(s, "showAbsorption", true);
+                playerHealthPosition = getStr(s, "position", "above");
             }
             JsonObject mWp = getModObj(modsObj, "waypoints-manager");
             if (mWp != null) {
@@ -723,6 +739,7 @@ public final class ObsidianHudConfig {
                 m.addProperty("backgroundOpacity", w.bgOpacity);
                 m.addProperty("borderEnabled", w.borderEnabled);
                 m.addProperty("textShadow", w.textShadow);
+                m.addProperty("color", String.format("#%06X", w.colorRgb & 0xFFFFFF));
                 m.addProperty("isHud", true);
 
                 JsonObject hud = m.has("hud") && m.get("hud").isJsonObject()
@@ -744,6 +761,7 @@ public final class ObsidianHudConfig {
                 ov.addProperty("backgroundOpacity", w.bgOpacity);
                 ov.addProperty("borderEnabled", w.borderEnabled);
                 ov.addProperty("textShadow", w.textShadow);
+                ov.addProperty("color", String.format("#%06X", w.colorRgb & 0xFFFFFF));
                 ov.addProperty("isHud", true);
                 ov.add("hud", hud.deepCopy());
                 overrides.add(w.id, ov);

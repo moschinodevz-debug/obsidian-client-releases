@@ -35,6 +35,18 @@ public abstract class EntityRendererMixin {
         if (!(entity instanceof Player player)) return;
 
         String playerName = player.getScoreboardName();
+        Component original = cir.getReturnValue();
+        // Record remaining health for EVERY rendered player (Obsidian & non-Obsidian) for toggleable hearts above heads
+        if (com.obsidian.social.hud.ObsidianHudConfig.isPlayerHealthIndicatorEnabled() && !player.isSpectator()) {
+            String rawOrig = original != null ? original.getString() : null;
+            ObsidianSocialClient.rememberPlayerHealth(
+                    rawOrig,
+                    playerName,
+                    player.getHealth(),
+                    player.getMaxHealth(),
+                    player.getAbsorptionAmount()
+            );
+        }
         ObsidianSocialClient.PeerInfo peer = ObsidianSocialClient.getPeer(playerName);
         if (peer == null && player.getGameProfile() != null) {
             playerName = player.getGameProfile().name();
@@ -42,7 +54,6 @@ public abstract class EntityRendererMixin {
         }
         if (peer == null) return;
 
-        Component original = cir.getReturnValue();
         Component namePart = original != null ? original : player.getDisplayName();
         String style = peer.nametagStyle != null ? peer.nametagStyle : "minimal";
         int logoRgb = ObsidianSocialClient.resolveNametagIconRgb(peer.logoColor);
@@ -87,6 +98,15 @@ public abstract class EntityRendererMixin {
         }
 
         ObsidianSocialClient.rememberTagPeer(formatted.getString(), peer);
+        if (com.obsidian.social.hud.ObsidianHudConfig.isPlayerHealthIndicatorEnabled() && !player.isSpectator()) {
+            ObsidianSocialClient.rememberPlayerHealth(
+                    formatted.getString(),
+                    playerName,
+                    player.getHealth(),
+                    player.getMaxHealth(),
+                    player.getAbsorptionAmount()
+            );
+        }
         if (OBSIDIAN_TAG_CACHE.size() > 128) {
             OBSIDIAN_TAG_CACHE.clear();
         }

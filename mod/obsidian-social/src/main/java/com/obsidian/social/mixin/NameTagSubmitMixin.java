@@ -130,7 +130,25 @@ public abstract class NameTagSubmitMixin {
         if (peer == null) {
             peer = ObsidianSocialClient.findPeerInRawNameTag(raw);
         }
-        if (!hasMarker && peer == null) return;
+        if (!hasMarker && peer == null) {
+            // Non-Obsidian players: render ONLY optional Player Health Hearts line without replacing vanilla nametag!
+            if (com.obsidian.social.hud.ObsidianHudConfig.isPlayerHealthIndicatorEnabled()) {
+                ObsidianSocialClient.HealthSnap snap = ObsidianSocialClient.findPlayerHealth(raw, null);
+                if (snap != null) {
+                    Minecraft mcH = Minecraft.getInstance();
+                    if (mcH != null && mcH.font != null) {
+                        int fullBrightH = LightCoordsUtil.lightCoordsWithEmission(lightCoords, 2);
+                        poseStack.pushPose();
+                        poseStack.translate(attachment.x, attachment.y + 0.44, attachment.z);
+                        poseStack.rotate(camera.orientation);
+                        poseStack.scale(0.0208f, -0.0208f, 0.0208f);
+                        obsidian$renderPlayerHealthLine(poseStack, mcH.font, yOffset, notDiscrete, lightCoords, fullBrightH, snap);
+                        poseStack.popPose();
+                    }
+                }
+            }
+            return;
+        }
 
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.font == null) return;
@@ -279,7 +297,91 @@ public abstract class NameTagSubmitMixin {
                 0
         );
 
+        // Layer 5: Optional toggleable remaining Hearts / HP indicator above or below player nametag
+        if (com.obsidian.social.hud.ObsidianHudConfig.isPlayerHealthIndicatorEnabled()) {
+            ObsidianSocialClient.HealthSnap snap = ObsidianSocialClient.findPlayerHealth(raw, peerName);
+            if (snap != null) {
+                obsidian$renderPlayerHealthLine(poseStack, font, yOffset, notDiscrete, lightCoords, fullBright, snap);
+            }
+        }
+
         poseStack.popPose();
         ci.cancel();
+    }
+
+    @Unique
+    private void obsidian$renderPlayerHealthLine(
+            PoseStack poseStack,
+            Font font,
+            int yOffset,
+            boolean notDiscrete,
+            int lightCoords,
+            int fullBright,
+            ObsidianSocialClient.HealthSnap snap
+    ) {
+        String mode = com.obsidian.social.hud.ObsidianHudConfig.getPlayerHealthStyle();
+        boolean showAbs = com.obsidian.social.hud.ObsidianHudConfig.isPlayerHealthShowAbsorption();
+        boolean below = "below".equalsIgnoreCase(com.obsidian.social.hud.ObsidianHudConfig.getPlayerHealthPosition());
+        float yLine = below ? (yOffset + 11.4f) : (yOffset - 11.4f);
+
+        float ratio = Math.max(0.0f, Math.min(1.0f, snap.hp() / Math.max(1.0f, snap.maxHp())));
+        int numCol = ratio > 0.70f ? 0xFFFFFFFF : (ratio > 0.35f ? 0xFFFACC15 : 0xFFF87171);
+
+        net.minecraft.network.chat.MutableComponent line = Component.empty();
+        if ("bar".equalsIgnoreCase(mode)) {
+            int maxHearts = Math.max(1, Math.min(10, (int) Math.ceil(snap.maxHp() / 2.0f)));
+            int filled = (int) Math.ceil(Math.min(snap.maxHp(), snap.hp()) / 2.0f);
+            for (int i = 0; i < maxHearts; i++) {
+                line.append(Component.literal("\uE922").withStyle(
+                        Style.EMPTY
+                                .withFont(ObsidianSocialClient.OBSIDIAN_ICON_FONT)
+                                .withColor(i < filled ? 0xEF4444 : 0x475569)
+                ));
+            }
+            if (showAbs && snap.absorption() > 0.05f) {
+                int absHearts = Math.min(5, (int) Math.ceil(snap.absorption() / 2.0f));
+                for (int i = 0; i < absHearts; i++) {
+                    line.append(Component.literal("\uE922").withStyle(
+                            Style.EMPTY
+                                    .withFont(ObsidianSocialClient.OBSIDIAN_ICON_FONT)
+                                    .withColor(0xFACC15)
+                    ));
+                }
+            }
+        } else {
+            boolean isHp = "hp".equalsIgnoreCase(mode);
+            float val = isHp ? snap.hp() : (snap.hp() / 2.0f);
+            String numStr = Math.abs(val - Math.round(val)) < 0.08f
+                    ? String.valueOf(Math.round(val))
+                    : String.format(java.util.Locale.ROOT, "%.1f", val);
+            line.append(Component.literal(numStr + " ").withStyle(Style.EMPTY.withColor(numCol).withBold(false)));
+            line.append(Component.literal("\uE922").withStyle(
+                    Style.EMPTY
+                            .withFont(ObsidianSocialClient.OBSIDIAN_ICON_FONT)
+                            .withColor(0xEF4444)
+            ));
+            if (showAbs && snap.absorption() > 0.05f) {
+                float absVal = isHp ? snap.absorption() : (snap.absorption() / 2.0f);
+                String absStr = Math.abs(absVal - Math.round(absVal)) < 0.08f
+                        ? String.valueOf(Math.round(absVal))
+                        : String.format(java.util.Locale.ROOT, "%.1f", absVal);
+                line.append(Component.literal(" +" + absStr + " ").withStyle(Style.EMPTY.withColor(0xFFFACC15).withBold(false)));
+                line.append(Component.literal("\uE922").withStyle(
+                        Style.EMPTY
+                                .withFont(ObsidianSocialClient.OBSIDIAN_ICON_FONT)
+                                .withColor(0xFACC15)
+                ));
+            }
+        }
+
+        int tw = font.width(line);
+        float hx = -tw / 2.0f;
+        FormattedCharSequence hVis = line.getVisualOrderText();
+        int bg = notDiscrete ? 0x620B0D14 : 0x360B0D14;
+        this.submitTextBackground(poseStack, hx - 2.4f, yLine - 1.5f, hx + tw + 2.4f, yLine + 9.2f, bg, Font.DisplayMode.NORMAL, lightCoords);
+        poseStack.pushPose();
+        poseStack.translate(0.0f, 0.0f, 0.03f);
+        this.submitText(poseStack, hx, yLine, hVis, true, Font.DisplayMode.NORMAL, fullBright, notDiscrete ? 0xFFFFFFFF : 0xB8FFFFFF, 0, 0);
+        poseStack.popPose();
     }
 }

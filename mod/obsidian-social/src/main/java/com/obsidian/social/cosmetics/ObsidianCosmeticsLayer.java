@@ -55,6 +55,64 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
     static final Identifier TEX_PET_WARDEN = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/pet_warden_sculk.png");
     static final Identifier TEX_WING_LIQUID_GLASS = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/wing_liquid_glass.png");
     static final Identifier TEX_WING_NETHER_PORTAL = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/wing_nether_portal.png");
+    static final Identifier TEX_WING_DRAGON_EMERALD = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/wing_dragon_emerald.png");
+    static final Identifier TEX_WING_DEMON_CRIMSON = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/wing_demon_crimson.png");
+    static final Identifier TEX_WING_EARTH_ELEMENTAL = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/wing_earth_elemental.png");
+    static final Identifier TEX_WING_CRYSTAL_AMETHYST = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/wing_crystal_amethyst.png");
+    static final Identifier TEX_WING_CYBER_ORANGE = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/wing_cyber_orange.png");
+    static final Identifier TEX_WING_ICE_FROST = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/wing_ice_frost.png");
+    static final Identifier TEX_WING_EYE_SERAPH = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/wing_eye_seraph.png");
+    static final Identifier TEX_WING_GALAXY_BLACK = Identifier.fromNamespaceAndPath("obsidian_social", "textures/cosmetics/wing_galaxy_black.png");
+
+    /**
+     * Authentic Lunar Client 2-segment articulated pixel-art cutout wing (only 2 double-sided quads per side!).
+     */
+    static void renderCrispPixelWing(
+            PoseStack ps,
+            SubmitNodeCollector col,
+            int s,
+            float outerFlap,
+            int light,
+            Identifier tex,
+            boolean emissive
+    ) {
+        RenderType rt = emissive
+                ? RenderTypes.entityTranslucentEmissive(tex)
+                : RenderTypes.entityCutout(tex);
+        int l = emissive ? FULL_BRIGHT : light;
+        final float splitU = 0.46f;
+        final float innerSpan = 0.56f;
+        final float outerSpan = 0.66f;
+        final float yTop = -0.44f;
+        final float yBot = 0.52f;
+
+        // Inner panel (root -> elbow)
+        col.submitCustomGeometry(ps, rt, (pose, vc) ->
+                quadDoubleSided(
+                        pose, vc,
+                        0f, yTop, 0f, 0f, 0f,
+                        s * innerSpan, yTop - 0.04f, 0.04f, splitU, 0f,
+                        s * innerSpan, yBot - 0.02f, 0.04f, splitU, 1f,
+                        0f, yBot, 0f, 0f, 1f,
+                        255, 255, 255, 255, l
+                )
+        );
+        // Hinged outer panel (elbow -> wingtip)
+        ps.pushPose();
+        ps.translate(s * innerSpan, 0f, 0.04f);
+        ps.rotate(Axis.YP.rotationDegrees(-s * outerFlap * 0.72f));
+        col.submitCustomGeometry(ps, rt, (pose, vc) ->
+                quadDoubleSided(
+                        pose, vc,
+                        0f, yTop - 0.04f, 0f, splitU, 0f,
+                        s * outerSpan, yTop - 0.06f, 0.02f, 1f, 0f,
+                        s * outerSpan, yBot - 0.04f, 0.02f, 1f, 1f,
+                        0f, yBot - 0.02f, 0f, splitU, 1f,
+                        255, 255, 255, 255, l
+                )
+        );
+        ps.popPose();
+    }
 
     public ObsidianCosmeticsLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
         super(parent);

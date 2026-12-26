@@ -1531,6 +1531,466 @@ function main() {
   })
 
   console.log(`[generate-cosmetic-textures] Generated 24 anti-aliased di_*.png Dynamic Island icons in ${UI_OUT_DIR}`)
+
+  generateLunarPixelArtAssets()
+}
+
+function generateLunarPixelArtAssets() {
+  const WEB_COSMETICS_DIR = path.resolve(__dirname, '..', 'src', 'assets', 'cosmetics')
+  fs.mkdirSync(WEB_COSMETICS_DIR, { recursive: true })
+
+  function makeCanvas(w = 64, h = 64) {
+    const data = new Uint8ClampedArray(w * h * 4)
+    const set = (x, y, col) => {
+      const ix = Math.floor(x)
+      const iy = Math.floor(y)
+      if (ix < 0 || ix >= w || iy < 0 || iy >= h) return
+      const i = (iy * w + ix) * 4
+      data[i] = col[0]
+      data[i + 1] = col[1]
+      data[i + 2] = col[2]
+      data[i + 3] = col.length >= 4 ? col[3] : 255
+    }
+    const getA = (x, y) => {
+      if (x < 0 || x >= w || y < 0 || y >= h) return 0
+      return data[(y * w + x) * 4 + 3]
+    }
+    const rect = (x, y, rw, rh, col) => {
+      for (let yy = y; yy < y + rh; yy++) {
+        for (let xx = x; xx < x + rw; xx++) set(xx, yy, col)
+      }
+    }
+    const line = (x0, y0, x1, y1, col, thickness = 1) => {
+      const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1) * 2
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps
+        const cx = x0 + (x1 - x0) * t
+        const cy = y0 + (y1 - y0) * t
+        const r = Math.floor(thickness / 2)
+        for (let oy = -r; oy <= r; oy++) {
+          for (let ox = -r; ox <= r; ox++) set(Math.round(cx + ox), Math.round(cy + oy), col)
+        }
+      }
+    }
+    const outline = (col) => {
+      const copy = new Uint8ClampedArray(data)
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4
+          if (copy[i + 3] > 0) continue
+          if (
+            (x > 0 && copy[(y * w + (x - 1)) * 4 + 3] > 0) ||
+            (x < w - 1 && copy[(y * w + (x + 1)) * 4 + 3] > 0) ||
+            (y > 0 && copy[((y - 1) * w + x) * 4 + 3] > 0) ||
+            (y < h - 1 && copy[((y + 1) * w + x) * 4 + 3] > 0)
+          ) {
+            data[i] = col[0]
+            data[i + 1] = col[1]
+            data[i + 2] = col[2]
+            data[i + 3] = col.length >= 4 ? col[3] : 255
+          }
+        }
+      }
+    }
+    const fillQuadNoise = (qx, qy, baseCol, darkCol, lightCol, seed = 1) => {
+      const x0 = qx * 32
+      const y0 = qy * 32
+      for (let y = 0; y < 32; y++) {
+        for (let x = 0; x < 32; x++) {
+          const n = hash2(x * 0.8 + seed * 11, y * 0.8 + seed * 7)
+          let c = baseCol
+          if (n < 0.23) c = darkCol
+          else if (n > 0.78) c = lightCol
+          set(x0 + x, y0 + y, c)
+        }
+      }
+      // Subtle pixel border frame per quadrant for crisp Blockbench bevel
+      for (let i = 0; i < 32; i++) {
+        if (getA(x0 + i, y0) > 0) set(x0 + i, y0, lightCol)
+        if (getA(x0 + i, y0 + 31) > 0) set(x0 + i, y0 + 31, darkCol)
+        if (getA(x0, y0 + i) > 0) set(x0, y0 + i, lightCol)
+        if (getA(x0 + 31, y0 + i) > 0) set(x0 + 31, y0 + i, darkCol)
+      }
+    }
+    const save = (fileName) => {
+      const raw = Buffer.alloc(h * (1 + w * 4))
+      for (let y = 0; y < h; y++) {
+        const row = y * (1 + w * 4)
+        raw[row] = 0
+        for (let x = 0; x < w; x++) {
+          const src = (y * w + x) * 4
+          const dst = row + 1 + x * 4
+          raw[dst] = data[src]
+          raw[dst + 1] = data[src + 1]
+          raw[dst + 2] = data[src + 2]
+          raw[dst + 3] = data[src + 3]
+        }
+      }
+      const ihdr = Buffer.alloc(13)
+      ihdr.writeUInt32BE(w, 0)
+      ihdr.writeUInt32BE(h, 4)
+      ihdr[8] = 8
+      ihdr[9] = 6
+      const png = Buffer.concat([
+        Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+        chunk('IHDR', ihdr),
+        chunk('IDAT', zlib.deflateSync(raw)),
+        chunk('IEND', Buffer.alloc(0))
+      ])
+      fs.writeFileSync(path.join(OUT_DIR, fileName), png)
+      fs.writeFileSync(path.join(WEB_COSMETICS_DIR, fileName), png)
+    }
+    return { set, rect, line, outline, fillQuadNoise, save }
+  }
+
+  // Helper: authentic Blockbench scalloped dragon/bat wing sprite (root at x=2, extending to x=62)
+  const buildDragonSprite = (fileName, boneCol, boneHi, memDark, memMid, memLight, veinCol, edgeCol) => {
+    const c = makeCanvas(64, 64)
+    for (let x = 2; x <= 60; x++) {
+      const u = (x - 2) / 58
+      const topY = Math.round(28 - Math.sin(u * Math.PI * 0.65) * 21 + (u > 0.72 ? (u - 0.72) * 24 : 0))
+      const arch1 = Math.sin(Math.min(1, u / 0.34) * Math.PI) * 11
+      const arch2 = u >= 0.34 && u < 0.68 ? Math.sin(((u - 0.34) / 0.34) * Math.PI) * 10 : 0
+      const arch3 = u >= 0.68 ? Math.sin(((u - 0.68) / 0.32) * Math.PI) * 9 : 0
+      const botY = Math.round(52 - arch1 - arch2 - arch3 - u * 10)
+      for (let y = topY; y <= botY; y++) {
+        const v = (y - topY) / Math.max(1, botY - topY)
+        const n = hash2(x * 1.1, y * 1.1)
+        const col = v < 0.25 ? memLight : v > 0.76 ? memDark : n > 0.7 ? memLight : n < 0.22 ? memDark : memMid
+        c.set(x, y, col)
+      }
+      if (botY > topY + 2) c.set(x, botY, edgeCol)
+    }
+    // Curved leading wing bone & 3 diverging finger ribs
+    c.line(2, 29, 24, 12, boneCol, 3)
+    c.line(24, 12, 58, 13, boneCol, 2)
+    c.line(3, 27, 24, 10, boneHi, 1)
+    c.line(24, 12, 22, 49, boneCol, 2)
+    c.line(24, 12, 41, 44, boneCol, 2)
+    c.line(24, 12, 59, 34, boneCol, 2)
+    // Crisp glowing veins inside membrane panels
+    c.line(12, 23, 14, 42, veinCol, 1)
+    c.line(31, 18, 32, 39, veinCol, 1)
+    c.line(45, 19, 49, 34, veinCol, 1)
+    c.outline([10, 10, 16, 255])
+    c.save(fileName)
+  }
+
+  // 1-4: 4 Lunar scalloped dragon/bat/earth/galaxy wings
+  buildDragonSprite(
+    'wing_dragon_emerald.png',
+    [22, 48, 36], [52, 211, 153],
+    [6, 78, 59], [16, 185, 129], [52, 211, 153],
+    [167, 243, 208], [6, 95, 70]
+  )
+  buildDragonSprite(
+    'wing_demon_crimson.png',
+    [32, 10, 14], [127, 29, 29],
+    [100, 16, 24], [185, 28, 28], [239, 68, 68],
+    [251, 113, 133], [69, 10, 10]
+  )
+  buildDragonSprite(
+    'wing_earth_elemental.png',
+    [30, 41, 59], [71, 85, 105],
+    [30, 41, 59], [51, 65, 85], [100, 116, 139],
+    [132, 204, 22], [163, 230, 53]
+  )
+  {
+    const c = makeCanvas(64, 64)
+    for (let x = 2; x <= 60; x++) {
+      const u = (x - 2) / 58
+      const topY = Math.round(28 - Math.sin(u * Math.PI * 0.65) * 21 + (u > 0.72 ? (u - 0.72) * 22 : 0))
+      const scallop = Math.abs(Math.sin(u * Math.PI * 3.0)) * 9
+      const botY = Math.round(52 - scallop - u * 8)
+      for (let y = topY; y <= botY; y++) {
+        const star = hash2(x * 3.1, y * 2.7)
+        if (star > 0.965) c.set(x, y, [224, 231, 255])
+        else if (star > 0.93) c.set(x, y, [129, 140, 248])
+        else if (Math.abs((y - 26) - Math.sin(u * 6.0) * 8) < 4) c.set(x, y, [49, 46, 129])
+        else c.set(x, y, [15, 12, 30])
+      }
+    }
+    c.line(2, 29, 24, 11, [49, 46, 129], 3)
+    c.line(24, 11, 58, 14, [79, 70, 229], 2)
+    c.line(24, 11, 23, 49, [30, 27, 75], 2)
+    c.line(24, 11, 42, 44, [30, 27, 75], 2)
+    c.outline([6, 4, 14, 255])
+    c.save('wing_galaxy_black.png')
+  }
+
+  // 5: Floating Crystal Amethyst Shards (zero webbing, pure faceted shards)
+  {
+    const c = makeCanvas(64, 64)
+    const shards = [
+      [[6, 30], [18, 12], [22, 26], [10, 38], [217, 70, 239], [245, 208, 254], [134, 25, 143]],
+      [[20, 24], [38, 6], [42, 22], [24, 34], [192, 38, 211], [250, 232, 255], [112, 26, 117]],
+      [[34, 22], [58, 12], [56, 26], [36, 32], [232, 121, 249], [255, 255, 255], [162, 28, 175]],
+      [[22, 38], [48, 30], [44, 42], [24, 46], [192, 132, 252], [243, 232, 255], [88, 28, 135]],
+      [[10, 44], [32, 42], [28, 54], [12, 54], [168, 85, 247], [233, 213, 255], [76, 29, 149]]
+    ]
+    for (const [p0, p1, p2, p3, mid, hi, dk] of shards) {
+      const minX = Math.min(p0[0], p1[0], p2[0], p3[0])
+      const maxX = Math.max(p0[0], p1[0], p2[0], p3[0])
+      const minY = Math.min(p0[1], p1[1], p2[1], p3[1])
+      const maxY = Math.max(p0[1], p1[1], p2[1], p3[1])
+      const midY = (minY + maxY) * 0.5
+      for (let y = minY; y <= maxY; y++) {
+        for (let x = minX; x <= maxX; x++) {
+          const u = (x - minX) / Math.max(1, maxX - minX)
+          const top = p0[1] + (p1[1] - p0[1]) * Math.min(1, u * 1.15)
+          const bot = p3[1] + (p2[1] - p3[1]) * Math.min(1, u * 1.15)
+          if (y >= top && y <= bot) {
+            c.set(x, y, y < midY - 2 ? hi : y > midY + 3 ? dk : mid)
+          }
+        }
+      }
+      c.line(p0[0], p0[1], p2[0], p2[1], hi, 1)
+    }
+    c.outline([28, 8, 42, 255])
+    c.save('wing_crystal_amethyst.png')
+  }
+
+  // 6: Cyber Orange Energy Blades
+  {
+    const c = makeCanvas(64, 64)
+    c.rect(2, 22, 11, 20, [30, 41, 59])
+    c.rect(3, 24, 9, 16, [51, 65, 85])
+    c.rect(5, 28, 4, 8, [251, 146, 60])
+    const blades = [
+      [12, 22, 61, 8, 7],
+      [12, 29, 56, 20, 6],
+      [12, 36, 48, 34, 5],
+      [12, 42, 37, 48, 4]
+    ]
+    for (const [x0, y0, x1, y1, th] of blades) {
+      c.line(x0, y0, x1, y1, [234, 88, 12], th)
+      c.line(x0, y0, x1, y1, [251, 146, 60], Math.max(1, th - 2))
+      c.line(x0 + 2, y0 - 1, x1 - 2, y1 - 1, [255, 237, 213], 1)
+    }
+    c.outline([15, 23, 42, 255])
+    c.save('wing_cyber_orange.png')
+  }
+
+  // 7: Ice Frost Angular Icicle Feathers
+  {
+    const c = makeCanvas(64, 64)
+    for (let i = 0; i < 6; i++) {
+      const y0 = 10 + i * 7
+      const len = 58 - i * 6
+      for (let x = 4; x < len; x++) {
+        const u = (x - 4) / (len - 4)
+        const halfH = Math.max(1, Math.round((1 - u * 0.85) * 5.0))
+        const cy = Math.round(y0 + u * (i - 1.5) * 4 + 14)
+        for (let dy = -halfH; dy <= halfH; dy++) {
+          const col = dy < -1 ? [240, 249, 255] : dy > 1 ? [2, 132, 199] : [56, 189, 248]
+          c.set(x, cy + dy, col)
+        }
+      }
+    }
+    c.line(2, 26, 26, 12, [224, 242, 254], 3)
+    c.outline([8, 47, 73, 255])
+    c.save('wing_ice_frost.png')
+  }
+
+  // 8: Eye Seraph (Layered White Feathers + Crisp Purple Eye Motif)
+  {
+    const c = makeCanvas(64, 64)
+    for (let i = 0; i < 7; i++) {
+      const len = 59 - i * 5.5
+      for (let x = 4; x < len; x++) {
+        const u = (x - 4) / (len - 4)
+        const halfH = Math.max(1, Math.round(Math.sin(Math.min(1, u + 0.15) * Math.PI) * 5.2))
+        const cy = Math.round(14 + i * 6 + u * (i * 1.4 - 4))
+        for (let dy = -halfH; dy <= halfH; dy++) {
+          const col = dy < -1 ? [255, 255, 255] : dy > 2 ? [148, 163, 184] : [226, 232, 240]
+          c.set(x, cy + dy, col)
+        }
+      }
+    }
+    // Stylized purple seraph eye in upper center
+    for (let y = 16; y <= 30; y++) {
+      for (let x = 22; x <= 44; x++) {
+        const dx = (x - 33) / 11
+        const dy = (y - 23) / 6.5
+        if (dx * dx + dy * dy <= 1.0) c.set(x, y, [255, 255, 255])
+        if (Math.abs(dx * dx + dy * dy - 0.92) < 0.22) c.set(x, y, [126, 34, 206])
+        if (dx * dx + dy * dy <= 0.28) c.set(x, y, [168, 85, 247])
+        if (dx * dx + dy * dy <= 0.08) c.set(x, y, [15, 10, 28])
+      }
+    }
+    c.line(3, 25, 28, 11, [248, 250, 252], 3)
+    c.outline([30, 27, 46, 255])
+    c.save('wing_eye_seraph.png')
+  }
+
+  // =========================================================================
+  // 8 COMPANION 4-QUADRANT PIXEL-ART ATLASES (0,0 Face | 1,0 Body | 0,1 Trim | 1,1 Limbs)
+  // =========================================================================
+  const buildComp = (fileName, base, dark, light, accent, seed, drawFaceFn, drawBodyFn) => {
+    const c = makeCanvas(64, 64)
+    c.fillQuadNoise(0, 0, base, dark, light, seed)
+    c.fillQuadNoise(1, 0, base, dark, light, seed + 3)
+    c.fillQuadNoise(0, 1, accent, dark, light, seed + 7)
+    c.fillQuadNoise(1, 1, dark, [Math.max(0, dark[0] - 18), Math.max(0, dark[1] - 18), Math.max(0, dark[2] - 18)], base, seed + 11)
+    if (drawFaceFn) drawFaceFn(c)
+    if (drawBodyFn) drawBodyFn(c)
+    c.save(fileName)
+  }
+
+  buildComp('comp_yeti.png', [224, 242, 254], [148, 197, 232], [255, 255, 255], [56, 189, 248], 1,
+    (c) => {
+      c.rect(5, 10, 7, 5, [15, 23, 42]); c.rect(20, 10, 7, 5, [15, 23, 42])
+      c.rect(7, 11, 4, 3, [56, 189, 248]); c.rect(21, 11, 4, 3, [56, 189, 248])
+      c.rect(8, 20, 16, 6, [15, 23, 42])
+      c.rect(9, 20, 3, 2, [255, 255, 255]); c.rect(20, 20, 3, 2, [255, 255, 255])
+    },
+    (c) => { c.rect(36, 4, 24, 6, [255, 255, 255]); c.rect(36, 16, 24, 10, [186, 230, 253]) }
+  )
+  buildComp('comp_lava_tiger.png', [22, 20, 28], [10, 9, 14], [46, 38, 52], [251, 146, 60], 2,
+    (c) => {
+      c.rect(4, 10, 8, 5, [255, 237, 213]); c.rect(20, 10, 8, 5, [255, 237, 213])
+      c.rect(6, 11, 4, 3, [249, 115, 22]); c.rect(22, 11, 4, 3, [249, 115, 22])
+      c.rect(12, 18, 8, 5, [251, 146, 60]); c.rect(13, 19, 6, 3, [15, 10, 18])
+      c.rect(2, 4, 6, 3, [251, 146, 60]); c.rect(24, 4, 6, 3, [251, 146, 60])
+    },
+    (c) => {
+      for (const sx of [36, 45, 54]) { c.rect(sx, 2, 4, 28, [251, 146, 60]); c.rect(sx + 1, 5, 2, 22, [255, 237, 213]) }
+    }
+  )
+  buildComp('comp_santa_sled.png', [185, 28, 28], [127, 29, 29], [239, 68, 68], [250, 204, 21], 3,
+    (c) => {
+      c.rect(2, 16, 28, 12, [255, 255, 255])
+      c.rect(8, 10, 4, 4, [15, 23, 42]); c.rect(20, 10, 4, 4, [15, 23, 42])
+      c.rect(14, 15, 4, 3, [248, 113, 113])
+    },
+    (c) => { c.rect(32, 0, 32, 6, [250, 204, 21]); c.rect(32, 24, 32, 6, [250, 204, 21]) }
+  )
+  buildComp('comp_black_cat.png', [24, 24, 30], [10, 10, 14], [48, 48, 62], [245, 158, 11], 4,
+    (c) => {
+      c.rect(6, 12, 7, 5, [250, 204, 21]); c.rect(19, 12, 7, 5, [250, 204, 21])
+      c.rect(9, 12, 2, 5, [10, 10, 14]); c.rect(21, 12, 2, 5, [10, 10, 14])
+      c.rect(14, 19, 4, 3, [244, 114, 182])
+    },
+    null
+  )
+  buildComp('comp_snow_owl.png', [241, 245, 249], [148, 163, 184], [255, 255, 255], [250, 204, 21], 5,
+    (c) => {
+      c.rect(5, 10, 8, 7, [15, 23, 42]); c.rect(19, 10, 8, 7, [15, 23, 42])
+      c.rect(7, 12, 4, 4, [253, 224, 71]); c.rect(21, 12, 4, 4, [253, 224, 71])
+      c.rect(13, 17, 6, 5, [245, 158, 11])
+    },
+    (c) => {
+      for (let y = 4; y < 28; y += 6) for (let x = 35; x < 60; x += 7) c.rect(x, y, 4, 2, [100, 116, 139])
+    }
+  )
+  buildComp('comp_death_hound.png', [22, 26, 36], [10, 12, 18], [60, 68, 86], [34, 211, 238], 6,
+    (c) => {
+      c.rect(5, 10, 7, 5, [34, 211, 238]); c.rect(20, 10, 7, 5, [34, 211, 238])
+      c.rect(6, 19, 20, 6, [226, 232, 240]); c.rect(8, 21, 16, 2, [15, 23, 42])
+    },
+    (c) => {
+      for (const ry of [6, 13, 20]) c.rect(35, ry, 26, 3, [226, 232, 240])
+    }
+  )
+  buildComp('comp_mini_me.png', [59, 7, 100], [30, 10, 58], [126, 34, 206], [192, 132, 252], 7,
+    (c) => {
+      c.rect(0, 0, 32, 10, [46, 16, 101])
+      c.rect(6, 14, 7, 5, [34, 211, 238]); c.rect(19, 14, 7, 5, [34, 211, 238])
+      c.rect(11, 23, 10, 3, [192, 132, 252])
+    },
+    (c) => { c.rect(44, 8, 8, 12, [192, 132, 252]); c.rect(32, 22, 32, 4, [250, 204, 21]) }
+  )
+  buildComp('comp_black_spider.png', [16, 12, 22], [6, 4, 10], [38, 28, 52], [239, 68, 68], 8,
+    (c) => {
+      for (const [ex, ey] of [[5, 11], [11, 12], [18, 12], [24, 11], [8, 18], [21, 18]]) {
+        c.rect(ex, ey, 4, 4, [239, 68, 68]); c.rect(ex + 1, ey + 1, 2, 2, [254, 202, 202])
+      }
+    },
+    (c) => { c.rect(44, 8, 8, 16, [185, 28, 28]); c.rect(40, 12, 16, 8, [220, 38, 38]) }
+  )
+
+  // =========================================================================
+  // 8 SUIT 4-QUADRANT PIXEL-ART ARMOR ATLASES (0,0 Helm | 1,0 Chest | 0,1 Trim | 1,1 Legs)
+  // =========================================================================
+  buildComp('suit_void.png', [12, 8, 22], [4, 2, 10], [32, 20, 56], [255, 255, 255], 21,
+    (c) => {
+      c.rect(5, 9, 8, 6, [255, 255, 255]); c.rect(19, 9, 8, 6, [255, 255, 255])
+      c.rect(9, 15, 3, 2, [255, 255, 255]); c.rect(20, 15, 3, 2, [255, 255, 255])
+      for (const tx of [7, 12, 17, 22]) c.rect(tx, 21, 3, tx === 12 || tx === 17 ? 5 : 4, [255, 255, 255])
+    },
+    (c) => {
+      c.rect(45, 7, 6, 12, [255, 255, 255]); c.rect(36, 19, 24, 3, [192, 132, 252])
+    }
+  )
+  buildComp('suit_fire.png', [42, 14, 18], [20, 6, 10], [78, 24, 24], [251, 146, 60], 22,
+    (c) => {
+      c.rect(4, 11, 24, 6, [15, 6, 8])
+      c.rect(6, 12, 7, 4, [253, 224, 71]); c.rect(19, 12, 7, 4, [253, 224, 71])
+      c.rect(14, 3, 4, 7, [249, 115, 22])
+    },
+    (c) => {
+      c.rect(43, 6, 10, 10, [249, 115, 22]); c.rect(45, 8, 6, 6, [254, 240, 138])
+      c.line(34, 4, 43, 12, [251, 146, 60], 2); c.line(60, 4, 52, 12, [251, 146, 60], 2)
+      c.line(36, 28, 44, 16, [249, 115, 22], 2); c.line(58, 28, 50, 16, [249, 115, 22], 2)
+    }
+  )
+  buildComp('suit_air.png', [226, 232, 240], [148, 163, 184], [255, 255, 255], [56, 189, 248], 23,
+    (c) => {
+      c.rect(4, 10, 24, 7, [15, 23, 42]); c.rect(6, 12, 20, 3, [56, 189, 248])
+      c.rect(13, 2, 6, 7, [186, 230, 253])
+    },
+    (c) => {
+      c.rect(34, 6, 28, 4, [56, 189, 248]); c.rect(43, 12, 10, 8, [186, 230, 253])
+    }
+  )
+  buildComp('suit_earth.png', [36, 46, 60], [18, 24, 34], [68, 84, 104], [16, 185, 129], 24,
+    (c) => {
+      c.rect(6, 12, 20, 5, [6, 78, 59]); c.rect(8, 13, 6, 3, [52, 211, 153]); c.rect(18, 13, 6, 3, [52, 211, 153])
+      c.rect(12, 2, 8, 7, [16, 185, 129])
+    },
+    (c) => {
+      c.rect(42, 6, 12, 12, [16, 185, 129]); c.rect(45, 9, 6, 6, [167, 243, 208])
+    }
+  )
+  buildComp('suit_plague.png', [20, 26, 38], [8, 12, 18], [46, 54, 72], [34, 197, 94], 25,
+    (c) => {
+      c.rect(5, 9, 9, 9, [15, 23, 42]); c.rect(18, 9, 9, 9, [15, 23, 42])
+      c.rect(7, 11, 5, 5, [34, 197, 94]); c.rect(20, 11, 5, 5, [34, 197, 94])
+      c.rect(11, 19, 10, 10, [226, 232, 240])
+    },
+    (c) => {
+      c.rect(45, 2, 6, 28, [234, 179, 8]); c.rect(34, 16, 28, 4, [120, 53, 15])
+    }
+  )
+  buildComp('suit_samurai.png', [153, 27, 27], [88, 16, 16], [220, 38, 38], [250, 204, 21], 26,
+    (c) => {
+      c.rect(4, 10, 24, 6, [15, 10, 14]); c.rect(6, 11, 7, 4, [254, 240, 138]); c.rect(19, 11, 7, 4, [254, 240, 138])
+      c.rect(0, 18, 32, 12, [250, 204, 21]); c.rect(6, 21, 20, 6, [127, 29, 29])
+    },
+    (c) => {
+      for (let ry = 4; ry < 28; ry += 6) { c.rect(34, ry, 28, 4, [185, 28, 28]); c.rect(34, ry + 3, 28, 2, [250, 204, 21]) }
+    }
+  )
+  buildComp('suit_cyber.png', [15, 23, 42], [6, 10, 22], [44, 58, 86], [6, 182, 212], 27,
+    (c) => {
+      c.rect(3, 10, 26, 7, [6, 182, 212]); c.rect(5, 12, 22, 3, [186, 230, 253])
+    },
+    (c) => {
+      c.rect(42, 7, 12, 12, [6, 182, 212]); c.rect(44, 9, 8, 8, [224, 242, 254])
+      c.rect(34, 22, 28, 4, [34, 211, 238])
+    }
+  )
+  buildComp('suit_reaper.png', [14, 8, 26], [5, 2, 12], [40, 22, 68], [192, 132, 252], 28,
+    (c) => {
+      c.rect(5, 10, 7, 5, [192, 132, 252]); c.rect(20, 10, 7, 5, [192, 132, 252])
+      c.rect(7, 11, 3, 3, [255, 255, 255]); c.rect(22, 11, 3, 3, [255, 255, 255])
+    },
+    (c) => {
+      c.rect(44, 6, 8, 10, [168, 85, 247]); c.rect(46, 8, 4, 6, [243, 232, 255])
+    }
+  )
+
+  console.log(`[generate-cosmetic-textures] Generated 24 crisp Lunar pixel-art 64x64 textures in ${OUT_DIR} & ${WEB_COSMETICS_DIR}`)
 }
 
 main()

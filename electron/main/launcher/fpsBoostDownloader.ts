@@ -17,7 +17,7 @@ import type {
 } from '../../../src/types/client'
 
 const MODRINTH_API = 'https://api.modrinth.com/v2'
-const HEADERS = { 'User-Agent': 'ObsidianClient/6.4.0 (obsidian-minecraft-launcher)' }
+const HEADERS = { 'User-Agent': 'ObsidianClient/6.5.0 (obsidian-minecraft-launcher)' }
 export const MANAGED_PREFIX = 'obsidian-managed-'
 
 interface ModrinthVersionFile {
@@ -76,8 +76,7 @@ const FPS_STACK_SLUGS: { modId: string; slugs: string[] }[] = [
 const PATCH_FALLBACK_COMPAT_SLUGS = new Set(['moreculling', 'krypton'])
 
 export const FEATURE_MOD_SLUGS: { modIds: string[]; slugs: string[] }[] = [
-  { modIds: ['3d-skin-layers'], slugs: ['3dskinlayers'] },
-  { modIds: ['dynamic-lights'], slugs: ['lambdynamiclights'] }
+  { modIds: ['3d-skin-layers'], slugs: ['3dskinlayers'] }
 ]
 
 const POTATO_HEAVY_SLUGS = new Set([

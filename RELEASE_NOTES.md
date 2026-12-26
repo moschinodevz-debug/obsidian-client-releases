@@ -1,3 +1,25 @@
+# Obsidian Client v6.5.0
+
+Recupero completo degli **FPS**, nuova suite di **cosmetici, ali, Suits e Companions 3D pixel-art stile Lunar Client** con texture nitide 64x64 sincronizzate 1:1 tra Launcher e client in-game, **Menu Opzioni, HUD Editor e widget HUD ridisegnati in stile Lunar Client** e nuova mod attivabile **Cuori sopra i Player**.
+
+## Novita principali
+- **Recupero FPS in-game (stop ai cali delle v6.3/v6.4)**:
+  - `lambdynamiclights` rimosso dall'installazione predefinita sui profili standard (rimane opzionale solo con `Auto-OptiFine + Shader`; pulizia automatica dei file gestiti obsoleti nei profili esistenti). Le torce in mano continuano a funzionare tramite `ObsidianDynamicLights` nativo a overhead nullo quando inattivo.
+  - `config/lambdynlights.toml` predefinito su `mode = "fast"` (`"fastest"` su Potato PC/GPU deboli), con entita e block-entity disattivate di default.
+  - `kawaseBlurHud` disattivato di default (nessuna copia del framebuffer mondo dietro i pannelli HUD e la Scoreboard; la sfocatura resta attiva nei menu aperti).
+  - Scansione della minimappa nativa (`ObsidianMinimapRenderer.tick`) spostata dal render thread al client tick a 20 Hz (2 righe/tick) con upload texture di rotazione limitato (`>= 100 ms` e `>= 4 deg`) e zero trigonometria con Nord fisso.
+  - Migrazione automatica `fpsRecoveryMigratedV65` nello store per aggiornare le installazioni esistenti senza sovrascrivere i gusti HUD.
+- **24 Texture Pixel-Art 64x64 + Modelli Voxel 3D stile Lunar Client (Java + Three.js 1:1)**:
+  - Generate e distribuite sia nel Launcher (`src/assets/cosmetics/`) che nella mod (`textures/cosmetics/`): 8 ali cutout articolate a 2 segmenti (`wing_dragon_emerald`, `wing_demon_crimson`, `wing_earth_elemental`, `wing_crystal_amethyst`, `wing_cyber_orange`, `wing_ice_frost`, `wing_eye_seraph`, `wing_galaxy_black`), 8 atlanti 4-quadranti per **Companions 3D** (`comp_yeti`, `comp_lava_tiger`, `comp_santa_sled`, `comp_black_cat`, `comp_snow_owl`, `comp_death_hound`, `comp_mini_me`, `comp_black_spider`) e 8 atlanti 4-quadranti per **Suits 3D** (`suit_void`, `suit_fire`, `suit_air`, `suit_earth`, `suit_plague`, `suit_samurai`, `suit_cyber`, `suit_reaper`).
+  - Rendering voxel nitido con `THREE.NearestFilter` (zero mipmap/sfocatura) nel Launcher e `drawVoxelBox` / quad cutout in-game, con i 6 nuovi pet (`pet-dragon-black`, `pet-capybara`, `pet-cockatiel`, `pet-black-hole`, `pet-grim-reaper`, `pet-bunny`) convertiti in geometria voxel compatta.
+- **Menu Opzioni, HUD Editor e HUD in-game stile Lunar Client**:
+  - `ObsidianOptionsScreen` riscritto con card matte scure (`#101218`), tab superiori (`MODS | SETTINGS | WAYPOINTS | EMOTES`), barra di ricerca live, filtri per categoria (`TUTTE | HUD | PVP | VISUAL | MONDO | FPS`), ispettore inline per ogni mod (slider, toggle, swatch colore, shape minimappa, stili indicatori vita, armatura 3D, luci dinamiche) e interruttori fluidi nella tab `SETTINGS`.
+  - `ObsidianHudEditorScreen` riscritto con barra flottante centrale (`OBSIDIAN HUD`, `MODS`, `OPZIONI`, `WAYPOINTS`, `RESET`, `FATTO`), guide magnetiche centrali e bordo-widget, marker ai 4 angoli, zoom con rotellina e pulsante rapido `O` per aprire l'ispettore della mod selezionata.
+  - Pannelli HUD e Scoreboard semplificati a un singolo `fill` matte traslucido (`#0B0D14`) senza parentesi quadre superflue e Keystrokes piatti ad alto contrasto.
+- **Nuova mod `Cuori sopra i Player` (`player-health-indicator`, disattivata di default)**:
+  - Mostra i cuori o la vita rimanente (piu eventuale assorbimento in oro) sopra o sotto il nametag sia per utenti Obsidian che per altri giocatori, tramite cache per-entity in `EntityRendererMixin` e rendering in `NameTagSubmitMixin` senza alterare il nametag vanilla altrui.
+  - Stili disponibili da Opzioni Obsidian: `hearts` (numero cuori), `hp` (punti vita) e `bar` (cuori pixel colorati + assorbimento oro).
+
 # Obsidian Client v6.4.0
 
 Grande espansione dell'Armadietto Cosmetici 3D: nuove categorie **Suits 3D** e **Companions 3D**, **28 nuovi modelli 3D** tra Ali, Pet, Maschere/Halo, Accessori Schiena e Aure, **L Dance (Take the L)** riprogettata con loop 0.8s nitido e **12 nuove emote iconiche** sincronizzate 1:1 tra Launcher e client in-game.

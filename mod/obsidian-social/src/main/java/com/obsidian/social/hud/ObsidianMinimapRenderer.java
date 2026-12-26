@@ -203,6 +203,39 @@ public final class ObsidianMinimapRenderer {
         renderInternal(g, font, mc, cfg, false);
     }
 
+    public static void tick(Minecraft mc) {
+        if (mc == null || mc.level == null || mc.player == null) return;
+        if (!ObsidianHudConfig.isNativeMinimapActive()) return;
+        ObsidianHudConfig.WidgetConfig cfg = ObsidianHudConfig.get("minimap-xaero");
+        if (cfg == null) return;
+
+        ClientLevel level = mc.level;
+        LocalPlayer player = mc.player;
+        String ctxKey = ObsidianWaypointManager.getCurrentWorldKey(mc) + "|" + ObsidianWaypointManager.getCurrentDimension(mc);
+        if (!ctxKey.equals(exploredContextKey)) {
+            exploredContextKey = ctxKey;
+            EXPLORED_CHUNKS.clear();
+            exploredRevision++;
+        }
+
+        blocksPerCell = enlarged ? 2 : (cfg.minimapZoom <= 1.25 ? 2 : 1);
+        long now = System.currentTimeMillis();
+        int bx = (int) Math.floor(player.getX());
+        int bz = (int) Math.floor(player.getZ());
+        boolean movedBlock = bx != centerBlockX || bz != centerBlockZ;
+        long interval = movedBlock ? 320L : 850L;
+        if (scanSliceCursor >= GRID_SIZE && now - lastScanMs > interval) {
+            lastScanMs = now;
+            beginIncrementalScan(level, player, cfg.minimapCaveMode);
+        }
+        if (scanSliceCursor < GRID_SIZE) {
+            stepIncrementalScan(level, blocksPerCell, 2);
+        }
+        if (cfg.minimapRadar) {
+            refreshRadar(level, player, blocksPerCell, now);
+        }
+    }
+
     private static void renderInternal(GuiGraphicsExtractor g, Font font, Minecraft mc, ObsidianHudConfig.WidgetConfig cfg, boolean forceWide) {
         ClientLevel level = mc != null ? mc.level : null;
         LocalPlayer player = mc != null ? mc.player : null;
@@ -220,36 +253,20 @@ public final class ObsidianMinimapRenderer {
         }
 
         if (level != null && player != null) {
-            String ctxKey = ObsidianWaypointManager.getCurrentWorldKey(mc) + "|" + ObsidianWaypointManager.getCurrentDimension(mc);
-            if (!ctxKey.equals(exploredContextKey)) {
-                exploredContextKey = ctxKey;
-                EXPLORED_CHUNKS.clear();
-                exploredRevision++;
-            }
-
-            blocksPerCell = forceWide ? 2 : (cfg.minimapZoom <= 1.25 ? 2 : (cfg.minimapZoom >= 3.0 ? 1 : 1));
             long now = System.currentTimeMillis();
-            int bx = (int) Math.floor(player.getX());
-            int bz = (int) Math.floor(player.getZ());
-            boolean movedBlock = bx != centerBlockX || bz != centerBlockZ;
-            long interval = movedBlock ? 260L : 700L;
-            if (scanSliceCursor >= GRID_SIZE && now - lastScanMs > interval) {
-                lastScanMs = now;
-                beginIncrementalScan(level, player, cfg.minimapCaveMode);
-            }
-            if (scanSliceCursor < GRID_SIZE) {
-                stepIncrementalScan(level, blocksPerCell, 4);
+            if (forceWide) {
+                blocksPerCell = 2;
             }
 
             // Compute rotation angle (when lockNorth is false, rotate so UP = player look direction)
             // Player yaw: 0=South(+Z), 90=West(-X), 180=North(-Z), 270=East(+X)
             float mapYaw = lockNorth ? 180.0f : player.getYRot();
-            double rotRad = Math.toRadians(180.0f - mapYaw);
-            double cosA = Math.cos(rotRad);
-            double sinA = Math.sin(rotRad);
+            double rotRad = lockNorth ? 0.0 : Math.toRadians(180.0f - mapYaw);
+            double cosA = lockNorth ? 1.0 : Math.cos(rotRad);
+            double sinA = lockNorth ? 0.0 : Math.sin(rotRad);
 
-            boolean rotChanged = Float.isNaN(lastRenderedYaw)
-                    || (Math.abs(mapYaw - lastRenderedYaw) >= 2.5f && (now - lastTextureUploadMs) >= 66L);
+            boolean rotChanged = !lockNorth && (Float.isNaN(lastRenderedYaw)
+                    || (Math.abs(mapYaw - lastRenderedYaw) >= 4.0f && (now - lastTextureUploadMs) >= 100L));
             if (minimapTextureDirty || rotChanged || lastRenderedCircle != isCircle || lastRenderedBorderRgb != borderRgb) {
                 rebuildMinimapTexture(isCircle, borderRgb, cosA, sinA);
                 lastRenderedYaw = mapYaw;
@@ -304,9 +321,8 @@ public final class ObsidianMinimapRenderer {
                 }
             }
 
-            // Entity radar dots (clipped to circle or square)
+            // Entity radar dots (clipped to circle or square; populated at 20 Hz by tick())
             if (cfg.minimapRadar) {
-                refreshRadar(level, player, blocksPerCell, now);
                 for (int i = 0; i < radarCount; i++) {
                     double dx = RADAR_WX[i] - px;
                     double dz = RADAR_WZ[i] - pz;

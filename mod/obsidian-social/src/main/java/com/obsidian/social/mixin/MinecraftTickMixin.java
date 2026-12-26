@@ -6,6 +6,7 @@ import com.obsidian.social.combat.ObsidianCombatOptimizer;
 import com.obsidian.social.cosmetics.ObsidianWorldFxRenderer;
 import com.obsidian.social.emote.ObsidianEmoteController;
 import com.obsidian.social.hud.ObsidianHudConfig;
+import com.obsidian.social.hud.ObsidianMinimapRenderer;
 import com.obsidian.social.hud.ObsidianWaypointManager;
 import com.obsidian.social.light.ObsidianDynamicLights;
 import com.obsidian.social.schematic.ObsidianSchematicManager;
@@ -73,6 +74,9 @@ public class MinecraftTickMixin {
         } catch (Throwable ignored) {}
         try {
             ObsidianDynamicLights.tick(mc);
+        } catch (Throwable ignored) {}
+        try {
+            ObsidianMinimapRenderer.tick(mc);
         } catch (Throwable ignored) {}
     }
 }

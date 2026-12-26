@@ -415,7 +415,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v6.4.0 inizializzato — Nuovi Suits 3D & Companions 3D, 28 nuovi cosmetici 3D in tutte le categorie, L Dance (Take the L) fedele e 12 nuove emote iconiche.'
+            'Obsidian Client v6.5.0 inizializzato — Recupero completo FPS, cosmetici/ali/suits/companions 3D pixel-art stile Lunar, menu Opzioni & HUD in-game stile Lunar e cuori sopra i player attivabili.'
         }
       ],
       crashReport: null,

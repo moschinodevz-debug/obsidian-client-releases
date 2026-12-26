@@ -42,34 +42,34 @@ public final class ObsidianHudRenderer {
     private static int chromaCacheRgb = 0xA855F7;
     private static Font metricCacheFont = null;
     private static int lastFpsTextValue = Integer.MIN_VALUE;
-    private static String fpsTextCache = "[240 FPS]";
+    private static String fpsTextCache = "240 FPS";
     private static int fpsTextWidth = 0;
     private static int lastPingTextValue = Integer.MIN_VALUE;
-    private static String pingTextCache = "[0 ms]";
+    private static String pingTextCache = "0 ms";
     private static int pingTextWidth = 0;
     private static int lastLeftCpsCache = Integer.MIN_VALUE;
     private static int lastRightCpsCache = Integer.MIN_VALUE;
-    private static String cpsTextCache = "[0 | 0 CPS]";
+    private static String cpsTextCache = "0 | 0 CPS";
     private static int cpsTextWidth = 0;
     private static int lastBpsCentiCache = Integer.MIN_VALUE;
-    private static String bpsTextCache = "[0.00 b/s]";
+    private static String bpsTextCache = "0.00 b/s";
     private static int bpsTextWidth = 0;
     private static boolean lastSprintCacheInit = false;
     private static boolean lastSprintToggledCache = false;
-    private static String sprintTextCache = "[Walking]";
+    private static String sprintTextCache = "Walking";
     private static int sprintTextWidth = 0;
     private static int lastRamPctCache = Integer.MIN_VALUE;
-    private static String ramTextCache = "[RAM 25%]";
+    private static String ramTextCache = "RAM 25%";
     private static int ramTextWidth = 0;
     private static String lastClockTextCache = "";
     private static int clockTextWidth = 0;
     private static String lastServerTextCache = "";
     private static int serverTextWidth = 0;
     private static int lastReachCentiCache = Integer.MIN_VALUE;
-    private static String reachTextCache = "[0.00 blocks]";
+    private static String reachTextCache = "0.00 blocks";
     private static int reachTextWidth = 0;
     private static int lastComboCountCache = Integer.MIN_VALUE;
-    private static String comboTextCache = "[0 Combo]";
+    private static String comboTextCache = "0 Combo";
     private static int comboTextWidth = 0;
     private static String[] lastMeasuredCoordLines = null;
     private static int coordLinesMaxWidth = 0;
@@ -121,7 +121,7 @@ public final class ObsidianHudRenderer {
         int fps = mc != null ? mc.getFps() : 240;
         if (fps != lastFpsTextValue) {
             lastFpsTextValue = fps;
-            fpsTextCache = "[" + fps + " FPS]";
+            fpsTextCache = fps + " FPS";
             fpsTextWidth = 0;
         }
         return fpsTextCache;
@@ -144,7 +144,7 @@ public final class ObsidianHudRenderer {
         int ping = getPingMs(mc);
         if (ping != lastPingTextValue) {
             lastPingTextValue = ping;
-            pingTextCache = "[" + ping + " ms]";
+            pingTextCache = ping + " ms";
             pingTextWidth = 0;
         }
         return pingTextCache;
@@ -183,7 +183,7 @@ public final class ObsidianHudRenderer {
         if (l != lastLeftCpsCache || r != lastRightCpsCache) {
             lastLeftCpsCache = l;
             lastRightCpsCache = r;
-            cpsTextCache = "[" + l + " | " + r + " CPS]";
+            cpsTextCache = l + " | " + r + " CPS";
             cpsTextWidth = 0;
         }
         return cpsTextCache;
@@ -201,7 +201,7 @@ public final class ObsidianHudRenderer {
         int centi = (int) Math.round(bps * 100.0);
         if (centi != lastBpsCentiCache) {
             lastBpsCentiCache = centi;
-            bpsTextCache = String.format("[%.2f b/s]", centi / 100.0);
+            bpsTextCache = String.format("%.2f b/s", centi / 100.0);
             bpsTextWidth = 0;
         }
         return bpsTextCache;
@@ -219,7 +219,7 @@ public final class ObsidianHudRenderer {
         if (!lastSprintCacheInit || on != lastSprintToggledCache) {
             lastSprintCacheInit = true;
             lastSprintToggledCache = on;
-            sprintTextCache = on ? "[Sprinting (Toggled)]" : "[Walking]";
+            sprintTextCache = on ? "Sprinting (Toggled)" : "Walking";
             sprintTextWidth = 0;
         }
         return sprintTextCache;
@@ -236,7 +236,7 @@ public final class ObsidianHudRenderer {
         int pct = getUsedMemoryPct();
         if (pct != lastRamPctCache) {
             lastRamPctCache = pct;
-            ramTextCache = "[RAM " + pct + "%]";
+            ramTextCache = "RAM " + pct + "%";
             ramTextWidth = 0;
         }
         return ramTextCache;
@@ -279,7 +279,7 @@ public final class ObsidianHudRenderer {
         int centi = (int) Math.round(reach * 100.0);
         if (centi != lastReachCentiCache) {
             lastReachCentiCache = centi;
-            reachTextCache = String.format("[%.2f blocks]", centi / 100.0);
+            reachTextCache = String.format("%.2f blocks", centi / 100.0);
             reachTextWidth = 0;
         }
         return reachTextCache;
@@ -296,7 +296,7 @@ public final class ObsidianHudRenderer {
         int combo = ObsidianInputTracker.getComboCount();
         if (combo != lastComboCountCache) {
             lastComboCountCache = combo;
-            comboTextCache = "[" + combo + " Combo]";
+            comboTextCache = combo + " Combo";
             comboTextWidth = 0;
         }
         return comboTextCache;
@@ -472,21 +472,19 @@ public final class ObsidianHudRenderer {
     private static void drawGlassPanel(GuiGraphicsExtractor g, int w, int h, int bgAlpha, int borderColor, boolean borderEnabled) {
         if (w < 4 || h < 4) return;
         int alpha = Math.max(0, Math.min(255, bgAlpha));
-        if (alpha <= 4 && !borderEnabled) return;
-        int finalAlpha = Math.max(115, alpha);
-        int tintRgb = borderEnabled ? 0x241642 : 0x18102D;
-        int argb = (finalAlpha << 24) | tintRgb;
-        if (h <= 22) {
-            // 3-blit SDF glass pill fast path (3x fewer GUI quadtree inserts than 9-slice)
-            ObsidianThemeRenderer.drawSmoothPill(g, -1, -1, w + 2, h + 2, false, argb);
-        } else {
-            ObsidianThemeRenderer.drawSmoothGlassPanel(g, -1, -1, w + 2, h + 2, argb);
+        if (alpha <= 5 && !borderEnabled) return;
+        if (alpha > 5) {
+            // Crisp single-fill Lunar Client matte translucent box (much faster than 9-slice/3-blit textures)
+            g.fill(0, 0, w, h, (Math.min(185, alpha) << 24) | 0x0B0D14);
+        }
+        if (borderEnabled) {
+            g.outline(0, 0, w, h, borderColor);
         }
     }
 
     private static void drawPillBox(GuiGraphicsExtractor g, Font font, ObsidianHudConfig.WidgetConfig cfg, String text, int textColor, int w, int h) {
         int bgAlpha = (int) Math.round(cfg.bgOpacity * 255.0);
-        int border = 0x66000000 | (cfg.chroma ? getChromaColor() : 0xA855F7);
+        int border = cfg.chroma ? (0x99000000 | getChromaColor()) : 0x33FFFFFF;
         drawGlassPanel(g, w, h, bgAlpha, border, cfg.borderEnabled);
         g.text(font, text, 5, 4, textColor, cfg.textShadow);
     }
@@ -697,19 +695,18 @@ public final class ObsidianHudRenderer {
             int x, int y, int w, int h,
             boolean active, int accent, ObsidianHudConfig.WidgetConfig cfg
     ) {
-        int bg = active ? ((0xB8 << 24) | (accent & 0xFFFFFF)) : (((int) Math.round(cfg.bgOpacity * 255.0) << 24) | 0x130A26);
-        g.fill(x + 1, y, x + w - 1, y + 1, bg);
-        g.fill(x, y + 1, x + w, y + h - 1, bg);
-        g.fill(x + 1, y + h - 1, x + w - 1, y + h, bg);
-        g.fill(x + 1, y + 1, x + w - 1, y + 2, active ? 0x44FFFFFF : 0x18E9D5FF);
+        int alpha = Math.max(70, Math.min(200, (int) Math.round(cfg.bgOpacity * 255.0)));
+        int bg = active ? 0xD8FFFFFF : ((alpha << 24) | 0x0B0D14);
+        g.fill(x, y, x + w, y + h, bg);
         if (cfg.borderEnabled) {
-            int bc = active ? 0xFFF3E8FF : 0x55A855F7;
-            g.fill(x + 1, y, x + w - 1, y + 1, bc);
-            g.fill(x + 1, y + h - 1, x + w - 1, y + h, bc);
-            g.fill(x, y + 1, x + 1, y + h - 1, bc);
-            g.fill(x + w - 1, y + 1, x + w, y + h - 1, bc);
+            int bc = active ? 0xFFFFFFFF : (cfg.chroma ? (0x88000000 | (accent & 0xFFFFFF)) : 0x33FFFFFF);
+            g.outline(x, y, w, h, bc);
         }
-        int textCol = active ? 0xFF0A0516 : accent;
+        int textCol = active ? 0xFF0B0D14 : 0xFFFFFFFF;
+        if ("----".equals(label)) {
+            g.fill(x + 18, y + h / 2 - 1, x + w - 18, y + h / 2 + 1, textCol);
+            return;
+        }
         int tw = font.width(label);
         g.text(font, label, x + (w - tw) / 2, y + (h - 8) / 2, textCol, !active && cfg.textShadow);
     }

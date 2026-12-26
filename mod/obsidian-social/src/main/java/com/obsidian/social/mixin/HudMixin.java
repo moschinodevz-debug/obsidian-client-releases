@@ -59,7 +59,6 @@ public abstract class HudMixin {
 
     @Inject(method = "displayScoreboardSidebar", at = @At("HEAD"), cancellable = true, remap = false)
     private void obsidian$renderLiquidGlassScoreboard(GuiGraphicsExtractor g, Objective objective, CallbackInfo ci) {
-        if (!ObsidianHudConfig.isKawaseBlurEnabled() || !ObsidianHudConfig.isKawaseBlurHud()) return;
         if (g == null || objective == null) return;
 
         Font font = this.getFont();
@@ -108,8 +107,12 @@ public abstract class HudMixin {
         int x = g.guiWidth() - cardW - 6;
         int y = (g.guiHeight() - cardH) / 2;
 
-        ObsidianBlurController.drawHudBlurredBackdrop(g, x, y, cardW, cardH, 0xC80B0719);
-        g.fill(x + 8, y, x + cardW - 8, y + 1, 0xBBA855F7);
+        if (ObsidianHudConfig.isKawaseBlurEnabled() && ObsidianHudConfig.isKawaseBlurHud()) {
+            ObsidianBlurController.drawHudBlurredBackdrop(g, x, y, cardW, cardH, 0xC80B0719);
+            g.fill(x + 8, y, x + cardW - 8, y + 1, 0xBBA855F7);
+        } else {
+            g.fill(x, y, x + cardW, y + cardH, 0x720B0D14);
+        }
 
         g.text(font, obsidian$sbTitle, x + (cardW - obsidian$sbTitleW) / 2, y + padY, 0xFFFFFFFF, true);
         g.fill(x + padX, y + padY + 10, x + cardW - padX, y + padY + 11, 0x30C084FC);

@@ -447,6 +447,50 @@ public class ObsidianSocialClient implements ClientModInitializer {
         return TAG_PEER_CACHE.get(rawTagText);
     }
 
+    public record HealthSnap(float hp, float maxHp, float absorption) {}
+
+    private static final Map<String, HealthSnap> PLAYER_HEALTH_CACHE =
+            Collections.synchronizedMap(new LinkedHashMap<String, HealthSnap>(256, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, HealthSnap> eldest) {
+                    return size() > 256;
+                }
+            });
+
+    public static void rememberPlayerHealth(String rawTagText, String playerName, float hp, float maxHp, float absorption) {
+        HealthSnap snap = new HealthSnap(Math.max(0f, hp), Math.max(1f, maxHp), Math.max(0f, absorption));
+        if (rawTagText != null && !rawTagText.isBlank()) {
+            PLAYER_HEALTH_CACHE.put(rawTagText, snap);
+        }
+        if (playerName != null && !playerName.isBlank()) {
+            PLAYER_HEALTH_CACHE.put(playerName.trim().toLowerCase(Locale.ROOT), snap);
+        }
+    }
+
+    public static HealthSnap findPlayerHealth(String rawTagText, String fallbackName) {
+        if (rawTagText != null) {
+            HealthSnap exact = PLAYER_HEALTH_CACHE.get(rawTagText);
+            if (exact != null) return exact;
+            String clean = MC_COLOR_STRIP.matcher(rawTagText).replaceAll("")
+                    .replaceAll("[\uE900-\uE93F]", "").trim().toLowerCase(Locale.ROOT);
+            if (!clean.isEmpty()) {
+                HealthSnap byClean = PLAYER_HEALTH_CACHE.get(clean);
+                if (byClean != null) return byClean;
+                String[] toks = clean.split("\\s+");
+                for (String tok : toks) {
+                    if (tok.length() >= 3) {
+                        HealthSnap byTok = PLAYER_HEALTH_CACHE.get(tok);
+                        if (byTok != null) return byTok;
+                    }
+                }
+            }
+        }
+        if (fallbackName != null && !fallbackName.isBlank()) {
+            return PLAYER_HEALTH_CACHE.get(fallbackName.trim().toLowerCase(Locale.ROOT));
+        }
+        return null;
+    }
+
     private static int parseHexColor(String hex, int fallback) {
         if (hex == null || hex.isBlank()) return fallback;
         try {

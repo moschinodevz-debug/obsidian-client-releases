@@ -889,7 +889,7 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
     color: '#F59E0B',
     badge: 'OPTIFINE',
     tags: ['dynamic lights', 'torch', 'torcia', 'optifine', 'luci', 'lanterna', 'lambdynamiclights'],
-    settings: { mode: 'fancy', waterSensitive: false, entities: true, blockEntities: true },
+    settings: { mode: 'fast', waterSensitive: false, entities: false, blockEntities: false },
     schema: [
       {
         key: 'mode',
@@ -1647,7 +1647,7 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
     color: '#8B5CF6',
     tags: ['blur', 'kawase', 'liquid-glass', 'ui'],
     badge: 'LIQUID GLASS',
-    settings: { blurRadius: 8, blurMenus: true, blurHudPanels: true },
+    settings: { blurRadius: 8, blurMenus: true, blurHudPanels: false },
     schema: [
       { key: 'blurRadius', label: 'Intensità Sfocatura', type: 'slider', min: 4, max: 14, step: 1 },
       { key: 'blurMenus', label: 'Sfoca Menu & Inventario', type: 'boolean' },
@@ -1763,6 +1763,42 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
       { key: 'maxDistance', label: 'Raggio Massimo Ricerca', type: 'slider', min: 16, max: 128, step: 8, unit: 'm' },
       { key: 'showThroughWalls', label: 'Mostra Badge Attraverso i Muri', type: 'boolean' }
     ]
+  }),
+  makeMod({
+    id: 'player-health-indicator',
+    name: 'Cuori sopra i Player',
+    description:
+      'Mostra i cuori o gli HP rimanenti di ogni giocatore sopra o sotto la sua nametag in stile Lunar Client (con cuori d oro di assorbimento opzionali). Disattivata di default.',
+    category: 'pvp',
+    icon: 'Heart',
+    enabled: false,
+    isHud: false,
+    color: '#EF4444',
+    tags: ['health', 'hearts', 'cuori', 'hp', 'nametag', 'pvp', 'lunar'],
+    badge: 'PVP',
+    settings: { style: 'hearts', showAbsorption: true, position: 'above' },
+    schema: [
+      {
+        key: 'style',
+        label: 'Stile Indicatore',
+        type: 'select',
+        options: [
+          { value: 'hearts', label: 'Cuori Numerici (10)' },
+          { value: 'hp', label: 'Punti Vita HP (20)' },
+          { value: 'bar', label: 'Barra di Cuori' }
+        ]
+      },
+      { key: 'showAbsorption', label: 'Mostra Cuori Oro (Absorption)', type: 'boolean' },
+      {
+        key: 'position',
+        label: 'Posizione rispetto al Nome',
+        type: 'select',
+        options: [
+          { value: 'above', label: 'Sopra la Nametag' },
+          { value: 'below', label: 'Sotto la Nametag' }
+        ]
+      }
+    ]
   })
 ]
 
@@ -1771,6 +1807,7 @@ interface LunarModsStoreState {
   xaeroDefaultMigratedV61?: boolean
   superBrightnessMigratedV62?: boolean
   lunarMinimapMigratedV63?: boolean
+  fpsRecoveryMigratedV65?: boolean
   toggleMod: (id: string) => void
   toggleFavorite: (id: string) => void
   updateMod: (id: string, partial: Partial<ModConfig>) => void
@@ -1933,12 +1970,14 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
             ...currentState,
             xaeroDefaultMigratedV61: true,
             superBrightnessMigratedV62: true,
-            lunarMinimapMigratedV63: true
+            lunarMinimapMigratedV63: true,
+            fpsRecoveryMigratedV65: true
           }
         }
         const needsXaeroMigration = !persisted.xaeroDefaultMigratedV61
         const needsBrightnessMigration = !persisted.superBrightnessMigratedV62
         const needsLunarMinimapMigration = !persisted.lunarMinimapMigratedV63
+        const needsFpsRecoveryV65 = !persisted.fpsRecoveryMigratedV65
         // Merge saved user settings into full catalog so new mods never disappear
         const savedMap = new Map(persisted.mods.map((m) => [m.id, m]))
         const mergedMods = INITIAL_LUNAR_MODS.map((def) => {
@@ -1960,6 +1999,14 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
           }
           if (needsLunarMinimapMigration && def.id === 'dynamic-lights') {
             nextEnabled = true
+          }
+          if (needsFpsRecoveryV65 && def.id === 'kawase-blur-ui') {
+            nextSettings.blurHudPanels = false
+          }
+          if (needsFpsRecoveryV65 && def.id === 'dynamic-lights') {
+            nextSettings.mode = 'fast'
+            nextSettings.entities = false
+            nextSettings.blockEntities = false
           }
           if (needsBrightnessMigration && def.id === 'fullbright') {
             if (nextKeybind === 'KEY_G') nextKeybind = 'KEY_F7'
@@ -1988,7 +2035,8 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
           mods: mergedMods,
           xaeroDefaultMigratedV61: true,
           superBrightnessMigratedV62: true,
-          lunarMinimapMigratedV63: true
+          lunarMinimapMigratedV63: true,
+          fpsRecoveryMigratedV65: true
         }
       }
     }
