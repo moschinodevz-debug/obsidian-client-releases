@@ -1,3 +1,13 @@
+# Obsidian Client v6.1.0
+
+Nuova UI desktop ispirata a Lunar Client, Xaero's Minimap e World Map di default (con minimappa nativa Obsidian completa come fallback), **Combat Turbo automatico** per Boss/PvP pesante e **Ricerca Item nelle Casse client-side**.
+
+## Novita principali
+- **Xaero's Minimap & World Map + Minimappa Nativa Obsidian completa**: migrata automaticamente la preferenza predefinita su `xaero` (`xaeros-minimap` + `xaeros-world-map` disponibili su MC 26.4/26.4.1 fuori da Potato PC), sincronizzata la forma circolare/quadrata in `xaerominimap.txt` e rimappati i tasti (`K` nuovo waypoint, `H` lista waypoint, `B` riservato esclusivamente alle Emote). La minimappa nativa Obsidian include ora forma **Circolare / Quadrata** anti-aliased, rotazione dinamica o Nord fisso, ingrandimento tenendo premuto **Z**, **Waypoints [K]** con raggi 3D e punto morte automatico, e **Mappa a schermo intero [M]** con pan, zoom e click destro per creare waypoint.
+- **Combat Turbo (Boss & PvP Pesante)**: rileva automaticamente combattimenti con Wither, Ender Dragon, Warden o PvP intenso con esplosioni, sospendendo temporaneamente Shader Iris, aure 3D ed effetti di uccisione con notifica Dynamic Island e ripristino automatico a fine scontro (configurabile da Opzioni Obsidian o pagina Mod).
+- **Cerca Item nelle Casse [G] (client-side)**: indicizza localmente in `config/obsidian/chest-cache.json` casse, doppie casse, barili, shulker, ender chest, hopper e fornaci aperte. Premi **G** in gioco per aprire la ricerca con icone e conteggi oppure **G** passando il cursore su un item in inventario/cassa per illuminare subito tutte le casse corrispondenti attraverso i muri.
+- **Launcher UI stile Lunar Client**: shell opaca matte `#0B0C10` / `#101218` a basso overdraw GPU, rail laterale compatta con espansione, barra superiore con navigazione avanti/indietro e breadcrumb, saluto personalizzato, CTA di avvio verde smeraldo e status footer snello.
+
 # Obsidian Client v6.0.0
 
 Grande major release: design **Black & Violet Liquid Glass**, fix definitivo per l'ingresso nei server grandi (CoralMC), rimozione di ViaFabricPlus, **HyperFPS 6.0 Engine**, 12 schematiche default davvero funzionanti, **Smart Crash Doctor**, **Profili Modulari & Marketplace Modrinth**, **Cloud Sync 6.0** e **Galleria Screenshot F2 & Clip**.

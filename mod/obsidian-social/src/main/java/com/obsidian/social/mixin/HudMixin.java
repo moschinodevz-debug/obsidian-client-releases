@@ -1,9 +1,12 @@
 package com.obsidian.social.mixin;
 
+import com.obsidian.social.chest.ObsidianChestHighlightRenderer;
 import com.obsidian.social.hud.ObsidianFoodMaterialHud;
 import com.obsidian.social.hud.ObsidianHudConfig;
 import com.obsidian.social.hud.ObsidianHudRenderer;
+import com.obsidian.social.hud.ObsidianMinimapRenderer;
 import com.obsidian.social.hud.ObsidianPartyVoiceHud;
+import com.obsidian.social.hud.ObsidianWaypointManager;
 import com.obsidian.social.schematic.ObsidianSchematicHud;
 import com.obsidian.social.ui.ObsidianBlurController;
 import com.obsidian.social.ui.ObsidianDynamicIsland;
@@ -137,6 +140,15 @@ public abstract class HudMixin {
         } catch (Throwable ignored) {}
         try {
             ObsidianSchematicHud.render(graphics);
+        } catch (Throwable ignored) {}
+        try {
+            ObsidianMinimapRenderer.renderEnlargedOverlay(graphics, mc);
+        } catch (Throwable ignored) {}
+        try {
+            ObsidianWaypointManager.renderHudLabels(graphics, mc);
+        } catch (Throwable ignored) {}
+        try {
+            ObsidianChestHighlightRenderer.renderHudMarkers(graphics, mc);
         } catch (Throwable ignored) {}
         try {
             if (!this.isHidden) {

@@ -1,9 +1,12 @@
 package com.obsidian.social.mixin;
 
 import com.obsidian.social.ObsidianSocialClient;
+import com.obsidian.social.chest.ObsidianChestSearchManager;
+import com.obsidian.social.combat.ObsidianCombatOptimizer;
 import com.obsidian.social.cosmetics.ObsidianWorldFxRenderer;
 import com.obsidian.social.emote.ObsidianEmoteController;
 import com.obsidian.social.hud.ObsidianHudConfig;
+import com.obsidian.social.hud.ObsidianWaypointManager;
 import com.obsidian.social.schematic.ObsidianSchematicManager;
 import com.obsidian.social.ui.ObsidianDynamicIsland;
 import com.obsidian.social.ui.ObsidianHostWorldSaver;
@@ -54,6 +57,15 @@ public class MinecraftTickMixin {
         } catch (Throwable ignored) {}
         try {
             ObsidianHostWorldSaver.tick(mc);
+        } catch (Throwable ignored) {}
+        try {
+            ObsidianCombatOptimizer.tick(mc);
+        } catch (Throwable ignored) {}
+        try {
+            ObsidianChestSearchManager.tick(mc);
+        } catch (Throwable ignored) {}
+        try {
+            ObsidianWaypointManager.tick(mc);
         } catch (Throwable ignored) {}
     }
 }

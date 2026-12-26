@@ -136,6 +136,8 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
       includeWorldMap: true,
       caveMode: true,
       entityRadar: true,
+      waypoints: true,
+      lockNorth: false,
       zoom: 2,
       shape: 'square',
       showCoords: true
@@ -153,6 +155,8 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
       { key: 'includeWorldMap', label: "Includi Xaero's World Map (Tasto M)", type: 'boolean' },
       { key: 'caveMode', label: 'Modalità Grotta Automatica', type: 'boolean' },
       { key: 'entityRadar', label: 'Radar Entità & Giocatori', type: 'boolean' },
+      { key: 'waypoints', label: 'Waypoints & Raggi 3D', type: 'boolean' },
+      { key: 'lockNorth', label: 'Blocca Nord in Alto', type: 'boolean' },
       { key: 'zoom', label: 'Livello Zoom', type: 'slider', min: 1, max: 4, step: 0.5, unit: 'x' },
       {
         key: 'shape',
@@ -1677,11 +1681,65 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
       { key: 'roundedHeads', label: 'Teste Player Smussate', type: 'boolean' },
       { key: 'obsidianBadge', label: 'Icona Obsidian Sui Giocatori', type: 'boolean' }
     ]
+  }),
+  makeMod({
+    id: 'combat-auto-optimizer',
+    name: 'Combat Turbo (Boss & PvP Pesante)',
+    description:
+      'Durante boss fight (Wither, Ender Dragon, Warden) o PvP intenso sospende automaticamente Shader Iris, aure 3D ed effetti di uccisione, ripristinandoli a fine scontro.',
+    category: 'performance',
+    icon: 'ShieldAlert',
+    enabled: true,
+    isHud: false,
+    color: '#F43F5E',
+    tags: ['combat', 'turbo', 'fps', 'boss', 'wither', 'pvp', 'shaders', 'auto'],
+    badge: 'COMBAT FPS',
+    settings: {
+      disableShaders: true,
+      disableAuras: true,
+      disableKillEffects: true,
+      triggerOnBosses: true,
+      triggerOnHeavyPvp: true,
+      restoreDelaySec: 12
+    },
+    schema: [
+      { key: 'disableShaders', label: 'Disattiva Shader Iris in Combat', type: 'boolean' },
+      { key: 'disableAuras', label: 'Disattiva Aure 3D in Combat', type: 'boolean' },
+      { key: 'disableKillEffects', label: 'Disattiva Effetti Uccisione in Combat', type: 'boolean' },
+      { key: 'triggerOnBosses', label: 'Attiva su Boss (Wither / Dragon / Warden)', type: 'boolean' },
+      { key: 'triggerOnHeavyPvp', label: 'Attiva su PvP Pesante / Esplosioni', type: 'boolean' },
+      { key: 'restoreDelaySec', label: 'Attesa Ripristino Fine Scontro', type: 'slider', min: 5, max: 30, step: 1, unit: 's' }
+    ]
+  }),
+  makeMod({
+    id: 'chest-item-search',
+    name: 'Cerca Item nelle Casse [G]',
+    description:
+      'Indicizza localmente (client-side) tutte le casse, barili, shulker e fornaci che apri. Premi G in gioco o passando su un item in inventario per illuminare le casse attraverso i muri.',
+    category: 'world',
+    icon: 'Search',
+    enabled: true,
+    isHud: false,
+    keybind: 'KEY_G',
+    color: '#F59E0B',
+    tags: ['chest', 'search', 'highlight', 'casse', 'client-side', 'qol', 'items'],
+    badge: 'CLIENT-SIDE',
+    settings: {
+      highlightSeconds: 18,
+      maxDistance: 64,
+      showThroughWalls: true
+    },
+    schema: [
+      { key: 'highlightSeconds', label: 'Durata Evidenziazione Casse', type: 'slider', min: 5, max: 60, step: 1, unit: 's' },
+      { key: 'maxDistance', label: 'Raggio Massimo Ricerca', type: 'slider', min: 16, max: 128, step: 8, unit: 'm' },
+      { key: 'showThroughWalls', label: 'Mostra Badge Attraverso i Muri', type: 'boolean' }
+    ]
   })
 ]
 
 interface LunarModsStoreState {
   mods: ModConfig[]
+  xaeroDefaultMigratedV61?: boolean
   toggleMod: (id: string) => void
   toggleFavorite: (id: string) => void
   updateMod: (id: string, partial: Partial<ModConfig>) => void
@@ -1778,6 +1836,7 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
           'sound-modifier', 'borderless-fullscreen',
           'epic-3d-armor', 'sword-3d-slash', 'enhanced-enchant-glint', 'reactive-auras',
           'obsidian-dynamic-island', 'kawase-blur-ui', 'holographic-tooltips', 'liquid-glass-chat', 'liquid-glass-tablist',
+          'combat-auto-optimizer', 'chest-item-search',
           'perf-sodium', 'perf-lithium', 'perf-ferritecore', 'perf-entityculling',
           'perf-immediatelyfast', 'perf-dynamicfps', 'perf-badoptimizations',
           'perf-sodium-extra', 'perf-moreculling', 'perf-krypton', 'perf-fabric-core'
@@ -1789,6 +1848,7 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
           'clear-glass-water', 'chat-tweaks', 'screenshot-manager',
           'borderless-fullscreen', 'epic-3d-armor', 'sword-3d-slash', 'enhanced-enchant-glint', 'reactive-auras',
           'obsidian-dynamic-island', 'kawase-blur-ui', 'holographic-tooltips', 'liquid-glass-chat', 'liquid-glass-tablist',
+          'combat-auto-optimizer', 'chest-item-search',
           'perf-sodium', 'perf-lithium', 'perf-ferritecore',
           'perf-entityculling', 'perf-immediatelyfast', 'perf-dynamicfps',
           'perf-badoptimizations', 'perf-sodium-extra', 'perf-moreculling', 'perf-krypton',
@@ -1837,15 +1897,21 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
       storage: createJSONStorage(() => localStorage),
       merge: (persistedState, currentState) => {
         const persisted = persistedState as Partial<LunarModsStoreState> | undefined
-        if (!persisted?.mods?.length) return currentState
+        if (!persisted?.mods?.length) return { ...currentState, xaeroDefaultMigratedV61: true }
+        const needsXaeroMigration = !persisted.xaeroDefaultMigratedV61
         // Merge saved user settings into full catalog so new mods never disappear
         const savedMap = new Map(persisted.mods.map((m) => [m.id, m]))
         const mergedMods = INITIAL_LUNAR_MODS.map((def) => {
           const saved = savedMap.get(def.id)
           if (!saved) return def
+          const nextSettings = { ...def.settings, ...saved.settings }
+          if (needsXaeroMigration && def.id === 'minimap-xaero') {
+            nextSettings.engine = 'xaero'
+            nextSettings.includeWorldMap = true
+          }
           return {
             ...def,
-            enabled: saved.enabled,
+            enabled: needsXaeroMigration && def.id === 'minimap-xaero' ? true : saved.enabled,
             favorite: saved.favorite ?? false,
             color: saved.color ?? def.color,
             backgroundColor: saved.backgroundColor ?? def.backgroundColor,
@@ -1855,10 +1921,10 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
             chroma: saved.chroma ?? def.chroma,
             keybind: saved.keybind ?? def.keybind,
             hud: saved.hud ? { ...def.hud, ...saved.hud } : def.hud,
-            settings: { ...def.settings, ...saved.settings }
+            settings: nextSettings
           }
         })
-        return { ...currentState, mods: mergedMods }
+        return { ...currentState, mods: mergedMods, xaeroDefaultMigratedV61: true }
       }
     }
   )

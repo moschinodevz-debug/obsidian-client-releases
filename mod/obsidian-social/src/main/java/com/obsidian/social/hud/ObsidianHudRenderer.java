@@ -390,7 +390,7 @@ public final class ObsidianHudRenderer {
 
             if ("minimap-xaero".equals(cfg.id)) {
                 boolean useBuiltIn = !ObsidianHudConfig.isXaeroLoaded() || "obsidian".equalsIgnoreCase(cfg.minimapEngine);
-                if (!editorPreview && !useBuiltIn) continue;
+                if (!editorPreview && (!useBuiltIn || ObsidianMinimapRenderer.isEnlarged())) continue;
             }
 
             measureWidget(cfg, font, mc, editorPreview, size);

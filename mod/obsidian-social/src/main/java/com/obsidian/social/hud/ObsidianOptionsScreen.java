@@ -69,6 +69,15 @@ public class ObsidianOptionsScreen extends Screen {
                 "Smooth Zoom", ObsidianHudConfig::isSmoothZoomEnabled));
         this.toggles.add(new Toggle("food-material-hud", null,
                 "Saturazione Oro & Info Cibo", ObsidianHudConfig::isFoodMaterialHudEnabled));
+        this.toggles.add(new Toggle("minimap-xaero", "shape",
+                "Minimappa Circolare", () -> {
+                    ObsidianHudConfig.WidgetConfig w = ObsidianHudConfig.get("minimap-xaero");
+                    return w != null && "circle".equalsIgnoreCase(w.minimapShape);
+                }));
+        this.toggles.add(new Toggle("combat-auto-optimizer", null,
+                "Combat Turbo (Boss/PvP)", ObsidianHudConfig::isCombatOptimizerEnabled));
+        this.toggles.add(new Toggle("chest-item-search", null,
+                "Cerca Item Casse [G]", ObsidianHudConfig::isChestSearchEnabled));
 
         int cols = this.width >= 560 ? 3 : 2;
         int gap = 8;
@@ -93,6 +102,8 @@ public class ObsidianOptionsScreen extends Screen {
                         if ("epic-3d-armor".equals(t.modId()) && t.settingKey() == null) {
                             ObsidianHudConfig.setModValue("epic-3d-armor", null, next);
                             ObsidianHudConfig.setModValue("epic-3d-armor", "sculpted3D", next);
+                        } else if ("minimap-xaero".equals(t.modId()) && "shape".equals(t.settingKey())) {
+                            ObsidianHudConfig.setModStringValue("minimap-xaero", "shape", next ? "circle" : "square");
                         } else {
                             ObsidianHudConfig.setModValue(t.modId(), t.settingKey(), next);
                         }
@@ -104,16 +115,32 @@ public class ObsidianOptionsScreen extends Screen {
         int bottomY = Math.max(startY + rows * (rowH + 4) + 10, this.height - 34);
         bottomY = Math.min(bottomY, this.height - 26);
 
+        int bGap = 6;
+        int bW = Math.min(112, (this.width - 48 - bGap * 3) / 4);
+        int bStart = (this.width - (bW * 4 + bGap * 3)) / 2;
+
         this.addRenderableWidget(
                 Button.builder(Component.literal("HUD EDITOR").withColor(0xC084FC),
                                 btn -> this.minecraft.gui.setScreen(new ObsidianHudEditorScreen(this)))
-                        .bounds(this.width / 2 - 158, bottomY, 150, 20)
+                        .bounds(bStart, bottomY, bW, 20)
+                        .build()
+        );
+        this.addRenderableWidget(
+                Button.builder(Component.literal("WAYPOINTS [K]").withColor(0x38BDF8),
+                                btn -> this.minecraft.gui.setScreen(new ObsidianWaypointScreen(this)))
+                        .bounds(bStart + (bW + bGap), bottomY, bW, 20)
+                        .build()
+        );
+        this.addRenderableWidget(
+                Button.builder(Component.literal("CASSE [G]").withColor(0xFBBF24),
+                                btn -> this.minecraft.gui.setScreen(new com.obsidian.social.chest.ObsidianChestSearchScreen()))
+                        .bounds(bStart + (bW + bGap) * 2, bottomY, bW, 20)
                         .build()
         );
         this.addRenderableWidget(
                 Button.builder(Component.literal("SALVA & CHIUDI").withColor(0x6EE7B7),
                                 btn -> this.onClose())
-                        .bounds(this.width / 2 + 8, bottomY, 150, 20)
+                        .bounds(bStart + (bW + bGap) * 3, bottomY, bW, 20)
                         .build()
         );
     }

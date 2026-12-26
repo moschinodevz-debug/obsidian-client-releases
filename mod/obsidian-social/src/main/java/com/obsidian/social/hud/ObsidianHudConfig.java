@@ -76,6 +76,20 @@ public final class ObsidianHudConfig {
     private static volatile boolean potatoMode = false;
     private static volatile boolean lowEndGpu = false;
 
+    // v6.1.0 Combat Auto-Optimizer & Client-Side Chest Item Search
+    private static volatile boolean combatOptimizerEnabled = true;
+    private static volatile boolean combatDisableShaders = true;
+    private static volatile boolean combatDisableAuras = true;
+    private static volatile boolean combatDisableKillEffects = true;
+    private static volatile boolean combatTriggerOnBosses = true;
+    private static volatile boolean combatTriggerOnHeavyPvp = true;
+    private static volatile int combatRestoreDelaySec = 12;
+
+    private static volatile boolean chestSearchEnabled = true;
+    private static volatile int chestSearchHighlightSeconds = 18;
+    private static volatile int chestSearchMaxDistance = 64;
+    private static volatile boolean chestSearchThroughWalls = true;
+
     public static boolean isProximityVoiceHudEnabled() { return proximityVoiceHudEnabled; }
     public static void setProximityVoiceHudEnabled(boolean v) { proximityVoiceHudEnabled = v; }
     public static boolean isPartyHudEnabled() { return partyHudEnabled; }
@@ -84,6 +98,24 @@ public final class ObsidianHudConfig {
     public static void setFoodMaterialHudEnabled(boolean v) { foodMaterialHudEnabled = v; }
     public static boolean isPotatoMode() { return potatoMode; }
     public static boolean isLowEndGpu() { return lowEndGpu; }
+
+    public static boolean isCombatOptimizerEnabled() { return combatOptimizerEnabled; }
+    public static boolean isCombatDisableShaders() { return combatOptimizerEnabled && combatDisableShaders; }
+    public static boolean isCombatDisableAuras() { return combatOptimizerEnabled && combatDisableAuras; }
+    public static boolean isCombatDisableKillEffects() { return combatOptimizerEnabled && combatDisableKillEffects; }
+    public static boolean isCombatTriggerOnBosses() { return combatOptimizerEnabled && combatTriggerOnBosses; }
+    public static boolean isCombatTriggerOnHeavyPvp() { return combatOptimizerEnabled && combatTriggerOnHeavyPvp; }
+    public static int getCombatRestoreDelaySec() { return combatRestoreDelaySec; }
+
+    public static boolean isChestSearchEnabled() { return chestSearchEnabled; }
+    public static int getChestSearchHighlightSeconds() { return chestSearchHighlightSeconds; }
+    public static int getChestSearchMaxDistance() { return chestSearchMaxDistance; }
+    public static boolean isChestSearchThroughWalls() { return chestSearchThroughWalls; }
+
+    public static boolean isNativeMinimapActive() {
+        WidgetConfig cfg = WIDGETS.get("minimap-xaero");
+        return cfg != null && cfg.enabled && (!xaeroLoaded || "obsidian".equalsIgnoreCase(cfg.minimapEngine));
+    }
 
     public static final class WidgetConfig {
         public final String id;
@@ -102,6 +134,9 @@ public final class ObsidianHudConfig {
         public boolean minimapCaveMode;
         public boolean minimapRadar;
         public boolean minimapCoords;
+        public String minimapShape;
+        public boolean minimapLockNorth;
+        public boolean minimapWaypoints;
 
         public WidgetConfig(
                 String id,
@@ -132,6 +167,9 @@ public final class ObsidianHudConfig {
             this.minimapCaveMode = true;
             this.minimapRadar = true;
             this.minimapCoords = true;
+            this.minimapShape = "square";
+            this.minimapLockNorth = false;
+            this.minimapWaypoints = true;
         }
 
         public void resetFrom(WidgetConfig def) {
@@ -149,6 +187,9 @@ public final class ObsidianHudConfig {
             this.minimapCaveMode = def.minimapCaveMode;
             this.minimapRadar = def.minimapRadar;
             this.minimapCoords = def.minimapCoords;
+            this.minimapShape = def.minimapShape;
+            this.minimapLockNorth = def.minimapLockNorth;
+            this.minimapWaypoints = def.minimapWaypoints;
         }
     }
 
@@ -250,6 +291,60 @@ public final class ObsidianHudConfig {
                 os.addProperty(settingKey, value);
                 omod.add("settings", os);
             }
+            overrides.add(modId, omod);
+            root.add("ingameOverrides", overrides);
+
+            root.addProperty("updatedAt", System.currentTimeMillis());
+            Files.writeString(path, GSON.toJson(root), StandardCharsets.UTF_8);
+
+            pushOverridesToElectronAsync(overrides);
+            lastFileModifiedMs = -1L;
+            reloadIfChanged(true);
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static synchronized void setModStringValue(String modId, String settingKey, String value) {
+        if (modId == null || settingKey == null || value == null) return;
+        try {
+            Path path = getConfigPath();
+            Files.createDirectories(path.getParent());
+
+            JsonObject root;
+            if (Files.exists(path)) {
+                root = GSON.fromJson(Files.readString(path, StandardCharsets.UTF_8), JsonObject.class);
+                if (root == null) root = new JsonObject();
+            } else {
+                root = new JsonObject();
+                root.addProperty("schemaVersion", 2);
+                root.addProperty("client", "Obsidian Client");
+            }
+
+            JsonObject modsObj = root.has("mods") && root.get("mods").isJsonObject()
+                    ? root.getAsJsonObject("mods")
+                    : new JsonObject();
+            JsonObject mod = modsObj.has(modId) && modsObj.get(modId).isJsonObject()
+                    ? modsObj.getAsJsonObject(modId)
+                    : new JsonObject();
+            JsonObject settings = mod.has("settings") && mod.get("settings").isJsonObject()
+                    ? mod.getAsJsonObject("settings")
+                    : new JsonObject();
+            settings.addProperty(settingKey, value);
+            mod.add("settings", settings);
+            modsObj.add(modId, mod);
+            root.add("mods", modsObj);
+
+            JsonObject overrides = root.has("ingameOverrides") && root.get("ingameOverrides").isJsonObject()
+                    ? root.getAsJsonObject("ingameOverrides")
+                    : new JsonObject();
+            JsonObject omod = overrides.has(modId) && overrides.get(modId).isJsonObject()
+                    ? overrides.getAsJsonObject(modId)
+                    : new JsonObject();
+            JsonObject os = omod.has("settings") && omod.get("settings").isJsonObject()
+                    ? omod.getAsJsonObject("settings")
+                    : new JsonObject();
+            os.addProperty(settingKey, value);
+            omod.add("settings", os);
             overrides.add(modId, omod);
             root.add("ingameOverrides", overrides);
 
@@ -421,6 +516,25 @@ public final class ObsidianHudConfig {
             if (mFood != null) {
                 foodMaterialHudEnabled = getBool(mFood, "enabled", true);
             }
+            JsonObject mCombat = getModObj(modsObj, "combat-auto-optimizer");
+            if (mCombat != null) {
+                combatOptimizerEnabled = getBool(mCombat, "enabled", true);
+                JsonObject s = getSettingsObj(mCombat);
+                combatDisableShaders = getBool(s, "disableShaders", true);
+                combatDisableAuras = getBool(s, "disableAuras", true);
+                combatDisableKillEffects = getBool(s, "disableKillEffects", true);
+                combatTriggerOnBosses = getBool(s, "triggerOnBosses", true);
+                combatTriggerOnHeavyPvp = getBool(s, "triggerOnHeavyPvp", true);
+                combatRestoreDelaySec = (int) clamp(getInt(s, "restoreDelaySec", 12), 5, 30);
+            }
+            JsonObject mChest = getModObj(modsObj, "chest-item-search");
+            if (mChest != null) {
+                chestSearchEnabled = getBool(mChest, "enabled", true);
+                JsonObject s = getSettingsObj(mChest);
+                chestSearchHighlightSeconds = (int) clamp(getInt(s, "highlightSeconds", 18), 5, 60);
+                chestSearchMaxDistance = (int) clamp(getInt(s, "maxDistance", 64), 16, 128);
+                chestSearchThroughWalls = getBool(s, "showThroughWalls", true);
+            }
             for (WidgetConfig w : WIDGETS.values()) {
                 if (!modsObj.has(w.id) || !modsObj.get(w.id).isJsonObject()) continue;
                 JsonObject m = modsObj.getAsJsonObject(w.id);
@@ -481,6 +595,15 @@ public final class ObsidianHudConfig {
                     }
                     if (s.has("showCoords") && !s.get("showCoords").isJsonNull()) {
                         w.minimapCoords = s.get("showCoords").getAsBoolean();
+                    }
+                    if (s.has("shape") && !s.get("shape").isJsonNull()) {
+                        w.minimapShape = s.get("shape").getAsString();
+                    }
+                    if (s.has("lockNorth") && !s.get("lockNorth").isJsonNull()) {
+                        w.minimapLockNorth = s.get("lockNorth").getAsBoolean();
+                    }
+                    if (s.has("waypoints") && !s.get("waypoints").isJsonNull()) {
+                        w.minimapWaypoints = s.get("waypoints").getAsBoolean();
                     }
                 }
             }

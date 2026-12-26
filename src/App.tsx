@@ -284,35 +284,21 @@ export const App: React.FC = () => {
   return (
     <MotionConfig reducedMotion="user">
       <div
-        className="relative h-screen w-screen flex flex-col bg-[#040307] text-zinc-100 ring-1 ring-inset ring-white/[0.08] overflow-hidden"
+        className="relative h-screen w-screen flex flex-col bg-[#0B0C10] text-zinc-100 ring-1 ring-inset ring-white/[0.08] overflow-hidden"
         data-game-running={isGameRunning ? 'true' : 'false'}
       >
-        {/* Atmospheric obsidian backdrop with deep violet caustics & micro-grid so liquid glass panels refract authentically */}
-        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#040307]">
+        {/* Clean matte obsidian surface with restrained top ambient lighting (Lunar Client style) */}
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#0B0C10]">
           <img
             src={bgObsImg}
             alt=""
-            className="w-full h-full object-cover opacity-[0.14] blur-3xl obsidian-bg-drift select-none"
+            className="w-full h-full object-cover opacity-[0.05] blur-2xl select-none"
           />
           <div
             className="absolute inset-0"
             style={{
               background:
-                'radial-gradient(ellipse 52% 46% at 14% 8%, rgba(124, 58, 237, 0.24) 0%, transparent 62%), radial-gradient(ellipse 46% 42% at 88% 92%, rgba(147, 51, 234, 0.20) 0%, transparent 62%), radial-gradient(ellipse 38% 34% at 62% 24%, rgba(168, 85, 247, 0.10) 0%, transparent 60%)'
-            }}
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px)',
-              backgroundSize: '24px 24px'
-            }}
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(ellipse at 50% 45%, transparent 32%, rgba(3, 2, 6, 0.72) 100%), linear-gradient(180deg, rgba(4, 3, 7, 0.56) 0%, rgba(4, 3, 7, 0.84) 100%)'
+                'radial-gradient(ellipse 60% 32% at 50% 0%, rgba(124, 58, 237, 0.09) 0%, transparent 70%), linear-gradient(180deg, rgba(11, 12, 16, 0.72) 0%, rgba(11, 12, 16, 0.96) 100%)'
             }}
           />
         </div>
@@ -321,11 +307,11 @@ export const App: React.FC = () => {
           <Titlebar />
           <UpdateBanner />
 
-          <div className="flex-1 flex min-h-0 px-2.5 pt-2.5 pb-2 gap-2.5 overflow-hidden">
+          <div className="flex-1 flex min-h-0 overflow-hidden">
             <Sidebar />
 
             <main
-              className={`flex-1 min-w-0 h-full relative rounded-2xl ${
+              className={`flex-1 min-w-0 h-full relative bg-[#0B0C10] ${
                 activeView === 'cosmetics' ? 'overflow-hidden' : 'smooth-scroll'
               }`}
             >

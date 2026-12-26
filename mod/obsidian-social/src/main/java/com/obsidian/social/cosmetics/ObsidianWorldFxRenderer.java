@@ -161,7 +161,8 @@ public final class ObsidianWorldFxRenderer {
             }
 
             // 1b. Track Fall Aura & Landing Shockwave
-            if (ObsidianHudConfig.isReactiveAurasEnabled()) {
+            if (ObsidianHudConfig.isReactiveAurasEnabled()
+                    && !com.obsidian.social.combat.ObsidianCombatOptimizer.shouldSuppressAuras()) {
                 double prevFall = PREV_FALL_DIST.getOrDefault(id, 0.0);
                 double curFall = p.fallDistance;
                 if (p.onGround()) {
@@ -213,6 +214,10 @@ public final class ObsidianWorldFxRenderer {
         }
 
         // 2. Reactive Kill Detection for BOTH Players and Mobs
+        if (com.obsidian.social.combat.ObsidianCombatOptimizer.shouldSuppressKillEffects()) {
+            ENGAGED_TARGETS.clear();
+            return;
+        }
         ObsidianSocialClient.PeerInfo selfPeer = ObsidianSocialClient.getPeer(mc.player.getScoreboardName());
         String killFx = (selfPeer != null && selfPeer.killEffectId != null && !selfPeer.killEffectId.isBlank())
                 ? selfPeer.killEffectId
@@ -276,7 +281,8 @@ public final class ObsidianWorldFxRenderer {
         boolean hasTrails = !TRAILS.isEmpty();
         boolean hasKills;
         synchronized (ACTIVE_KILLS) {
-            hasKills = !ACTIVE_KILLS.isEmpty();
+            hasKills = !ACTIVE_KILLS.isEmpty()
+                    && !com.obsidian.social.combat.ObsidianCombatOptimizer.shouldSuppressKillEffects();
         }
         boolean hasSlashes;
         synchronized (ACTIVE_SLASHES) {
@@ -284,9 +290,11 @@ public final class ObsidianWorldFxRenderer {
         }
         boolean hasShockwaves;
         synchronized (ACTIVE_SHOCKWAVES) {
-            hasShockwaves = !ACTIVE_SHOCKWAVES.isEmpty();
+            hasShockwaves = !ACTIVE_SHOCKWAVES.isEmpty()
+                    && !com.obsidian.social.combat.ObsidianCombatOptimizer.shouldSuppressAuras();
         }
         boolean mayHaveReactiveAuras = ObsidianHudConfig.isReactiveAurasEnabled()
+                && !com.obsidian.social.combat.ObsidianCombatOptimizer.shouldSuppressAuras()
                 && (ObsidianHudConfig.isReactiveFallAura()
                 || (ObsidianHudConfig.isReactiveCombatAura() && !LAST_COMBAT_MS.isEmpty()));
         if (!hasTrails && !hasKills && !hasSlashes && !hasShockwaves && !mayHaveReactiveAuras) {

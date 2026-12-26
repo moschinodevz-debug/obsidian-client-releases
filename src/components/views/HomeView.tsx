@@ -45,6 +45,13 @@ function stageToIndex(stage: string): number {
   return -1
 }
 
+function getGreetingPrefix(): string {
+  const h = new Date().getHours()
+  if (h < 12) return 'Buongiorno'
+  if (h < 19) return 'Buon pomeriggio'
+  return 'Buonasera'
+}
+
 export const HomeView: React.FC = () => {
   const profile = useClientStore((s) => s.profile)
   const availableVersions = useClientStore((s) => s.availableVersions)
@@ -164,165 +171,133 @@ export const HomeView: React.FC = () => {
 
   return (
     <div className="px-5 py-4 space-y-5 max-w-7xl mx-auto">
-      {/* Top Context Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Lunar-Style Personalized Greeting Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-1 border-b border-white/[0.06]">
         <div className="flex items-center gap-2.5">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981]" />
-          <span className="text-xs font-medium text-zinc-400">
-            Bentornato, <strong className="text-zinc-100 font-semibold">{activeAccount.username}</strong>
+          <h2 className="text-sm sm:text-base font-bold text-zinc-100 tracking-tight">
+            {getGreetingPrefix()},{' '}
+            <span className="text-emerald-400">{activeAccount.username}</span>
+          </h2>
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-zinc-400">
+            v6.1.0
           </span>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap">
           <button
             onClick={() => setProfileManagerModalOpen(true)}
-            className="btn-liquid-ghost text-[11px] font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-violet-200 border border-violet-400/30"
+            className="btn-liquid-ghost text-[11px] font-semibold px-2.5 py-1 rounded-md flex items-center gap-1.5"
             title="Gestisci Profili Modulari"
           >
-            <Layers className="w-3.5 h-3.5 text-violet-300" />
+            <Layers className="w-3.5 h-3.5 text-emerald-400" />
             <span className="max-w-[140px] truncate">{profile.name}</span>
           </button>
           <button
             onClick={() => setActiveView('social')}
-            className="btn-liquid-ghost text-[11px] font-medium px-3 py-1.5 rounded-lg"
+            className="btn-liquid-ghost text-[11px] font-medium px-2.5 py-1 rounded-md"
           >
-            Social &amp; Host World
+            Social
           </button>
           <button
             onClick={() => setActiveView('cosmetics')}
-            className="btn-liquid-ghost text-[11px] font-medium px-3 py-1.5 rounded-lg"
+            className="btn-liquid-ghost text-[11px] font-medium px-2.5 py-1 rounded-md"
           >
-            Skin &amp; Cosmetici 3D
+            Locker 3D
           </button>
         </div>
       </div>
 
-      {/* HERO STAGE — Smoked Black Obsidian & Liquid Glass */}
-      <section className="relative rounded-3xl overflow-hidden liquid-glass-elevated">
-        {/* Lower village panorama subtly refracted beneath dark obsidian masks (hides baked logo text in upper image) */}
+      {/* HERO LAUNCHPAD — Lunar Client Split-Layout Composition */}
+      <section className="relative rounded-2xl overflow-hidden bg-[#151821] border border-white/[0.08] shadow-[0_14px_38px_-14px_rgba(0,0,0,0.8)]">
         <img
           src={bgObsImg}
           alt=""
-          className="absolute inset-0 w-full h-full object-cover object-[50%_92%] opacity-40 scale-105 pointer-events-none select-none"
+          className="absolute inset-0 w-full h-full object-cover object-[50%_92%] opacity-25 pointer-events-none select-none"
         />
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              'linear-gradient(180deg, rgba(5, 4, 10, 0.96) 0%, rgba(5, 4, 10, 0.80) 42%, rgba(7, 5, 14, 0.68) 100%)'
-          }}
-        />
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              'linear-gradient(95deg, rgba(5, 4, 10, 0.96) 0%, rgba(6, 5, 12, 0.72) 52%, rgba(5, 4, 10, 0.88) 100%)'
-          }}
-        />
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              'radial-gradient(ellipse 56% 70% at 20% 25%, rgba(124, 58, 237, 0.24) 0%, transparent 62%), radial-gradient(ellipse 45% 60% at 82% 85%, rgba(168, 85, 247, 0.14) 0%, transparent 65%)'
+              'linear-gradient(95deg, rgba(16, 18, 24, 0.96) 0%, rgba(18, 21, 30, 0.84) 55%, rgba(16, 18, 24, 0.96) 100%)'
           }}
         />
 
-        <div className="relative z-10 p-6 lg:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-7">
-          {/* Left: Architectural Brand Lockup */}
-          <div className="space-y-5 max-w-xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-semibold tracking-wider uppercase bg-violet-500/15 text-violet-200 border border-violet-400/30">
-                <Sparkles className="w-3 h-3 text-violet-300" />
-                Release v6.0.2
+        <div className="relative z-10 p-5 lg:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          {/* Left: Clean Brand & Instance Metadata */}
+          <div className="space-y-4 max-w-xl">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-semibold tracking-wider uppercase bg-emerald-500/12 text-emerald-300 border border-emerald-500/25">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                Release v6.1.0
               </span>
               <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-mono font-semibold border ${
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-semibold border ${
                   isVulkan
                     ? 'bg-violet-500/12 text-violet-200 border-violet-400/25'
-                    : 'bg-emerald-500/12 text-emerald-300 border-emerald-400/25'
+                    : 'bg-cyan-500/12 text-cyan-200 border-cyan-400/25'
                 }`}
               >
                 <Zap className="w-3 h-3" />
-                {isVulkan ? (isNativeVulkan264 ? 'VULKAN NATIVO' : 'VULKAN ENGINE') : 'OPENGL + SODIUM'} • J{selectedVersionInfo?.javaMajor ?? 25}
+                {isVulkan ? (isNativeVulkan264 ? 'VULKAN NATIVO' : 'VULKAN') : 'OPENGL + SODIUM'} • J{selectedVersionInfo?.javaMajor ?? 25}
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-medium bg-white/[0.05] text-zinc-300 border border-white/[0.08]">
-                {activeAccount.type === 'microsoft' ? 'Account Microsoft' : 'Cracked SP • Skin HD'}
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-white/[0.05] text-zinc-300 border border-white/[0.08]">
+                {activeAccount.type === 'microsoft' ? 'Microsoft' : 'Cracked SP'}
               </span>
             </div>
 
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl liquid-glass-elevated border-violet-400/35 shadow-[0_0_28px_rgba(139,92,246,0.3)] flex items-center justify-center p-1.5 shrink-0">
+            <div className="flex items-center gap-3.5">
+              <div className="w-12 h-12 rounded-xl bg-[#0F1117] border border-white/[0.1] flex items-center justify-center p-1.5 shrink-0">
                 <img
                   src={logoBlockImg}
                   alt="Obsidian Emblem"
                   className="w-full h-full object-contain"
                 />
               </div>
-              <div className="space-y-1">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <h1 className="text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] bg-gradient-to-b from-white via-zinc-100 to-violet-200 bg-clip-text text-transparent leading-none">
-                    OBSIDIAN
-                  </h1>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold tracking-[0.2em] uppercase bg-violet-500/15 text-violet-200 border border-violet-400/30">
-                    Client
-                  </span>
-                </div>
-                <p className="text-[11px] font-mono text-zinc-400 tracking-wide">
-                  Minecraft {profile.version} • {profile.loader === 'fabric' ? 'Fabric Optimized' : 'Vanilla Tuned'}
+              <div className="space-y-0.5">
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-none">
+                  Obsidian Client
+                </h1>
+                <p className="text-xs font-mono text-zinc-400">
+                  MC {profile.version} • {profile.loader === 'fabric' ? 'Fabric Optimized' : 'Vanilla'} • {enabledModsCount} mod attive
                 </p>
               </div>
             </div>
 
-            <p className="text-xs sm:text-[13px] text-zinc-300/85 leading-relaxed max-w-lg">
+            <p className="text-xs text-zinc-400 leading-relaxed max-w-lg">
               {selectedVersionInfo?.description ??
-                `Piattaforma desktop unificata con ${mods.length} moduli integrati, runtime Java 25 a bassa latenza, stack FPS Modrinth, cosmetici 3D sincronizzati e Mod Studio.`}
+                `Suite desktop completa con Xaero Minimap & World Map, Combat Turbo automatico per Boss/PvP, Cerca Item nelle Casse [G] e cosmetici 3D.`}
             </p>
           </div>
 
-          {/* Right: Integrated Liquid Glass Launch Capsule */}
-          <div className="flex flex-col items-stretch gap-2.5 shrink-0 w-full lg:w-[348px] p-4 rounded-2xl liquid-glass-elevated">
+          {/* Right: Lunar Emerald Launch Dock */}
+          <div className="flex flex-col items-stretch gap-2 shrink-0 w-full lg:w-[332px] p-3.5 rounded-xl bg-[#101218] border border-white/[0.08]">
             <motion.button
-              whileHover={{ scale: isLaunching ? 1 : 1.015 }}
-              whileTap={{ scale: isLaunching ? 1 : 0.985 }}
-              transition={{ type: 'spring', stiffness: 460, damping: 28 }}
+              whileHover={{ scale: isLaunching ? 1 : 1.01 }}
+              whileTap={{ scale: isLaunching ? 1 : 0.99 }}
+              transition={{ duration: 0.12 }}
               onClick={() => triggerMinecraftLaunch()}
               disabled={isLaunching}
-              className={`relative overflow-hidden h-[64px] px-6 rounded-xl font-bold text-sm tracking-wider flex items-center justify-center gap-3 transition-all ${
+              className={`relative overflow-hidden h-[54px] px-5 rounded-lg font-bold text-sm tracking-wide flex items-center justify-center gap-2.5 transition-all ${
                 isGameRunning
-                  ? 'bg-emerald-500/20 hover:bg-emerald-500/28 border border-emerald-400/40 text-emerald-100 shadow-[0_10px_28px_-8px_rgba(16,185,129,0.45)]'
+                  ? 'bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-100'
                   : isLaunching
-                    ? 'bg-violet-500/20 text-violet-100 border border-violet-400/35 cursor-wait'
-                    : 'btn-liquid-primary'
+                    ? 'bg-emerald-600/20 text-emerald-100 border border-emerald-500/35 cursor-wait'
+                    : 'btn-lunar-launch'
               }`}
             >
-              {!isLaunching && !isGameRunning && (
-                <span className="pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-white/25 to-transparent animate-shimmer" />
-              )}
-
               {isLaunching ? (
                 <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  <div className="text-left">
-                    <div className="text-xs font-bold tracking-wider leading-tight">AVVIO IN CORSO</div>
-                    <div className="text-[11px] font-mono text-violet-200/90">{launchProgress.percent}%</div>
-                  </div>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>AVVIO {launchProgress.percent}%</span>
                 </>
               ) : isGameRunning ? (
                 <>
                   <Square className="w-4 h-4 fill-current" />
-                  <div className="text-left">
-                    <div className="text-xs font-bold tracking-wider leading-tight">IN GIOCO • TERMINA</div>
-                    <div className="text-[11px] font-mono text-emerald-200/80">PID {gamePid ?? 'ATTIVO'}</div>
-                  </div>
+                  <span>IN GIOCO (PID {gamePid ?? 'ATTIVO'}) • TERMINA</span>
                 </>
               ) : (
                 <>
-                  <Play className="w-5 h-5 fill-current" />
-                  <div className="text-left">
-                    <div className="text-sm font-bold tracking-wider leading-tight">AVVIA CLIENT</div>
-                    <div className="text-[11px] font-mono font-medium text-violet-100/85">
-                      MC {profile.version} • {enabledModsCount} moduli attivi
-                    </div>
-                  </div>
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>AVVIA MINECRAFT {profile.version}</span>
                 </>
               )}
             </motion.button>

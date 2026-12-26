@@ -19,10 +19,31 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Full-feature Obsidian native minimap (Xaero parity):
+ * - Circular (anti-aliased SDF alpha mask + colored rim) & Square shapes
+ * - Rotating player-facing mode or North-locked mode
+ * - Enlarged hold-[Z] centered view with wider span
+ * - Live waypoints (diamond markers + clamped rim pointers)
+ * - Entity / Player / Obsidian-peer radar & cave mode
+ * - Explored chunk tile cache shared with ObsidianFullscreenMapScreen [M]
+ */
 public final class ObsidianMinimapRenderer {
     public static final int GRID_SIZE = 56;
     public static final int PIXEL_STEP = 2;
     public static final int MAP_SIZE = GRID_SIZE * PIXEL_STEP; // 112px
+    private static final int TEX_SIZE = 112;
+    private static final int MAX_EXPLORED_CHUNKS = 1024;
+
+    public static final class ChunkTile {
+        public final int[] argb = new int[256];
+        public final short[] heights = new short[256];
+    }
 
     private static final int[] COLOR_GRID = new int[GRID_SIZE * GRID_SIZE];
     private static final int[] HEIGHTS_BUF = new int[GRID_SIZE * GRID_SIZE];
@@ -35,17 +56,20 @@ public final class ObsidianMinimapRenderer {
     private static int scanSliceCursor = GRID_SIZE;
     private static boolean cachedUnderground = false;
     private static int cachedScanPlayerY = 64;
+    private static volatile boolean enlarged = false;
 
-    // Pre-computed 2D color rectangles (rebuilt only when a scan finishes -> no per-frame grid scan)
-    private static final int[] RUN_START_X = new int[GRID_SIZE * GRID_SIZE];
-    private static final int[] RUN_END_X = new int[GRID_SIZE * GRID_SIZE];
-    private static final int[] RUN_ROWS = new int[GRID_SIZE * GRID_SIZE];
-    private static final int[] RUN_COLOR = new int[GRID_SIZE * GRID_SIZE];
-    private static final int[] ROW_RUN_START = new int[GRID_SIZE + 1];
-    private static final int[] VERT_SPAN = new int[GRID_SIZE * GRID_SIZE];
-    private static final boolean[] COVERED = new boolean[GRID_SIZE * GRID_SIZE];
+    // Explored chunk cache keyed by (worldKey + dim) -> LRU chunk tiles
+    private static String exploredContextKey = "";
+    private static final Map<Long, ChunkTile> EXPLORED_CHUNKS =
+            Collections.synchronizedMap(new LinkedHashMap<Long, ChunkTile>(256, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<Long, ChunkTile> eldest) {
+                    return size() > MAX_EXPLORED_CHUNKS;
+                }
+            });
+    private static volatile long exploredRevision = 1L;
 
-    // Radar entity cache refreshed at 10 Hz (positions re-projected relative to the player each frame)
+    // Radar entity cache refreshed at 10 Hz
     private static final int RADAR_MAX = 256;
     private static final double[] RADAR_WX = new double[RADAR_MAX];
     private static final double[] RADAR_WZ = new double[RADAR_MAX];
@@ -60,17 +84,24 @@ public final class ObsidianMinimapRenderer {
     private static int lastCoordTextY = Integer.MIN_VALUE;
     private static int lastCoordTextZ = Integer.MIN_VALUE;
 
-    // Single 56x56 GPU texture upload (1 blit/frame instead of 150-400 fill rects/frame)
+    // Single 112x112 GPU texture supporting crisp anti-aliased circle + smooth rotation
     private static NativeImage minimapImage = null;
     private static TextureResources minimapTexture = null;
     private static volatile boolean minimapTextureDirty = true;
     private static boolean minimapTextureFailed = false;
-
-    static {
-        rebuildRunsFromColorGrid();
-    }
+    private static float lastRenderedYaw = Float.NaN;
+    private static boolean lastRenderedCircle = false;
+    private static int lastRenderedBorderRgb = 0;
 
     private ObsidianMinimapRenderer() {}
+
+    public static void setEnlarged(boolean value) {
+        enlarged = value;
+    }
+
+    public static boolean isEnlarged() {
+        return enlarged;
+    }
 
     public static int getTotalWidth() {
         return MAP_SIZE + 4;
@@ -80,62 +111,169 @@ public final class ObsidianMinimapRenderer {
         return MAP_SIZE + (showCoords ? 16 : 4);
     }
 
+    public static long getExploredRevision() {
+        return exploredRevision;
+    }
+
+    public static int getExploredChunkCount() {
+        return EXPLORED_CHUNKS.size();
+    }
+
+    public static ChunkTile getExploredChunk(int chunkX, int chunkZ) {
+        long key = (((long) chunkX) << 32) | (chunkZ & 0xFFFFFFFFL);
+        return EXPLORED_CHUNKS.get(key);
+    }
+
+    public static int sampleExploredHeight(int worldX, int worldZ, int fallbackY) {
+        ChunkTile tile = getExploredChunk(worldX >> 4, worldZ >> 4);
+        if (tile == null) return fallbackY;
+        int idx = ((worldZ & 15) << 4) | (worldX & 15);
+        int h = tile.heights[idx];
+        return h != 0 ? h : fallbackY;
+    }
+
+    public static void renderEnlargedOverlay(GuiGraphicsExtractor g, Minecraft mc) {
+        if (!enlarged || g == null || mc == null || mc.level == null || mc.player == null) return;
+        if (mc.gui.screen() != null || !ObsidianHudConfig.isNativeMinimapActive()) return;
+        ObsidianHudConfig.WidgetConfig cfg = ObsidianHudConfig.get("minimap-xaero");
+        if (cfg == null) return;
+
+        int sw = g.guiWidth();
+        int sh = g.guiHeight();
+        float scale = Math.min(1.85f, (Math.min(sw, sh) * 0.62f) / (MAP_SIZE + 4));
+        int drawW = Math.round(getTotalWidth() * scale);
+        int drawH = Math.round(getTotalHeight(cfg.minimapCoords) * scale);
+        int ox = (sw - drawW) / 2;
+        int oy = Math.max(20, (sh - drawH) / 2);
+
+        g.pose().pushMatrix();
+        g.pose().translate((float) ox, (float) oy);
+        g.pose().scale(scale, scale);
+        renderInternal(g, mc.font, mc, cfg, true);
+        g.pose().popMatrix();
+    }
+
     public static void render(GuiGraphicsExtractor g, Font font, Minecraft mc, ObsidianHudConfig.WidgetConfig cfg) {
-        ClientLevel level = mc.level;
-        LocalPlayer player = mc.player;
+        renderInternal(g, font, mc, cfg, false);
+    }
+
+    private static void renderInternal(GuiGraphicsExtractor g, Font font, Minecraft mc, ObsidianHudConfig.WidgetConfig cfg, boolean forceWide) {
+        ClientLevel level = mc != null ? mc.level : null;
+        LocalPlayer player = mc != null ? mc.player : null;
+        boolean isCircle = "circle".equalsIgnoreCase(cfg.minimapShape);
+        boolean lockNorth = cfg.minimapLockNorth;
+        int borderRgb = cfg.chroma ? ObsidianHudRenderer.getChromaColor() : cfg.colorRgb;
+        int borderArgb = 0xFF000000 | borderRgb;
 
         int boxW = getTotalWidth();
         int boxH = getTotalHeight(cfg.minimapCoords);
 
-        // Background frame
-        int bgAlpha = Math.max(140, Math.min(240, (int) (cfg.bgOpacity * 255.0)));
-        g.fill(0, 0, boxW, boxH, (bgAlpha << 24) | 0x090A0F);
+        if (!isCircle) {
+            int bgAlpha = Math.max(150, Math.min(242, (int) (cfg.bgOpacity * 255.0)));
+            g.fill(0, 0, boxW, boxH, (bgAlpha << 24) | 0x090A0F);
+        }
 
         if (level != null && player != null) {
-            blocksPerCell = cfg.minimapZoom <= 1.25 ? 2 : 1;
+            String ctxKey = ObsidianWaypointManager.getCurrentWorldKey(mc) + "|" + ObsidianWaypointManager.getCurrentDimension(mc);
+            if (!ctxKey.equals(exploredContextKey)) {
+                exploredContextKey = ctxKey;
+                EXPLORED_CHUNKS.clear();
+                exploredRevision++;
+            }
+
+            blocksPerCell = forceWide ? 2 : (cfg.minimapZoom <= 1.25 ? 2 : (cfg.minimapZoom >= 3.0 ? 1 : 1));
             long now = System.currentTimeMillis();
             int bx = (int) Math.floor(player.getX());
             int bz = (int) Math.floor(player.getZ());
             boolean movedBlock = bx != centerBlockX || bz != centerBlockZ;
-            long interval = movedBlock ? 280L : 750L;
+            long interval = movedBlock ? 260L : 700L;
             if (scanSliceCursor >= GRID_SIZE && now - lastScanMs > interval) {
                 lastScanMs = now;
                 beginIncrementalScan(level, player, cfg.minimapCaveMode);
             }
             if (scanSliceCursor < GRID_SIZE) {
-                stepIncrementalScan(level, blocksPerCell, 3);
+                stepIncrementalScan(level, blocksPerCell, 4);
             }
 
-            // Draw the 56x56 terrain with 1 single GPU texture blit (pixel-identical NEAREST).
-            // Falls back to merged fill rectangles automatically if texture upload fails.
-            if (!drawTerrainAsSingleTexture(g)) {
-                for (int gz = 0; gz < GRID_SIZE; gz++) {
-                    int py = 2 + gz * PIXEL_STEP;
-                    int runStart = ROW_RUN_START[gz];
-                    int runEndRow = ROW_RUN_START[gz + 1];
-                    for (int r = runStart; r < runEndRow; r++) {
-                        g.fill(2 + RUN_START_X[r] * PIXEL_STEP, py,
-                                2 + RUN_END_X[r] * PIXEL_STEP, py + RUN_ROWS[r] * PIXEL_STEP, RUN_COLOR[r]);
+            // Compute rotation angle (when lockNorth is false, rotate so UP = player look direction)
+            // Player yaw: 0=South(+Z), 90=West(-X), 180=North(-Z), 270=East(+X)
+            float mapYaw = lockNorth ? 180.0f : player.getYRot();
+            double rotRad = Math.toRadians(180.0f - mapYaw);
+            double cosA = Math.cos(rotRad);
+            double sinA = Math.sin(rotRad);
+
+            boolean rotChanged = Float.isNaN(lastRenderedYaw) || Math.abs(mapYaw - lastRenderedYaw) >= 1.2f;
+            if (minimapTextureDirty || rotChanged || lastRenderedCircle != isCircle || lastRenderedBorderRgb != borderRgb) {
+                rebuildMinimapTexture(isCircle, borderRgb, cosA, sinA);
+                lastRenderedYaw = mapYaw;
+                lastRenderedCircle = isCircle;
+                lastRenderedBorderRgb = borderRgb;
+            }
+
+            if (!drawMinimapTexture(g)) {
+                // Simple square fallback if GPU upload ever fails
+                int fallbackBg = 0xDD090A0F;
+                g.fill(2, 2, 2 + MAP_SIZE, 2 + MAP_SIZE, fallbackBg);
+            }
+
+            double halfSpan = (GRID_SIZE / 2.0) * blocksPerCell;
+            double mapCenterPx = 2 + MAP_SIZE / 2.0;
+            double maxRadiusPx = MAP_SIZE / 2.0 - 4.0;
+            double px = player.getX();
+            double pz = player.getZ();
+
+            // Waypoints inside minimap or clamped to rim
+            if (cfg.minimapWaypoints) {
+                List<ObsidianWaypointManager.Waypoint> wps = ObsidianWaypointManager.getWaypointsForCurrentContext(mc);
+                for (ObsidianWaypointManager.Waypoint w : wps) {
+                    if (!w.enabled) continue;
+                    double dx = w.x + 0.5 - px;
+                    double dz = w.z + 0.5 - pz;
+                    double rdx = dx * cosA - dz * sinA;
+                    double rdz = dx * sinA + dz * cosA;
+                    double offX = (rdx / halfSpan) * (MAP_SIZE / 2.0);
+                    double offY = (rdz / halfSpan) * (MAP_SIZE / 2.0);
+
+                    if (isCircle) {
+                        double d = Math.hypot(offX, offY);
+                        if (d > maxRadiusPx) {
+                            offX = (offX / d) * maxRadiusPx;
+                            offY = (offY / d) * maxRadiusPx;
+                        }
+                    } else {
+                        offX = Math.max(-maxRadiusPx, Math.min(maxRadiusPx, offX));
+                        offY = Math.max(-maxRadiusPx, Math.min(maxRadiusPx, offY));
+                    }
+
+                    int wx = (int) Math.round(mapCenterPx + offX);
+                    int wy = (int) Math.round(mapCenterPx + offY);
+                    g.fill(wx - 3, wy - 3, wx + 3, wy + 3, 0xFF090A0F);
+                    g.fill(wx - 2, wy - 2, wx + 2, wy + 2, 0xFF000000 | w.colorRgb);
+                    if (forceWide && w.initials != null && !w.initials.isEmpty()) {
+                        g.text(font, w.initials, wx + 4, wy - 4, 0xFFFFFFFF, true);
                     }
                 }
             }
 
-            // Entity radar dots (entity scan cached at 10 Hz)
+            // Entity radar dots (clipped to circle or square)
             if (cfg.minimapRadar) {
                 refreshRadar(level, player, blocksPerCell, now);
-                double halfSpan = (GRID_SIZE / 2.0) * blocksPerCell;
-                double mapCenterPx = 2 + MAP_SIZE / 2.0;
-                double px = player.getX();
-                double pz = player.getZ();
                 for (int i = 0; i < radarCount; i++) {
                     double dx = RADAR_WX[i] - px;
                     double dz = RADAR_WZ[i] - pz;
-                    if (Math.abs(dx) > halfSpan - 1 || Math.abs(dz) > halfSpan - 1) continue;
+                    double rdx = dx * cosA - dz * sinA;
+                    double rdz = dx * sinA + dz * cosA;
+                    double offX = (rdx / halfSpan) * (MAP_SIZE / 2.0);
+                    double offY = (rdz / halfSpan) * (MAP_SIZE / 2.0);
 
-                    int dotX = (int) Math.round(mapCenterPx + (dx / blocksPerCell) * PIXEL_STEP);
-                    int dotY = (int) Math.round(mapCenterPx + (dz / blocksPerCell) * PIXEL_STEP);
-                    if (dotX < 3 || dotX > MAP_SIZE - 1 || dotY < 3 || dotY > MAP_SIZE - 1) continue;
+                    if (isCircle) {
+                        if (offX * offX + offY * offY > maxRadiusPx * maxRadiusPx) continue;
+                    } else {
+                        if (Math.abs(offX) > maxRadiusPx || Math.abs(offY) > maxRadiusPx) continue;
+                    }
 
+                    int dotX = (int) Math.round(mapCenterPx + offX);
+                    int dotY = (int) Math.round(mapCenterPx + offY);
                     if (RADAR_PLAYER[i]) {
                         g.fill(dotX - 2, dotY - 2, dotX + 2, dotY + 2, 0xFF090A0F);
                         g.fill(dotX - 1, dotY - 1, dotX + 1, dotY + 1, RADAR_COLOR[i]);
@@ -145,44 +283,39 @@ public final class ObsidianMinimapRenderer {
                 }
             }
 
-            // Player center marker + direction pointer
+            // Player center marker + directional tip
             int cx = 2 + MAP_SIZE / 2;
             int cy = 2 + MAP_SIZE / 2;
-            double yawRad = Math.toRadians(player.getYRot() + 90.0);
-            int tipX = cx + (int) Math.round(Math.cos(yawRad) * 5.0);
-            int tipY = cy + (int) Math.round(Math.sin(yawRad) * 5.0);
+            double pointerAngle = lockNorth ? Math.toRadians(player.getYRot() + 90.0) : -Math.PI * 0.5;
+            int tipX = cx + (int) Math.round(Math.cos(pointerAngle) * 5.0);
+            int tipY = cy + (int) Math.round(Math.sin(pointerAngle) * 5.0);
             g.fill(cx - 2, cy - 2, cx + 2, cy + 2, 0xFF090A0F);
             g.fill(cx - 1, cy - 1, cx + 1, cy + 1, 0xFFFFFFFF);
             g.fill(tipX - 1, tipY - 1, tipX + 1, tipY + 1, 0xFF22D3EE);
+
+            // Compass labels (rotate dynamically when lockNorth is false)
+            drawCompassLabels(g, font, mapCenterPx, isCircle, cosA, sinA);
         } else {
-            // Editor / preview fallback pattern when level is null
+            // Preview pattern when level is null (HUD editor)
             for (int gz = 0; gz < GRID_SIZE; gz++) {
                 for (int gx = 0; gx < GRID_SIZE; gx++) {
-                    int px = 2 + gx * PIXEL_STEP;
-                    int py = 2 + gz * PIXEL_STEP;
+                    int idx = gz * GRID_SIZE + gx;
                     int c = ((gx + gz) % 4 == 0) ? 0xFF2D6A3E : 0xFF367C49;
                     if (Math.abs(gx - gz) < 4) c = 0xFF2563EB;
-                    g.fill(px, py, px + PIXEL_STEP, py + PIXEL_STEP, c);
+                    COLOR_GRID[idx] = c;
                 }
             }
+            rebuildMinimapTexture(isCircle, borderRgb, 1.0, 0.0);
+            drawMinimapTexture(g);
+            drawCompassLabels(g, font, 2 + MAP_SIZE / 2.0, isCircle, 1.0, 0.0);
         }
 
-        // Crisp Lunar border
-        int borderColor = cfg.chroma
-                ? (0xFF000000 | ObsidianHudRenderer.getChromaColor())
-                : (0xFF000000 | cfg.colorRgb);
-        g.outline(0, 0, boxW, boxH, borderColor);
-        g.horizontalLine(1, boxW - 2, MAP_SIZE + 2, 0x66FFFFFF);
+        if (!isCircle) {
+            g.outline(0, 0, boxW, boxH, borderArgb);
+            g.horizontalLine(1, boxW - 2, MAP_SIZE + 2, 0x55FFFFFF);
+        }
 
-        // N / S / W / E compass labels on map edges
-        int cx = boxW / 2;
-        int cy = 2 + MAP_SIZE / 2 - 4;
-        g.text(font, "N", cx - 2, 4, 0xFF22D3EE, true);
-        g.text(font, "S", cx - 2, MAP_SIZE - 9, 0xFFE2E8F0, true);
-        g.text(font, "W", 4, cy, 0xFFE2E8F0, true);
-        g.text(font, "E", MAP_SIZE - 8, cy, 0xFFE2E8F0, true);
-
-        // Coordinates strip underneath (formatted only when the integer block position changes)
+        // Coordinates strip underneath
         if (cfg.minimapCoords) {
             if (player != null) {
                 int bx = (int) Math.floor(player.getX());
@@ -197,7 +330,134 @@ public final class ObsidianMinimapRenderer {
             } else {
                 cachedCoordText = "0, 64, 0";
             }
-            g.centeredText(font, cachedCoordText, boxW / 2, MAP_SIZE + 5, 0xFFF8FAFC);
+            if (isCircle) {
+                int tw = font.width(cachedCoordText);
+                int pillX = (boxW - tw - 10) / 2;
+                int pillY = MAP_SIZE + 3;
+                g.fill(pillX, pillY, pillX + tw + 10, pillY + 12, 0xC8090B12);
+                g.outline(pillX, pillY, tw + 10, 12, (0x88 << 24) | borderRgb);
+                g.centeredText(font, cachedCoordText, boxW / 2, pillY + 2, 0xFFF8FAFC);
+            } else {
+                g.centeredText(font, cachedCoordText, boxW / 2, MAP_SIZE + 5, 0xFFF8FAFC);
+            }
+        }
+    }
+
+    private static void drawCompassLabels(
+            GuiGraphicsExtractor g, Font font, double centerPx,
+            boolean isCircle, double cosA, double sinA
+    ) {
+        double r = isCircle ? (MAP_SIZE / 2.0 - 1.5) : (MAP_SIZE / 2.0 - 5.0);
+        double[][] dirs = {
+                {0.0, -1.0},  // N
+                {1.0, 0.0},   // E
+                {0.0, 1.0},   // S
+                {-1.0, 0.0}   // W
+        };
+        String[] labels = {"N", "E", "S", "W"};
+        int[] cols = {0xFF22D3EE, 0xFFE2E8F0, 0xFFE2E8F0, 0xFFE2E8F0};
+        for (int i = 0; i < 4; i++) {
+            double rx = dirs[i][0] * cosA - dirs[i][1] * sinA;
+            double ry = dirs[i][0] * sinA + dirs[i][1] * cosA;
+            int lx = (int) Math.round(centerPx + rx * r) - 2;
+            int ly = (int) Math.round(centerPx + ry * r) - 4;
+            if (isCircle) {
+                g.fill(lx - 1, ly - 1, lx + 7, ly + 8, 0xC8090B12);
+            }
+            g.text(font, labels[i], lx, ly, cols[i], true);
+        }
+    }
+
+    private static void rebuildMinimapTexture(boolean isCircle, int borderRgb, double cosA, double sinA) {
+        try {
+            if (minimapImage == null || minimapImage.isClosed()) {
+                minimapImage = new NativeImage(NativeImage.Format.RGBA, TEX_SIZE, TEX_SIZE, false);
+            }
+            double half = TEX_SIZE * 0.5;
+            double invCos = cosA;
+            double invSin = -sinA; // Inverse rotation to sample COLOR_GRID from screen pixels
+            int br = (borderRgb >> 16) & 0xFF;
+            int bg = (borderRgb >> 8) & 0xFF;
+            int bb = borderRgb & 0xFF;
+            double scaleToGrid = (double) GRID_SIZE / (double) TEX_SIZE;
+            double gridHalf = GRID_SIZE * 0.5;
+
+            for (int py = 0; py < TEX_SIZE; py++) {
+                double dy = py + 0.5 - half;
+                for (int px = 0; px < TEX_SIZE; px++) {
+                    double dx = px + 0.5 - half;
+                    double dist = Math.hypot(dx, dy);
+
+                    if (isCircle) {
+                        if (dist > half) {
+                            minimapImage.setPixel(px, py, 0x00000000);
+                            continue;
+                        }
+                        if (dist >= half - 2.2) {
+                            // Smooth anti-aliased border ring
+                            float cov = 1.0f;
+                            if (dist > half - 1.0) {
+                                cov = (float) Math.max(0.0, Math.min(1.0, half - dist));
+                            }
+                            int a = Math.round(cov * 255.0f);
+                            minimapImage.setPixel(px, py, (a << 24) | (br << 16) | (bg << 8) | bb);
+                            continue;
+                        }
+                    }
+
+                    double sx = (dx * invCos - dy * invSin) * scaleToGrid + gridHalf;
+                    double sy = (dx * invSin + dy * invCos) * scaleToGrid + gridHalf;
+                    int gx = (int) Math.floor(sx);
+                    int gz = (int) Math.floor(sy);
+                    int col;
+                    if (gx >= 0 && gx < GRID_SIZE && gz >= 0 && gz < GRID_SIZE) {
+                        col = COLOR_GRID[gz * GRID_SIZE + gx];
+                    } else {
+                        col = 0xFF10131D;
+                    }
+                    // Subtle vignette near circular rim
+                    if (isCircle && dist > half - 8.0) {
+                        float t = (float) ((dist - (half - 8.0)) / 5.8);
+                        float mul = Math.max(0.72f, 1.0f - t * 0.28f);
+                        int cr = Math.round(((col >> 16) & 0xFF) * mul);
+                        int cg = Math.round(((col >> 8) & 0xFF) * mul);
+                        int cb = Math.round((col & 0xFF) * mul);
+                        col = 0xFF000000 | (cr << 16) | (cg << 8) | cb;
+                    }
+                    minimapImage.setPixel(px, py, col);
+                }
+            }
+            minimapTextureDirty = false;
+            if (minimapTexture == null) {
+                minimapTexture = TextureResources.from2dImage(
+                        () -> "obsidian_minimap_112",
+                        minimapImage,
+                        RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+                );
+            } else {
+                minimapImage.writeToGpuTexture(
+                        RenderSystem.getDevice().createCommandEncoder(),
+                        minimapTexture.texture()
+                );
+            }
+        } catch (Throwable ignored) {
+            minimapTextureFailed = true;
+        }
+    }
+
+    private static boolean drawMinimapTexture(GuiGraphicsExtractor g) {
+        if (minimapTextureFailed || minimapTexture == null) return false;
+        try {
+            g.blit(
+                    minimapTexture.textureView(),
+                    minimapTexture.sampler(),
+                    2, 2, 2 + MAP_SIZE, 2 + MAP_SIZE,
+                    0.0f, 1.0f, 0.0f, 1.0f
+            );
+            return true;
+        } catch (Throwable ignored) {
+            minimapTextureFailed = true;
+            return false;
         }
     }
 
@@ -206,7 +466,7 @@ public final class ObsidianMinimapRenderer {
         lastRadarLevel = level;
         lastRadarScanMs = now;
         int count = 0;
-        double halfSpan = (GRID_SIZE / 2.0) * step;
+        double halfSpan = (GRID_SIZE / 2.0) * step + 4.0;
         double px = player.getX();
         double pz = player.getZ();
         for (Entity ent : level.entitiesForRendering()) {
@@ -250,9 +510,6 @@ public final class ObsidianMinimapRenderer {
         scanSliceCursor = 0;
     }
 
-    /**
-     * Scans only a few rows per frame (zero per-frame grid allocations, zero single-frame terrain spikes).
-     */
     private static void stepIncrementalScan(ClientLevel level, int step, int rowsPerFrame) {
         int half = GRID_SIZE / 2;
         int endRow = Math.min(GRID_SIZE, scanSliceCursor + rowsPerFrame);
@@ -314,8 +571,11 @@ public final class ObsidianMinimapRenderer {
 
         scanSliceCursor = endRow;
         if (scanSliceCursor >= GRID_SIZE) {
+            boolean updatedExplored = false;
             for (int gz = 0; gz < GRID_SIZE; gz++) {
+                int wz = centerBlockZ + (gz - half) * step;
                 for (int gx = 0; gx < GRID_SIZE; gx++) {
+                    int wx = centerBlockX + (gx - half) * step;
                     int idx = gz * GRID_SIZE + gx;
                     int rgb = BASE_COLORS_BUF[idx];
                     int h = HEIGHTS_BUF[idx];
@@ -330,110 +590,23 @@ public final class ObsidianMinimapRenderer {
                     int r = Math.min(255, Math.max(0, Math.round(((rgb >> 16) & 0xFF) * shade)));
                     int gr = Math.min(255, Math.max(0, Math.round(((rgb >> 8) & 0xFF) * shade)));
                     int b = Math.min(255, Math.max(0, Math.round((rgb & 0xFF) * shade)));
-                    COLOR_GRID[idx] = 0xFF000000 | (r << 16) | (gr << 8) | b;
+                    int argb = 0xFF000000 | (r << 16) | (gr << 8) | b;
+                    COLOR_GRID[idx] = argb;
+
+                    if (!underground) {
+                        long chunkKey = (((long) (wx >> 4)) << 32) | ((wz >> 4) & 0xFFFFFFFFL);
+                        ChunkTile tile = EXPLORED_CHUNKS.computeIfAbsent(chunkKey, k -> new ChunkTile());
+                        int ci = ((wz & 15) << 4) | (wx & 15);
+                        if (tile.argb[ci] != argb) {
+                            tile.argb[ci] = argb;
+                            tile.heights[ci] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, h));
+                            updatedExplored = true;
+                        }
+                    }
                 }
             }
+            if (updatedExplored) exploredRevision++;
             minimapTextureDirty = true;
-            if (minimapTextureFailed) {
-                rebuildRunsFromColorGrid();
-            }
         }
-    }
-
-    private static boolean drawTerrainAsSingleTexture(GuiGraphicsExtractor g) {
-        if (minimapTextureFailed) return false;
-        try {
-            if (minimapTextureDirty || minimapTexture == null) {
-                if (minimapImage == null || minimapImage.isClosed()) {
-                    minimapImage = new NativeImage(NativeImage.Format.RGBA, GRID_SIZE, GRID_SIZE, false);
-                }
-                for (int gz = 0; gz < GRID_SIZE; gz++) {
-                    int rowOff = gz * GRID_SIZE;
-                    for (int gx = 0; gx < GRID_SIZE; gx++) {
-                        minimapImage.setPixel(gx, gz, COLOR_GRID[rowOff + gx]);
-                    }
-                }
-                if (minimapTexture == null) {
-                    minimapTexture = TextureResources.from2dImage(
-                            () -> "obsidian_minimap_56",
-                            minimapImage,
-                            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
-                    );
-                } else {
-                    minimapImage.writeToGpuTexture(
-                            RenderSystem.getDevice().createCommandEncoder(),
-                            minimapTexture.texture()
-                    );
-                }
-                minimapTextureDirty = false;
-            }
-            g.blit(
-                    minimapTexture.textureView(),
-                    minimapTexture.sampler(),
-                    2, 2, 2 + MAP_SIZE, 2 + MAP_SIZE,
-                    0.0f, 1.0f, 0.0f, 1.0f
-            );
-            return true;
-        } catch (Throwable ignored) {
-            minimapTextureFailed = true;
-            rebuildRunsFromColorGrid();
-            return false;
-        }
-    }
-
-    /**
-     * Merges the 56x56 color grid into non-overlapping rectangles (horizontal + vertical runs).
-     * Output is pixel-identical to drawing one fill per cell, but flat terrain / water / sky
-     * collapses into a handful of fills instead of hundreds (less work for the GUI quadtree).
-     */
-    private static void rebuildRunsFromColorGrid() {
-        for (int gx = 0; gx < GRID_SIZE; gx++) {
-            for (int gz = GRID_SIZE - 1; gz >= 0; gz--) {
-                int idx = gz * GRID_SIZE + gx;
-                int span = 1;
-                if (gz + 1 < GRID_SIZE && COLOR_GRID[idx + GRID_SIZE] == COLOR_GRID[idx]) {
-                    span = 1 + VERT_SPAN[idx + GRID_SIZE];
-                }
-                VERT_SPAN[idx] = span;
-            }
-        }
-        java.util.Arrays.fill(COVERED, false);
-
-        int runIdx = 0;
-        for (int gz = 0; gz < GRID_SIZE; gz++) {
-            ROW_RUN_START[gz] = runIdx;
-            int rowOffset = gz * GRID_SIZE;
-            int gx = 0;
-            while (gx < GRID_SIZE) {
-                int idx = rowOffset + gx;
-                if (COVERED[idx]) {
-                    gx++;
-                    continue;
-                }
-                int col = COLOR_GRID[idx];
-                int h = VERT_SPAN[idx];
-                int end = gx + 1;
-                while (end < GRID_SIZE) {
-                    int eidx = rowOffset + end;
-                    if (COVERED[eidx] || COLOR_GRID[eidx] != col || VERT_SPAN[eidx] < h) break;
-                    end++;
-                }
-                if (runIdx < RUN_START_X.length) {
-                    RUN_START_X[runIdx] = gx;
-                    RUN_END_X[runIdx] = end;
-                    RUN_ROWS[runIdx] = h;
-                    RUN_COLOR[runIdx] = col;
-                    runIdx++;
-                }
-                for (int rz = gz; rz < gz + h; rz++) {
-                    int rOff = rz * GRID_SIZE;
-                    for (int rx = gx; rx < end; rx++) {
-                        COVERED[rOff + rx] = true;
-                    }
-                }
-                gx = end;
-            }
-        }
-        ROW_RUN_START[GRID_SIZE] = runIdx;
     }
 }

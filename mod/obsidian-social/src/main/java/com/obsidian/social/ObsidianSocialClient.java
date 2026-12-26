@@ -789,7 +789,17 @@ public class ObsidianSocialClient implements ClientModInitializer {
                 String nameLow = km.getName() != null ? km.getName().toLowerCase(Locale.ROOT) : "";
                 if (!nameLow.contains("xaero")) continue;
                 String bound = km.saveString();
-                if ("key.keyboard.b".equalsIgnoreCase(bound) || nameLow.contains("new_waypoint")) {
+                if (nameLow.contains("new_waypoint")) {
+                    if ("key.keyboard.b".equalsIgnoreCase(bound) || "key.keyboard.unknown".equalsIgnoreCase(bound)) {
+                        km.setKey(InputConstants.getKey("key.keyboard.k"));
+                        dirty = true;
+                    }
+                } else if (nameLow.contains("waypoints")) {
+                    if ("key.keyboard.b".equalsIgnoreCase(bound) || "key.keyboard.u".equalsIgnoreCase(bound)) {
+                        km.setKey(InputConstants.getKey("key.keyboard.h"));
+                        dirty = true;
+                    }
+                } else if ("key.keyboard.b".equalsIgnoreCase(bound)) {
                     km.setKey(InputConstants.UNKNOWN);
                     dirty = true;
                 }

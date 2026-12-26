@@ -17,7 +17,7 @@ import type {
 } from '../../../src/types/client'
 
 const MODRINTH_API = 'https://api.modrinth.com/v2'
-const HEADERS = { 'User-Agent': 'ObsidianClient/6.0.2 (obsidian-minecraft-launcher)' }
+const HEADERS = { 'User-Agent': 'ObsidianClient/6.1.0 (obsidian-minecraft-launcher)' }
 export const MANAGED_PREFIX = 'obsidian-managed-'
 
 interface ModrinthVersionFile {
@@ -98,7 +98,6 @@ const LOW_SPEC_NO_SHADER_HEAVY_SLUGS = new Set([
 const MEDIOCRE_HEAVY_SLUGS = new Set([
   'continuity',
   'c2me-fabric',
-  'xaeros-world-map',
   '3dskinlayers',
   'lambdynamiclights',
   'entitytexturefeatures',
@@ -191,7 +190,7 @@ export function computeManagedRootSlugs(
     const minimapEngine = typeof minimapMod?.settings?.engine === 'string' ? minimapMod.settings.engine : 'xaero'
     if (minimapEnabled && minimapEngine !== 'obsidian') {
       roots.push('xaeros-minimap')
-      if (!isPotatoPreset && !opts.isLowSpecHardware && minimapMod?.settings?.includeWorldMap !== false) {
+      if (!isPotatoPreset && minimapMod?.settings?.includeWorldMap !== false) {
         roots.push('xaeros-world-map')
       }
     }

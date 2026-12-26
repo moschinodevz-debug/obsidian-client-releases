@@ -1,10 +1,14 @@
 package com.obsidian.social.mixin;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.obsidian.social.chest.ObsidianChestSearchScreen;
 import com.obsidian.social.emote.ObsidianEmoteWheelScreen;
+import com.obsidian.social.hud.ObsidianFullscreenMapScreen;
 import com.obsidian.social.hud.ObsidianHudConfig;
 import com.obsidian.social.hud.ObsidianHudEditorScreen;
 import com.obsidian.social.hud.ObsidianInputTracker;
+import com.obsidian.social.hud.ObsidianMinimapRenderer;
+import com.obsidian.social.hud.ObsidianWaypointScreen;
 import com.obsidian.social.schematic.ObsidianSchematicManager;
 import com.obsidian.social.schematic.ObsidianSchematicScreen;
 import com.obsidian.social.ui.ObsidianDynamicIsland;
@@ -45,7 +49,46 @@ public abstract class KeyboardHandlerMixin {
             }
         }
 
+        // Key Z: Hold to enlarge native Obsidian minimap
+        if (keyEvent.key() == InputConstants.KEY_Z && mc.gui.screen() == null && ObsidianHudConfig.isNativeMinimapActive()) {
+            if (action == 1) ObsidianMinimapRenderer.setEnlarged(true);
+            else if (action == 0) ObsidianMinimapRenderer.setEnlarged(false);
+        }
+
         if (action != 1) return;
+
+        // Key G opens Client-Side Chest Item Search overlay
+        if (keyEvent.key() == InputConstants.KEY_G && mc.gui.screen() == null && ObsidianHudConfig.isChestSearchEnabled()) {
+            mc.execute(() -> {
+                if (mc.gui.screen() == null) {
+                    mc.gui.setScreen(new ObsidianChestSearchScreen());
+                }
+            });
+            ci.cancel();
+            return;
+        }
+
+        // Key K opens Waypoints Manager when native Obsidian minimap is active
+        if (keyEvent.key() == InputConstants.KEY_K && mc.gui.screen() == null && ObsidianHudConfig.isNativeMinimapActive()) {
+            mc.execute(() -> {
+                if (mc.gui.screen() == null) {
+                    mc.gui.setScreen(new ObsidianWaypointScreen(null));
+                }
+            });
+            ci.cancel();
+            return;
+        }
+
+        // Key M opens Fullscreen Interactive Map when native Obsidian minimap is active
+        if (keyEvent.key() == InputConstants.KEY_M && mc.gui.screen() == null && ObsidianHudConfig.isNativeMinimapActive()) {
+            mc.execute(() -> {
+                if (mc.gui.screen() == null) {
+                    mc.gui.setScreen(new ObsidianFullscreenMapScreen(null));
+                }
+            });
+            ci.cancel();
+            return;
+        }
 
         // Right Shift (SDL3 InputConstants.KEY_RSHIFT = 229) opens in-game Lunar HUD Editor
         if (keyEvent.key() == InputConstants.KEY_RSHIFT && mc.gui.screen() == null) {

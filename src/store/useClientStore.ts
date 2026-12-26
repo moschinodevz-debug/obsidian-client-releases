@@ -415,7 +415,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v6.0.2 inizializzato — Smart Hardware Boost (CPU/RAM/GPU/VRAM auto-calibrazione), HyperFPS Zero-Barrier, MoreCulling, Krypton, Particle Core, VMP, Nvidium OpenGL & Iris Shadow-Pass Align.'
+            'Obsidian Client v6.1.0 inizializzato — Xaero Minimap & World Map, Minimappa Nativa Circolare/Waypoint/Mappa, Combat Turbo Boss/PvP, Cerca Item Casse [G] e UI Lunar.'
         }
       ],
       crashReport: null,

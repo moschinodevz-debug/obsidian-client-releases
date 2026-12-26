@@ -500,10 +500,19 @@ export function applyFluidOptionsTxt(
   }
 
   // Never let Xaero's Minimap bind key B (reserved exclusively for Obsidian Emote Wheel)
-  map.set('key_gui.xaero_new_waypoint', 'key.keyboard.unknown')
+  // or U (reserved for Schematics). Remap new_waypoint to K and waypoints list to H instead of unbinding.
+  const curNewWp = (map.get('key_gui.xaero_new_waypoint') ?? '').trim().toLowerCase()
+  if (!curNewWp || curNewWp === 'key.keyboard.unknown' || curNewWp === 'key.keyboard.b') {
+    map.set('key_gui.xaero_new_waypoint', 'key.keyboard.k')
+  }
+  const curWpList = (map.get('key_gui.xaero_waypoints_key') ?? '').trim().toLowerCase()
+  if (curWpList === 'key.keyboard.b' || curWpList === 'key.keyboard.u') {
+    map.set('key_gui.xaero_waypoints_key', 'key.keyboard.h')
+  }
   for (const [k, v] of Array.from(map.entries())) {
     const lowK = k.toLowerCase()
-    if (lowK.startsWith('key_') && lowK.includes('xaero') && v.trim().toLowerCase() === 'key.keyboard.b') {
+    const lowV = v.trim().toLowerCase()
+    if (lowK.startsWith('key_') && lowK.includes('xaero') && lowK !== 'key_gui.xaero_new_waypoint' && lowV === 'key.keyboard.b') {
       map.set(k, 'key.keyboard.unknown')
     }
   }

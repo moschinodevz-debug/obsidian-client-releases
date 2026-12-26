@@ -144,9 +144,15 @@ class LunarCoreBuilder {
 
     fs.writeFileSync(configPath, JSON.stringify(serialized, null, 2), 'utf-8')
 
-    // Write clean Lunar-styled default config for Xaero's Minimap if effective enabled state is true and not yet customized
-    const minimapEffectiveEnabled = Boolean(modsMap['minimap-xaero']?.enabled)
+    // Write clean Lunar-styled default config for Xaero's Minimap and sync shape/lockNorth
+    const minimapEffective = modsMap['minimap-xaero']
+    const minimapEffectiveEnabled = Boolean(minimapEffective?.enabled)
+    const minimapSettings = (minimapEffective?.settings as Record<string, unknown> | undefined) ?? {}
+    const minimapShapeVal = minimapSettings.shape === 'circle' ? '1' : '0'
+    const minimapLockNorthVal = minimapSettings.lockNorth === true ? 'true' : 'false'
+    const minimapWaypointsVal = minimapSettings.waypoints === false ? 'false' : 'true'
     const xaeroCfgPath = path.join(profileDir, 'config', 'xaerominimap.txt')
+    fs.mkdirSync(path.dirname(xaeroCfgPath), { recursive: true })
     if (minimapEffectiveEnabled && !fs.existsSync(xaeroCfgPath)) {
       const xaeroLines = [
         '# Obsidian Client - Lunar Style Xaero Minimap Defaults',
@@ -156,7 +162,7 @@ class LunarCoreBuilder {
         'slimeChunks:false',
         'showCoordinates:true',
         'showBiome:true',
-        'lockNorth:false',
+        `lockNorth:${minimapLockNorthVal}`,
         'lighting:true',
         'terrainSlopes:2',
         'terrainDepth:true',
@@ -164,13 +170,33 @@ class LunarCoreBuilder {
         'caveMaps:2',
         'displayRadar:true',
         'entityRadar:true',
-        'waypoints:true',
+        `waypoints:${minimapWaypointsVal}`,
         'compassOverEverything:true',
-        'minimapShape:0',
+        `minimapShape:${minimapShapeVal}`,
         'zoom:2',
         'interface:xaero_minimap:true:10:10:true:false'
       ].join('\n')
       fs.writeFileSync(xaeroCfgPath, xaeroLines, 'utf-8')
+    } else if (minimapEffectiveEnabled && dropIngameOverrides && fs.existsSync(xaeroCfgPath)) {
+      try {
+        let existingXaero = fs.readFileSync(xaeroCfgPath, 'utf-8')
+        const updates: Record<string, string> = {
+          minimapShape: minimapShapeVal,
+          lockNorth: minimapLockNorthVal,
+          waypoints: minimapWaypointsVal
+        }
+        for (const [k, v] of Object.entries(updates)) {
+          const re = new RegExp(`^${k}:.*$`, 'm')
+          if (re.test(existingXaero)) {
+            existingXaero = existingXaero.replace(re, `${k}:${v}`)
+          } else {
+            existingXaero += `\n${k}:${v}`
+          }
+        }
+        fs.writeFileSync(xaeroCfgPath, existingXaero, 'utf-8')
+      } catch {
+        // ignore locked config
+      }
     }
 
     return configPath

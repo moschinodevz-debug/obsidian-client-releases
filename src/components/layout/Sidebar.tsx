@@ -37,7 +37,7 @@ interface NavGroup {
 }
 
 export const Sidebar: React.FC = () => {
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(true)
   const activeView = useClientStore((s) => s.activeView)
   const setActiveView = useClientStore((s) => s.setActiveView)
   const profile = useClientStore((s) => s.profile)
@@ -84,8 +84,8 @@ export const Sidebar: React.FC = () => {
   return (
     <aside
       className={cn(
-        'h-full rounded-2xl liquid-glass-bar border border-white/[0.08] flex flex-col justify-between p-2 shrink-0 z-20 transition-[width] duration-200',
-        collapsed ? 'w-[64px]' : 'w-[232px]'
+        'h-full bg-[#101218] border-r border-white/[0.07] flex flex-col justify-between py-2 px-1.5 shrink-0 z-20 transition-[width] duration-150',
+        collapsed ? 'w-[58px]' : 'w-[220px]'
       )}
     >
       {/* Top header & collapse control */}
@@ -145,15 +145,15 @@ export const Sidebar: React.FC = () => {
                   {active && (
                     <motion.div
                       layoutId="sidebar-active-pill"
-                      transition={{ type: 'spring', stiffness: 480, damping: 34, mass: 0.7 }}
-                      className="absolute inset-0 rounded-xl bg-gradient-to-r from-violet-600/28 via-purple-600/14 to-transparent border border-violet-400/35 shadow-[0_4px_18px_-2px_rgba(124,58,237,0.32),inset_0_1px_0_rgba(255,255,255,0.18)]"
+                      transition={{ type: 'spring', stiffness: 520, damping: 36, mass: 0.6 }}
+                      className="absolute inset-0 rounded-lg bg-[#232734] border border-white/[0.08]"
                     />
                   )}
                   {active && (
                     <motion.div
                       layoutId="sidebar-active-bar"
-                      transition={{ type: 'spring', stiffness: 500, damping: 36 }}
-                      className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-violet-400 shadow-[0_0_10px_#A855F7]"
+                      transition={{ type: 'spring', stiffness: 540, damping: 38 }}
+                      className="absolute -left-1.5 top-2 bottom-2 w-[3px] rounded-r-full bg-white"
                     />
                   )}
 
@@ -206,8 +206,8 @@ export const Sidebar: React.FC = () => {
         <div className="mt-2 p-3 rounded-xl glass-well">
           <div className="flex items-center justify-between mb-1">
             <span className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-100">
-              <Zap className="w-3.5 h-3.5 text-violet-400" />
-              Obsidian v6.0.2
+              <Zap className="w-3.5 h-3.5 text-emerald-400" />
+              Obsidian v6.1.0
             </span>
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981]" />
           </div>

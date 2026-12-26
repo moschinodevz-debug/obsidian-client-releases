@@ -42,7 +42,9 @@
     "RegistryDataCollectorMixin",
     "MappedRegistryAccessor",
     "RegistryLoadTaskMixin",
-    "NetworkRegistryLoadTaskMixin"
+    "NetworkRegistryLoadTaskMixin",
+    "MultiPlayerGameModeMixin",
+    "AbstractContainerScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 0

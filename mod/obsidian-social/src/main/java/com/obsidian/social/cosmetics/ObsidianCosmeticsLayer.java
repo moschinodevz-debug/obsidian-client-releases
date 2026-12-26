@@ -98,7 +98,8 @@ public final class ObsidianCosmeticsLayer extends RenderLayer<AvatarRenderState,
         if (peer.petId != null && !peer.petId.isBlank()) {
             renderPet3D(poseStack, collector, lightCoords, peer.petId, t);
         }
-        if (peer.auraId != null && !peer.auraId.isBlank()) {
+        if (peer.auraId != null && !peer.auraId.isBlank()
+                && !com.obsidian.social.combat.ObsidianCombatOptimizer.shouldSuppressAuras()) {
             renderAura3D(poseStack, collector, peer.auraId, t);
         }
         if (peer.backId != null && !peer.backId.isBlank()) {
