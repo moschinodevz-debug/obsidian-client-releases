@@ -187,6 +187,64 @@ public final class ObsidianWaypointManager {
         return wp;
     }
 
+    public static void updateWaypoint(String id, String rawName, int x, int y, int z, int colorRgb) {
+        if (id == null || id.isBlank()) return;
+        ensureLoaded();
+        synchronized (ALL_WAYPOINTS) {
+            for (Waypoint w : ALL_WAYPOINTS) {
+                if (w.id.equals(id)) {
+                    String nextName = (rawName == null || rawName.isBlank()) ? w.name : rawName.trim();
+                    w.name = nextName;
+                    w.initials = buildInitials(nextName);
+                    w.x = x;
+                    w.y = y;
+                    w.z = z;
+                    w.colorRgb = colorRgb & 0xFFFFFF;
+                    break;
+                }
+            }
+        }
+        invalidateCache();
+        scheduleSave();
+    }
+
+    public static void copyCoordsToClipboard(Minecraft mc, String label, int x, int y, int z) {
+        if (mc == null) return;
+        String coords = x + " " + y + " " + z;
+        try {
+            if (mc.keyboardHandler != null) {
+                mc.keyboardHandler.setClipboard(coords);
+            }
+        } catch (Throwable ignored) {}
+        String safeLabel = (label == null || label.isBlank()) ? "Coordinate" : label.trim();
+        ObsidianDynamicIsland.pushQuickNotice(
+                "COORDINATE COPIATE",
+                safeLabel + " (" + x + ", " + y + ", " + z + ")",
+                0x38BDF8,
+                2800L
+        );
+    }
+
+    public static void shareWaypointInChat(Minecraft mc, String name, int x, int y, int z) {
+        if (mc == null) return;
+        String dimShort = getCurrentDimension(mc).replace("minecraft:", "").replace('_', ' ');
+        String safeName = (name == null || name.isBlank()) ? "Posizione" : name.trim();
+        String msg = "[Waypoint] " + safeName + ": X: " + x + ", Y: " + y + ", Z: " + z + " (" + dimShort + ")";
+        try {
+            if (mc.getConnection() != null) {
+                mc.getConnection().sendChat(msg);
+            } else if (mc.gui != null && mc.gui.hud != null && mc.gui.hud.getChat() != null) {
+                mc.gui.hud.getChat().addClientSystemMessage(net.minecraft.network.chat.Component.literal(msg));
+            }
+        } catch (Throwable ignored) {}
+        ObsidianDynamicIsland.pushQuickNotice(
+                "COORDINATE INVIATE",
+                safeName + " (" + x + ", " + y + ", " + z + ")",
+                0x10B981,
+                2400L
+        );
+    }
+
     public static void toggleWaypoint(String id) {
         ensureLoaded();
         synchronized (ALL_WAYPOINTS) {
@@ -235,9 +293,7 @@ public final class ObsidianWaypointManager {
 
     public static void renderWorldBeams(PoseStack ps, LevelRenderState levelState, SubmitNodeCollector col) {
         if (!cachedHasEnabledWaypoints && !cachedContextKey.isEmpty()) return;
-        if (!ObsidianHudConfig.isNativeMinimapActive()) return;
-        ObsidianHudConfig.WidgetConfig cfg = ObsidianHudConfig.get("minimap-xaero");
-        if (cfg == null || !cfg.minimapWaypoints) return;
+        if (!ObsidianHudConfig.isWaypointsEnabled()) return;
         if (ps == null || levelState == null || levelState.cameraRenderState == null || col == null) return;
         if (IrisBridge.isRenderingShadowPass()) return;
 
@@ -250,7 +306,7 @@ public final class ObsidianWaypointManager {
         if (wps.isEmpty()) return;
 
         double pulse = 0.5 + 0.5 * Math.sin(System.currentTimeMillis() * 0.004);
-        int beamAlpha = (int) Math.round(72 + pulse * 36);
+        int baseBeamAlpha = (int) Math.round(68 + pulse * 30);
 
         col.submitCustomGeometry(ps, RenderTypes.entityTranslucentEmissive(TEX_WHITE), (pose, vc) -> {
             for (Waypoint w : wps) {
@@ -262,6 +318,12 @@ public final class ObsidianWaypointManager {
                 double distSq = dx * dx + dz * dz;
                 if (distSq > MAX_BEAM_DIST_SQ) continue;
 
+                float dist = (float) Math.sqrt(distSq);
+                // Distance-aware fade so beams stay sleek & subtle when standing near your base
+                float nearFade = Math.max(0.0f, Math.min(1.0f, (dist - 5.0f) / 10.0f));
+                int beamAlpha = Math.round(baseBeamAlpha * nearFade);
+                if (beamAlpha < 6) continue;
+
                 float rx = (float) (cx - cam.x);
                 float ry = (float) (w.y - cam.y);
                 float rz = (float) (cz - cam.z);
@@ -270,27 +332,22 @@ public final class ObsidianWaypointManager {
                 int g = (w.colorRgb >> 8) & 0xFF;
                 int b = w.colorRgb & 0xFF;
 
-                float dist = (float) Math.sqrt(distSq);
-                float halfW = Math.max(0.14f, Math.min(0.65f, 0.14f + dist * 0.0028f));
+                float halfW = Math.max(0.12f, Math.min(0.60f, 0.12f + dist * 0.0026f));
                 float beamTop = ry + 180.0f;
                 float beamBot = Math.min(ry - 16.0f, (float) (mc.level.getMinY() - cam.y));
 
                 emitBox(pose, vc, rx - halfW, beamBot, rz - halfW, rx + halfW, beamTop, rz + halfW, r, g, b, beamAlpha);
-                // Bright inner core pillar
-                float coreW = halfW * 0.42f;
-                emitBox(pose, vc, rx - coreW, ry, rz - coreW, rx + coreW, beamTop, rz + coreW, 255, 255, 255, Math.min(180, beamAlpha + 48));
-                // Glowing base diamond marker
-                float mW = halfW * 2.2f;
-                emitBox(pose, vc, rx - mW, ry + 0.4f, rz - mW, rx + mW, ry + 1.0f, rz + mW, r, g, b, 210);
+                float coreW = halfW * 0.40f;
+                emitBox(pose, vc, rx - coreW, ry, rz - coreW, rx + coreW, beamTop, rz + coreW, 255, 255, 255, Math.min(170, Math.round((baseBeamAlpha + 42) * nearFade)));
+                float mW = halfW * 2.0f;
+                emitBox(pose, vc, rx - mW, ry + 0.4f, rz - mW, rx + mW, ry + 0.95f, rz + mW, r, g, b, Math.round(205 * nearFade));
             }
         });
     }
 
     public static void renderHudLabels(GuiGraphicsExtractor g, Minecraft mc) {
         if (!cachedHasEnabledWaypoints && !cachedContextKey.isEmpty()) return;
-        if (!ObsidianHudConfig.isNativeMinimapActive()) return;
-        ObsidianHudConfig.WidgetConfig cfg = ObsidianHudConfig.get("minimap-xaero");
-        if (cfg == null || !cfg.minimapWaypoints) return;
+        if (!ObsidianHudConfig.isWaypointsEnabled()) return;
         if (g == null || mc == null || mc.level == null || mc.player == null || mc.gui.screen() != null) return;
 
         List<Waypoint> wps = getWaypointsForCurrentContext(mc);
@@ -317,15 +374,18 @@ public final class ObsidianWaypointManager {
             String distStr = dist >= 1000.0
                     ? String.format(Locale.ROOT, "%.1fkm", dist / 1000.0)
                     : Math.round(dist) + "m";
-            String label = w.name + " [" + distStr + "]";
-            int tw = font.width(label);
-            int px = Math.max(4, Math.min(sw - tw - 14, sx - (tw + 10) / 2));
+            int nameW = font.width(w.name);
+            int distW = font.width(distStr);
+            int pillW = 14 + nameW + 5 + distW + 6;
+            int pillH = 14;
+            int px = Math.max(4, Math.min(sw - pillW - 4, sx - pillW / 2));
             int py = Math.max(18, Math.min(sh - 22, sy - 10));
 
-            g.fill(px, py, px + tw + 10, py + 13, 0xB8090B12);
-            g.fill(px, py, px + 2, py + 13, 0xFF000000 | w.colorRgb);
-            g.outline(px, py, tw + 10, 13, 0x66000000 | w.colorRgb);
-            g.text(font, label, px + 5, py + 3, 0xFFF8FAFC, true);
+            ObsidianDynamicIsland.drawSmoothRoundedPill(g, px, py, pillW, pillH, 0xCC0D1018);
+            g.outline(px, py, pillW, pillH, 0x66000000 | w.colorRgb);
+            ObsidianDynamicIsland.drawIcon(g, ObsidianDynamicIsland.TEX_CIRCLE, px + 4.0f, py + 4.0f, 6.0f, 0xFF000000 | w.colorRgb);
+            g.text(font, w.name, px + 13, py + 3, 0xFFF8FAFC, true);
+            g.text(font, distStr, px + 13 + nameW + 5, py + 3, 0xFF93C5FD, true);
         }
     }
 

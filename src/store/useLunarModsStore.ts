@@ -120,26 +120,26 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
   }),
   makeMod({
     id: 'minimap-xaero',
-    name: "Xaero's Minimap HD",
+    name: 'Obsidian Minimap & Waypoints',
     description:
-      'Minimappa super dettagliata stile Xaero con rilievo 3D del terreno, radar entità colorato, cave mode e World Map (M).',
+      'Minimappa moderna stile Lunar Client (Circolare o Quadrata), Waypoints 3D con copia coordinate in chat e menu [K], ingrandimento [Z] e Mappa Interattiva [M].',
     category: 'hud',
     icon: 'Map',
     enabled: true,
     isHud: true,
     hud: { x: 80, y: 2, scale: 1, anchor: 'top-right' },
     color: '#10B981',
-    tags: ['minimap', 'xaero', 'radar', 'waypoints', 'map', 'hud'],
-    badge: 'XAERO HD',
+    tags: ['minimap', 'xaero', 'radar', 'waypoints', 'map', 'hud', 'lunar'],
+    badge: 'LUNAR STYLE',
     settings: {
-      engine: 'xaero',
+      engine: 'obsidian',
       includeWorldMap: true,
       caveMode: true,
       entityRadar: true,
       waypoints: true,
       lockNorth: false,
       zoom: 2,
-      shape: 'square',
+      shape: 'circle',
       showCoords: true
     },
     schema: [
@@ -148,8 +148,8 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
         label: 'Motore Minimappa',
         type: 'select',
         options: [
-          { label: "Xaero's Minimap Ufficiale (Modrinth)", value: 'xaero' },
-          { label: 'Obsidian Minimap Integrata', value: 'obsidian' }
+          { label: 'Obsidian Lunar Minimap (Consigliata)', value: 'obsidian' },
+          { label: "Xaero's Minimap (Classica Modrinth)", value: 'xaero' }
         ]
       },
       { key: 'includeWorldMap', label: "Includi Xaero's World Map (Tasto M)", type: 'boolean' },
@@ -856,7 +856,7 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
     description: 'Illuminazione massima istantanea (Super Brightness / Gamma 1500% / Night Vision) per vedere al buio perfetto in caverna, Nether ed End. Tasto rapido [F7].',
     category: 'world',
     icon: 'Sun',
-    enabled: true,
+    enabled: false,
     isHud: false,
     keybind: 'KEY_F7',
     color: '#FDE047',
@@ -876,6 +876,34 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
       },
       { key: 'gammaPercent', label: 'Intensità Gamma', type: 'slider', min: 100, max: 1500, step: 50, unit: '%' },
       { key: 'smoothToggle', label: 'Transizione Graduale', type: 'boolean' }
+    ]
+  }),
+  makeMod({
+    id: 'dynamic-lights',
+    name: 'Luci Dinamiche (Torcia in Mano)',
+    description: 'Illumina caverne e ambienti bui in tempo reale tenendo in mano (principale o secondaria) Torce, Lanterne, Secchi di Lava, Glowstone e oggetti luminosi, proprio come OptiFine.',
+    category: 'world',
+    icon: 'Flame',
+    enabled: true,
+    isHud: false,
+    color: '#F59E0B',
+    badge: 'OPTIFINE',
+    tags: ['dynamic lights', 'torch', 'torcia', 'optifine', 'luci', 'lanterna', 'lambdynamiclights'],
+    settings: { mode: 'fancy', waterSensitive: false, entities: true, blockEntities: true },
+    schema: [
+      {
+        key: 'mode',
+        label: 'Qualita Luci Dinamiche',
+        type: 'select',
+        options: [
+          { label: 'Fluida (Fancy)', value: 'fancy' },
+          { label: 'Veloce (Fast)', value: 'fast' },
+          { label: 'Ultra Leggera (Fastest)', value: 'fastest' }
+        ]
+      },
+      { key: 'waterSensitive', label: 'Spegni Torcia Sott\'Acqua', type: 'boolean' },
+      { key: 'entities', label: 'Illumina Entita & Oggetti Droppati', type: 'boolean' },
+      { key: 'blockEntities', label: 'Illumina Blocchi Emissivi', type: 'boolean' }
     ]
   }),
   makeMod({
@@ -1742,6 +1770,7 @@ interface LunarModsStoreState {
   mods: ModConfig[]
   xaeroDefaultMigratedV61?: boolean
   superBrightnessMigratedV62?: boolean
+  lunarMinimapMigratedV63?: boolean
   toggleMod: (id: string) => void
   toggleFavorite: (id: string) => void
   updateMod: (id: string, partial: Partial<ModConfig>) => void
@@ -1833,7 +1862,7 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
           'reach-display', 'combo-counter', 'ping-display', 'target-hud',
           'togglesprint-sneak', 'freelook-360', 'smooth-zoom', 'crosshair-customizer',
           'hit-color', 'old-animations', 'viewmodel-customizer', 'low-fire-shield',
-          'no-hurt-cam', 'autogg-glhf', 'autotext-macros', 'fullbright', 'time-weather-changer',
+          'no-hurt-cam', 'autogg-glhf', 'autotext-macros', 'fullbright', 'dynamic-lights', 'time-weather-changer',
           'particle-multiplier', 'block-outline', 'tnt-timer', 'chat-tweaks', 'nametag-tweaks',
           'sound-modifier', 'borderless-fullscreen',
           'epic-3d-armor', 'sword-3d-slash', 'enhanced-enchant-glint', 'reactive-auras',
@@ -1846,7 +1875,7 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
         const smpIds = new Set([
           'minimap-xaero', 'fps-counter', 'coordinates-hud', 'bossbar-compass', 'armor-status', 'potion-effects',
           'ping-display', 'clock-session-timer', 'togglesprint-sneak', 'freelook-360', 'smooth-zoom',
-          'scrollable-tooltips', 'inventory-hud', 'fullbright', 'waypoints-manager',
+          'scrollable-tooltips', 'inventory-hud', 'fullbright', 'dynamic-lights', 'waypoints-manager',
           'clear-glass-water', 'chat-tweaks', 'screenshot-manager',
           'borderless-fullscreen', 'epic-3d-armor', 'sword-3d-slash', 'enhanced-enchant-glint', 'reactive-auras',
           'obsidian-dynamic-island', 'kawase-blur-ui', 'holographic-tooltips', 'liquid-glass-chat', 'liquid-glass-tablist',
@@ -1900,10 +1929,16 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
       merge: (persistedState, currentState) => {
         const persisted = persistedState as Partial<LunarModsStoreState> | undefined
         if (!persisted?.mods?.length) {
-          return { ...currentState, xaeroDefaultMigratedV61: true, superBrightnessMigratedV62: true }
+          return {
+            ...currentState,
+            xaeroDefaultMigratedV61: true,
+            superBrightnessMigratedV62: true,
+            lunarMinimapMigratedV63: true
+          }
         }
         const needsXaeroMigration = !persisted.xaeroDefaultMigratedV61
         const needsBrightnessMigration = !persisted.superBrightnessMigratedV62
+        const needsLunarMinimapMigration = !persisted.lunarMinimapMigratedV63
         // Merge saved user settings into full catalog so new mods never disappear
         const savedMap = new Map(persisted.mods.map((m) => [m.id, m]))
         const mergedMods = INITIAL_LUNAR_MODS.map((def) => {
@@ -1911,9 +1946,20 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
           if (!saved) return def
           const nextSettings = { ...def.settings, ...saved.settings }
           let nextKeybind = saved.keybind ?? def.keybind
+          let nextEnabled = saved.enabled
           if (needsXaeroMigration && def.id === 'minimap-xaero') {
             nextSettings.engine = 'xaero'
             nextSettings.includeWorldMap = true
+            nextEnabled = true
+          }
+          if (needsLunarMinimapMigration && def.id === 'minimap-xaero') {
+            nextSettings.engine = 'obsidian'
+            nextSettings.shape = 'circle'
+            nextSettings.waypoints = true
+            nextEnabled = true
+          }
+          if (needsLunarMinimapMigration && def.id === 'dynamic-lights') {
+            nextEnabled = true
           }
           if (needsBrightnessMigration && def.id === 'fullbright') {
             if (nextKeybind === 'KEY_G') nextKeybind = 'KEY_F7'
@@ -1924,7 +1970,7 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
           }
           return {
             ...def,
-            enabled: needsXaeroMigration && def.id === 'minimap-xaero' ? true : saved.enabled,
+            enabled: nextEnabled,
             favorite: saved.favorite ?? false,
             color: saved.color ?? def.color,
             backgroundColor: saved.backgroundColor ?? def.backgroundColor,
@@ -1941,7 +1987,8 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
           ...currentState,
           mods: mergedMods,
           xaeroDefaultMigratedV61: true,
-          superBrightnessMigratedV62: true
+          superBrightnessMigratedV62: true,
+          lunarMinimapMigratedV63: true
         }
       }
     }

@@ -415,7 +415,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v6.2.0 inizializzato — Social Hub stile Lunar, recupero FPS, Chat senza sfondo, icona Cerca nelle casse, Super Brightness [F7] e fix Schematiche 3D.'
+            'Obsidian Client v6.3.0 inizializzato — Minimappa & Waypoints stile Lunar, copia/invia coordinate in chat e menu [K], Luci Dinamiche reali (torcia in mano).'
         }
       ],
       crashReport: null,

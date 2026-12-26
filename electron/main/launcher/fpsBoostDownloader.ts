@@ -17,7 +17,7 @@ import type {
 } from '../../../src/types/client'
 
 const MODRINTH_API = 'https://api.modrinth.com/v2'
-const HEADERS = { 'User-Agent': 'ObsidianClient/6.2.0 (obsidian-minecraft-launcher)' }
+const HEADERS = { 'User-Agent': 'ObsidianClient/6.3.0 (obsidian-minecraft-launcher)' }
 export const MANAGED_PREFIX = 'obsidian-managed-'
 
 interface ModrinthVersionFile {
@@ -76,7 +76,8 @@ const FPS_STACK_SLUGS: { modId: string; slugs: string[] }[] = [
 const PATCH_FALLBACK_COMPAT_SLUGS = new Set(['moreculling', 'krypton'])
 
 export const FEATURE_MOD_SLUGS: { modIds: string[]; slugs: string[] }[] = [
-  { modIds: ['3d-skin-layers'], slugs: ['3dskinlayers'] }
+  { modIds: ['3d-skin-layers'], slugs: ['3dskinlayers'] },
+  { modIds: ['dynamic-lights'], slugs: ['lambdynamiclights'] }
 ]
 
 const POTATO_HEAVY_SLUGS = new Set([
@@ -90,7 +91,6 @@ const POTATO_HEAVY_SLUGS = new Set([
   'c2me-fabric'
 ])
 const LOW_SPEC_NO_SHADER_HEAVY_SLUGS = new Set([
-  'lambdynamiclights',
   'entitytexturefeatures',
   'entity-model-features',
   'continuity'
@@ -99,7 +99,6 @@ const MEDIOCRE_HEAVY_SLUGS = new Set([
   'continuity',
   'c2me-fabric',
   '3dskinlayers',
-  'lambdynamiclights',
   'entitytexturefeatures',
   'entity-model-features'
 ])
@@ -184,11 +183,11 @@ export function computeManagedRootSlugs(
       }
     }
 
-    // Xaero's Minimap HD & World Map (default minimap engine unless user explicitly chose 'obsidian' or disabled it)
+    // Xaero's Minimap HD & World Map (only installed when user explicitly selects 'xaero'; default is Obsidian Lunar Minimap)
     const minimapMod = mods.find((m) => m.id === 'minimap-xaero')
     const minimapEnabled = minimapMod ? minimapMod.enabled : true
-    const minimapEngine = typeof minimapMod?.settings?.engine === 'string' ? minimapMod.settings.engine : 'xaero'
-    if (minimapEnabled && minimapEngine !== 'obsidian') {
+    const minimapEngine = typeof minimapMod?.settings?.engine === 'string' ? minimapMod.settings.engine : 'obsidian'
+    if (minimapEnabled && minimapEngine === 'xaero') {
       roots.push('xaeros-minimap')
       if (!isPotatoPreset && minimapMod?.settings?.includeWorldMap !== false) {
         roots.push('xaeros-world-map')

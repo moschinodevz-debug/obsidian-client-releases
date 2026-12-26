@@ -7,6 +7,7 @@ import com.obsidian.social.cosmetics.ObsidianWorldFxRenderer;
 import com.obsidian.social.emote.ObsidianEmoteController;
 import com.obsidian.social.hud.ObsidianHudConfig;
 import com.obsidian.social.hud.ObsidianWaypointManager;
+import com.obsidian.social.light.ObsidianDynamicLights;
 import com.obsidian.social.schematic.ObsidianSchematicManager;
 import com.obsidian.social.ui.ObsidianDynamicIsland;
 import com.obsidian.social.ui.ObsidianHostWorldSaver;
@@ -69,6 +70,9 @@ public class MinecraftTickMixin {
         } catch (Throwable ignored) {}
         try {
             ObsidianWaypointManager.tick(mc);
+        } catch (Throwable ignored) {}
+        try {
+            ObsidianDynamicLights.tick(mc);
         } catch (Throwable ignored) {}
     }
 }

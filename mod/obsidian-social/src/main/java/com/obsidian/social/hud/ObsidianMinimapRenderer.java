@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.obsidian.social.ObsidianSocialClient;
+import com.obsidian.social.ui.ObsidianDynamicIsland;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -80,13 +81,15 @@ public final class ObsidianMinimapRenderer {
     private static ClientLevel lastRadarLevel = null;
 
     private static String cachedCoordText = "0, 64, 0";
+    private static String cachedBiomeText = "";
     private static int lastCoordTextX = Integer.MIN_VALUE;
     private static int lastCoordTextY = Integer.MIN_VALUE;
     private static int lastCoordTextZ = Integer.MIN_VALUE;
+    private static long lastBiomeTextMs = 0L;
 
-    // Single 112x112 GPU texture supporting crisp anti-aliased circle + smooth rotation
+    // Single 112x112 GPU texture supporting crisp double-ring Lunar circular bezel + smooth rotation
     private static final float[] VIGNETTE_MUL_LUT = new float[TEX_SIZE * TEX_SIZE];
-    private static final byte[] CIRCLE_KIND_LUT = new byte[TEX_SIZE * TEX_SIZE]; // 0=out, 1=border, 2=in
+    private static final byte[] CIRCLE_KIND_LUT = new byte[TEX_SIZE * TEX_SIZE]; // 0=out, 1=accent rim, 2=in, 3=outer dark bezel
     private static final int[] CIRCLE_BORDER_ALPHA_LUT = new int[TEX_SIZE * TEX_SIZE];
 
     static {
@@ -102,17 +105,23 @@ public final class ObsidianMinimapRenderer {
                     CIRCLE_KIND_LUT[idx] = 0;
                     CIRCLE_BORDER_ALPHA_LUT[idx] = 0;
                     VIGNETTE_MUL_LUT[idx] = 1.0f;
-                } else if (dist >= half - 2.2) {
-                    CIRCLE_KIND_LUT[idx] = 1;
-                    float cov = dist > half - 1.0 ? (float) Math.max(0.0, Math.min(1.0, half - dist)) : 1.0f;
+                } else if (dist >= half - 1.4) {
+                    // Crisp outer obsidian bezel frame (#090B12)
+                    CIRCLE_KIND_LUT[idx] = 3;
+                    float cov = dist > half - 0.9 ? (float) Math.max(0.0, Math.min(1.0, half - dist)) : 1.0f;
                     CIRCLE_BORDER_ALPHA_LUT[idx] = Math.round(cov * 255.0f);
+                    VIGNETTE_MUL_LUT[idx] = 1.0f;
+                } else if (dist >= half - 2.9) {
+                    // Inner colored accent ring
+                    CIRCLE_KIND_LUT[idx] = 1;
+                    CIRCLE_BORDER_ALPHA_LUT[idx] = 255;
                     VIGNETTE_MUL_LUT[idx] = 1.0f;
                 } else {
                     CIRCLE_KIND_LUT[idx] = 2;
                     CIRCLE_BORDER_ALPHA_LUT[idx] = 255;
-                    if (dist > half - 8.0) {
-                        float t = (float) ((dist - (half - 8.0)) / 5.8);
-                        VIGNETTE_MUL_LUT[idx] = Math.max(0.72f, 1.0f - t * 0.28f);
+                    if (dist > half - 9.0) {
+                        float t = (float) ((dist - (half - 9.0)) / 6.1);
+                        VIGNETTE_MUL_LUT[idx] = Math.max(0.70f, 1.0f - t * 0.30f);
                     } else {
                         VIGNETTE_MUL_LUT[idx] = 1.0f;
                     }
@@ -145,7 +154,7 @@ public final class ObsidianMinimapRenderer {
     }
 
     public static int getTotalHeight(boolean showCoords) {
-        return MAP_SIZE + (showCoords ? 16 : 4);
+        return MAP_SIZE + (showCoords ? 26 : 4);
     }
 
     public static long getExploredRevision() {
@@ -286,10 +295,11 @@ public final class ObsidianMinimapRenderer {
 
                     int wx = (int) Math.round(mapCenterPx + offX);
                     int wy = (int) Math.round(mapCenterPx + offY);
-                    g.fill(wx - 3, wy - 3, wx + 3, wy + 3, 0xFF090A0F);
-                    g.fill(wx - 2, wy - 2, wx + 2, wy + 2, 0xFF000000 | w.colorRgb);
+                    ObsidianDynamicIsland.drawIcon(g, ObsidianDynamicIsland.TEX_CIRCLE, wx - 4.0f, wy - 4.0f, 8.0f, 0xFF090B12);
+                    ObsidianDynamicIsland.drawIcon(g, ObsidianDynamicIsland.TEX_CIRCLE, wx - 3.0f, wy - 3.0f, 6.0f, 0xFF000000 | w.colorRgb);
+                    ObsidianDynamicIsland.drawIcon(g, ObsidianDynamicIsland.TEX_CIRCLE, wx - 1.0f, wy - 1.0f, 2.0f, 0xFFFFFFFF);
                     if (forceWide && w.initials != null && !w.initials.isEmpty()) {
-                        g.text(font, w.initials, wx + 4, wy - 4, 0xFFFFFFFF, true);
+                        g.text(font, w.initials, wx + 5, wy - 4, 0xFFFFFFFF, true);
                     }
                 }
             }
@@ -322,15 +332,25 @@ public final class ObsidianMinimapRenderer {
                 }
             }
 
-            // Player center marker + directional tip
+            // Sleek rotating Lunar-style directional chevron pointer
             int cx = 2 + MAP_SIZE / 2;
             int cy = 2 + MAP_SIZE / 2;
             double pointerAngle = lockNorth ? Math.toRadians(player.getYRot() + 90.0) : -Math.PI * 0.5;
-            int tipX = cx + (int) Math.round(Math.cos(pointerAngle) * 5.0);
-            int tipY = cy + (int) Math.round(Math.sin(pointerAngle) * 5.0);
-            g.fill(cx - 2, cy - 2, cx + 2, cy + 2, 0xFF090A0F);
-            g.fill(cx - 1, cy - 1, cx + 1, cy + 1, 0xFFFFFFFF);
-            g.fill(tipX - 1, tipY - 1, tipX + 1, tipY + 1, 0xFF22D3EE);
+            double pCos = Math.cos(pointerAngle);
+            double pSin = Math.sin(pointerAngle);
+            int tipX = cx + (int) Math.round(pCos * 5.2);
+            int tipY = cy + (int) Math.round(pSin * 5.2);
+            int wingLx = cx + (int) Math.round(-pCos * 3.0 - pSin * 3.2);
+            int wingLy = cy + (int) Math.round(-pSin * 3.0 + pCos * 3.2);
+            int wingRx = cx + (int) Math.round(-pCos * 3.0 + pSin * 3.2);
+            int wingRy = cy + (int) Math.round(-pSin * 3.0 - pCos * 3.2);
+            ObsidianDynamicIsland.drawIcon(g, ObsidianDynamicIsland.TEX_CIRCLE, wingLx - 1.5f, wingLy - 1.5f, 3.0f, 0xFF090B12);
+            ObsidianDynamicIsland.drawIcon(g, ObsidianDynamicIsland.TEX_CIRCLE, wingRx - 1.5f, wingRy - 1.5f, 3.0f, 0xFF090B12);
+            ObsidianDynamicIsland.drawIcon(g, ObsidianDynamicIsland.TEX_CIRCLE, cx - 2.5f, cy - 2.5f, 5.0f, 0xFFFFFFFF);
+            ObsidianDynamicIsland.drawIcon(g, ObsidianDynamicIsland.TEX_CIRCLE, tipX - 2.0f, tipY - 2.0f, 4.0f, 0xFF090B12);
+            ObsidianDynamicIsland.drawIcon(g, ObsidianDynamicIsland.TEX_CIRCLE, tipX - 1.3f, tipY - 1.3f, 2.6f, 0xFF38BDF8);
+            ObsidianDynamicIsland.drawIcon(g, ObsidianDynamicIsland.TEX_CIRCLE, wingLx - 0.9f, wingLy - 0.9f, 1.8f, 0xFFE2E8F0);
+            ObsidianDynamicIsland.drawIcon(g, ObsidianDynamicIsland.TEX_CIRCLE, wingRx - 0.9f, wingRy - 0.9f, 1.8f, 0xFFE2E8F0);
 
             // Compass labels (rotate dynamically when lockNorth is false)
             drawCompassLabels(g, font, mapCenterPx, isCircle, cosA, sinA);
@@ -354,8 +374,9 @@ public final class ObsidianMinimapRenderer {
             g.horizontalLine(1, boxW - 2, MAP_SIZE + 2, 0x55FFFFFF);
         }
 
-        // Coordinates strip underneath
+        // Modern rounded coordinates + biome pill underneath
         if (cfg.minimapCoords) {
+            long nowMs = System.currentTimeMillis();
             if (player != null) {
                 int bx = (int) Math.floor(player.getX());
                 int by = (int) Math.floor(player.getY());
@@ -366,18 +387,31 @@ public final class ObsidianMinimapRenderer {
                     lastCoordTextZ = bz;
                     cachedCoordText = bx + ", " + by + ", " + bz;
                 }
+                if (level != null && (nowMs - lastBiomeTextMs) >= 1200L) {
+                    lastBiomeTextMs = nowMs;
+                    try {
+                        String raw = level.getBiome(bx, by, bz).getRegisteredName();
+                        int colon = raw.indexOf(':');
+                        String clean = (colon >= 0 ? raw.substring(colon + 1) : raw).replace('_', ' ');
+                        cachedBiomeText = clean.isEmpty() ? "" : (Character.toUpperCase(clean.charAt(0)) + clean.substring(1));
+                    } catch (Throwable ignored) {}
+                }
             } else {
                 cachedCoordText = "0, 64, 0";
+                cachedBiomeText = "Plains";
             }
-            if (isCircle) {
-                int tw = font.width(cachedCoordText);
-                int pillX = (boxW - tw - 10) / 2;
-                int pillY = MAP_SIZE + 3;
-                g.fill(pillX, pillY, pillX + tw + 10, pillY + 12, 0xC8090B12);
-                g.outline(pillX, pillY, tw + 10, 12, (0x88 << 24) | borderRgb);
-                g.centeredText(font, cachedCoordText, boxW / 2, pillY + 2, 0xFFF8FAFC);
-            } else {
-                g.centeredText(font, cachedCoordText, boxW / 2, MAP_SIZE + 5, 0xFFF8FAFC);
+            int cw = font.width(cachedCoordText);
+            int bw = cachedBiomeText.isEmpty() ? 0 : font.width(cachedBiomeText);
+            int pillW = Math.min(boxW + 12, Math.max(cw, bw) + 14);
+            int pillH = cachedBiomeText.isEmpty() ? 13 : 21;
+            int pillX = (boxW - pillW) / 2;
+            int pillY = MAP_SIZE + 4;
+            ObsidianDynamicIsland.drawSmoothRoundedPill(g, pillX, pillY, pillW, pillH, 0xD40D1018);
+            g.outline(pillX, pillY, pillW, pillH, (0x66 << 24) | borderRgb);
+            g.centeredText(font, cachedCoordText, boxW / 2, pillY + 2, 0xFFF8FAFC);
+            if (!cachedBiomeText.isEmpty()) {
+                String bLine = ObsidianDynamicIsland.truncate(font, cachedBiomeText, pillW - 10);
+                g.centeredText(font, bLine, boxW / 2, pillY + 11, 0xFF94A3B8);
             }
         }
     }
@@ -394,15 +428,13 @@ public final class ObsidianMinimapRenderer {
                 {-1.0, 0.0}   // W
         };
         String[] labels = {"N", "E", "S", "W"};
-        int[] cols = {0xFF22D3EE, 0xFFE2E8F0, 0xFFE2E8F0, 0xFFE2E8F0};
+        int[] cols = {0xFFF43F5E, 0xFFE2E8F0, 0xFFE2E8F0, 0xFFE2E8F0};
         for (int i = 0; i < 4; i++) {
             double rx = dirs[i][0] * cosA - dirs[i][1] * sinA;
             double ry = dirs[i][0] * sinA + dirs[i][1] * cosA;
             int lx = (int) Math.round(centerPx + rx * r) - 2;
             int ly = (int) Math.round(centerPx + ry * r) - 4;
-            if (isCircle) {
-                g.fill(lx - 1, ly - 1, lx + 7, ly + 8, 0xC8090B12);
-            }
+            ObsidianDynamicIsland.drawSmoothRoundedPill(g, lx - 2, ly - 1, 10, 10, 0xE0090B12);
             g.text(font, labels[i], lx, ly, cols[i], true);
         }
     }
@@ -433,9 +465,13 @@ public final class ObsidianMinimapRenderer {
                             minimapImage.setPixel(px, py, 0x00000000);
                             continue;
                         }
-                        if (kind == 1) {
+                        if (kind == 3) {
                             int a = CIRCLE_BORDER_ALPHA_LUT[lutIdx];
-                            minimapImage.setPixel(px, py, (a << 24) | (br << 16) | (bg << 8) | bb);
+                            minimapImage.setPixel(px, py, (a << 24) | 0x090B12);
+                            continue;
+                        }
+                        if (kind == 1) {
+                            minimapImage.setPixel(px, py, 0xFF000000 | (br << 16) | (bg << 8) | bb);
                             continue;
                         }
                     }

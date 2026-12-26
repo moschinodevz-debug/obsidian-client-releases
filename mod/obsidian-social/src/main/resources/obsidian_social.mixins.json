@@ -47,7 +47,8 @@
     "AbstractContainerScreenMixin",
     "LightmapRenderStateExtractorMixin",
     "ScreenEffectRendererMixin",
-    "LevelMixin"
+    "LevelMixin",
+    "LightCoordsUtilMixin"
   ],
   "injectors": {
     "defaultRequire": 0

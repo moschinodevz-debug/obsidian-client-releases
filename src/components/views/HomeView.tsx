@@ -179,7 +179,7 @@ export const HomeView: React.FC = () => {
             <span className="text-emerald-400">{activeAccount.username}</span>
           </h2>
           <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-zinc-400">
-            v6.2.0
+            v6.3.0
           </span>
         </div>
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -227,7 +227,7 @@ export const HomeView: React.FC = () => {
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-semibold tracking-wider uppercase bg-emerald-500/12 text-emerald-300 border border-emerald-500/25">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                Release v6.2.0
+                Release v6.3.0
               </span>
               <span
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-semibold border ${
@@ -264,7 +264,7 @@ export const HomeView: React.FC = () => {
 
             <p className="text-xs text-zinc-400 leading-relaxed max-w-lg">
               {selectedVersionInfo?.description ??
-                `Suite desktop completa con Social Hub stile Lunar, Super Brightness [F7], chat pulita senza sfondo, icona Cerca sulle casse aperte, Schematiche 3D fixate e FPS ottimizzati.`}
+                `Suite desktop completa con Minimappa & Waypoints stile Lunar, copia coordinate in chat e menu [K], Luci Dinamiche (torcia in mano), Social Hub e Schematiche 3D.`}
             </p>
           </div>
 

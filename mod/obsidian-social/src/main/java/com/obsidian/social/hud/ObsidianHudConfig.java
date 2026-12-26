@@ -91,9 +91,13 @@ public final class ObsidianHudConfig {
     private static volatile boolean chestSearchThroughWalls = true;
 
     // v6.2.0 Super Brightness (Fullbright) & Real Gameplay Features
-    private static volatile boolean fullbrightEnabled = true;
+    private static volatile boolean fullbrightEnabled = false;
     private static volatile String fullbrightMode = "super-bright";
     private static volatile double fullbrightGamma = 1500.0;
+    private static volatile boolean dynamicLightsEnabled = true;
+    private static volatile String dynamicLightsMode = "fancy";
+    private static volatile boolean dynamicLightsWaterSensitive = false;
+    private static volatile boolean waypointsExplicitlyDisabled = false;
     private static volatile boolean noHurtCamEnabled = true;
     private static volatile double noHurtCamIntensity = 15.0;
     private static volatile boolean lowFireEnabled = true;
@@ -127,7 +131,15 @@ public final class ObsidianHudConfig {
     public static boolean isFullbrightEnabled() { return fullbrightEnabled; }
     public static String getFullbrightMode() { return fullbrightMode; }
     public static double getFullbrightGamma() { return fullbrightGamma; }
+    public static boolean isDynamicLightsEnabled() { return dynamicLightsEnabled; }
+    public static String getDynamicLightsMode() { return dynamicLightsMode; }
+    public static boolean isDynamicLightsWaterSensitive() { return dynamicLightsWaterSensitive; }
     public static boolean isNoHurtCamEnabled() { return noHurtCamEnabled; }
+    public static boolean isWaypointsEnabled() {
+        WidgetConfig cfg = WIDGETS.get("minimap-xaero");
+        boolean minimapWp = cfg != null && cfg.enabled && cfg.minimapWaypoints;
+        return minimapWp || !waypointsExplicitlyDisabled;
+    }
     public static double getNoHurtCamScale() { return clamp(noHurtCamIntensity / 100.0, 0.0, 1.0); }
     public static boolean isLowFireEnabled() { return lowFireEnabled; }
     public static double getLowFireOffset() { return clamp(lowFireOffset, -0.6, 0.0); }
@@ -185,12 +197,12 @@ public final class ObsidianHudConfig {
             this.bgOpacity = bgOpacity;
             this.borderEnabled = borderEnabled;
             this.textShadow = textShadow;
-            this.minimapEngine = "xaero";
+            this.minimapEngine = "obsidian";
             this.minimapZoom = 2.0;
             this.minimapCaveMode = true;
             this.minimapRadar = true;
             this.minimapCoords = true;
-            this.minimapShape = "square";
+            this.minimapShape = "circle";
             this.minimapLockNorth = false;
             this.minimapWaypoints = true;
         }
@@ -562,10 +574,21 @@ public final class ObsidianHudConfig {
             }
             JsonObject mBright = getModObj(modsObj, "fullbright");
             if (mBright != null) {
-                fullbrightEnabled = getBool(mBright, "enabled", true);
+                fullbrightEnabled = getBool(mBright, "enabled", false);
                 JsonObject s = getSettingsObj(mBright);
                 fullbrightMode = getStr(s, "mode", "super-bright");
                 fullbrightGamma = clamp(getDouble(s, "gammaPercent", 1500.0), 100.0, 1600.0);
+            }
+            JsonObject mDyn = getModObj(modsObj, "dynamic-lights");
+            if (mDyn != null) {
+                dynamicLightsEnabled = getBool(mDyn, "enabled", true);
+                JsonObject s = getSettingsObj(mDyn);
+                dynamicLightsMode = getStr(s, "mode", "fancy");
+                dynamicLightsWaterSensitive = getBool(s, "waterSensitive", false);
+            }
+            JsonObject mWp = getModObj(modsObj, "waypoints-manager");
+            if (mWp != null) {
+                waypointsExplicitlyDisabled = !getBool(mWp, "enabled", true);
             }
             JsonObject mHurt = getModObj(modsObj, "no-hurt-cam");
             if (mHurt != null) {

@@ -43,6 +43,8 @@ public class ObsidianOptionsScreen extends Screen {
                 "Chat Senza Sfondo", ObsidianHudConfig::isLiquidGlassChatEnabled));
         this.toggles.add(new Toggle("fullbright", null,
                 "Super Brightness [F7]", ObsidianHudConfig::isFullbrightEnabled));
+        this.toggles.add(new Toggle("dynamic-lights", null,
+                "Luci Dinamiche (Torcia)", ObsidianHudConfig::isDynamicLightsEnabled));
         this.toggles.add(new Toggle("no-hurt-cam", null,
                 "No Hurt Cam", ObsidianHudConfig::isNoHurtCamEnabled));
         this.toggles.add(new Toggle("low-fire-shield", null,

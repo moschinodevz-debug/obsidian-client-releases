@@ -196,6 +196,31 @@ public abstract class ChatComponentMixin {
                 int lineY = y0 + groupPadY + li * lineStep;
                 int lineX = cardX + textPadX + (li == 0 ? (tsOffset + logoOffset) : 2);
                 g.text(font, vg.lines().get(li).content(), lineX, lineY, textColor, true);
+
+                if (isOpen && li == 0 && vg.meta() != null && vg.meta().parsedCoords != null) {
+                    int[] cc = vg.meta().parsedCoords;
+                    String lbl = vg.meta().parsedLabel != null ? vg.meta().parsedLabel : "Chat";
+                    int btnX = lineX + font.width(vg.lines().get(li).content()) + 5;
+                    int btnY = lineY - 1;
+                    String copyTxt = "Copia";
+                    int copyW = font.width(copyTxt) + 6;
+                    g.fill(btnX, btnY, btnX + copyW, btnY + 9, 0xD80E2A3A);
+                    g.text(font, copyTxt, btnX + 3, lineY, 0xFF38BDF8, false);
+                    ObsidianChatController.addActionHitbox(
+                            btnX * scale, btnY * scale, (btnX + copyW) * scale, (btnY + 9) * scale,
+                            ObsidianChatController.ActionKind.COPY_COORDS, lbl, cc[0], cc[1], cc[2]
+                    );
+
+                    int wpX = btnX + copyW + 3;
+                    String wpTxt = "+ WP";
+                    int wpW = font.width(wpTxt) + 6;
+                    g.fill(wpX, btnY, wpX + wpW, btnY + 9, 0xD80D2E20);
+                    g.text(font, wpTxt, wpX + 3, lineY, 0xFF4ADE80, false);
+                    ObsidianChatController.addActionHitbox(
+                            wpX * scale, btnY * scale, (wpX + wpW) * scale, (btnY + 9) * scale,
+                            ObsidianChatController.ActionKind.ADD_WAYPOINT, lbl, cc[0], cc[1], cc[2]
+                    );
+                }
             }
 
             if (isOpen && vg.meta() != null) {

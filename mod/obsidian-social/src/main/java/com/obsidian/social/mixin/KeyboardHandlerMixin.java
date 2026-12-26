@@ -82,8 +82,8 @@ public abstract class KeyboardHandlerMixin {
             return;
         }
 
-        // Key K opens Waypoints Manager when native Obsidian minimap is active
-        if (keyEvent.key() == InputConstants.KEY_K && mc.gui.screen() == null && ObsidianHudConfig.isNativeMinimapActive()) {
+        // Key K opens modern Lunar Waypoints Manager (available with both Obsidian and Xaero minimap)
+        if (keyEvent.key() == InputConstants.KEY_K && mc.gui.screen() == null && ObsidianHudConfig.isWaypointsEnabled()) {
             mc.execute(() -> {
                 if (mc.gui.screen() == null) {
                     mc.gui.setScreen(new ObsidianWaypointScreen(null));

@@ -4,16 +4,18 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
-import com.obsidian.social.ui.ObsidianThemeRenderer;
+import com.obsidian.social.ui.ObsidianDynamicIsland;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.network.chat.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -31,6 +33,14 @@ public class ObsidianFullscreenMapScreen extends Screen {
     private double viewCenterZ = 0.0;
     private double zoom = 2.0; // pixels per block
     private boolean dragging = false;
+    private String selectedWaypointId = null;
+    private int lastHoverWX = 0;
+    private int lastHoverWY = 64;
+    private int lastHoverWZ = 0;
+    private record PopBtn(int x, int y, int w, int h, String label, int bgRgb, int fgRgb, Runnable action) {
+        boolean hit(double mx, double my) { return mx >= x && mx <= x + w && my >= y && my <= y + h; }
+    }
+    private final List<PopBtn> popButtons = new ArrayList<>();
 
     private NativeImage mapImg = null;
     private TextureResources mapTex = null;
@@ -117,6 +127,21 @@ public class ObsidianFullscreenMapScreen extends Screen {
                     }
                 }).bounds(x, y, 86, 18).build()
         );
+        x += 90;
+
+        this.addRenderableWidget(
+                Button.builder(Component.literal("Copia Coords").withColor(0x7DD3FC), btn -> {
+                    if (this.minecraft != null && this.minecraft.player != null) {
+                        ObsidianWaypointManager.copyCoordsToClipboard(
+                                this.minecraft,
+                                "Posizione",
+                                (int) Math.floor(this.minecraft.player.getX()),
+                                (int) Math.floor(this.minecraft.player.getY()),
+                                (int) Math.floor(this.minecraft.player.getZ())
+                        );
+                    }
+                }).bounds(x, y, 78, 18).build()
+        );
 
         this.addRenderableWidget(
                 Button.builder(Component.literal("Centra"), btn -> {
@@ -173,35 +198,78 @@ public class ObsidianFullscreenMapScreen extends Screen {
             g.blit(mapTex.textureView(), mapTex.sampler(), 0, topBar, viewW, topBar + viewH, 0f, 1f, 0f, 1f);
         }
 
-        // Render Waypoints onto fullscreen map
+        // Render Waypoints onto fullscreen map + interactive popover
+        this.popButtons.clear();
         Minecraft mc = Minecraft.getInstance();
         double blocksPerScreenPx = 1.0 / zoom;
         if (mc != null) {
             List<ObsidianWaypointManager.Waypoint> wps = ObsidianWaypointManager.getWaypointsForCurrentContext(mc);
+            ObsidianWaypointManager.Waypoint selectedWp = null;
+            int selSx = 0, selSy = 0;
             for (ObsidianWaypointManager.Waypoint w : wps) {
                 int sx = (int) Math.round(viewW * 0.5 + (w.x + 0.5 - viewCenterX) * zoom);
                 int sy = topBar + (int) Math.round(viewH * 0.5 + (w.z + 0.5 - viewCenterZ) * zoom);
                 if (sx < -20 || sx > viewW + 20 || sy < topBar - 10 || sy > topBar + viewH + 10) continue;
-                g.fill(sx - 4, sy - 4, sx + 4, sy + 4, 0xFF090A0F);
-                g.fill(sx - 3, sy - 3, sx + 3, sy + 3, 0xFF000000 | w.colorRgb);
+                boolean isSel = w.id.equals(selectedWaypointId);
+                ObsidianDynamicIsland.drawIcon(g, ObsidianDynamicIsland.TEX_CIRCLE, sx - 5.0f, sy - 5.0f, 10.0f, 0xFF090B12);
+                ObsidianDynamicIsland.drawIcon(g, ObsidianDynamicIsland.TEX_CIRCLE, sx - 4.0f, sy - 4.0f, 8.0f, 0xFF000000 | w.colorRgb);
+                if (isSel) {
+                    ObsidianDynamicIsland.drawIcon(g, ObsidianDynamicIsland.TEX_CIRCLE, sx - 1.5f, sy - 1.5f, 3.0f, 0xFFFFFFFF);
+                    selectedWp = w;
+                    selSx = sx;
+                    selSy = sy;
+                }
                 int tw = this.font.width(w.name);
-                g.fill(sx - tw / 2 - 3, sy + 5, sx + tw / 2 + 3, sy + 16, 0xC8090B12);
-                g.centeredText(this.font, w.name, sx, sy + 7, 0xFFF8FAFC);
+                ObsidianDynamicIsland.drawSmoothRoundedPill(g, sx - tw / 2 - 4, sy + 6, tw + 8, 12, 0xD80D1017);
+                g.centeredText(this.font, w.name, sx, sy + 8, 0xFFF8FAFC);
+            }
+
+            if (selectedWp != null) {
+                final ObsidianWaypointManager.Waypoint wp = selectedWp;
+                int popW = 128;
+                int popH = 86;
+                int px = Math.min(viewW - popW - 6, Math.max(6, selSx + 10));
+                int py = Math.min(topBar + viewH - popH - 6, Math.max(topBar + 6, selSy - popH / 2));
+                ObsidianDynamicIsland.drawSmoothRoundedPill(g, px, py, popW, popH, 0xF20D1017);
+                g.outline(px, py, popW, popH, 0x88000000 | wp.colorRgb);
+                g.text(this.font, ObsidianDynamicIsland.truncate(this.font, wp.name, popW - 14), px + 7, py + 6, 0xFFF8FAFC, true);
+                g.text(this.font, wp.x + ", " + wp.y + ", " + wp.z, px + 7, py + 17, 0xFF94A3B8, false);
+                popButtons.add(new PopBtn(px + 6, py + 29, popW - 12, 16, "Copia Coords", 0x0E2A3A, 0xFF7DD3FC,
+                        () -> ObsidianWaypointManager.copyCoordsToClipboard(mc, wp.name, wp.x, wp.y, wp.z)));
+                popButtons.add(new PopBtn(px + 6, py + 47, popW - 12, 16, "Invia in Chat", 0x261742, 0xFFD8B4FE,
+                        () -> ObsidianWaypointManager.shareWaypointInChat(mc, wp.name, wp.x, wp.y, wp.z)));
+                popButtons.add(new PopBtn(px + 6, py + 65, 36, 15, wp.enabled ? "ON" : "OFF",
+                        wp.enabled ? 0x124729 : 0x1C202B, wp.enabled ? 0xFF6EE7B7 : 0xFF94A3B8,
+                        () -> ObsidianWaypointManager.toggleWaypoint(wp.id)));
+                popButtons.add(new PopBtn(px + 44, py + 65, 30, 15, "TP", 0x1C202B, 0xFFE2E8F0, () -> {
+                    ClientPacketListener conn = mc.getConnection();
+                    if (conn != null) conn.sendCommand("tp " + wp.x + " " + wp.y + " " + wp.z);
+                    this.onClose();
+                }));
+                popButtons.add(new PopBtn(px + 76, py + 65, 46, 15, "Elimina", 0x2B151D, 0xFFFDA4AF, () -> {
+                    ObsidianWaypointManager.deleteWaypoint(wp.id);
+                    selectedWaypointId = null;
+                }));
+                for (PopBtn b : popButtons) {
+                    ObsidianDynamicIsland.drawSmoothRoundedPill(g, b.x, b.y, b.w, b.h, 0xFF000000 | b.bgRgb);
+                    g.centeredText(this.font, b.label, b.x + b.w / 2, b.y + (b.h - 8) / 2, b.fgRgb);
+                }
             }
 
             // Player marker
             if (mc.player != null) {
                 int px = (int) Math.round(viewW * 0.5 + (mc.player.getX() - viewCenterX) * zoom);
                 int py = topBar + (int) Math.round(viewH * 0.5 + (mc.player.getZ() - viewCenterZ) * zoom);
-                g.fill(px - 3, py - 3, px + 3, py + 3, 0xFF090A0F);
-                g.fill(px - 2, py - 2, px + 2, py + 2, 0xFF22D3EE);
+                ObsidianDynamicIsland.drawIcon(g, ObsidianDynamicIsland.TEX_CIRCLE, px - 4.0f, py - 4.0f, 8.0f, 0xFF090B12);
+                ObsidianDynamicIsland.drawIcon(g, ObsidianDynamicIsland.TEX_CIRCLE, px - 2.5f, py - 2.5f, 5.0f, 0xFF38BDF8);
             }
         }
 
-        // Top & bottom Obsidian bars
-        ObsidianThemeRenderer.drawSmoothGlassPanel(g, 0, 0, this.width, topBar, 0xE60B0D16);
-        g.fill(0, this.height - botBar, this.width, this.height, 0xE60B0D16);
-        g.fill(0, this.height - botBar, this.width, this.height - botBar + 1, 0x44A855F7);
+        // Top & bottom matte Lunar bars
+        g.fill(0, 0, this.width, topBar, 0xEE0D1017);
+        g.fill(0, topBar - 1, this.width, topBar, 0x22FFFFFF);
+        g.fill(0, this.height - botBar, this.width, this.height, 0xEE0D1017);
+        g.fill(0, this.height - botBar, this.width, this.height - botBar + 1, 0x448B5CF6);
 
         // Hover coordinate readout
         int mouseX = mc != null ? (int) mc.mouseHandler.getScaledXPos(mc.getWindow()) : viewW / 2;
@@ -210,12 +278,15 @@ public class ObsidianFullscreenMapScreen extends Screen {
         int hoverWZ = (int) Math.floor(viewCenterZ + (mouseY - (topBar + viewH * 0.5)) * blocksPerScreenPx);
         int defY = mc != null && mc.player != null ? (int) Math.floor(mc.player.getY()) : 64;
         int hoverWY = ObsidianMinimapRenderer.sampleExploredHeight(hoverWX, hoverWZ, defY);
+        lastHoverWX = hoverWX;
+        lastHoverWY = hoverWY;
+        lastHoverWZ = hoverWZ;
 
         String leftInfo = "Cursore: " + hoverWX + ", " + hoverWY + ", " + hoverWZ
                 + "  |  Zoom: " + String.format("%.1fx", zoom)
-                + "  |  Chunk esplorati: " + ObsidianMinimapRenderer.getExploredChunkCount();
+                + "  |  Chunk: " + ObsidianMinimapRenderer.getExploredChunkCount();
         g.text(this.font, leftInfo, 10, this.height - 16, 0xFFCBD5E1, false);
-        String hint = "Trascina = Sposta  •  Rotellina = Zoom  •  Click Destro = Nuovo Waypoint";
+        String hint = "Trascina = Sposta  •  [C] Copia Coords  •  Click Destro = Nuovo Waypoint";
         g.text(this.font, hint, this.width - 10 - this.font.width(hint), this.height - 16, 0xFF94A3B8, false);
     }
 
@@ -277,6 +348,27 @@ public class ObsidianFullscreenMapScreen extends Screen {
             return true;
         }
         if (event.isLeftMouse()) {
+            for (int i = popButtons.size() - 1; i >= 0; i--) {
+                PopBtn b = popButtons.get(i);
+                if (b.hit(event.x(), event.y())) {
+                    b.action.run();
+                    return true;
+                }
+            }
+            if (this.minecraft != null) {
+                List<ObsidianWaypointManager.Waypoint> wps = ObsidianWaypointManager.getWaypointsForCurrentContext(this.minecraft);
+                int viewW = this.width;
+                int viewH = Math.max(40, this.height - topBar - botBar);
+                for (ObsidianWaypointManager.Waypoint w : wps) {
+                    int sx = (int) Math.round(viewW * 0.5 + (w.x + 0.5 - viewCenterX) * zoom);
+                    int sy = topBar + (int) Math.round(viewH * 0.5 + (w.z + 0.5 - viewCenterZ) * zoom);
+                    if (Math.hypot(event.x() - sx, event.y() - sy) <= 9.0) {
+                        selectedWaypointId = w.id.equals(selectedWaypointId) ? null : w.id;
+                        return true;
+                    }
+                }
+            }
+            selectedWaypointId = null;
             dragging = true;
             return true;
         }
@@ -316,6 +408,10 @@ public class ObsidianFullscreenMapScreen extends Screen {
         }
         if (event.key() == InputConstants.KEY_K && this.minecraft != null) {
             this.minecraft.gui.setScreen(new ObsidianWaypointScreen(this));
+            return true;
+        }
+        if (event.key() == InputConstants.KEY_C && this.minecraft != null) {
+            ObsidianWaypointManager.copyCoordsToClipboard(this.minecraft, "Mappa", lastHoverWX, lastHoverWY, lastHoverWZ);
             return true;
         }
         return super.keyPressed(event);

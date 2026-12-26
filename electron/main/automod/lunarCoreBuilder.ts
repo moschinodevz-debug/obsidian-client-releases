@@ -144,6 +144,44 @@ class LunarCoreBuilder {
 
     fs.writeFileSync(configPath, JSON.stringify(serialized, null, 2), 'utf-8')
 
+    // Sync LambDynamicLights 4.x TOML config (OptiFine-style held torch/lantern lighting)
+    const dynLightsMod = modsMap['dynamic-lights']
+    if (dynLightsMod) {
+      const dynEnabled = Boolean(dynLightsMod.enabled)
+      const dynSettings = (dynLightsMod.settings as Record<string, unknown> | undefined) ?? {}
+      const rawMode = typeof dynSettings.mode === 'string' ? dynSettings.mode : 'fancy'
+      const allowedModes = new Set(['off', 'fastest', 'fast', 'fancy'])
+      const effectiveMode = !dynEnabled
+        ? 'off'
+        : lowEndGpu && rawMode === 'fancy'
+          ? 'fast'
+          : allowedModes.has(rawMode)
+            ? rawMode
+            : 'fancy'
+      const waterSensitive = dynSettings.waterSensitive === true ? 'true' : 'false'
+      const blockEntities = dynSettings.blockEntities === false ? 'false' : 'true'
+      const entities = dynSettings.entities === false ? 'false' : 'true'
+      const ldlTomlPath = path.join(profileDir, 'config', 'lambdynlights.toml')
+      const ldlLines = [
+        '# Obsidian Client - LambDynamicLights 4.x Managed Configuration',
+        `mode = "${effectiveMode}"`,
+        '',
+        '[light_sources]',
+        `water_sensitive_check = ${waterSensitive}`,
+        `block_entities = ${blockEntities}`,
+        `entities = ${entities}`,
+        'self = true',
+        'tnt = "fancy"',
+        'creeper = "simple"',
+        ''
+      ].join('\n')
+      try {
+        fs.writeFileSync(ldlTomlPath, ldlLines, 'utf-8')
+      } catch {
+        // ignore locked config
+      }
+    }
+
     // Write clean Lunar-styled default config for Xaero's Minimap and sync shape/lockNorth
     const minimapEffective = modsMap['minimap-xaero']
     const minimapEffectiveEnabled = Boolean(minimapEffective?.enabled)

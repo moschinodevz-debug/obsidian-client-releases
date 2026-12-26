@@ -1,3 +1,23 @@
+# Obsidian Client v6.3.0
+
+Minimappa e **Waypoints moderni stile Lunar Client**, copia/condivisione **coordinate direttamente in chat e dal menu `[K]`**, e **Luci Dinamiche reali (torcia in mano)** identiche a OptiFine.
+
+## Novita principali
+- **Luci Dinamiche reali (Torcia in mano — OptiFine parity)**:
+  - Nuova mod dedicata `Luci Dinamiche (Torcia in Mano)` attiva di default: installa automaticamente `LambDynamicLights 4.x` (`lambdynamiclights`) sui profili OpenGL/Sodium/Iris e genera/sincronizza `config/lambdynlights.toml` in automatico (`fancy`, `fast` su GPU deboli, `off` se disattivata).
+  - Aggiunto bridge runtime `ObsidianDynamicLights` per cambiare stato/modalita al volo da **Opzioni Obsidian** senza riavviare, piu un motore **fallback nativo** (`LightCoordsUtilMixin` + `ClientLevel.setSectionRangeDirty`) per VulkanMod, Potato PC e avvii offline: illumini caverne e ambienti bui tenendo in mano principale o secondaria Torce, Lanterne, Secchi di Lava, Glowstone, Blaze Rod, Bacche Luminose e tutti i blocchi emissivi.
+  - `Super Brightness [F7]` ora parte disattivato di default sui nuovi profili per valorizzare subito la torcia in mano e le shader (sempre attivabile istantaneamente con **F7**).
+- **Minimappa moderna stile Lunar Client** (`Obsidian Minimap & Waypoints` predefinita, forma **Circolare**):
+  - Doppia ghiera circolare anti-aliased (bordo esterno scuro `#090B12` + anello interno accentato), puntatore direzionale a chevron ruotante, badge bussola compatti con `N` rosso-corallo, marker waypoint circolari con centro bianco e pillola arrotondata con **Coordinate + Bioma** sotto la mappa.
+  - Migrazione automatica v6.3.0 al motore `obsidian` circolare (rimane sempre possibile scegliere `Xaero's Minimap` dalla pagina Mod).
+- **Waypoints `[K]` e Mappa `[M]` ridisegnati stile Lunar Client**:
+  - Pannello moderno matte obsidian con ricerca live, pannello crea/modifica inline con tasto `Q` (usa posizione attuale) e swatch circolari, righe waypoint con badge iniziali, distanza live in metri e 6 pulsanti rapidi (`ON/OFF`, `Copia`, `Chat`, `Mod`, `TP`, `Elimina`).
+  - Il tasto **`K`** funziona ora sempre indipendentemente dal motore minimappa; i raggi 3D si attenuano dolcemente sotto i 12 blocchi per non abbagliare vicino alla base; i tag flottanti in-game usano pillole arrotondate con pallino colorato e distanza.
+  - Nella **Mappa a schermo intero `[M]`**: tasto `Copia Coords`, scorciatoia **`C`** per copiare le coordinate esatte sotto il cursore e popover interattivo cliccando un waypoint (`Copia Coords`, `Invia in Chat`, `ON/OFF`, `TP`, `Elimina`).
+- **Coordinate cliccabili direttamente in chat**:
+  - Barra rapida matte in basso a destra nella chat aperta con **`Copia Coords`**, **`Invia Coords`** (Shift+click per inserirle nel campo di testo) e **`+ Waypoint`**.
+  - Riconoscimento automatico delle coordinate nei messaggi in chat (sia `X: ... Y: ... Z: ...` che `x, y, z`) con pillole inline **`[Copia]`** e **`[+ WP]`** cliccabili con un solo click, mantenendo la chat completamente priva di sfondo.
+
 # Obsidian Client v6.2.0
 
 Nuova sezione **Social & Satellite stile Lunar Client**, recupero ed ottimizzazione **FPS** sui renderer introdotti nella v6.1.0, **Chat completamente senza sfondo**, icona **lente di ricerca cliccabile** sulle casse aperte, **Super Brightness [F7]** + nuove feature reali in-game e fix completo delle **Schematiche 3D**.

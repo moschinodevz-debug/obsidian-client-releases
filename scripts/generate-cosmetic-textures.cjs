@@ -1513,7 +1513,24 @@ function main() {
     return Math.min(ring, handle)
   })
 
-  console.log(`[generate-cosmetic-textures] Generated 22 anti-aliased di_*.png Dynamic Island icons in ${UI_OUT_DIR}`)
+  // 23. di_pin.png (modern teardrop waypoint pin with circular cutout)
+  writeSdfIconAA('di_pin.png', (px, py) => {
+    const bulb = Math.hypot(px - 32, py - 24) - 15.0
+    const tip = sdTriPx(px, py, 18.0, 28.0, 46.0, 28.0, 32.0, 54.0) - 0.8
+    const hole = Math.hypot(px - 32, py - 24) - 6.2
+    return Math.max(Math.min(bulb, tip), -hole)
+  })
+
+  // 24. di_copy.png (modern overlapping copy squares)
+  writeSdfIconAA('di_copy.png', (px, py) => {
+    const front = Math.abs(sdRoundedBoxPx(px, py, 36.0, 36.0, 12.0, 13.0, 3.0)) - 2.6
+    const backRaw = Math.abs(sdRoundedBoxPx(px, py, 25.0, 25.0, 11.0, 12.0, 3.0)) - 2.5
+    const frontMask = sdRoundedBoxPx(px, py, 36.0, 36.0, 13.5, 14.5, 3.5)
+    const back = Math.max(backRaw, -frontMask)
+    return Math.min(front, back)
+  })
+
+  console.log(`[generate-cosmetic-textures] Generated 24 anti-aliased di_*.png Dynamic Island icons in ${UI_OUT_DIR}`)
 }
 
 main()
