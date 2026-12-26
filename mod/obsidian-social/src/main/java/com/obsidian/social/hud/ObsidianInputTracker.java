@@ -2,6 +2,10 @@ package com.obsidian.social.hud;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -19,6 +23,10 @@ public final class ObsidianInputTracker {
     private static double lastZ = 0.0;
     private static long lastPosTimeMs = 0L;
     private static double smoothedBps = 0.0;
+
+    private static volatile double lastReachBlocks = 0.0;
+    private static volatile int comboCount = 0;
+    private static volatile long lastHitMs = 0L;
 
     private ObsidianInputTracker() {}
 
@@ -69,6 +77,42 @@ public final class ObsidianInputTracker {
 
     public static void toggleSprint() {
         sprintToggled = !sprintToggled;
+    }
+
+    public static void onAttackEntity(Player attacker, Entity target) {
+        if (attacker == null || target == null) return;
+        try {
+            Vec3 eye = attacker.getEyePosition();
+            AABB box = target.getBoundingBox();
+            double cx = Math.max(box.minX, Math.min(eye.x, box.maxX));
+            double cy = Math.max(box.minY, Math.min(eye.y, box.maxY));
+            double cz = Math.max(box.minZ, Math.min(eye.z, box.maxZ));
+            double dist = eye.distanceTo(new Vec3(cx, cy, cz));
+            if (dist >= 0.0 && dist <= 10.0) {
+                lastReachBlocks = dist;
+            }
+            long now = System.currentTimeMillis();
+            if (now - lastHitMs > 3000L) {
+                comboCount = 1;
+            } else {
+                comboCount = Math.min(999, comboCount + 1);
+            }
+            lastHitMs = now;
+        } catch (Throwable ignored) {}
+    }
+
+    public static void resetCombo() {
+        comboCount = 0;
+    }
+
+    public static double getLastReachBlocks() {
+        if (System.currentTimeMillis() - lastHitMs > 4500L) return 0.0;
+        return lastReachBlocks;
+    }
+
+    public static int getComboCount() {
+        if (System.currentTimeMillis() - lastHitMs > 3000L) return 0;
+        return comboCount;
     }
 
     public static double updateAndGetBps(LocalPlayer player) {

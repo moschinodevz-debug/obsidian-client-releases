@@ -85,6 +85,42 @@ public final class ObsidianMinimapRenderer {
     private static int lastCoordTextZ = Integer.MIN_VALUE;
 
     // Single 112x112 GPU texture supporting crisp anti-aliased circle + smooth rotation
+    private static final float[] VIGNETTE_MUL_LUT = new float[TEX_SIZE * TEX_SIZE];
+    private static final byte[] CIRCLE_KIND_LUT = new byte[TEX_SIZE * TEX_SIZE]; // 0=out, 1=border, 2=in
+    private static final int[] CIRCLE_BORDER_ALPHA_LUT = new int[TEX_SIZE * TEX_SIZE];
+
+    static {
+        double half = TEX_SIZE * 0.5;
+        for (int py = 0; py < TEX_SIZE; py++) {
+            double dy = py + 0.5 - half;
+            int rowOff = py * TEX_SIZE;
+            for (int px = 0; px < TEX_SIZE; px++) {
+                double dx = px + 0.5 - half;
+                double dist = Math.hypot(dx, dy);
+                int idx = rowOff + px;
+                if (dist > half) {
+                    CIRCLE_KIND_LUT[idx] = 0;
+                    CIRCLE_BORDER_ALPHA_LUT[idx] = 0;
+                    VIGNETTE_MUL_LUT[idx] = 1.0f;
+                } else if (dist >= half - 2.2) {
+                    CIRCLE_KIND_LUT[idx] = 1;
+                    float cov = dist > half - 1.0 ? (float) Math.max(0.0, Math.min(1.0, half - dist)) : 1.0f;
+                    CIRCLE_BORDER_ALPHA_LUT[idx] = Math.round(cov * 255.0f);
+                    VIGNETTE_MUL_LUT[idx] = 1.0f;
+                } else {
+                    CIRCLE_KIND_LUT[idx] = 2;
+                    CIRCLE_BORDER_ALPHA_LUT[idx] = 255;
+                    if (dist > half - 8.0) {
+                        float t = (float) ((dist - (half - 8.0)) / 5.8);
+                        VIGNETTE_MUL_LUT[idx] = Math.max(0.72f, 1.0f - t * 0.28f);
+                    } else {
+                        VIGNETTE_MUL_LUT[idx] = 1.0f;
+                    }
+                }
+            }
+        }
+    }
+
     private static NativeImage minimapImage = null;
     private static TextureResources minimapTexture = null;
     private static volatile boolean minimapTextureDirty = true;
@@ -92,6 +128,7 @@ public final class ObsidianMinimapRenderer {
     private static float lastRenderedYaw = Float.NaN;
     private static boolean lastRenderedCircle = false;
     private static int lastRenderedBorderRgb = 0;
+    private static long lastTextureUploadMs = 0L;
 
     private ObsidianMinimapRenderer() {}
 
@@ -202,12 +239,14 @@ public final class ObsidianMinimapRenderer {
             double cosA = Math.cos(rotRad);
             double sinA = Math.sin(rotRad);
 
-            boolean rotChanged = Float.isNaN(lastRenderedYaw) || Math.abs(mapYaw - lastRenderedYaw) >= 1.2f;
+            boolean rotChanged = Float.isNaN(lastRenderedYaw)
+                    || (Math.abs(mapYaw - lastRenderedYaw) >= 2.5f && (now - lastTextureUploadMs) >= 66L);
             if (minimapTextureDirty || rotChanged || lastRenderedCircle != isCircle || lastRenderedBorderRgb != borderRgb) {
                 rebuildMinimapTexture(isCircle, borderRgb, cosA, sinA);
                 lastRenderedYaw = mapYaw;
                 lastRenderedCircle = isCircle;
                 lastRenderedBorderRgb = borderRgb;
+                lastTextureUploadMs = now;
             }
 
             if (!drawMinimapTexture(g)) {
@@ -376,6 +415,7 @@ public final class ObsidianMinimapRenderer {
             double half = TEX_SIZE * 0.5;
             double invCos = cosA;
             double invSin = -sinA; // Inverse rotation to sample COLOR_GRID from screen pixels
+            boolean identityRot = Math.abs(cosA - 1.0) < 1e-4 && Math.abs(sinA) < 1e-4;
             int br = (borderRgb >> 16) & 0xFF;
             int bg = (borderRgb >> 8) & 0xFF;
             int bb = borderRgb & 0xFF;
@@ -384,45 +424,49 @@ public final class ObsidianMinimapRenderer {
 
             for (int py = 0; py < TEX_SIZE; py++) {
                 double dy = py + 0.5 - half;
+                int rowOff = py * TEX_SIZE;
                 for (int px = 0; px < TEX_SIZE; px++) {
-                    double dx = px + 0.5 - half;
-                    double dist = Math.hypot(dx, dy);
-
+                    int lutIdx = rowOff + px;
                     if (isCircle) {
-                        if (dist > half) {
+                        byte kind = CIRCLE_KIND_LUT[lutIdx];
+                        if (kind == 0) {
                             minimapImage.setPixel(px, py, 0x00000000);
                             continue;
                         }
-                        if (dist >= half - 2.2) {
-                            // Smooth anti-aliased border ring
-                            float cov = 1.0f;
-                            if (dist > half - 1.0) {
-                                cov = (float) Math.max(0.0, Math.min(1.0, half - dist));
-                            }
-                            int a = Math.round(cov * 255.0f);
+                        if (kind == 1) {
+                            int a = CIRCLE_BORDER_ALPHA_LUT[lutIdx];
                             minimapImage.setPixel(px, py, (a << 24) | (br << 16) | (bg << 8) | bb);
                             continue;
                         }
                     }
 
-                    double sx = (dx * invCos - dy * invSin) * scaleToGrid + gridHalf;
-                    double sy = (dx * invSin + dy * invCos) * scaleToGrid + gridHalf;
-                    int gx = (int) Math.floor(sx);
-                    int gz = (int) Math.floor(sy);
+                    int gx;
+                    int gz;
+                    if (identityRot) {
+                        gx = px >> 1;
+                        gz = py >> 1;
+                    } else {
+                        double dx = px + 0.5 - half;
+                        double sx = (dx * invCos - dy * invSin) * scaleToGrid + gridHalf;
+                        double sy = (dx * invSin + dy * invCos) * scaleToGrid + gridHalf;
+                        gx = (int) Math.floor(sx);
+                        gz = (int) Math.floor(sy);
+                    }
                     int col;
                     if (gx >= 0 && gx < GRID_SIZE && gz >= 0 && gz < GRID_SIZE) {
                         col = COLOR_GRID[gz * GRID_SIZE + gx];
                     } else {
                         col = 0xFF10131D;
                     }
-                    // Subtle vignette near circular rim
-                    if (isCircle && dist > half - 8.0) {
-                        float t = (float) ((dist - (half - 8.0)) / 5.8);
-                        float mul = Math.max(0.72f, 1.0f - t * 0.28f);
-                        int cr = Math.round(((col >> 16) & 0xFF) * mul);
-                        int cg = Math.round(((col >> 8) & 0xFF) * mul);
-                        int cb = Math.round((col & 0xFF) * mul);
-                        col = 0xFF000000 | (cr << 16) | (cg << 8) | cb;
+                    // Precomputed vignette near circular rim
+                    if (isCircle) {
+                        float mul = VIGNETTE_MUL_LUT[lutIdx];
+                        if (mul < 0.999f) {
+                            int cr = Math.round(((col >> 16) & 0xFF) * mul);
+                            int cg = Math.round(((col >> 8) & 0xFF) * mul);
+                            int cb = Math.round((col & 0xFF) * mul);
+                            col = 0xFF000000 | (cr << 16) | (cg << 8) | cb;
+                        }
                     }
                     minimapImage.setPixel(px, py, col);
                 }

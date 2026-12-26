@@ -1,10 +1,14 @@
 package com.obsidian.social.combat;
 
 import com.obsidian.social.hud.ObsidianHudConfig;
+import com.obsidian.social.hud.ObsidianInputTracker;
 import com.obsidian.social.ui.IrisBridge;
 import com.obsidian.social.ui.ObsidianDynamicIsland;
 import net.minecraft.client.Minecraft;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
@@ -32,6 +36,12 @@ public final class ObsidianCombatOptimizer {
     private static volatile long lastDamageDealtMs = 0L;
     private static volatile String activeReason = "";
     private static volatile int tickCounter = 0;
+    private static volatile int armorTickCounter = 0;
+    private static final long[] LAST_ARMOR_ALERT_MS = new long[4];
+    private static final EquipmentSlot[] ARMOR_SLOTS = {
+            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
+    };
+    private static final String[] ARMOR_NAMES = {"Elmo", "Corazza", "Gambali", "Stivali"};
 
     private ObsidianCombatOptimizer() {}
 
@@ -54,6 +64,7 @@ public final class ObsidianCombatOptimizer {
         if (entityId == mc.player.getId()) {
             lastDamageTakenMs = now;
             recordHit(now);
+            ObsidianInputTracker.resetCombo();
             return;
         }
         Entity ent = mc.level.getEntity(entityId);
@@ -97,8 +108,8 @@ public final class ObsidianCombatOptimizer {
             return;
         }
 
-        // Check entity density every 5 ticks (4 Hz) for near-zero CPU overhead
-        if ((++tickCounter % 5) != 0) return;
+        // Check entity density every 10 ticks (2 Hz) for minimal CPU overhead
+        if ((++tickCounter % 10) != 0) return;
 
         long now = System.currentTimeMillis();
         if (mc.player.hurtTime > 0) {
@@ -223,6 +234,39 @@ public final class ObsidianCombatOptimizer {
                     0x10B981,
                     3200L
             );
+        }
+    }
+
+    /**
+     * Checks equipped armor durability once per second (20 ticks) and raises a Dynamic Island
+     * alert + subtle ping sound when any worn piece drops below the configured threshold.
+     */
+    public static void tickArmorBreakAlert(Minecraft mc) {
+        if ((++armorTickCounter % 20) != 0) return;
+        if (mc == null || mc.player == null || mc.level == null) return;
+        if (!ObsidianHudConfig.isArmorAlertEnabled()) return;
+
+        int threshold = Math.max(5, Math.min(45, ObsidianHudConfig.getArmorAlertThreshold()));
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < ARMOR_SLOTS.length; i++) {
+            ItemStack st = mc.player.getItemBySlot(ARMOR_SLOTS[i]);
+            if (st == null || st.isEmpty() || !st.isDamageableItem()) continue;
+            int max = Math.max(1, st.getMaxDamage());
+            int rem = Math.max(0, max - st.getDamageValue());
+            int pct = Math.round((rem * 100.0f) / max);
+            if (pct <= threshold && (now - LAST_ARMOR_ALERT_MS[i]) >= 15000L) {
+                LAST_ARMOR_ALERT_MS[i] = now;
+                ObsidianDynamicIsland.pushQuickNotice(
+                        "ARMATURA IN ROTTURA",
+                        ARMOR_NAMES[i] + " al " + pct + "% di durabilita",
+                        0xF43F5E,
+                        3600L
+                );
+                try {
+                    mc.player.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 0.45f, 1.45f);
+                } catch (Throwable ignored) {}
+                break;
+            }
         }
     }
 }

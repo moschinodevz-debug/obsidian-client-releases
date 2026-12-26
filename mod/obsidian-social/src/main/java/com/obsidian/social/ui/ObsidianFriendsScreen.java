@@ -585,10 +585,11 @@ public class ObsidianFriendsScreen extends Screen {
         int px = (this.width - panelW) / 2;
         int py = 18;
 
-        ObsidianThemeRenderer.drawSmoothGlassPanel(g, px, py, panelW, panelH, 0xD2110B20);
+        ObsidianThemeRenderer.drawSmoothGlassPanel(g, px, py, panelW, panelH, 0xEC101218);
+        g.fill(px + 10, py, px + panelW - 10, py + 1, 0xAA8B5CF6);
         ObsidianThemeRenderer.renderLogoIcon(g, px + 12, py + 9, 14);
-        g.text(this.font, "OBSIDIAN AMICI & HOST WORLD", px + 32, py + 12, 0xFFF3E8FF, true);
-        g.text(this.font, statusBanner, px + 12, py + panelH - 16, 0xFFB8A9D6, false);
+        g.text(this.font, "OBSIDIAN AMICI & HOST WORLD", px + 32, py + 12, 0xFFF3F4F6, true);
+        g.text(this.font, statusBanner, px + 12, py + panelH - 16, 0xFF9CA3AF, false);
 
         int y = 48 + 34;
 

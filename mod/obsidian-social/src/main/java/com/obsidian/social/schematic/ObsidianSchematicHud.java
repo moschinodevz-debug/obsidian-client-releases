@@ -26,18 +26,20 @@ public final class ObsidianSchematicHud {
         List<ObsidianSchematicManager.MaterialCount> mats = ObsidianSchematicManager.getLayerMaterials();
         int rows = Math.min(5, mats.size());
         int wrong = ObsidianSchematicManager.getLayerWrong();
+        String aimed = ObsidianSchematicManager.getAimedBlockName();
+        boolean hasAimed = aimed != null && !aimed.isEmpty();
 
-        int cardW = 166;
-        int cardH = 44 + rows * 16 + (wrong > 0 ? 13 : 0) + 12;
+        int cardW = 178;
+        int cardH = 44 + (hasAimed ? 13 : 0) + rows * 16 + (wrong > 0 ? 13 : 0) + 12;
         int x = 8;
         int y = g.guiHeight() - cardH - 54;
         if (y < 60) y = 60;
 
-        ObsidianDynamicIsland.drawSmoothRoundedPill(g, x, y, cardW, cardH, 0xC4100E1B);
+        ObsidianDynamicIsland.drawSmoothRoundedPill(g, x, y, cardW, cardH, 0xC80D1017);
         g.fill(x + 6, y, x + cardW - 6, y + 1, 0x9906B6D4);
 
         // Header
-        String title = ObsidianDynamicIsland.truncate(font, s.name, 108);
+        String title = ObsidianDynamicIsland.truncate(font, s.name, 118);
         g.text(font, title, x + 8, y + 6, 0xFFFFFFFF, true);
         String layerLbl = "Y " + (ObsidianSchematicManager.getCurrentLayerY() + 1) + "/" + s.height;
         g.text(font, layerLbl, x + cardW - 8 - font.width(layerLbl), y + 6, 0xFF67E8F9, false);
@@ -55,8 +57,16 @@ public final class ObsidianSchematicHud {
         String pTxt = lp + "/" + ObsidianSchematicManager.getLayerTotal() + " blocchi (" + Math.round(pct * 100) + "%)";
         g.text(font, pTxt, x + 8, y + 26, 0xFFCBD5E1, false);
 
-        // Remaining materials list with real MC item icons
+        // Crosshair ghost block callout
         int ry = y + 39;
+        if (hasAimed) {
+            int have = ObsidianSchematicManager.getAimedBlockHave();
+            String aimLine = ObsidianDynamicIsland.truncate(font, "Mirato: " + aimed + " (hai " + have + ")", cardW - 16);
+            g.text(font, aimLine, x + 8, ry + 1, have > 0 ? 0xFF67E8F9 : 0xFFFCA5A5, true);
+            ry += 13;
+        }
+
+        // Remaining materials list with inventory stock (hai/serve)
         for (int i = 0; i < rows; i++) {
             ObsidianSchematicManager.MaterialCount m = mats.get(i);
             if (m.stack() != null && !m.stack().isEmpty()) {
@@ -68,10 +78,14 @@ public final class ObsidianSchematicHud {
             } else {
                 g.fill(x + 9, ry + 3, x + 17, ry + 11, 0xFF000000 | m.rgb());
             }
-            String nm = ObsidianDynamicIsland.truncate(font, m.name(), 102);
+            String cnt = m.inInventory() + "/" + m.remaining();
+            int cntW = font.width(cnt);
+            int cntColor = m.inInventory() >= m.remaining()
+                    ? 0xFF34D399
+                    : (m.inInventory() > 0 ? 0xFFFBBF24 : 0xFFF87171);
+            String nm = ObsidianDynamicIsland.truncate(font, m.name(), Math.max(40, cardW - 36 - cntW));
             g.text(font, nm, x + 23, ry + 3, 0xFFE2E8F0, false);
-            String cnt = "x" + m.remaining();
-            g.text(font, cnt, x + cardW - 8 - font.width(cnt), ry + 3, 0xFFFDE68A, true);
+            g.text(font, cnt, x + cardW - 8 - cntW, ry + 3, cntColor, true);
             ry += 16;
         }
 

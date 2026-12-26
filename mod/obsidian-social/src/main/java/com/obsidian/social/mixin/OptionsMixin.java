@@ -28,5 +28,8 @@ public class OptionsMixin {
         if (ObsidianHudConfig.isEnhancedEnchantGlintEnabled()) {
             state.glintStrength = 1.0;
         }
+        if (ObsidianHudConfig.isNoHurtCamEnabled()) {
+            state.damageTiltStrength = ObsidianHudConfig.getNoHurtCamScale();
+        }
     }
 }

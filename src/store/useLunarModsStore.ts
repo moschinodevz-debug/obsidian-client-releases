@@ -852,25 +852,26 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
   // =========================================================================
   makeMod({
     id: 'fullbright',
-    name: 'Fullbright',
-    description: 'Massimizza la luminosità (Gamma 10000% o Visione Notturna client-side) per vedere al buio perfetto.',
+    name: 'Super Brightness (Fullbright)',
+    description: 'Illuminazione massima istantanea (Super Brightness / Gamma 1500% / Night Vision) per vedere al buio perfetto in caverna, Nether ed End. Tasto rapido [F7].',
     category: 'world',
     icon: 'Sun',
     enabled: true,
     isHud: false,
-    keybind: 'KEY_G',
+    keybind: 'KEY_F7',
     color: '#FDE047',
-    tags: ['fullbright', 'gamma', 'bright', 'cave'],
-    badge: 'ESSENZIALE',
-    settings: { mode: 'gamma', gammaPercent: 1000, smoothToggle: true },
+    tags: ['super brightness', 'brightness', 'fullbright', 'gamma', 'bright', 'cave', 'luce'],
+    badge: 'OBSIDIAN',
+    settings: { mode: 'super-bright', gammaPercent: 1500, smoothToggle: true },
     schema: [
       {
         key: 'mode',
         label: 'Modalità Illuminazione',
         type: 'select',
         options: [
-          { label: 'Gamma 10000%', value: 'gamma' },
-          { label: 'Night Vision Client-Side', value: 'night-vision' }
+          { label: 'Super Brightness (Consigliato)', value: 'super-bright' },
+          { label: 'Gamma Boost', value: 'gamma' },
+          { label: 'Night Vision', value: 'night-vision' }
         ]
       },
       { key: 'gammaPercent', label: 'Intensità Gamma', type: 'slider', min: 100, max: 1500, step: 50, unit: '%' },
@@ -1644,9 +1645,9 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
   }),
   makeMod({
     id: 'liquid-glass-chat',
-    name: 'Chat Compatta Minimal',
+    name: 'Chat Pulita (Senza Sfondo)',
     description:
-      'Chat sottile e non invasiva: niente card giganti né sfocatura a schermo, un solo pannello discreto quando scrivi, orario, menzioni con barra viola e copia rapida al click.',
+      'Chat completamente trasparente senza sfocatura ne riquadri scuri: solo testo nitido con ombra, orario discreto, barra laterale viola sulle menzioni e copia rapida al click.',
     category: 'world',
     icon: 'MessageSquare',
     enabled: true,
@@ -1740,6 +1741,7 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
 interface LunarModsStoreState {
   mods: ModConfig[]
   xaeroDefaultMigratedV61?: boolean
+  superBrightnessMigratedV62?: boolean
   toggleMod: (id: string) => void
   toggleFavorite: (id: string) => void
   updateMod: (id: string, partial: Partial<ModConfig>) => void
@@ -1897,17 +1899,28 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
       storage: createJSONStorage(() => localStorage),
       merge: (persistedState, currentState) => {
         const persisted = persistedState as Partial<LunarModsStoreState> | undefined
-        if (!persisted?.mods?.length) return { ...currentState, xaeroDefaultMigratedV61: true }
+        if (!persisted?.mods?.length) {
+          return { ...currentState, xaeroDefaultMigratedV61: true, superBrightnessMigratedV62: true }
+        }
         const needsXaeroMigration = !persisted.xaeroDefaultMigratedV61
+        const needsBrightnessMigration = !persisted.superBrightnessMigratedV62
         // Merge saved user settings into full catalog so new mods never disappear
         const savedMap = new Map(persisted.mods.map((m) => [m.id, m]))
         const mergedMods = INITIAL_LUNAR_MODS.map((def) => {
           const saved = savedMap.get(def.id)
           if (!saved) return def
           const nextSettings = { ...def.settings, ...saved.settings }
+          let nextKeybind = saved.keybind ?? def.keybind
           if (needsXaeroMigration && def.id === 'minimap-xaero') {
             nextSettings.engine = 'xaero'
             nextSettings.includeWorldMap = true
+          }
+          if (needsBrightnessMigration && def.id === 'fullbright') {
+            if (nextKeybind === 'KEY_G') nextKeybind = 'KEY_F7'
+            if (nextSettings.mode === 'gamma') {
+              nextSettings.mode = 'super-bright'
+              nextSettings.gammaPercent = 1500
+            }
           }
           return {
             ...def,
@@ -1919,12 +1932,17 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
             borderEnabled: saved.borderEnabled ?? def.borderEnabled,
             textShadow: saved.textShadow ?? def.textShadow,
             chroma: saved.chroma ?? def.chroma,
-            keybind: saved.keybind ?? def.keybind,
+            keybind: nextKeybind,
             hud: saved.hud ? { ...def.hud, ...saved.hud } : def.hud,
             settings: nextSettings
           }
         })
-        return { ...currentState, mods: mergedMods, xaeroDefaultMigratedV61: true }
+        return {
+          ...currentState,
+          mods: mergedMods,
+          xaeroDefaultMigratedV61: true,
+          superBrightnessMigratedV62: true
+        }
       }
     }
   )

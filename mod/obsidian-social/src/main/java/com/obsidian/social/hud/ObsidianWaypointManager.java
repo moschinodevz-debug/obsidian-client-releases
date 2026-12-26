@@ -94,8 +94,17 @@ public final class ObsidianWaypointManager {
     private static volatile boolean loaded = false;
     private static volatile boolean wasDead = false;
     private static volatile boolean saveScheduled = false;
+    private static volatile String cachedContextKey = "";
+    private static volatile List<Waypoint> cachedContextWaypoints = Collections.emptyList();
+    private static volatile boolean cachedHasEnabledWaypoints = false;
 
     private ObsidianWaypointManager() {}
+
+    private static void invalidateCache() {
+        cachedContextKey = "";
+        cachedContextWaypoints = Collections.emptyList();
+        cachedHasEnabledWaypoints = false;
+    }
 
     public static void ensureLoaded() {
         if (loaded) return;
@@ -136,15 +145,25 @@ public final class ObsidianWaypointManager {
         ensureLoaded();
         String wk = getCurrentWorldKey(mc);
         String dim = getCurrentDimension(mc);
+        String key = wk + "|" + dim;
+        if (key.equals(cachedContextKey)) {
+            return cachedContextWaypoints;
+        }
         List<Waypoint> out = new ArrayList<>();
+        boolean anyEnabled = false;
         synchronized (ALL_WAYPOINTS) {
             for (Waypoint w : ALL_WAYPOINTS) {
                 if (wk.equals(w.worldKey) && dim.equals(w.dimension)) {
                     out.add(w);
+                    if (w.enabled) anyEnabled = true;
                 }
             }
         }
-        return out;
+        List<Waypoint> immutable = out.isEmpty() ? Collections.emptyList() : Collections.unmodifiableList(out);
+        cachedContextWaypoints = immutable;
+        cachedHasEnabledWaypoints = anyEnabled;
+        cachedContextKey = key;
+        return immutable;
     }
 
     public static Waypoint addWaypoint(Minecraft mc, String rawName, int x, int y, int z, int colorRgb, boolean deathPoint) {
@@ -163,6 +182,7 @@ public final class ObsidianWaypointManager {
             }
             ALL_WAYPOINTS.add(wp);
         }
+        invalidateCache();
         scheduleSave();
         return wp;
     }
@@ -177,6 +197,7 @@ public final class ObsidianWaypointManager {
                 }
             }
         }
+        invalidateCache();
         scheduleSave();
     }
 
@@ -185,6 +206,7 @@ public final class ObsidianWaypointManager {
         synchronized (ALL_WAYPOINTS) {
             ALL_WAYPOINTS.removeIf(w -> w.id.equals(id));
         }
+        invalidateCache();
         scheduleSave();
     }
 
@@ -194,6 +216,7 @@ public final class ObsidianWaypointManager {
             wasDead = false;
             return;
         }
+        getWaypointsForCurrentContext(mc);
         boolean isDead = mc.player.isDeadOrDying() || mc.player.getHealth() <= 0.0f;
         if (isDead && !wasDead) {
             int dx = (int) Math.floor(mc.player.getX());
@@ -211,6 +234,7 @@ public final class ObsidianWaypointManager {
     }
 
     public static void renderWorldBeams(PoseStack ps, LevelRenderState levelState, SubmitNodeCollector col) {
+        if (!cachedHasEnabledWaypoints && !cachedContextKey.isEmpty()) return;
         if (!ObsidianHudConfig.isNativeMinimapActive()) return;
         ObsidianHudConfig.WidgetConfig cfg = ObsidianHudConfig.get("minimap-xaero");
         if (cfg == null || !cfg.minimapWaypoints) return;
@@ -263,6 +287,7 @@ public final class ObsidianWaypointManager {
     }
 
     public static void renderHudLabels(GuiGraphicsExtractor g, Minecraft mc) {
+        if (!cachedHasEnabledWaypoints && !cachedContextKey.isEmpty()) return;
         if (!ObsidianHudConfig.isNativeMinimapActive()) return;
         ObsidianHudConfig.WidgetConfig cfg = ObsidianHudConfig.get("minimap-xaero");
         if (cfg == null || !cfg.minimapWaypoints) return;
@@ -388,6 +413,7 @@ public final class ObsidianWaypointManager {
                     ALL_WAYPOINTS.add(new Waypoint(id, name, init, x, y, z, dim, wk, color, en, death));
                 }
             }
+            invalidateCache();
         } catch (Throwable ignored) {}
     }
 

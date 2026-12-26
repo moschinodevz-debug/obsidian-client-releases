@@ -62,6 +62,9 @@ public class MinecraftTickMixin {
             ObsidianCombatOptimizer.tick(mc);
         } catch (Throwable ignored) {}
         try {
+            ObsidianCombatOptimizer.tickArmorBreakAlert(mc);
+        } catch (Throwable ignored) {}
+        try {
             ObsidianChestSearchManager.tick(mc);
         } catch (Throwable ignored) {}
         try {

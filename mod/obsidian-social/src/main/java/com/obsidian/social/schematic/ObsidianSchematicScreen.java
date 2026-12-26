@@ -71,10 +71,22 @@ public class ObsidianSchematicScreen extends Screen {
         addBtn(px + pw - 28, py + 9, 18, 16, "x", 0x272732, this::onClose);
 
         if (s == null) {
-            g.text(this.font, "Nessuna schematica attiva.", px + 16, py + 54, 0xFFE2E8F0, false);
-            g.text(this.font, "Apri il Launcher > Schematics e premi", px + 16, py + 70, 0xFF94A3B8, false);
-            g.text(this.font, "\"Invia in Gioco (Hologram 3D)\".", px + 16, py + 84, 0xFF67E8F9, false);
-            addBtn(px + 16, py + 112, 110, 20, "Ricarica", 0x0E7490,
+            g.text(this.font, "Nessuna schematica attiva.", px + 16, py + 44, 0xFFE2E8F0, false);
+            g.text(this.font, "Carica un preset rapido qui sotto oppure premi", px + 16, py + 58, 0xFF94A3B8, false);
+            g.text(this.font, "\"Invia in Gioco (Hologram 3D)\" dal Launcher.", px + 16, py + 70, 0xFF67E8F9, false);
+
+            int pbw = (pw - 44) / 2;
+            int py0 = py + 94;
+            addBtn(px + 16, py0, pbw, 24, "Casa Survival 7x6x7", 0x1E293B,
+                    () -> ObsidianSchematicManager.loadBuiltinPreset(this.minecraft, "casa"));
+            addBtn(px + 28 + pbw, py0, pbw, 24, "Torre di Guardia 5x11", 0x1E293B,
+                    () -> ObsidianSchematicManager.loadBuiltinPreset(this.minecraft, "torre"));
+            addBtn(px + 16, py0 + 30, pbw, 24, "Farm Grano 9x9", 0x1E293B,
+                    () -> ObsidianSchematicManager.loadBuiltinPreset(this.minecraft, "farm"));
+            addBtn(px + 28 + pbw, py0 + 30, pbw, 24, "Portale Nether", 0x3B0764,
+                    () -> ObsidianSchematicManager.loadBuiltinPreset(this.minecraft, "portale"));
+
+            addBtn(px + 16, py0 + 70, 140, 20, "Ricarica dal Launcher", 0x0E7490,
                     () -> ObsidianSchematicManager.forceReload(this.minecraft));
             renderButtons(g, mx, my);
             super.extractRenderState(g);
@@ -159,10 +171,14 @@ public class ObsidianSchematicScreen extends Screen {
                 g.fakeItem(mc.stack(), 0, 0);
                 g.pose().popMatrix();
             }
-            String lbl = ObsidianDynamicIsland.truncate(this.font, mc.name(), rw - 52);
+            String qty = mc.inInventory() + "/" + mc.remaining();
+            int qtyW = this.font.width(qty);
+            int qtyCol = mc.inInventory() >= mc.remaining()
+                    ? 0xFF34D399
+                    : (mc.inInventory() > 0 ? 0xFFFBBF24 : 0xFFF87171);
+            String lbl = ObsidianDynamicIsland.truncate(this.font, mc.name(), Math.max(40, rw - 24 - qtyW));
             g.text(this.font, lbl, rx + 16, myRow + 2, 0xFFE2E8F0, false);
-            String qty = String.valueOf(mc.remaining());
-            g.text(this.font, qty, rx + rw - this.font.width(qty), myRow + 2, 0xFFFDE68A, true);
+            g.text(this.font, qty, rx + rw - qtyW, myRow + 2, qtyCol, true);
             myRow += 16;
         }
         if (list.isEmpty()) {

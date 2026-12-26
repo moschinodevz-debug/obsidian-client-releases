@@ -13,16 +13,20 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,7 +41,7 @@ public final class ObsidianSchematicManager {
 
     public record SchematicBlock(int lx, int ly, int lz, int paletteIndex) {}
     public record PaletteEntry(String blockId, Block block, ItemStack stack, int rgb, String shortName) {}
-    public record MaterialCount(String blockId, String name, ItemStack stack, int rgb, int remaining) {}
+    public record MaterialCount(String blockId, String name, ItemStack stack, int rgb, int remaining, int inInventory) {}
 
     public static final class ActiveSchematic {
         public final String id;
@@ -65,6 +69,8 @@ public final class ObsidianSchematicManager {
     private static volatile ActiveSchematic active = null;
     private static volatile long lastFileCheckMs = 0L;
     private static volatile long lastFileMtime = -1L;
+    private static volatile long lastFileUpdatedAt = -1L;
+    private static volatile Path lastFileSourcePath = null;
 
     private static volatile boolean visible = true;
     private static volatile boolean locked = false;
@@ -85,6 +91,8 @@ public final class ObsidianSchematicManager {
     private static volatile int totalPlaced = 0;
     private static volatile List<MaterialCount> layerMaterials = Collections.emptyList();
     private static volatile List<MaterialCount> totalMaterials = Collections.emptyList();
+    private static volatile String aimedBlockName = "";
+    private static volatile int aimedBlockHave = 0;
 
     private ObsidianSchematicManager() {}
 
@@ -110,11 +118,15 @@ public final class ObsidianSchematicManager {
     public static int getTotalPlaced() { return totalPlaced; }
     public static List<MaterialCount> getLayerMaterials() { return layerMaterials; }
     public static List<MaterialCount> getTotalMaterials() { return totalMaterials; }
+    public static String getAimedBlockName() { return aimedBlockName; }
+    public static int getAimedBlockHave() { return aimedBlockHave; }
 
     public static void forceReload(Minecraft mc) {
         if (mc == null || mc.level == null || mc.player == null) return;
         lastFileCheckMs = 0L;
         lastFileMtime = -1L;
+        lastFileUpdatedAt = -1L;
+        lastFileSourcePath = null;
         reloadIfChanged(mc);
         if (active != null && anchored) {
             lastScanTick = SCAN_INTERVAL_TICKS;
@@ -160,13 +172,22 @@ public final class ObsidianSchematicManager {
         anchored = false;
         layerMaterials = Collections.emptyList();
         totalMaterials = Collections.emptyList();
+        aimedBlockName = "";
+        aimedBlockHave = 0;
         layerTotal = 0;
         layerPlaced = 0;
         layerWrong = 0;
         totalPlaced = 0;
+        lastFileMtime = -1L;
+        lastFileUpdatedAt = -1L;
+        lastFileSourcePath = null;
         try {
             Path p = getSchematicFile();
             if (Files.exists(p)) Files.delete(p);
+        } catch (Throwable ignored) {}
+        try {
+            Path sp = getSharedSchematicFile();
+            if (sp != null && Files.exists(sp)) Files.delete(sp);
         } catch (Throwable ignored) {}
     }
 
@@ -177,10 +198,6 @@ public final class ObsidianSchematicManager {
             return;
         }
         Direction dir = mc.player.getDirection();
-        int dist = 2;
-        originX = mc.player.getBlockX() + dir.getStepX() * dist;
-        originY = mc.player.getBlockY();
-        originZ = mc.player.getBlockZ() + dir.getStepZ() * dist;
         rotationDeg = switch (dir) {
             case SOUTH -> 0;
             case WEST -> 90;
@@ -188,6 +205,54 @@ public final class ObsidianSchematicManager {
             case EAST -> 270;
             default -> 0;
         };
+
+        // Compute rotated footprint bounds so the build always spawns cleanly centered 2 blocks ahead
+        int maxLx = Math.max(0, active.width - 1);
+        int maxLz = Math.max(0, active.length - 1);
+        int[][] corners = {{0, 0}, {maxLx, 0}, {0, maxLz}, {maxLx, maxLz}};
+        int minRx = Integer.MAX_VALUE, maxRx = Integer.MIN_VALUE;
+        int minRz = Integer.MAX_VALUE, maxRz = Integer.MIN_VALUE;
+        for (int[] c : corners) {
+            int rx = c[0], rz = c[1];
+            switch (rotationDeg) {
+                case 90 -> { rx = -c[1]; rz = c[0]; }
+                case 180 -> { rx = -c[0]; rz = -c[1]; }
+                case 270 -> { rx = c[1]; rz = -c[0]; }
+                default -> {}
+            }
+            if (rx < minRx) minRx = rx;
+            if (rx > maxRx) maxRx = rx;
+            if (rz < minRz) minRz = rz;
+            if (rz > maxRz) maxRz = rz;
+        }
+
+        int px = mc.player.getBlockX();
+        int py = mc.player.getBlockY();
+        int pz = mc.player.getBlockZ();
+        int dist = 2;
+        originY = py;
+        switch (dir) {
+            case SOUTH -> {
+                originZ = pz + dist - minRz;
+                originX = px - (minRx + maxRx) / 2;
+            }
+            case NORTH -> {
+                originZ = pz - dist - maxRz;
+                originX = px - (minRx + maxRx) / 2;
+            }
+            case EAST -> {
+                originX = px + dist - minRx;
+                originZ = pz - (minRz + maxRz) / 2;
+            }
+            case WEST -> {
+                originX = px - dist - maxRx;
+                originZ = pz - (minRz + maxRz) / 2;
+            }
+            default -> {
+                originX = px - (minRx + maxRx) / 2;
+                originZ = pz + dist - minRz;
+            }
+        }
         anchored = true;
         visible = true;
         lastScanTick = SCAN_INTERVAL_TICKS;
@@ -225,6 +290,7 @@ public final class ObsidianSchematicManager {
         Map<String, Integer> layerCounts = new LinkedHashMap<>();
         Map<String, Integer> totalCounts = new LinkedHashMap<>();
         Map<String, PaletteEntry> entryMap = new LinkedHashMap<>();
+        Map<Long, PaletteEntry> unplacedByPos = new HashMap<>();
 
         BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
         final int rot = rotationDeg;
@@ -242,7 +308,8 @@ public final class ObsidianSchematicManager {
                 case 270 -> { wx = ox + sb.lz; wz = oz - sb.lx; }
                 default -> { wx = ox + sb.lx; wz = oz + sb.lz; }
             }
-            mpos.set(wx, oy + sb.ly, wz);
+            int wy = oy + sb.ly;
+            mpos.set(wx, wy, wz);
             BlockState ws = mc.level.getBlockState(mpos);
             boolean matched = ws.getBlock() == pe.block;
             boolean occupied = !ws.isAir() && !ws.canBeReplaced();
@@ -251,6 +318,9 @@ public final class ObsidianSchematicManager {
                 tp++;
             } else {
                 totalCounts.merge(pe.blockId, 1, Integer::sum);
+                if (!layerOnly || sb.ly == currentLayerY) {
+                    unplacedByPos.put(BlockPos.asLong(wx, wy, wz), pe);
+                }
             }
 
             if (sb.ly == currentLayerY) {
@@ -264,12 +334,37 @@ public final class ObsidianSchematicManager {
             }
         }
 
+        Map<Block, Integer> invCounts = countInventoryBlocks(mc);
+
+        // Crosshair ghost block ray-march (0.5 .. 6.0 blocks)
+        String nextAimName = "";
+        int nextAimHave = 0;
+        if (!unplacedByPos.isEmpty()) {
+            try {
+                Vec3 eye = mc.player.getEyePosition();
+                Vec3 look = mc.player.getLookAngle();
+                for (double d = 0.5; d <= 6.0; d += 0.25) {
+                    int rx = (int) Math.floor(eye.x + look.x * d);
+                    int ry = (int) Math.floor(eye.y + look.y * d);
+                    int rz = (int) Math.floor(eye.z + look.z * d);
+                    PaletteEntry hit = unplacedByPos.get(BlockPos.asLong(rx, ry, rz));
+                    if (hit != null) {
+                        nextAimName = hit.shortName;
+                        nextAimHave = invCounts.getOrDefault(hit.block, 0);
+                        break;
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
+        aimedBlockName = nextAimName;
+        aimedBlockHave = nextAimHave;
+
         layerTotal = lt;
         layerPlaced = lp;
         layerWrong = lw;
         totalPlaced = tp;
-        layerMaterials = toSortedCounts(layerCounts, entryMap);
-        totalMaterials = toSortedCounts(totalCounts, entryMap);
+        layerMaterials = toSortedCounts(layerCounts, entryMap, invCounts);
+        totalMaterials = toSortedCounts(totalCounts, entryMap, invCounts);
 
         if (autoAdvance && layerOnly && lt > 0 && lp == lt && currentLayerY < s.height - 1) {
             currentLayerY++;
@@ -283,12 +378,36 @@ public final class ObsidianSchematicManager {
         }
     }
 
-    private static List<MaterialCount> toSortedCounts(Map<String, Integer> map, Map<String, PaletteEntry> entries) {
+    private static Map<Block, Integer> countInventoryBlocks(Minecraft mc) {
+        Map<Block, Integer> out = new HashMap<>();
+        if (mc == null || mc.player == null) return out;
+        try {
+            Inventory inv = mc.player.getInventory();
+            int size = inv.getContainerSize();
+            for (int i = 0; i < size; i++) {
+                ItemStack st = inv.getItem(i);
+                if (st == null || st.isEmpty()) continue;
+                Item item = st.getItem();
+                Block b = Block.byItem(item);
+                if (b != null && b != Blocks.AIR) {
+                    out.merge(b, st.getCount(), Integer::sum);
+                }
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    private static List<MaterialCount> toSortedCounts(
+            Map<String, Integer> map,
+            Map<String, PaletteEntry> entries,
+            Map<Block, Integer> invCounts
+    ) {
         List<MaterialCount> out = new ArrayList<>();
         for (Map.Entry<String, Integer> e : map.entrySet()) {
             PaletteEntry pe = entries.get(e.getKey());
             if (pe == null) continue;
-            out.add(new MaterialCount(pe.blockId, pe.shortName, pe.stack, pe.rgb, e.getValue()));
+            int have = invCounts.getOrDefault(pe.block, 0);
+            out.add(new MaterialCount(pe.blockId, pe.shortName, pe.stack, pe.rgb, e.getValue(), have));
         }
         out.sort((a, b) -> Integer.compare(b.remaining, a.remaining));
         return Collections.unmodifiableList(out);
@@ -298,28 +417,54 @@ public final class ObsidianSchematicManager {
         return FabricLoader.getInstance().getConfigDir().resolve("obsidian").resolve("active-schematic.json");
     }
 
+    private static Path getSharedSchematicFile() {
+        try {
+            Path gameDir = FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize();
+            Path shared = gameDir.resolve("..").resolve("..").resolve("shared").resolve("config").resolve("obsidian").resolve("active-schematic.json").normalize();
+            return shared;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static Path resolveActiveSchematicFile() {
+        Path local = getSchematicFile();
+        Path shared = getSharedSchematicFile();
+        boolean localExists = Files.exists(local);
+        boolean sharedExists = shared != null && Files.exists(shared);
+        if (!localExists && !sharedExists) return null;
+        if (localExists && !sharedExists) return local;
+        if (!localExists) return shared;
+        try {
+            long lm = Files.getLastModifiedTime(local).toMillis();
+            long sm = Files.getLastModifiedTime(shared).toMillis();
+            return sm > lm ? shared : local;
+        } catch (Throwable ignored) {
+            return local;
+        }
+    }
+
     private static Path getStateFile() {
         return FabricLoader.getInstance().getConfigDir().resolve("obsidian").resolve("schematic-state.json");
     }
 
     private static void reloadIfChanged(Minecraft mc) {
         try {
-            Path p = getSchematicFile();
-            if (!Files.exists(p)) {
-                if (active != null) {
-                    active = null;
-                    lastFileMtime = -1L;
-                }
+            Path p = resolveActiveSchematicFile();
+            if (p == null) {
                 return;
             }
             long mtime = Files.getLastModifiedTime(p).toMillis();
-            if (mtime == lastFileMtime && active != null) return;
+            if (mtime == lastFileMtime && p.equals(lastFileSourcePath) && active != null) return;
             lastFileMtime = mtime;
+            lastFileSourcePath = p;
 
             String json = Files.readString(p, StandardCharsets.UTF_8);
             JsonObject root = GSON.fromJson(json, JsonObject.class);
             if (root == null || !root.has("palette") || !root.has("blocks")) return;
 
+            long updatedAt = root.has("updatedAt") && !root.get("updatedAt").isJsonNull()
+                    ? root.get("updatedAt").getAsLong() : mtime;
             String id = root.has("id") ? root.get("id").getAsString() : "schem";
             String name = root.has("name") ? root.get("name").getAsString() : "Schematica";
             String category = root.has("category") ? root.get("category").getAsString() : "build";
@@ -360,9 +505,11 @@ public final class ObsidianSchematicManager {
                 blocks.add(new SchematicBlock(b.get(0).getAsInt(), b.get(1).getAsInt(), b.get(2).getAsInt(), b.get(3).getAsInt()));
             }
 
-            boolean isNew = active == null || !id.equals(active.id);
+            boolean isNewId = active == null || !id.equals(active.id);
+            boolean isEdited = updatedAt != lastFileUpdatedAt;
+            lastFileUpdatedAt = updatedAt;
             active = new ActiveSchematic(id, name, category, width, height, length, palette, blocks);
-            if (isNew) {
+            if (isNewId) {
                 loadStateForId(id);
                 if (!locked) {
                     if (!anchored) {
@@ -380,10 +527,157 @@ public final class ObsidianSchematicManager {
                 currentLayerY = Math.max(0, Math.min(Math.max(0, height - 1), currentLayerY));
                 lastScanTick = SCAN_INTERVAL_TICKS;
                 ObsidianDynamicIsland.showNotice("Schematica Caricata", name + " (" + blocks.size() + " blocchi) [U]", 0x06B6D4);
+            } else if (isEdited) {
+                visible = true;
+                currentLayerY = Math.max(0, Math.min(Math.max(0, height - 1), currentLayerY));
+                lastScanTick = SCAN_INTERVAL_TICKS;
+                ObsidianDynamicIsland.showNotice("Schematica Aggiornata", name + " (" + blocks.size() + " blocchi)", 0x06B6D4);
             }
         } catch (Throwable ignored) {
             // keep running cleanly
         }
+    }
+
+    /**
+     * Loads a ready-to-build Survival preset straight inside Minecraft without alt-tabbing.
+     */
+    public static void loadBuiltinPreset(Minecraft mc, String key) {
+        if (key == null || key.isBlank()) return;
+        List<PaletteEntry> palette = new ArrayList<>();
+        List<SchematicBlock> blocks = new ArrayList<>();
+        String id = "builtin-" + key;
+        String name;
+        int w, h, l;
+
+        switch (key) {
+            case "torre" -> {
+                name = "Torre di Guardia";
+                w = 5; h = 11; l = 5;
+                int br = addPal(palette, "minecraft:stone_bricks", 0x7A7F88);
+                int oak = addPal(palette, "minecraft:oak_planks", 0xA8844C);
+                int gl = addPal(palette, "minecraft:glass", 0x93C5FD);
+                for (int y = 0; y < h; y++) {
+                    for (int x = 0; x < w; x++) {
+                        for (int z = 0; z < l; z++) {
+                            boolean edge = x == 0 || x == w - 1 || z == 0 || z == l - 1;
+                            if (y == 0) {
+                                blocks.add(new SchematicBlock(x, y, z, br));
+                            } else if (y == h - 1) {
+                                if (edge && ((x + z) % 2 == 0)) blocks.add(new SchematicBlock(x, y, z, br));
+                            } else if (y == 4 || y == 8) {
+                                blocks.add(new SchematicBlock(x, y, z, edge ? br : oak));
+                            } else if (edge) {
+                                boolean door = y <= 2 && x == 2 && z == 0;
+                                boolean win = (y == 6 || y == 9) && (x == 2 || z == 2);
+                                if (!door) blocks.add(new SchematicBlock(x, y, z, win ? gl : br));
+                            }
+                        }
+                    }
+                }
+            }
+            case "farm" -> {
+                name = "Farm Grano 9x9";
+                w = 9; h = 3; l = 9;
+                int br = addPal(palette, "minecraft:stone_bricks", 0x7A7F88);
+                int dt = addPal(palette, "minecraft:dirt", 0x8B5A2B);
+                int wt = addPal(palette, "minecraft:water", 0x2563EB);
+                int lg = addPal(palette, "minecraft:oak_log", 0x6B4A2B);
+                for (int x = 0; x < w; x++) {
+                    for (int z = 0; z < l; z++) {
+                        boolean edge = x == 0 || x == w - 1 || z == 0 || z == l - 1;
+                        if (edge) {
+                            blocks.add(new SchematicBlock(x, 0, z, br));
+                            if ((x == 0 || x == w - 1) && (z == 0 || z == l - 1)) {
+                                blocks.add(new SchematicBlock(x, 1, z, lg));
+                                blocks.add(new SchematicBlock(x, 2, z, lg));
+                            }
+                        } else if (x == 4 && z == 4) {
+                            blocks.add(new SchematicBlock(x, 0, z, wt));
+                        } else {
+                            blocks.add(new SchematicBlock(x, 0, z, dt));
+                        }
+                    }
+                }
+            }
+            case "portale" -> {
+                name = "Portale Nether";
+                w = 6; h = 7; l = 3;
+                int ob = addPal(palette, "minecraft:obsidian", 0x3B0764);
+                int cr = addPal(palette, "minecraft:crying_obsidian", 0x9333EA);
+                int st = addPal(palette, "minecraft:stone_bricks", 0x7A7F88);
+                for (int x = 0; x < w; x++) {
+                    for (int z = 0; z < l; z++) {
+                        blocks.add(new SchematicBlock(x, 0, z, st));
+                    }
+                }
+                for (int y = 1; y <= 5; y++) {
+                    for (int x = 1; x <= 4; x++) {
+                        boolean frame = x == 1 || x == 4 || y == 1 || y == 5;
+                        boolean corner = (x == 1 || x == 4) && (y == 1 || y == 5);
+                        if (frame) {
+                            blocks.add(new SchematicBlock(x, y, 1, corner ? cr : ob));
+                        }
+                    }
+                }
+            }
+            default -> {
+                name = "Casa Survival";
+                w = 7; h = 6; l = 7;
+                int cb = addPal(palette, "minecraft:cobblestone", 0x7C828C);
+                int lg = addPal(palette, "minecraft:oak_log", 0x6B4A2B);
+                int pl = addPal(palette, "minecraft:oak_planks", 0xB88E52);
+                int sp = addPal(palette, "minecraft:spruce_planks", 0x6E4C2E);
+                int gl = addPal(palette, "minecraft:glass", 0x93C5FD);
+                for (int x = 0; x < w; x++) {
+                    for (int z = 0; z < l; z++) {
+                        blocks.add(new SchematicBlock(x, 0, z, cb));
+                    }
+                }
+                for (int y = 1; y <= 3; y++) {
+                    for (int x = 0; x < w; x++) {
+                        for (int z = 0; z < l; z++) {
+                            boolean edge = x == 0 || x == w - 1 || z == 0 || z == l - 1;
+                            if (!edge) continue;
+                            boolean corner = (x == 0 || x == w - 1) && (z == 0 || z == l - 1);
+                            boolean door = z == 0 && x == 3 && y <= 2;
+                            boolean win = y == 2 && ((x == 3 && z == l - 1) || (z == 3 && (x == 0 || x == w - 1)));
+                            if (door) continue;
+                            blocks.add(new SchematicBlock(x, y, z, corner ? lg : (win ? gl : pl)));
+                        }
+                    }
+                }
+                for (int x = 0; x < w; x++) {
+                    for (int z = 0; z < l; z++) {
+                        boolean edge = x == 0 || x == w - 1 || z == 0 || z == l - 1;
+                        blocks.add(new SchematicBlock(x, 4, z, sp));
+                        if (!edge) blocks.add(new SchematicBlock(x, 5, z, sp));
+                    }
+                }
+            }
+        }
+
+        active = new ActiveSchematic(id, name, "preset", w, h, l, palette, blocks);
+        locked = false;
+        currentLayerY = 0;
+        visible = true;
+        anchored = false;
+        if (mc != null && mc.player != null) {
+            anchorInFrontOfPlayer(mc);
+        } else {
+            lastScanTick = SCAN_INTERVAL_TICKS;
+            saveState();
+        }
+        ObsidianDynamicIsland.showNotice("Preset Caricato", name + " (" + blocks.size() + " blocchi)", 0x10B981);
+    }
+
+    private static int addPal(List<PaletteEntry> pal, String blockId, int rgb) {
+        Block b = resolveBlock(blockId);
+        ItemStack stack = ItemStack.EMPTY;
+        try {
+            if (b != Blocks.AIR && b.asItem() != null) stack = new ItemStack(b.asItem());
+        } catch (Throwable ignored) {}
+        pal.add(new PaletteEntry(blockId, b, stack, rgb, prettyBlockName(blockId)));
+        return pal.size() - 1;
     }
 
     private static Block resolveBlock(String blockId) {

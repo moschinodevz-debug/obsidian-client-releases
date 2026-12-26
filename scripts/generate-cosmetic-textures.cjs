@@ -1506,7 +1506,14 @@ function main() {
     return Math.min(h, v)
   })
 
-  console.log(`[generate-cosmetic-textures] Generated 21 anti-aliased di_*.png Dynamic Island icons in ${UI_OUT_DIR}`)
+  // 22. di_search.png (magnifying glass)
+  writeSdfIconAA('di_search.png', (px, py) => {
+    const ring = Math.abs(Math.hypot(px - 27, py - 27) - 14.5) - 3.4
+    const handle = sdSegPx(px, py, 37.5, 37.5, 51, 51) - 4.2
+    return Math.min(ring, handle)
+  })
+
+  console.log(`[generate-cosmetic-textures] Generated 22 anti-aliased di_*.png Dynamic Island icons in ${UI_OUT_DIR}`)
 }
 
 main()

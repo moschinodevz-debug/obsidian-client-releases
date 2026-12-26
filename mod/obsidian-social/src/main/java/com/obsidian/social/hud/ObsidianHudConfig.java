@@ -90,6 +90,18 @@ public final class ObsidianHudConfig {
     private static volatile int chestSearchMaxDistance = 64;
     private static volatile boolean chestSearchThroughWalls = true;
 
+    // v6.2.0 Super Brightness (Fullbright) & Real Gameplay Features
+    private static volatile boolean fullbrightEnabled = true;
+    private static volatile String fullbrightMode = "super-bright";
+    private static volatile double fullbrightGamma = 1500.0;
+    private static volatile boolean noHurtCamEnabled = true;
+    private static volatile double noHurtCamIntensity = 15.0;
+    private static volatile boolean lowFireEnabled = true;
+    private static volatile double lowFireOffset = -0.35;
+    private static volatile boolean weatherClearEnabled = true;
+    private static volatile boolean armorAlertEnabled = true;
+    private static volatile int armorAlertThreshold = 20;
+
     public static boolean isProximityVoiceHudEnabled() { return proximityVoiceHudEnabled; }
     public static void setProximityVoiceHudEnabled(boolean v) { proximityVoiceHudEnabled = v; }
     public static boolean isPartyHudEnabled() { return partyHudEnabled; }
@@ -111,6 +123,17 @@ public final class ObsidianHudConfig {
     public static int getChestSearchHighlightSeconds() { return chestSearchHighlightSeconds; }
     public static int getChestSearchMaxDistance() { return chestSearchMaxDistance; }
     public static boolean isChestSearchThroughWalls() { return chestSearchThroughWalls; }
+
+    public static boolean isFullbrightEnabled() { return fullbrightEnabled; }
+    public static String getFullbrightMode() { return fullbrightMode; }
+    public static double getFullbrightGamma() { return fullbrightGamma; }
+    public static boolean isNoHurtCamEnabled() { return noHurtCamEnabled; }
+    public static double getNoHurtCamScale() { return clamp(noHurtCamIntensity / 100.0, 0.0, 1.0); }
+    public static boolean isLowFireEnabled() { return lowFireEnabled; }
+    public static double getLowFireOffset() { return clamp(lowFireOffset, -0.6, 0.0); }
+    public static boolean isWeatherClearEnabled() { return weatherClearEnabled; }
+    public static boolean isArmorAlertEnabled() { return armorAlertEnabled; }
+    public static int getArmorAlertThreshold() { return armorAlertThreshold; }
 
     public static boolean isNativeMinimapActive() {
         WidgetConfig cfg = WIDGETS.get("minimap-xaero");
@@ -220,6 +243,8 @@ public final class ObsidianHudConfig {
         list.add(new WidgetConfig("memory-usage-bar", "RAM JVM", false, 29.0, 3.0, 0.9, 0x818CF8, false, 0.55, true, true));
         list.add(new WidgetConfig("clock-session-timer", "Orologio", false, 82.0, 78.0, 0.9, 0xE2E8F0, false, 0.55, true, true));
         list.add(new WidgetConfig("server-ip-display", "Server IP", false, 76.0, 86.0, 0.9, 0xCBD5E1, false, 0.55, true, true));
+        list.add(new WidgetConfig("reach-display", "Reach", false, 2.0, 56.0, 0.95, 0xF59E0B, false, 0.55, true, true));
+        list.add(new WidgetConfig("combo-counter", "Combo", false, 2.0, 64.0, 0.95, 0xEC4899, false, 0.55, true, true));
         return list;
     }
 
@@ -534,6 +559,38 @@ public final class ObsidianHudConfig {
                 chestSearchHighlightSeconds = (int) clamp(getInt(s, "highlightSeconds", 18), 5, 60);
                 chestSearchMaxDistance = (int) clamp(getInt(s, "maxDistance", 64), 16, 128);
                 chestSearchThroughWalls = getBool(s, "showThroughWalls", true);
+            }
+            JsonObject mBright = getModObj(modsObj, "fullbright");
+            if (mBright != null) {
+                fullbrightEnabled = getBool(mBright, "enabled", true);
+                JsonObject s = getSettingsObj(mBright);
+                fullbrightMode = getStr(s, "mode", "super-bright");
+                fullbrightGamma = clamp(getDouble(s, "gammaPercent", 1500.0), 100.0, 1600.0);
+            }
+            JsonObject mHurt = getModObj(modsObj, "no-hurt-cam");
+            if (mHurt != null) {
+                noHurtCamEnabled = getBool(mHurt, "enabled", true);
+                JsonObject s = getSettingsObj(mHurt);
+                noHurtCamIntensity = clamp(getDouble(s, "intensityPercent", 15.0), 0.0, 100.0);
+            }
+            JsonObject mFire = getModObj(modsObj, "low-fire-shield");
+            if (mFire != null) {
+                lowFireEnabled = getBool(mFire, "enabled", true);
+                JsonObject s = getSettingsObj(mFire);
+                lowFireOffset = clamp(getDouble(s, "fireHeightOffset", -0.35), -0.6, 0.0);
+            }
+            JsonObject mWeather = getModObj(modsObj, "time-weather-changer");
+            if (mWeather != null) {
+                boolean enabled = getBool(mWeather, "enabled", true);
+                JsonObject s = getSettingsObj(mWeather);
+                String weather = getStr(s, "weather", "clear");
+                weatherClearEnabled = enabled && "clear".equalsIgnoreCase(weather);
+            }
+            JsonObject mArmorAlert = getModObj(modsObj, "obsidian-armor-alert");
+            if (mArmorAlert != null) {
+                armorAlertEnabled = getBool(mArmorAlert, "enabled", true);
+                JsonObject s = getSettingsObj(mArmorAlert);
+                armorAlertThreshold = (int) clamp(getInt(s, "thresholdPercent", 20), 5, 45);
             }
             for (WidgetConfig w : WIDGETS.values()) {
                 if (!modsObj.has(w.id) || !modsObj.get(w.id).isJsonObject()) continue;

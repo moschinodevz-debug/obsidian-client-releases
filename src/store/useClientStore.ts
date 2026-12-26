@@ -415,7 +415,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v6.1.0 inizializzato — Xaero Minimap & World Map, Minimappa Nativa Circolare/Waypoint/Mappa, Combat Turbo Boss/PvP, Cerca Item Casse [G] e UI Lunar.'
+            'Obsidian Client v6.2.0 inizializzato — Social Hub stile Lunar, recupero FPS, Chat senza sfondo, icona Cerca nelle casse, Super Brightness [F7] e fix Schematiche 3D.'
         }
       ],
       crashReport: null,

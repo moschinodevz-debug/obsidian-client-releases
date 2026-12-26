@@ -106,6 +106,8 @@ public final class ObsidianChestSearchManager {
 
     private static final Map<String, Map<BlockPos, CachedContainer>> CACHE_BY_CTX = new ConcurrentHashMap<>();
     private static final List<HighlightedChest> ACTIVE_HIGHLIGHTS = Collections.synchronizedList(new ArrayList<>());
+    private static volatile List<HighlightedChest> activeHighlightsSnapshot = Collections.emptyList();
+    private static volatile boolean hasHighlightsFast = false;
 
     private static volatile boolean loaded = false;
     private static volatile boolean saveScheduled = false;
@@ -133,20 +135,25 @@ public final class ObsidianChestSearchManager {
         }
     }
 
+    private static void refreshHighlightSnapshotLocked() {
+        List<HighlightedChest> snap = ACTIVE_HIGHLIGHTS.isEmpty() ? Collections.emptyList() : List.copyOf(ACTIVE_HIGHLIGHTS);
+        activeHighlightsSnapshot = snap;
+        hasHighlightsFast = !snap.isEmpty();
+    }
+
     public static List<HighlightedChest> getActiveHighlights() {
-        long now = System.currentTimeMillis();
-        synchronized (ACTIVE_HIGHLIGHTS) {
-            ACTIVE_HIGHLIGHTS.removeIf(h -> now >= h.expiresAtMs());
-            return ACTIVE_HIGHLIGHTS.isEmpty() ? Collections.emptyList() : new ArrayList<>(ACTIVE_HIGHLIGHTS);
-        }
+        return activeHighlightsSnapshot;
     }
 
     public static boolean hasActiveHighlights() {
-        return !ACTIVE_HIGHLIGHTS.isEmpty();
+        return hasHighlightsFast;
     }
 
     public static void clearHighlights() {
-        ACTIVE_HIGHLIGHTS.clear();
+        synchronized (ACTIVE_HIGHLIGHTS) {
+            ACTIVE_HIGHLIGHTS.clear();
+            refreshHighlightSnapshotLocked();
+        }
     }
 
     public static int getIndexedContainerCount(Minecraft mc) {
@@ -191,11 +198,13 @@ public final class ObsidianChestSearchManager {
             final BlockPos clearA = primary;
             final BlockPos clearB = partner;
             synchronized (ACTIVE_HIGHLIGHTS) {
-                ACTIVE_HIGHLIGHTS.removeIf(h ->
+                if (ACTIVE_HIGHLIGHTS.removeIf(h ->
                         h.pos().equals(clearA)
                                 || (h.partnerPos() != null && h.partnerPos().equals(clearA))
                                 || (clearB != null && (h.pos().equals(clearB) || (h.partnerPos() != null && h.partnerPos().equals(clearB))))
-                );
+                )) {
+                    refreshHighlightSnapshotLocked();
+                }
             }
 
             pendingPos = primary;
@@ -287,9 +296,13 @@ public final class ObsidianChestSearchManager {
     }
 
     public static void tick(Minecraft mc) {
-        long now = System.currentTimeMillis();
-        synchronized (ACTIVE_HIGHLIGHTS) {
-            ACTIVE_HIGHLIGHTS.removeIf(h -> now >= h.expiresAtMs());
+        if (hasHighlightsFast) {
+            long now = System.currentTimeMillis();
+            synchronized (ACTIVE_HIGHLIGHTS) {
+                if (ACTIVE_HIGHLIGHTS.removeIf(h -> now >= h.expiresAtMs())) {
+                    refreshHighlightSnapshotLocked();
+                }
+            }
         }
         if (mc == null || mc.level == null || mc.player == null) return;
         // Periodically purge destroyed containers inside loaded chunks (every 2s)
@@ -404,6 +417,7 @@ public final class ObsidianChestSearchManager {
         synchronized (ACTIVE_HIGHLIGHTS) {
             ACTIVE_HIGHLIGHTS.clear();
             ACTIVE_HIGHLIGHTS.addAll(found);
+            refreshHighlightSnapshotLocked();
         }
 
         if (found.isEmpty()) {

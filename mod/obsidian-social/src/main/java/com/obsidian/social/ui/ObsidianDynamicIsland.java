@@ -81,6 +81,7 @@ public final class ObsidianDynamicIsland {
     public static final Identifier TEX_CLOSE = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_close.png");
     public static final Identifier TEX_SEND = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_send.png");
     public static final Identifier TEX_PLUS = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_plus.png");
+    public static final Identifier TEX_SEARCH = Identifier.fromNamespaceAndPath("obsidian_social", "textures/ui/di_search.png");
 
     public static void drawIcon(GuiGraphicsExtractor g, Identifier tex, float x, float y, float size, int argb) {
         if (g == null || tex == null || size <= 0.1f || ((argb >>> 24) & 0xFF) == 0) return;

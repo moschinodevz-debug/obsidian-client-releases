@@ -44,7 +44,10 @@
     "RegistryLoadTaskMixin",
     "NetworkRegistryLoadTaskMixin",
     "MultiPlayerGameModeMixin",
-    "AbstractContainerScreenMixin"
+    "AbstractContainerScreenMixin",
+    "LightmapRenderStateExtractorMixin",
+    "ScreenEffectRendererMixin",
+    "LevelMixin"
   ],
   "injectors": {
     "defaultRequire": 0

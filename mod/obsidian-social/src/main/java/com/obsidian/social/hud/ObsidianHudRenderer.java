@@ -65,6 +65,12 @@ public final class ObsidianHudRenderer {
     private static int clockTextWidth = 0;
     private static String lastServerTextCache = "";
     private static int serverTextWidth = 0;
+    private static int lastReachCentiCache = Integer.MIN_VALUE;
+    private static String reachTextCache = "[0.00 blocks]";
+    private static int reachTextWidth = 0;
+    private static int lastComboCountCache = Integer.MIN_VALUE;
+    private static String comboTextCache = "[0 Combo]";
+    private static int comboTextWidth = 0;
     private static String[] lastMeasuredCoordLines = null;
     private static int coordLinesMaxWidth = 0;
     private static boolean potionCacheValid = false;
@@ -164,6 +170,8 @@ public final class ObsidianHudRenderer {
             ramTextWidth = 0;
             clockTextWidth = 0;
             serverTextWidth = 0;
+            reachTextWidth = 0;
+            comboTextWidth = 0;
             coordLinesMaxWidth = 0;
             lastMeasuredCoordLines = null;
         }
@@ -264,6 +272,41 @@ public final class ObsidianHudRenderer {
             serverTextWidth = font.width(txt);
         }
         return serverTextWidth;
+    }
+
+    private static String getReachText() {
+        double reach = ObsidianInputTracker.getLastReachBlocks();
+        int centi = (int) Math.round(reach * 100.0);
+        if (centi != lastReachCentiCache) {
+            lastReachCentiCache = centi;
+            reachTextCache = String.format("[%.2f blocks]", centi / 100.0);
+            reachTextWidth = 0;
+        }
+        return reachTextCache;
+    }
+
+    private static int getReachTextWidth(Font font) {
+        getReachText();
+        ensureMetricFont(font);
+        if (reachTextWidth == 0) reachTextWidth = font.width(reachTextCache);
+        return reachTextWidth;
+    }
+
+    private static String getComboText() {
+        int combo = ObsidianInputTracker.getComboCount();
+        if (combo != lastComboCountCache) {
+            lastComboCountCache = combo;
+            comboTextCache = "[" + combo + " Combo]";
+            comboTextWidth = 0;
+        }
+        return comboTextCache;
+    }
+
+    private static int getComboTextWidth(Font font) {
+        getComboText();
+        ensureMetricFont(font);
+        if (comboTextWidth == 0) comboTextWidth = font.width(comboTextCache);
+        return comboTextWidth;
     }
 
     private static int getCoordLinesMaxWidth(Font font, Minecraft mc) {
@@ -491,6 +534,16 @@ public final class ObsidianHudRenderer {
                 out[1] = 16;
                 return;
             }
+            case "reach-display": {
+                out[0] = getReachTextWidth(font) + 10;
+                out[1] = 16;
+                return;
+            }
+            case "combo-counter": {
+                out[0] = getComboTextWidth(font) + 10;
+                out[1] = 16;
+                return;
+            }
             case "coordinates-hud": {
                 out[0] = getCoordLinesMaxWidth(font, mc) + 10;
                 out[1] = 27;
@@ -573,6 +626,14 @@ public final class ObsidianHudRenderer {
             }
             case "server-ip-display": {
                 drawPillBox(g, font, cfg, getServerText(mc), resolveAccentColor(cfg), w, h);
+                break;
+            }
+            case "reach-display": {
+                drawPillBox(g, font, cfg, getReachText(), resolveAccentColor(cfg), w, h);
+                break;
+            }
+            case "combo-counter": {
+                drawPillBox(g, font, cfg, getComboText(), resolveAccentColor(cfg), w, h);
                 break;
             }
             case "coordinates-hud": {

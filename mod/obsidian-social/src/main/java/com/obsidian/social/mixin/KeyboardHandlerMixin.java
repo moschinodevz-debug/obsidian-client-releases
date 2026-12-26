@@ -57,6 +57,20 @@ public abstract class KeyboardHandlerMixin {
 
         if (action != 1) return;
 
+        // Key F7 toggles Super Brightness (Fullbright) instantly with Dynamic Island toast
+        if (keyEvent.key() == InputConstants.KEY_F7 && mc.gui.screen() == null) {
+            boolean next = !ObsidianHudConfig.isFullbrightEnabled();
+            ObsidianHudConfig.setModValue("fullbright", null, next);
+            ObsidianDynamicIsland.pushQuickNotice(
+                    "SUPER BRIGHTNESS",
+                    next ? "ATTIVA [F7]" : "DISATTIVATA [F7]",
+                    next ? 0xFDE047 : 0x94A3B8,
+                    2600L
+            );
+            ci.cancel();
+            return;
+        }
+
         // Key G opens Client-Side Chest Item Search overlay
         if (keyEvent.key() == InputConstants.KEY_G && mc.gui.screen() == null && ObsidianHudConfig.isChestSearchEnabled()) {
             mc.execute(() -> {

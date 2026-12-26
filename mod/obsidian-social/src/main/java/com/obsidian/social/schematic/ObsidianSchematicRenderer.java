@@ -2,6 +2,7 @@ package com.obsidian.social.schematic;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.obsidian.social.ui.IrisBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -41,6 +42,7 @@ public final class ObsidianSchematicRenderer {
 
     public static void render(PoseStack ps, LevelRenderState levelState, SubmitNodeCollector col) {
         if (!ObsidianSchematicManager.isVisible() || !ObsidianSchematicManager.isAnchored()) return;
+        if (IrisBridge.isRenderingShadowPass()) return;
         ObsidianSchematicManager.ActiveSchematic s = ObsidianSchematicManager.getActive();
         if (s == null || s.blocks.isEmpty() || ps == null || levelState == null || levelState.cameraRenderState == null || col == null) return;
         Vec3 cam = levelState.cameraRenderState.pos;
@@ -128,21 +130,17 @@ public final class ObsidianSchematicRenderer {
             emitShadedBox(pose, vc, anchorX - 0.055f, anchorY, anchorZ - 0.055f,
                     anchorX + 0.055f, anchorY + beaconH, anchorZ + 0.055f, 16, 185, 129, 175);
 
-            // 2. Render every unplaced / preview / wrong schematic block
+            // 2. Render every unplaced / preview / wrong schematic block (clean 6-face hologram -> ~90% fewer quads)
             for (GhostDraw d : draws) {
-                float pad = d.wrong ? -0.01f : (d.previewOnly ? 0.09f : 0.035f);
+                float pad = d.wrong ? -0.01f : (d.previewOnly ? 0.09f : 0.04f);
                 float x0 = d.x + pad, y0 = d.y + pad, z0 = d.z + pad;
                 float x1 = d.x + 1.0f - pad, y1 = d.y + 1.0f - pad, z1 = d.z + 1.0f - pad;
                 emitShadedBox(pose, vc, x0, y0, z0, x1, y1, z1, d.r, d.g, d.b, d.fillAlpha);
-                if (!d.previewOnly) {
+                if (d.wrong) {
                     emitWireframeBox(pose, vc, d.x + 0.01f, d.y + 0.01f, d.z + 0.01f,
                             d.x + 0.99f, d.y + 0.99f, d.z + 0.99f,
-                            d.wrong ? 0.028f : 0.020f,
+                            0.028f,
                             d.edgeR, d.edgeG, d.edgeB, d.edgeAlpha);
-                } else {
-                    emitWireframeBox(pose, vc, d.x + 0.07f, d.y + 0.07f, d.z + 0.07f,
-                            d.x + 0.93f, d.y + 0.93f, d.z + 0.93f,
-                            0.014f, d.edgeR, d.edgeG, d.edgeB, d.edgeAlpha);
                 }
             }
         });

@@ -40,9 +40,15 @@ public class ObsidianOptionsScreen extends Screen {
         this.toggles.add(new Toggle("minimap-xaero", null,
                 "Minimappa", () -> ObsidianHudConfig.isEnabled("minimap-xaero")));
         this.toggles.add(new Toggle("liquid-glass-chat", null,
-                "Chat Compatta", ObsidianHudConfig::isLiquidGlassChatEnabled));
-        this.toggles.add(new Toggle("liquid-glass-chat", "compact",
-                "Chat su una riga", ObsidianHudConfig::isChatCompactRaw));
+                "Chat Senza Sfondo", ObsidianHudConfig::isLiquidGlassChatEnabled));
+        this.toggles.add(new Toggle("fullbright", null,
+                "Super Brightness [F7]", ObsidianHudConfig::isFullbrightEnabled));
+        this.toggles.add(new Toggle("no-hurt-cam", null,
+                "No Hurt Cam", ObsidianHudConfig::isNoHurtCamEnabled));
+        this.toggles.add(new Toggle("low-fire-shield", null,
+                "Low Fire", ObsidianHudConfig::isLowFireEnabled));
+        this.toggles.add(new Toggle("time-weather-changer", "weather",
+                "Meteo Sereno", ObsidianHudConfig::isWeatherClearEnabled));
         this.toggles.add(new Toggle("liquid-glass-tablist", null,
                 "Tab List Glass", ObsidianHudConfig::isLiquidGlassTabListEnabled));
         this.toggles.add(new Toggle("kawase-blur-ui", null,
@@ -104,6 +110,8 @@ public class ObsidianOptionsScreen extends Screen {
                             ObsidianHudConfig.setModValue("epic-3d-armor", "sculpted3D", next);
                         } else if ("minimap-xaero".equals(t.modId()) && "shape".equals(t.settingKey())) {
                             ObsidianHudConfig.setModStringValue("minimap-xaero", "shape", next ? "circle" : "square");
+                        } else if ("time-weather-changer".equals(t.modId()) && "weather".equals(t.settingKey())) {
+                            ObsidianHudConfig.setModStringValue("time-weather-changer", "weather", next ? "clear" : "vanilla");
                         } else {
                             ObsidianHudConfig.setModValue(t.modId(), t.settingKey(), next);
                         }

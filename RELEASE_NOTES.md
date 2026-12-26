@@ -1,3 +1,25 @@
+# Obsidian Client v6.2.0
+
+Nuova sezione **Social & Satellite stile Lunar Client**, recupero ed ottimizzazione **FPS** sui renderer introdotti nella v6.1.0, **Chat completamente senza sfondo**, icona **lente di ricerca cliccabile** sulle casse aperte, **Super Brightness [F7]** + nuove feature reali in-game e fix completo delle **Schematiche 3D**.
+
+## Novita principali
+- **Social Hub & Satellite stile Lunar Client**: layout professionale matte obsidian (`#0B0D12` / `#101218` / `#161922`) con rail laterale `Amici | Richieste`, pulsante `+` espandibile per aggiungere amici, liste `Online` / `Offline` con quick-join emerald, workspace a schede **Messaggi**, **Party & Voice** (controlli completi, diagnostica TX/RX, dispositivi mic, VAD/AEC) e **Hosted Worlds** (card mondi attivi degli amici + join rapido con codice stanza).
+- **Recupero FPS in-game (fix cali v6.1.0)**:
+  - `ObsidianMinimapRenderer`: precalcolate LUT statiche per maschera circolare e vignettatura (zero `Math.hypot` per frame), fast-path shift bit senza trigonometria con Nord fisso e throttle upload texture rotazione a 15 Hz.
+  - `ObsidianWaypointManager`: cache volatile zero-allocazione del contesto attivo con early-exit O(1) quando non ci sono waypoint abilitati.
+  - `ObsidianChestSearchManager`: snapshot immutabile volatile al posto di lock e copie `ArrayList` ogni frame.
+  - `ObsidianCombatOptimizer`: scansione entita portata a 2 Hz (`tick % 10`).
+  - `ObsidianSchematicRenderer`: aggiunto guard `IrisBridge.isRenderingShadowPass()` e ridotta di ~90% la geometria eliminando i 12 prismi wireframe su ogni singolo blocco fantasma.
+- **Chat completamente senza sfondo**: rimossi la sfocatura Kawase e qualsiasi riquadro/card scuro dietro i messaggi (sia a chat chiusa che aperta). Restano solo testo nitido con ombra, orario discreto, mini logo Obsidian, sottile barra laterale viola sulle menzioni e copia rapida al click.
+- **Lente di ricerca sulle casse aperte**: ogni cassa o container aperto (escluso l'inventario personale) mostra un pulsante cliccabile con icona lente anti-aliased `di_search.png` in alto a destra e tooltip `Cerca item nelle casse [G]`, che indicizza subito la cassa corrente e apre la ricerca senza dover premere `G`.
+- **Super Brightness [F7] + nuove feature reali in-game**:
+  - **Super Brightness (Fullbright)** agganciata a `LightmapRenderStateExtractor` (compatibile OpenGL, Sodium, Iris e Vulkan a zero costo FPS), attivabile istantaneamente con **F7** o da Opzioni Obsidian (`Super Brightness`, `Gamma Boost`, `Night Vision`).
+  - **No Hurt Cam** reale via `damageTiltStrength` + `bobHurt`.
+  - **Low Fire** reale via `ScreenEffectRenderer.submitFire`.
+  - **Meteo Sereno client-side** reale via `Level.getRainLevel` / `getThunderLevel`.
+  - **Reach Display** & **Combo Counter** HUD reali, piu **Armor Break Alert** acustico e su Dynamic Island quando un pezzo di armatura scende sotto soglia.
+- **Fix & upgrade Schematiche 3D**: sincronizzazione bidirezionale tra `config/obsidian/active-schematic.json` locale e condiviso (`shared/`), ricaricamento su modifiche allo stesso `id` tramite `updatedAt`, centratura corretta in tutte e 4 le direzioni cardinali davanti al giocatore, conteggio scorte in inventario (`hai/serve` colorato verde/ambra/rosso), callout `"Mirato: <Blocco>"` nell'HUD e 4 preset survival integrati caricabili direttamente dal menu `[U]` senza uscire dal gioco.
+
 # Obsidian Client v6.1.0
 
 Nuova UI desktop ispirata a Lunar Client, Xaero's Minimap e World Map di default (con minimappa nativa Obsidian completa come fallback), **Combat Turbo automatico** per Boss/PvP pesante e **Ricerca Item nelle Casse client-side**.

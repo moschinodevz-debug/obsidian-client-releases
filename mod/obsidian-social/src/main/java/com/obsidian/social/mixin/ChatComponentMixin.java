@@ -2,9 +2,7 @@ package com.obsidian.social.mixin;
 
 import com.obsidian.social.ObsidianSocialClient;
 import com.obsidian.social.hud.ObsidianHudConfig;
-import com.obsidian.social.ui.ObsidianBlurController;
 import com.obsidian.social.ui.ObsidianChatController;
-import com.obsidian.social.ui.ObsidianThemeRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -88,6 +86,15 @@ public abstract class ChatComponentMixin {
             return;
         }
 
+        // Fast zero-allocation exit when chat is closed and the newest visible line already faded out
+        if (!isOpen) {
+            int newestIdx = Math.max(0, this.chatScrollbarPos);
+            if (newestIdx < totalTrimmed && (guiTicks - this.trimmedMessages.get(newestIdx).addedTime()) >= 200) {
+                ci.cancel();
+                return;
+            }
+        }
+
         // Collect visible lines bottom-to-top, grouped by parent GuiMessage.
         record VisibleGroup(GuiMessage parent, ObsidianChatController.MsgMeta meta, List<GuiMessage.Line> lines, float alpha) {}
         List<VisibleGroup> groups = new ArrayList<>();
@@ -122,41 +129,21 @@ public abstract class ChatComponentMixin {
             return;
         }
 
-        boolean compact = ObsidianHudConfig.isChatCompact();
-        int lineStep = compact ? 9 : 10;
-        int groupGap = compact ? 1 : 3;
-        int groupPadY = compact ? 1 : 3;
-        int groupPadH = compact ? 2 : 4;
-        int cardX = compact ? 4 : 6;
-        int textPadX = compact ? 5 : 6;
+        int lineStep = 9;
+        int groupGap = 1;
+        int groupPadY = 1;
+        int groupPadH = 2;
+        int cardX = 4;
+        int textPadX = 5;
         int chatWidth = Math.max(160, Math.round(this.getWidth() / scale));
-        int cardW = chatWidth + (compact ? 8 : 12);
+        int cardW = chatWidth + 8;
         int baseBottomY = Math.round((g.guiHeight() - 42) / scale);
 
         boolean showTs = ObsidianHudConfig.isChatTimestamps();
         boolean highlightMention = ObsidianHudConfig.isChatHighlightMentions();
         boolean slideAnim = ObsidianHudConfig.isChatSlideAnimation();
 
-        int totalH = 0;
-        for (VisibleGroup vg : groups) {
-            totalH += vg.lines().size() * lineStep + groupPadH + groupGap;
-        }
-        if (totalH > 0) totalH -= groupGap;
-
-        int blockTop = baseBottomY - totalH;
-
-        // A single, very light backdrop only while the chat is open (typing).
-        // Closed chat stays completely transparent: no blurred wall, no bulky cards.
-        if (isOpen && totalH > 6) {
-            int blurX = Math.max(2, Math.round((cardX - 2) * scale));
-            int blurY = Math.max(2, Math.round((blockTop - 2) * scale));
-            int blurW = Math.min(g.guiWidth() - blurX - 2, Math.round((cardW + 4) * scale));
-            int blurH = Math.min(g.guiHeight() - blurY - 28, Math.round((totalH + 4) * scale));
-            if (blurW > 12 && blurH > 12) {
-                ObsidianBlurController.drawHudBlurredBackdrop(g, blurX, blurY, blurW, blurH, 0xA80A0716);
-            }
-        }
-
+        // Completely background-free chat (no blur wall, no dark message boxes in either open or closed state)
         g.pose().pushMatrix();
         g.pose().scale(scale, scale);
 
@@ -170,37 +157,31 @@ public abstract class ChatComponentMixin {
             float animAlpha = vg.alpha();
             if (slideAnim && vg.meta() != null) {
                 long ageMs = Math.max(0L, now - vg.meta().arrivedAtMs);
-                if (ageMs < 220L) {
-                    float p = ageMs / 220.0f;
+                if (ageMs < 180L) {
+                    float p = ageMs / 180.0f;
                     float ease = 1.0f - (float) Math.pow(1.0f - p, 3.0);
-                    slidePx = (1.0f - ease) * (compact ? 5.0f : 9.0f);
+                    slidePx = (1.0f - ease) * 4.0f;
                     animAlpha *= ease;
                 }
             }
 
             int y0 = cardTop + Math.round(slidePx);
             boolean isMention = highlightMention && vg.meta() != null && vg.meta().mentioned;
-            int bgAlpha = Math.max(20, Math.min(210, Math.round(animAlpha * (isMention ? 150 : (compact ? 86 : 132)))));
+            int textAlpha = Math.max(16, Math.min(255, Math.round(animAlpha * 255)));
 
-            if (!compact) {
-                // Optional classic mode: soft glass card per message.
-                int tintRgb = isMention ? 0x2B1056 : 0x0E091E;
-                ObsidianThemeRenderer.drawSmoothGlassPanel(g, cardX, y0, cardW, cardH, (bgAlpha << 24) | tintRgb);
-            } else if (isMention) {
-                // Compact mention: thin accent rail + faint purple wash, no full card.
-                g.fill(cardX, y0, cardX + cardW, y0 + cardH, (Math.min(150, bgAlpha) << 24) | 0x2B1056);
-                g.fill(cardX, y0, cardX + 2, y0 + cardH, (Math.min(235, Math.max(60, bgAlpha * 2)) << 24) | 0xA855F7);
+            if (isMention) {
+                // Only a slim 2px left accent rail for mentions (zero background fill behind text)
+                g.fill(cardX, y0, cardX + 2, y0 + cardH, (Math.min(235, Math.max(80, textAlpha)) << 24) | 0xA855F7);
             }
 
-            int textAlpha = Math.max(16, Math.min(255, Math.round(animAlpha * 255)));
             int textColor = (textAlpha << 24) | 0xFFFFFF;
             int tsOffset = 0;
 
             if (showTs && vg.meta() != null && vg.meta().timeLabel != null) {
                 String ts = vg.meta().timeLabel;
-                int tsAlpha = Math.max(12, Math.round(animAlpha * 145));
-                g.text(font, ts, cardX + textPadX, y0 + groupPadY, (tsAlpha << 24) | 0x9AA7B8, false);
-                tsOffset = font.width(ts) + (compact ? 4 : 5);
+                int tsAlpha = Math.max(16, Math.round(animAlpha * 185));
+                g.text(font, ts, cardX + textPadX, y0 + groupPadY, (tsAlpha << 24) | 0xCBD5E1, true);
+                tsOffset = font.width(ts) + 4;
             }
 
             int logoOffset = 0;
@@ -213,7 +194,7 @@ public abstract class ChatComponentMixin {
 
             for (int li = 0; li < vg.lines().size(); li++) {
                 int lineY = y0 + groupPadY + li * lineStep;
-                int lineX = cardX + textPadX + (li == 0 ? (tsOffset + logoOffset) : (compact ? 2 : 4));
+                int lineX = cardX + textPadX + (li == 0 ? (tsOffset + logoOffset) : 2);
                 g.text(font, vg.lines().get(li).content(), lineX, lineY, textColor, true);
             }
 
