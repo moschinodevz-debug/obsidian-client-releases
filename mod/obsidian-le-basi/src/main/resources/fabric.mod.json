@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "obsidian_le_basi",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "Obsidian Le Basi Discs",
-  "description": "Sostituisce l'audio dei dischi musicali vanilla con i file .ogg forniti dall'utente (Tha Supreme - Le Basi). Nessun audio protetto e distribuito con la mod.",
+  "description": "Sostituisce l'audio dei dischi musicali vanilla con i file .ogg o .mp3 forniti dall'utente (conversione locale in OGG Vorbis). Nessun audio protetto e distribuito con la mod.",
   "authors": ["Obsidian Client"],
   "license": "MIT",
   "environment": "client",

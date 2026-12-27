@@ -20,8 +20,31 @@ public final class LeBasiDiscsMod implements ClientModInitializer {
     /** Rescans config/obsidian/le-basi-discs and applies changes without restarting. */
     public static void reloadInGame(Minecraft mc) {
         if (gameDir == null) return;
+        Path configDir = gameDir.resolve(LeBasiPack.CONFIG_REL);
+        Runnable work = () -> {
+            try {
+                int count = LeBasiPack.sync(gameDir);
+                mc.execute(() -> applyReload(mc, count));
+            } catch (Throwable t) {
+                mc.execute(() -> {
+                    if (mc.player != null) {
+                        mc.player.sendSystemMessage(Component.literal("§c[Obsidian Le Basi] Errore ricaricamento: " + t));
+                    }
+                });
+            }
+        };
+        // MP3 -> OGG conversion can take a few seconds; never block the render thread.
+        if (LeBasiMp3Converter.hasMp3Files(configDir)) {
+            Thread thread = new Thread(work, "ObsidianLeBasi-Reload");
+            thread.setDaemon(true);
+            thread.start();
+        } else {
+            work.run();
+        }
+    }
+
+    private static void applyReload(Minecraft mc, int count) {
         try {
-            int count = LeBasiPack.sync(gameDir);
             PackRepository repo = mc.getResourcePackRepository();
             repo.reload();
             if (count > 0) repo.addPack(LeBasiPack.PACK_ID);
@@ -29,7 +52,7 @@ public final class LeBasiDiscsMod implements ClientModInitializer {
             if (mc.player != null) {
                 String msg = count > 0
                     ? "§b[Obsidian Le Basi] §7" + count + " dischi aggiornati (F9 per ricaricare)."
-                    : "§b[Obsidian Le Basi] §7Nessun .ogg trovato in config/obsidian/le-basi-discs/.";
+                    : "§b[Obsidian Le Basi] §7Nessun .ogg/.mp3 trovato in config/obsidian/le-basi-discs/.";
                 mc.player.sendSystemMessage(Component.literal(msg));
             }
         } catch (Throwable t) {

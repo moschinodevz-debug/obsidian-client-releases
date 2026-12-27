@@ -59,6 +59,7 @@ public final class LeBasiPack {
 
         try {
             ensureConfigFiles(configDir);
+            LeBasiMp3Converter.convertPending(configDir, LOGGER);
 
             Map<String, Path> mapping = collectMapping(configDir);
             if (mapping.isEmpty()) {
@@ -66,7 +67,7 @@ public final class LeBasiPack {
                 deleteIfExists(packMeta);
                 deleteDirectoryContents(soundsOut);
                 lastOverrideCount = 0;
-                LOGGER.info("[ObsidianLeBasi] Nessun file .ogg trovato in {} — dischi vanilla invariati.", configDir);
+                LOGGER.info("[ObsidianLeBasi] Nessun file .ogg o .mp3 trovato in {} — dischi vanilla invariati.", configDir);
                 return 0;
             }
 
@@ -147,7 +148,7 @@ public final class LeBasiPack {
         return slots.isEmpty() ? DEFAULT_DISC_IDS : slots;
     }
 
-    private static boolean isValidOgg(Path file) {
+    static boolean isValidOgg(Path file) {
         try {
             if (!Files.isRegularFile(file) || Files.size(file) < 256) return false;
             byte[] head = new byte[4];
@@ -163,25 +164,9 @@ public final class LeBasiPack {
     private static void ensureConfigFiles(Path configDir) throws IOException {
         Files.createDirectories(configDir);
         Path readme = configDir.resolve("README.txt");
-        if (!Files.exists(readme)) {
-            StringBuilder sb = new StringBuilder();
-            sb.append("OBSIDIAN — THA SUPREME: LE BASI (DISCHI MUSICALI)\n");
-            sb.append("==================================================\n\n");
-            sb.append("Metti qui i file .ogg delle tracce che vuoi ascoltare sui dischi musicali.\n");
-            sb.append("La mod crea automaticamente un resource pack in resourcepacks/obsidian-le-basi\n");
-            sb.append("e lo attiva all'avvio; i dischi senza file .ogg restano originali.\n\n");
-            sb.append("OPZIONE 1 — In ordine (13 slot di default):\n");
-            sb.append("  01.ogg, 02.ogg, ... 13.ogg\n\n");
-            sb.append("OPZIONE 2 — Per nome disco (vale anche per gli altri 10 dischi 26.x):\n");
-            for (String disc : ALL_DISC_IDS) sb.append("  ").append(disc).append(".ogg\n");
-            sb.append("\nPuoi cambiare l'ordine degli slot nel file slots.txt (formato: 01=cat).\n");
-            sb.append("Un file <nome_disco>.ogg ha priorita' sul corrispondente slot numerato.\n\n");
-            sb.append("AGGIORNAMENTO A GIOCO IN CORSO:\n");
-            sb.append("  Dopo aver aggiunto o sostituito degli .ogg, premi F9 per ricaricare i suoni\n");
-            sb.append("  (oppure riavvia il gioco). Il messaggio di conferma appare in latest.log.\n\n");
-            sb.append("Formato audio consigliato: OGG Vorbis, stereo, 44100 Hz.\n");
-            sb.append("I file audio non sono inclusi nella mod: aggiungi solo file che possiedi.\n");
-            Files.writeString(readme, sb.toString(), StandardCharsets.UTF_8);
+        String readmeText = buildReadme();
+        if (!Files.exists(readme) || !readmeText.equals(Files.readString(readme, StandardCharsets.UTF_8))) {
+            Files.writeString(readme, readmeText, StandardCharsets.UTF_8);
         }
         Path slots = configDir.resolve("slots.txt");
         if (!Files.exists(slots)) {
@@ -219,5 +204,28 @@ public final class LeBasiPack {
 
     private static void deleteIfExists(Path file) throws IOException {
         Files.deleteIfExists(file);
+    }
+
+    private static String buildReadme() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("OBSIDIAN — THA SUPREME: LE BASI (DISCHI MUSICALI)\n");
+        sb.append("==================================================\n\n");
+        sb.append("Metti qui i file .ogg OPPURE .mp3 delle tracce che vuoi ascoltare sui dischi musicali.\n");
+        sb.append("I .mp3 vengono convertiti automaticamente in OGG Vorbis dal Launcher Obsidian\n");
+        sb.append("(ffmpeg portatile scaricato una sola volta, solo se usi MP3) o premendo F9 in gioco.\n");
+        sb.append("La mod crea automaticamente un resource pack in resourcepacks/obsidian-le-basi\n");
+        sb.append("e lo attiva all'avvio; i dischi senza file restano originali.\n\n");
+        sb.append("OPZIONE 1 — In ordine (13 slot di default):\n");
+        sb.append("  01.ogg / 01.mp3, 02.ogg / 02.mp3, ... 13.ogg / 13.mp3\n\n");
+        sb.append("OPZIONE 2 — Per nome disco (vale anche per gli altri 10 dischi 26.x):\n");
+        for (String disc : ALL_DISC_IDS) sb.append("  ").append(disc).append(".ogg oppure ").append(disc).append(".mp3\n");
+        sb.append("\nPuoi cambiare l'ordine degli slot nel file slots.txt (formato: 01=cat).\n");
+        sb.append("Un file <nome_disco>.ogg/.mp3 ha priorita' sul corrispondente slot numerato.\n\n");
+        sb.append("AGGIORNAMENTO A GIOCO IN CORSO:\n");
+        sb.append("  Dopo aver aggiunto o sostituito degli .ogg/.mp3, premi F9 per convertire\n");
+        sb.append("  gli MP3 e ricaricare i suoni (oppure riavvia il gioco).\n\n");
+        sb.append("Formato audio finale: OGG Vorbis, stereo, 44100 Hz.\n");
+        sb.append("I file audio non sono inclusi nella mod: aggiungi solo file che possiedi.\n");
+        return sb.toString();
     }
 }
