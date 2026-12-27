@@ -993,6 +993,12 @@ export interface ClientAPI {
   onCrashReport: (callback: (report: CrashAnalysis) => void) => () => void
   onGameExit: (callback: (data: { code: number | null; signal: string | null }) => void) => () => void
   onLiveTelemetry: (callback: (data: { fps?: number; server?: string; bridgeConnected?: boolean }) => void) => () => void
+  onIngameCosmeticsSync: (
+    callback: (data: { cosmetics: Record<string, string | null>; skinModel?: SkinModel }) => void
+  ) => () => void
+  onIngameHudSync: (
+    callback: (data: { overrides: Record<string, Record<string, unknown>>; updatedAt?: number }) => void
+  ) => () => void
 }
 
 declare global {

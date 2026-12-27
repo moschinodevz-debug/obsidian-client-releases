@@ -1824,173 +1824,542 @@ function generateLunarPixelArtAssets() {
   }
 
   // =========================================================================
-  // 8 COMPANION 4-QUADRANT PIXEL-ART ATLASES (0,0 Face | 1,0 Body | 0,1 Trim | 1,1 Limbs)
+  // HD 128x128 4x4 MULTI-REGION SCULPTED UV ATLASES (32x32 px per tile (tx, ty))
+  // Row 0: (0,0) Face/Visor | (1,0) Helm/Hood/Shell | (2,0) Chest Front | (3,0) Back/Cloak/Spine
+  // Row 1: (0,1) Pauldron/Limb Plate | (1,1) Emissive/Energy/Gold/Horn/Beak | (2,1) Cloth Drape/Tasset/Plumage | (3,1) Dark Undersuit/Void/Joints
   // =========================================================================
-  const buildComp = (fileName, base, dark, light, accent, seed, drawFaceFn, drawBodyFn) => {
-    const c = makeCanvas(64, 64)
-    c.fillQuadNoise(0, 0, base, dark, light, seed)
-    c.fillQuadNoise(1, 0, base, dark, light, seed + 3)
-    c.fillQuadNoise(0, 1, accent, dark, light, seed + 7)
-    c.fillQuadNoise(1, 1, dark, [Math.max(0, dark[0] - 18), Math.max(0, dark[1] - 18), Math.max(0, dark[2] - 18)], base, seed + 11)
-    if (drawFaceFn) drawFaceFn(c)
-    if (drawBodyFn) drawBodyFn(c)
-    c.save(fileName)
+  const lerp = (a, b, t) => a + (b - a) * t
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+  const mixCol = (c1, c2, t) => {
+    const tt = clamp(t, 0, 1)
+    return [
+      lerp(c1[0], c2[0], tt),
+      lerp(c1[1], c2[1], tt),
+      lerp(c1[2], c2[2], tt),
+      lerp(c1.length > 3 ? c1[3] : 255, c2.length > 3 ? c2[3] : 255, tt)
+    ]
   }
 
-  buildComp('comp_yeti.png', [224, 242, 254], [148, 197, 232], [255, 255, 255], [56, 189, 248], 1,
-    (c) => {
-      c.rect(5, 10, 7, 5, [15, 23, 42]); c.rect(20, 10, 7, 5, [15, 23, 42])
-      c.rect(7, 11, 4, 3, [56, 189, 248]); c.rect(21, 11, 4, 3, [56, 189, 248])
-      c.rect(8, 20, 16, 6, [15, 23, 42])
-      c.rect(9, 20, 3, 2, [255, 255, 255]); c.rect(20, 20, 3, 2, [255, 255, 255])
-    },
-    (c) => { c.rect(36, 4, 24, 6, [255, 255, 255]); c.rect(36, 16, 24, 10, [186, 230, 253]) }
-  )
-  buildComp('comp_lava_tiger.png', [22, 20, 28], [10, 9, 14], [46, 38, 52], [251, 146, 60], 2,
-    (c) => {
-      c.rect(4, 10, 8, 5, [255, 237, 213]); c.rect(20, 10, 8, 5, [255, 237, 213])
-      c.rect(6, 11, 4, 3, [249, 115, 22]); c.rect(22, 11, 4, 3, [249, 115, 22])
-      c.rect(12, 18, 8, 5, [251, 146, 60]); c.rect(13, 19, 6, 3, [15, 10, 18])
-      c.rect(2, 4, 6, 3, [251, 146, 60]); c.rect(24, 4, 6, 3, [251, 146, 60])
-    },
-    (c) => {
-      for (const sx of [36, 45, 54]) { c.rect(sx, 2, 4, 28, [251, 146, 60]); c.rect(sx + 1, 5, 2, 22, [255, 237, 213]) }
+  const makeAtlas128 = () => {
+    const w = 128
+    const h = 128
+    const data = new Uint8ClampedArray(w * h * 4)
+    const set = (x, y, col) => {
+      const ix = Math.round(x)
+      const iy = Math.round(y)
+      if (ix < 0 || ix >= w || iy < 0 || iy >= h) return
+      const i = (iy * w + ix) * 4
+      data[i] = clamp(col[0], 0, 255)
+      data[i + 1] = clamp(col[1], 0, 255)
+      data[i + 2] = clamp(col[2], 0, 255)
+      data[i + 3] = col.length >= 4 ? clamp(col[3], 0, 255) : 255
     }
-  )
-  buildComp('comp_santa_sled.png', [185, 28, 28], [127, 29, 29], [239, 68, 68], [250, 204, 21], 3,
-    (c) => {
-      c.rect(2, 16, 28, 12, [255, 255, 255])
-      c.rect(8, 10, 4, 4, [15, 23, 42]); c.rect(20, 10, 4, 4, [15, 23, 42])
-      c.rect(14, 15, 4, 3, [248, 113, 113])
-    },
-    (c) => { c.rect(32, 0, 32, 6, [250, 204, 21]); c.rect(32, 24, 32, 6, [250, 204, 21]) }
-  )
-  buildComp('comp_black_cat.png', [24, 24, 30], [10, 10, 14], [48, 48, 62], [245, 158, 11], 4,
-    (c) => {
-      c.rect(6, 12, 7, 5, [250, 204, 21]); c.rect(19, 12, 7, 5, [250, 204, 21])
-      c.rect(9, 12, 2, 5, [10, 10, 14]); c.rect(21, 12, 2, 5, [10, 10, 14])
-      c.rect(14, 19, 4, 3, [244, 114, 182])
-    },
-    null
-  )
-  buildComp('comp_snow_owl.png', [241, 245, 249], [148, 163, 184], [255, 255, 255], [250, 204, 21], 5,
-    (c) => {
-      c.rect(5, 10, 8, 7, [15, 23, 42]); c.rect(19, 10, 8, 7, [15, 23, 42])
-      c.rect(7, 12, 4, 4, [253, 224, 71]); c.rect(21, 12, 4, 4, [253, 224, 71])
-      c.rect(13, 17, 6, 5, [245, 158, 11])
-    },
-    (c) => {
-      for (let y = 4; y < 28; y += 6) for (let x = 35; x < 60; x += 7) c.rect(x, y, 4, 2, [100, 116, 139])
+    const blend = (x, y, col, alpha = 1) => {
+      const ix = Math.round(x)
+      const iy = Math.round(y)
+      if (ix < 0 || ix >= w || iy < 0 || iy >= h) return
+      const a = clamp((col.length >= 4 ? col[3] / 255 : 1) * alpha, 0, 1)
+      const i = (iy * w + ix) * 4
+      data[i] = lerp(data[i], col[0], a)
+      data[i + 1] = lerp(data[i + 1], col[1], a)
+      data[i + 2] = lerp(data[i + 2], col[2], a)
+      data[i + 3] = Math.max(data[i + 3], a * 255)
     }
-  )
-  buildComp('comp_death_hound.png', [22, 26, 36], [10, 12, 18], [60, 68, 86], [34, 211, 238], 6,
-    (c) => {
-      c.rect(5, 10, 7, 5, [34, 211, 238]); c.rect(20, 10, 7, 5, [34, 211, 238])
-      c.rect(6, 19, 20, 6, [226, 232, 240]); c.rect(8, 21, 16, 2, [15, 23, 42])
-    },
-    (c) => {
-      for (const ry of [6, 13, 20]) c.rect(35, ry, 26, 3, [226, 232, 240])
-    }
-  )
-  buildComp('comp_mini_me.png', [59, 7, 100], [30, 10, 58], [126, 34, 206], [192, 132, 252], 7,
-    (c) => {
-      c.rect(0, 0, 32, 10, [46, 16, 101])
-      c.rect(6, 14, 7, 5, [34, 211, 238]); c.rect(19, 14, 7, 5, [34, 211, 238])
-      c.rect(11, 23, 10, 3, [192, 132, 252])
-    },
-    (c) => { c.rect(44, 8, 8, 12, [192, 132, 252]); c.rect(32, 22, 32, 4, [250, 204, 21]) }
-  )
-  buildComp('comp_black_spider.png', [16, 12, 22], [6, 4, 10], [38, 28, 52], [239, 68, 68], 8,
-    (c) => {
-      for (const [ex, ey] of [[5, 11], [11, 12], [18, 12], [24, 11], [8, 18], [21, 18]]) {
-        c.rect(ex, ey, 4, 4, [239, 68, 68]); c.rect(ex + 1, ey + 1, 2, 2, [254, 202, 202])
+    const tile = (tx, ty, fn) => {
+      const x0 = tx * 32
+      const y0 = ty * 32
+      for (let py = 0; py < 32; py++) {
+        const v = py / 31
+        for (let px = 0; px < 32; px++) {
+          const u = px / 31
+          const col = fn(u, v, px, py)
+          if (col) set(x0 + px, y0 + py, col)
+        }
       }
-    },
-    (c) => { c.rect(44, 8, 8, 16, [185, 28, 28]); c.rect(40, 12, 16, 8, [220, 38, 38]) }
-  )
+    }
+    const drawGlow = (tx, ty, cx, cy, rx, ry, innerCol, outerCol, falloff = 1.8) => {
+      const x0 = tx * 32
+      const y0 = ty * 32
+      for (let py = 0; py < 32; py++) {
+        for (let px = 0; px < 32; px++) {
+          const dx = (px - cx) / rx
+          const dy = (py - cy) / ry
+          const d = Math.hypot(dx, dy)
+          if (d <= 1.0) {
+            const k = Math.pow(1.0 - d, falloff)
+            blend(x0 + px, y0 + py, mixCol(outerCol, innerCol, Math.pow(1.0 - d, 0.8)), k)
+          }
+        }
+      }
+    }
+    const drawLine = (tx, ty, ax, ay, bx, by, col, radius = 1.0, alpha = 1.0) => {
+      const x0 = tx * 32
+      const y0 = ty * 32
+      const minX = clamp(Math.floor(Math.min(ax, bx) - radius - 1), 0, 31)
+      const maxX = clamp(Math.ceil(Math.max(ax, bx) + radius + 1), 0, 31)
+      const minY = clamp(Math.floor(Math.min(ay, by) - radius - 1), 0, 31)
+      const maxY = clamp(Math.ceil(Math.max(ay, by) + radius + 1), 0, 31)
+      const abx = bx - ax
+      const aby = by - ay
+      const abLen2 = Math.max(1e-5, abx * abx + aby * aby)
+      for (let py = minY; py <= maxY; py++) {
+        for (let px = minX; px <= maxX; px++) {
+          const t = clamp(((px - ax) * abx + (py - ay) * aby) / abLen2, 0, 1)
+          const d = Math.hypot(px - (ax + abx * t), py - (ay + aby * t))
+          if (d <= radius + 0.6) {
+            const aa = clamp((radius + 0.6 - d) / 0.8, 0, 1) * alpha
+            blend(x0 + px, y0 + py, col, aa)
+          }
+        }
+      }
+    }
+    const fillArmorTile = (tx, ty, base, dark, light, accent, opts = {}) => {
+      const { bevel = 3, trim = false, pleats = false, hex = false, stone = false, leather = false, lamellar = false, seed = 1 } = opts
+      tile(tx, ty, (u, v, px, py) => {
+        const g = (1 - v) * 0.45 + (1 - u) * 0.25 + (1 - Math.abs(u - 0.5) * 1.4) * 0.3
+        let col = mixCol(dark, light, clamp(g * 0.85, 0, 1))
+        const n = (hash2(px * 0.65 + seed * 7, py * 0.65 + seed * 13) - 0.5) * 0.14
+        col = [col[0] + n * 48, col[1] + n * 48, col[2] + n * 48, 255]
 
-  // =========================================================================
-  // 8 SUIT 4-QUADRANT PIXEL-ART ARMOR ATLASES (0,0 Helm | 1,0 Chest | 0,1 Trim | 1,1 Legs)
-  // =========================================================================
-  buildComp('suit_void.png', [12, 8, 22], [4, 2, 10], [32, 20, 56], [255, 255, 255], 21,
-    (c) => {
-      c.rect(5, 9, 8, 6, [255, 255, 255]); c.rect(19, 9, 8, 6, [255, 255, 255])
-      c.rect(9, 15, 3, 2, [255, 255, 255]); c.rect(20, 15, 3, 2, [255, 255, 255])
-      for (const tx of [7, 12, 17, 22]) c.rect(tx, 21, 3, tx === 12 || tx === 17 ? 5 : 4, [255, 255, 255])
-    },
-    (c) => {
-      c.rect(45, 7, 6, 12, [255, 255, 255]); c.rect(36, 19, 24, 3, [192, 132, 252])
+        if (pleats) {
+          const fold = Math.sin(u * Math.PI * 6.0 + v * 0.8) * 0.5 + 0.5
+          col = mixCol(dark, light, 0.15 + fold * 0.55)
+          if (v > 0.82) col = mixCol(col, accent, 0.72)
+          if (v > 0.77 && v <= 0.82) col = mixCol(col, dark, 0.6)
+        }
+        if (hex) {
+          const hx = (px / 6.0) + ((Math.floor(py / 5.0) % 2) * 0.5)
+          const hy = py / 5.0
+          const fd = Math.hypot((hx % 1) - 0.5, (hy % 1) - 0.5)
+          if (fd > 0.41) col = mixCol(col, dark, 0.52)
+          else if (fd < 0.22) col = mixCol(col, light, 0.28)
+        }
+        if (stone) {
+          const crack = Math.abs(Math.sin(px * 0.42 + py * 0.31 + seed)) * Math.abs(Math.cos(px * 0.18 - py * 0.47))
+          if (crack < 0.055) col = mixCol(col, accent, 0.68)
+          else if (crack < 0.1) col = mixCol(col, dark, 0.65)
+        }
+        if (leather) {
+          const grain = Math.sin(px * 1.4 + hash2(px, py) * 1.8) * 0.08
+          col = mixCol(dark, base, clamp(0.45 + (1 - v) * 0.35 + grain, 0, 1))
+          if ((px === 4 || px === 27) && py % 4 < 2) col = mixCol(col, accent, 0.55)
+        }
+        if (lamellar) {
+          const row = py % 8
+          if (row === 0 || row === 1) col = mixCol(col, light, 0.45)
+          else if (row === 6) col = mixCol(col, accent, 0.82)
+          else if (row === 7) col = mixCol(col, dark, 0.7)
+          else col = mixCol(base, dark, row / 10)
+          if (px % 8 === 0 && row > 2 && row < 6) col = mixCol(col, accent, 0.65)
+        }
+        if (bevel > 0) {
+          const edgeL = px < bevel
+          const edgeT = py < bevel
+          const edgeR = px >= 32 - bevel
+          const edgeB = py >= 32 - bevel
+          if (edgeT || edgeL) col = mixCol(col, light, edgeT && edgeL ? 0.55 : 0.32)
+          if (edgeB || edgeR) col = mixCol(col, dark, edgeB && edgeR ? 0.72 : 0.48)
+        }
+        if (trim && (px <= 1 || px >= 30 || py <= 1 || py >= 30)) {
+          col = mixCol(col, accent, 0.88)
+        }
+        return col
+      })
     }
-  )
-  buildComp('suit_fire.png', [42, 14, 18], [20, 6, 10], [78, 24, 24], [251, 146, 60], 22,
-    (c) => {
-      c.rect(4, 11, 24, 6, [15, 6, 8])
-      c.rect(6, 12, 7, 4, [253, 224, 71]); c.rect(19, 12, 7, 4, [253, 224, 71])
-      c.rect(14, 3, 4, 7, [249, 115, 22])
-    },
-    (c) => {
-      c.rect(43, 6, 10, 10, [249, 115, 22]); c.rect(45, 8, 6, 6, [254, 240, 138])
-      c.line(34, 4, 43, 12, [251, 146, 60], 2); c.line(60, 4, 52, 12, [251, 146, 60], 2)
-      c.line(36, 28, 44, 16, [249, 115, 22], 2); c.line(58, 28, 50, 16, [249, 115, 22], 2)
+    const save = (fileName) => {
+      const raw = Buffer.alloc(h * (1 + w * 4))
+      for (let y = 0; y < h; y++) {
+        const row = y * (1 + w * 4)
+        raw[row] = 0
+        for (let x = 0; x < w; x++) {
+          const src = (y * w + x) * 4
+          const dst = row + 1 + x * 4
+          raw[dst] = data[src]
+          raw[dst + 1] = data[src + 1]
+          raw[dst + 2] = data[src + 2]
+          raw[dst + 3] = data[src + 3]
+        }
+      }
+      const ihdr = Buffer.alloc(13)
+      ihdr.writeUInt32BE(w, 0)
+      ihdr.writeUInt32BE(h, 4)
+      ihdr[8] = 8
+      ihdr[9] = 6
+      const png = Buffer.concat([
+        Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+        chunk('IHDR', ihdr),
+        chunk('IDAT', zlib.deflateSync(raw)),
+        chunk('IEND', Buffer.alloc(0))
+      ])
+      fs.writeFileSync(path.join(OUT_DIR, fileName), png)
+      fs.writeFileSync(path.join(WEB_COSMETICS_DIR, fileName), png)
     }
-  )
-  buildComp('suit_air.png', [226, 232, 240], [148, 163, 184], [255, 255, 255], [56, 189, 248], 23,
-    (c) => {
-      c.rect(4, 10, 24, 7, [15, 23, 42]); c.rect(6, 12, 20, 3, [56, 189, 248])
-      c.rect(13, 2, 6, 7, [186, 230, 253])
-    },
-    (c) => {
-      c.rect(34, 6, 28, 4, [56, 189, 248]); c.rect(43, 12, 10, 8, [186, 230, 253])
-    }
-  )
-  buildComp('suit_earth.png', [36, 46, 60], [18, 24, 34], [68, 84, 104], [16, 185, 129], 24,
-    (c) => {
-      c.rect(6, 12, 20, 5, [6, 78, 59]); c.rect(8, 13, 6, 3, [52, 211, 153]); c.rect(18, 13, 6, 3, [52, 211, 153])
-      c.rect(12, 2, 8, 7, [16, 185, 129])
-    },
-    (c) => {
-      c.rect(42, 6, 12, 12, [16, 185, 129]); c.rect(45, 9, 6, 6, [167, 243, 208])
-    }
-  )
-  buildComp('suit_plague.png', [20, 26, 38], [8, 12, 18], [46, 54, 72], [34, 197, 94], 25,
-    (c) => {
-      c.rect(5, 9, 9, 9, [15, 23, 42]); c.rect(18, 9, 9, 9, [15, 23, 42])
-      c.rect(7, 11, 5, 5, [34, 197, 94]); c.rect(20, 11, 5, 5, [34, 197, 94])
-      c.rect(11, 19, 10, 10, [226, 232, 240])
-    },
-    (c) => {
-      c.rect(45, 2, 6, 28, [234, 179, 8]); c.rect(34, 16, 28, 4, [120, 53, 15])
-    }
-  )
-  buildComp('suit_samurai.png', [153, 27, 27], [88, 16, 16], [220, 38, 38], [250, 204, 21], 26,
-    (c) => {
-      c.rect(4, 10, 24, 6, [15, 10, 14]); c.rect(6, 11, 7, 4, [254, 240, 138]); c.rect(19, 11, 7, 4, [254, 240, 138])
-      c.rect(0, 18, 32, 12, [250, 204, 21]); c.rect(6, 21, 20, 6, [127, 29, 29])
-    },
-    (c) => {
-      for (let ry = 4; ry < 28; ry += 6) { c.rect(34, ry, 28, 4, [185, 28, 28]); c.rect(34, ry + 3, 28, 2, [250, 204, 21]) }
-    }
-  )
-  buildComp('suit_cyber.png', [15, 23, 42], [6, 10, 22], [44, 58, 86], [6, 182, 212], 27,
-    (c) => {
-      c.rect(3, 10, 26, 7, [6, 182, 212]); c.rect(5, 12, 22, 3, [186, 230, 253])
-    },
-    (c) => {
-      c.rect(42, 7, 12, 12, [6, 182, 212]); c.rect(44, 9, 8, 8, [224, 242, 254])
-      c.rect(34, 22, 28, 4, [34, 211, 238])
-    }
-  )
-  buildComp('suit_reaper.png', [14, 8, 26], [5, 2, 12], [40, 22, 68], [192, 132, 252], 28,
-    (c) => {
-      c.rect(5, 10, 7, 5, [192, 132, 252]); c.rect(20, 10, 7, 5, [192, 132, 252])
-      c.rect(7, 11, 3, 3, [255, 255, 255]); c.rect(22, 11, 3, 3, [255, 255, 255])
-    },
-    (c) => {
-      c.rect(44, 6, 8, 10, [168, 85, 247]); c.rect(46, 8, 4, 6, [243, 232, 255])
-    }
-  )
+    return { set, blend, tile, drawGlow, drawLine, fillArmorTile, save }
+  }
 
-  console.log(`[generate-cosmetic-textures] Generated 24 crisp Lunar pixel-art 64x64 textures in ${OUT_DIR} & ${WEB_COSMETICS_DIR}`)
+  // Helper: fill unused lower rows (rows 2 & 3) cleanly with dark undersuit tone so mipmaps never leak white/transparent
+  const fillLowerRows = (a, col) => {
+    for (let ty = 2; ty < 4; ty++) {
+      for (let tx = 0; tx < 4; tx++) {
+        a.tile(tx, ty, () => [col[0], col[1], col[2], 255])
+      }
+    }
+  }
+
+  // --- 8 HD 128x128 SUIT ATLASES ---
+
+  // 1. suit_void.png — Lunar Shadow Void Walker
+  {
+    const a = makeAtlas128()
+    fillLowerRows(a, [5, 3, 12])
+    // (0,0) Recessed pitch-black shadow face with glowing white crescent eyes & sinister grin
+    a.tile(0, 0, (u, v) => {
+      const r = Math.hypot(u - 0.5, v - 0.5)
+      return mixCol([2, 1, 6, 255], [16, 8, 32, 255], clamp(r * 1.1, 0, 1))
+    })
+    a.drawGlow(0, 0, 9.5, 13.5, 6.2, 4.2, [255, 255, 255], [192, 132, 252], 1.4)
+    a.drawGlow(0, 0, 22.5, 13.5, 6.2, 4.2, [255, 255, 255], [192, 132, 252], 1.4)
+    a.drawLine(0, 0, 5.5, 11.5, 12.5, 14.2, [255, 255, 255], 1.6)
+    a.drawLine(0, 0, 26.5, 11.5, 19.5, 14.2, [255, 255, 255], 1.6)
+    a.drawLine(0, 0, 7.5, 13.2, 12.0, 15.0, [255, 255, 255], 1.1)
+    a.drawLine(0, 0, 24.5, 13.2, 20.0, 15.0, [255, 255, 255], 1.1)
+    // Sinister jagged crescent grin
+    for (let i = 0; i < 6; i++) {
+      const x0 = 6.5 + i * 3.1
+      const y0 = 22.0 + Math.pow((i - 2.5) / 2.5, 2) * -2.2
+      const x1 = x0 + 3.1
+      const y1 = 22.0 + Math.pow((i + 1 - 2.5) / 2.5, 2) * -2.2
+      a.drawLine(0, 0, x0, y0, x1, y1, [255, 255, 255], 1.0)
+      if (i % 2 === 0) a.drawLine(0, 0, x0 + 1.5, y0 - 1.2, x0 + 1.5, y0 + 2.8, [245, 235, 255], 0.85)
+    }
+    // (1,0) Draped shadow hood cloth
+    a.fillArmorTile(1, 0, [18, 12, 34], [6, 3, 14], [46, 30, 78], [168, 85, 247], { pleats: true, bevel: 2, seed: 2 })
+    // (2,0) Obsidian-violet chest harness
+    a.fillArmorTile(2, 0, [16, 11, 30], [5, 3, 12], [44, 28, 76], [216, 180, 254], { bevel: 3, trim: true, seed: 5 })
+    a.drawLine(2, 0, 3, 3, 16, 17, [192, 132, 252], 1.3)
+    a.drawLine(2, 0, 29, 3, 16, 17, [192, 132, 252], 1.3)
+    a.drawLine(2, 0, 16, 17, 16, 29, [168, 85, 247], 1.2)
+    a.drawGlow(2, 0, 16, 13, 6.5, 6.5, [255, 255, 255], [168, 85, 247], 1.6)
+    // (3,0) Hooded back mantle with violet spine rune
+    a.fillArmorTile(3, 0, [14, 9, 28], [5, 3, 12], [38, 24, 66], [192, 132, 252], { pleats: true, bevel: 2, seed: 9 })
+    a.drawLine(3, 0, 16, 4, 16, 27, [192, 132, 252], 1.0, 0.8)
+    // (0,1) Shadow pauldron/gauntlet
+    a.fillArmorTile(0, 1, [20, 14, 38], [7, 4, 16], [52, 34, 92], [216, 180, 254], { bevel: 3, trim: true, seed: 11 })
+    // (1,1) Emissive white-violet void energy
+    a.tile(1, 1, (u, v) => {
+      const d = Math.hypot(u - 0.5, v - 0.5)
+      return mixCol([255, 255, 255, 255], [147, 51, 234, 255], clamp(d * 1.45, 0, 1))
+    })
+    // (2,1) Flared shadow coat tail with violet hem
+    a.fillArmorTile(2, 1, [16, 10, 30], [5, 2, 10], [42, 26, 74], [216, 180, 254], { pleats: true, bevel: 1, seed: 13 })
+    // (3,1) Pitch-black recessed void interior
+    a.tile(3, 1, (u, v) => mixCol([2, 1, 5, 255], [10, 6, 20, 255], v * 0.6))
+    a.save('suit_void.png')
+  }
+
+  // 2. suit_fire.png — Lunar Inferno / Magma Warlord
+  {
+    const a = makeAtlas128()
+    fillLowerRows(a, [24, 8, 10])
+    a.fillArmorTile(0, 0, [34, 12, 16], [14, 4, 8], [76, 28, 28], [251, 146, 60], { stone: true, bevel: 2, seed: 2 })
+    a.tile(0, 0, (u, v) => (v > 0.30 && v < 0.56 && u > 0.14 && u < 0.86) ? [12, 4, 6, 255] : null)
+    a.drawGlow(0, 0, 10.5, 13.5, 5.5, 3.2, [254, 249, 195], [234, 88, 12], 1.2)
+    a.drawGlow(0, 0, 21.5, 13.5, 5.5, 3.2, [254, 249, 195], [234, 88, 12], 1.2)
+    a.drawLine(0, 0, 7, 12.2, 13, 14.5, [254, 240, 138], 1.35)
+    a.drawLine(0, 0, 25, 12.2, 19, 14.5, [254, 240, 138], 1.35)
+    a.drawLine(0, 0, 16, 4, 16, 9, [251, 146, 60], 1.0)
+    a.fillArmorTile(1, 0, [48, 16, 18], [18, 6, 8], [96, 36, 32], [249, 115, 22], { stone: true, bevel: 3, seed: 6 })
+    a.fillArmorTile(2, 0, [44, 14, 16], [16, 5, 8], [98, 34, 30], [251, 146, 60], { stone: true, bevel: 3, trim: true, seed: 9 })
+    a.drawLine(2, 0, 3, 4, 16, 18, [253, 224, 71], 1.5)
+    a.drawLine(2, 0, 29, 4, 16, 18, [253, 224, 71], 1.5)
+    a.drawLine(2, 0, 6, 28, 16, 18, [249, 115, 22], 1.2)
+    a.drawLine(2, 0, 26, 28, 16, 18, [249, 115, 22], 1.2)
+    a.drawGlow(2, 0, 16, 14, 7.2, 7.2, [254, 249, 195], [220, 38, 38], 1.5)
+    a.fillArmorTile(3, 0, [38, 12, 16], [16, 5, 8], [86, 28, 28], [249, 115, 22], { stone: true, bevel: 3, seed: 12 })
+    a.drawLine(3, 0, 16, 3, 16, 28, [251, 146, 60], 1.4)
+    a.fillArmorTile(0, 1, [54, 18, 20], [20, 6, 10], [112, 42, 34], [251, 146, 60], { stone: true, bevel: 3, trim: true, seed: 14 })
+    a.tile(1, 1, (u, v) => {
+      const n = Math.sin(u * 10 + v * 7) * 0.14
+      return mixCol([254, 249, 195, 255], [220, 38, 38, 255], clamp(v * 0.95 + n, 0, 1))
+    })
+    a.fillArmorTile(2, 1, [40, 12, 14], [14, 4, 8], [82, 24, 22], [251, 146, 60], { pleats: true, bevel: 2, seed: 17 })
+    a.fillArmorTile(3, 1, [20, 8, 10], [10, 4, 6], [38, 14, 16], [234, 88, 12], { bevel: 2, seed: 19 })
+    a.save('suit_fire.png')
+  }
+
+  // 3. suit_air.png — Lunar Tempest / Valkyrie Aero
+  {
+    const a = makeAtlas128()
+    fillLowerRows(a, [120, 140, 168])
+    a.fillArmorTile(0, 0, [226, 232, 240], [148, 163, 184], [255, 255, 255], [56, 189, 248], { bevel: 3, seed: 3 })
+    a.drawLine(0, 0, 4, 12.5, 28, 12.5, [15, 23, 42], 3.8)
+    a.drawGlow(0, 0, 16, 13, 13, 4.5, [224, 242, 254], [2, 132, 199], 1.3)
+    a.drawLine(0, 0, 6, 13, 26, 13, [224, 242, 254], 1.5)
+    a.drawLine(0, 0, 16, 3, 16, 8, [56, 189, 248], 1.1)
+    a.fillArmorTile(1, 0, [232, 240, 248], [148, 163, 184], [255, 255, 255], [56, 189, 248], { bevel: 3, seed: 7 })
+    a.fillArmorTile(2, 0, [228, 236, 246], [134, 152, 178], [255, 255, 255], [56, 189, 248], { bevel: 3, trim: true, seed: 10 })
+    a.drawLine(2, 0, 4, 5, 16, 16, [56, 189, 248], 1.4)
+    a.drawLine(2, 0, 28, 5, 16, 16, [56, 189, 248], 1.4)
+    a.drawGlow(2, 0, 16, 14, 6.2, 6.2, [240, 249, 255], [14, 165, 233], 1.4)
+    a.fillArmorTile(3, 0, [214, 224, 238], [128, 146, 172], [255, 255, 255], [56, 189, 248], { bevel: 3, seed: 13 })
+    a.fillArmorTile(0, 1, [230, 238, 248], [140, 158, 184], [255, 255, 255], [56, 189, 248], { bevel: 3, trim: true, seed: 15 })
+    a.tile(1, 1, (u, v) => mixCol([240, 249, 255, 255], [14, 165, 233, 255], clamp(Math.hypot(u - 0.5, v - 0.5) * 1.4, 0, 1)))
+    a.fillArmorTile(2, 1, [224, 236, 248], [125, 146, 174], [255, 255, 255], [56, 189, 248], { pleats: true, bevel: 1, seed: 18 })
+    a.fillArmorTile(3, 1, [54, 72, 98], [26, 38, 56], [96, 118, 148], [56, 189, 248], { bevel: 2, seed: 20 })
+    a.save('suit_air.png')
+  }
+
+  // 4. suit_earth.png — Lunar Terra / Emerald Crystal Titan
+  {
+    const a = makeAtlas128()
+    fillLowerRows(a, [28, 36, 46])
+    a.fillArmorTile(0, 0, [48, 60, 74], [22, 28, 38], [88, 106, 126], [16, 185, 129], { stone: true, bevel: 3, seed: 4 })
+    a.drawLine(0, 0, 5, 14, 27, 14, [6, 38, 28], 3.4)
+    a.drawGlow(0, 0, 10.5, 14, 4.8, 3.0, [167, 243, 208], [5, 150, 105], 1.3)
+    a.drawGlow(0, 0, 21.5, 14, 4.8, 3.0, [167, 243, 208], [5, 150, 105], 1.3)
+    a.fillArmorTile(1, 0, [52, 66, 82], [24, 30, 40], [92, 112, 134], [16, 185, 129], { stone: true, bevel: 3, seed: 8 })
+    a.fillArmorTile(2, 0, [50, 62, 78], [20, 28, 38], [94, 112, 132], [52, 211, 153], { stone: true, bevel: 3, trim: true, seed: 11 })
+    a.drawGlow(2, 0, 16, 14, 7.5, 7.5, [209, 250, 229], [5, 150, 105], 1.5)
+    a.fillArmorTile(3, 0, [44, 56, 70], [20, 26, 36], [82, 100, 120], [16, 185, 129], { stone: true, bevel: 3, seed: 15 })
+    a.fillArmorTile(0, 1, [54, 68, 86], [24, 30, 42], [96, 118, 142], [52, 211, 153], { stone: true, bevel: 3, trim: true, seed: 17 })
+    a.tile(1, 1, (u, v) => {
+      const facet = Math.abs(u - 0.5) * 0.7 + Math.abs(v - 0.45) * 0.8
+      return mixCol([209, 250, 229, 255], [6, 95, 70, 255], clamp(facet * 1.45, 0, 1))
+    })
+    a.fillArmorTile(2, 1, [40, 52, 66], [18, 24, 34], [76, 94, 116], [52, 211, 153], { pleats: true, bevel: 2, seed: 20 })
+    a.fillArmorTile(3, 1, [26, 34, 44], [12, 16, 22], [48, 60, 76], [16, 185, 129], { bevel: 2, seed: 22 })
+    a.save('suit_earth.png')
+  }
+
+  // 5. suit_plague.png — Lunar Victorian Plague Doctor
+  {
+    const a = makeAtlas128()
+    fillLowerRows(a, [22, 24, 32])
+    // (0,0) Stitched dark leather mask w/ round glowing emerald goggles (3D beak sculpted separately!)
+    a.fillArmorTile(0, 0, [28, 30, 40], [12, 12, 18], [56, 58, 74], [217, 179, 82], { leather: true, bevel: 2, seed: 5 })
+    a.drawGlow(0, 0, 9.5, 13.0, 5.2, 5.2, [187, 247, 208], [22, 163, 74], 1.2)
+    a.drawGlow(0, 0, 22.5, 13.0, 5.2, 5.2, [187, 247, 208], [22, 163, 74], 1.2)
+    a.drawLine(0, 0, 16, 18, 16, 29, [180, 140, 62], 0.9, 0.8)
+    // (1,0) Oiled dark leather cavalier hat / cowl
+    a.fillArmorTile(1, 0, [26, 28, 38], [10, 10, 16], [58, 60, 78], [180, 140, 62], { leather: true, bevel: 2, seed: 8 })
+    // (2,0) Victorian buttoned waistcoat + diagonal brown baldric strap
+    a.fillArmorTile(2, 0, [24, 28, 40], [10, 12, 18], [54, 60, 78], [217, 179, 82], { leather: true, bevel: 2, seed: 12 })
+    a.drawLine(2, 0, 4, 2, 28, 29, [120, 53, 15], 3.2)
+    a.drawLine(2, 0, 4, 2, 28, 29, [180, 83, 9], 1.2)
+    for (const by of [8, 14, 20, 26]) a.drawGlow(2, 0, 16, by, 1.8, 1.8, [254, 240, 138], [180, 140, 62], 1.0)
+    // (3,0) Coat back center seam
+    a.fillArmorTile(3, 0, [22, 26, 36], [10, 12, 18], [48, 54, 70], [180, 140, 62], { pleats: true, bevel: 2, seed: 16 })
+    a.drawLine(3, 0, 16, 2, 16, 30, [10, 10, 14], 1.0)
+    // (0,1) Stitched leather mantle/cuff
+    a.fillArmorTile(0, 1, [30, 32, 44], [12, 12, 20], [64, 66, 84], [217, 179, 82], { leather: true, bevel: 3, trim: true, seed: 18 })
+    // (1,1) Aged ivory/bone curved bird-beak material (smooth gradient shading)
+    a.tile(1, 1, (u, v) => {
+      const grain = Math.sin(u * 24) * 0.04
+      return mixCol([236, 232, 220, 255], [148, 142, 126, 255], clamp(v * 0.8 + Math.abs(u - 0.5) * 0.4 + grain, 0, 1))
+    })
+    // (2,1) Flared trench-coat skirt pleats w/ subtle green alchemist trim
+    a.fillArmorTile(2, 1, [20, 24, 34], [8, 10, 16], [46, 52, 68], [34, 197, 94], { pleats: true, bevel: 1, seed: 21 })
+    // (3,1) Dark leather boots/joints
+    a.fillArmorTile(3, 1, [18, 16, 22], [8, 7, 10], [40, 36, 46], [217, 179, 82], { leather: true, bevel: 2, seed: 24 })
+    a.save('suit_plague.png')
+  }
+
+  // 6. suit_samurai.png — Lunar Golden Shogun / O-Yoroi
+  {
+    const a = makeAtlas128()
+    fillLowerRows(a, [88, 16, 16])
+    // (0,0) Crimson & gold Menpo demon mask + dark brow visor shadow
+    a.fillArmorTile(0, 0, [136, 22, 24], [64, 10, 12], [210, 42, 42], [250, 204, 21], { bevel: 2, seed: 6 })
+    a.tile(0, 0, (u, v) => v < 0.44 ? [18, 8, 12, 255] : null)
+    a.drawGlow(0, 0, 10, 10.5, 4.8, 2.8, [254, 249, 195], [234, 179, 8], 1.2)
+    a.drawGlow(0, 0, 22, 10.5, 4.8, 2.8, [254, 249, 195], [234, 179, 8], 1.2)
+    a.drawLine(0, 0, 4, 20, 16, 17, [250, 204, 21], 1.6)
+    a.drawLine(0, 0, 28, 20, 16, 17, [250, 204, 21], 1.6)
+    a.drawLine(0, 0, 9, 25, 23, 25, [254, 243, 199], 1.3)
+    // (1,0) Lacquered crimson Kabuto steel w/ gold rivets
+    a.fillArmorTile(1, 0, [148, 24, 26], [76, 12, 14], [222, 48, 48], [250, 204, 21], { bevel: 3, trim: true, seed: 10 })
+    for (const rx of [6, 16, 26]) a.drawGlow(1, 0, rx, 6, 1.5, 1.5, [254, 249, 195], [202, 138, 4], 1.0)
+    // (2,0) Lamellar Do cuirass w/ gold lacing
+    a.fillArmorTile(2, 0, [154, 26, 28], [80, 12, 14], [220, 46, 46], [250, 204, 21], { lamellar: true, bevel: 2, trim: true, seed: 13 })
+    // (3,0) Lamellar back plate
+    a.fillArmorTile(3, 0, [142, 22, 24], [72, 10, 12], [206, 40, 40], [250, 204, 21], { lamellar: true, bevel: 2, seed: 16 })
+    // (0,1) Cascading Sode shoulder shield plate
+    a.fillArmorTile(0, 1, [162, 28, 30], [84, 12, 14], [228, 52, 52], [250, 204, 21], { lamellar: true, bevel: 2, trim: true, seed: 19 })
+    // (1,1) Gleaming brushed 24k Shogun Gold
+    a.tile(1, 1, (u, v) => {
+      const sheen = Math.pow(Math.max(0, 1.0 - Math.abs(u + v - 0.9) * 1.6), 2)
+      return mixCol(mixCol([161, 98, 7, 255], [250, 204, 21, 255], clamp(1 - v * 0.6, 0, 1)), [254, 249, 195, 255], sheen * 0.85)
+    })
+    // (2,1) Kusazuri laced tasset skirt
+    a.fillArmorTile(2, 1, [138, 22, 24], [68, 10, 12], [202, 42, 42], [250, 204, 21], { lamellar: true, bevel: 1, trim: true, seed: 22 })
+    // (3,1) Dark silk undergarments & gold-tied greave lining
+    a.fillArmorTile(3, 1, [28, 16, 20], [12, 6, 10], [54, 30, 36], [250, 204, 21], { pleats: true, bevel: 1, seed: 25 })
+    a.save('suit_samurai.png')
+  }
+
+  // 7. suit_cyber.png — Lunar Cyber / Mecha Exosuit
+  {
+    const a = makeAtlas128()
+    fillLowerRows(a, [12, 20, 36])
+    a.fillArmorTile(0, 0, [26, 38, 62], [10, 16, 28], [66, 88, 126], [34, 211, 238], { hex: true, bevel: 3, seed: 7 })
+    a.drawLine(0, 0, 3, 12, 29, 12, [6, 182, 212], 4.2)
+    a.drawGlow(0, 0, 16, 12.5, 13.5, 4.5, [236, 254, 255], [6, 182, 212], 1.2)
+    a.drawLine(0, 0, 6, 12.5, 26, 12.5, [255, 255, 255], 1.3)
+    a.fillArmorTile(1, 0, [30, 44, 70], [12, 18, 32], [74, 98, 138], [34, 211, 238], { hex: true, bevel: 3, seed: 11 })
+    a.fillArmorTile(2, 0, [28, 42, 68], [10, 16, 30], [72, 96, 136], [34, 211, 238], { hex: true, bevel: 3, trim: true, seed: 14 })
+    a.drawGlow(2, 0, 16, 14, 7.2, 7.2, [236, 254, 255], [6, 182, 212], 1.4)
+    a.drawLine(2, 0, 4, 25, 28, 25, [34, 211, 238], 1.1)
+    a.fillArmorTile(3, 0, [24, 36, 58], [10, 14, 26], [62, 84, 120], [34, 211, 238], { hex: true, bevel: 3, seed: 17 })
+    a.drawLine(3, 0, 16, 3, 16, 28, [34, 211, 238], 1.6)
+    a.fillArmorTile(0, 1, [32, 46, 74], [12, 18, 34], [78, 102, 144], [34, 211, 238], { hex: true, bevel: 3, trim: true, seed: 20 })
+    a.tile(1, 1, (u, v) => {
+      const scan = Math.sin(v * 38) * 0.08
+      return mixCol([236, 254, 255, 255], [8, 145, 178, 255], clamp(Math.hypot(u - 0.5, v - 0.5) * 1.4 + scan, 0, 1))
+    })
+    a.fillArmorTile(2, 1, [22, 34, 54], [10, 14, 24], [58, 78, 112], [34, 211, 238], { bevel: 2, trim: true, seed: 23 })
+    a.fillArmorTile(3, 1, [14, 20, 34], [6, 10, 18], [32, 44, 68], [34, 211, 238], { hex: true, bevel: 2, seed: 26 })
+    a.save('suit_cyber.png')
+  }
+
+  // 8. suit_reaper.png — Lunar Grim Reaper / Soul Harvester
+  {
+    const a = makeAtlas128()
+    fillLowerRows(a, [8, 5, 16])
+    a.tile(0, 0, (u, v) => mixCol([2, 1, 6, 255], [18, 8, 34, 255], clamp(Math.hypot(u - 0.5, v - 0.5) * 1.2, 0, 1)))
+    a.drawGlow(0, 0, 10.5, 14.0, 5.5, 4.0, [250, 245, 255], [168, 85, 247], 1.4)
+    a.drawGlow(0, 0, 21.5, 14.0, 5.5, 4.0, [250, 245, 255], [168, 85, 247], 1.4)
+    a.drawLine(0, 0, 7, 13, 12.5, 15.2, [255, 255, 255], 1.3)
+    a.drawLine(0, 0, 25, 13, 19.5, 15.2, [255, 255, 255], 1.3)
+    a.fillArmorTile(1, 0, [22, 14, 38], [6, 3, 14], [52, 32, 82], [192, 132, 252], { pleats: true, bevel: 2, seed: 8 })
+    a.fillArmorTile(2, 0, [20, 12, 36], [6, 3, 14], [50, 30, 80], [192, 132, 252], { bevel: 3, trim: true, seed: 12 })
+    // Pale skeletal rib arches across chest
+    for (const ry of [9, 15, 21]) {
+      a.drawLine(2, 0, 5, ry, 13, ry + 1.5, [226, 232, 240], 1.4, 0.9)
+      a.drawLine(2, 0, 27, ry, 19, ry + 1.5, [226, 232, 240], 1.4, 0.9)
+    }
+    a.drawGlow(2, 0, 16, 15, 5.5, 5.5, [250, 245, 255], [168, 85, 247], 1.5)
+    a.fillArmorTile(3, 0, [18, 10, 32], [5, 2, 12], [44, 24, 72], [192, 132, 252], { pleats: true, bevel: 2, seed: 15 })
+    a.fillArmorTile(0, 1, [24, 15, 42], [7, 4, 16], [58, 36, 92], [192, 132, 252], { bevel: 3, trim: true, seed: 18 })
+    a.tile(1, 1, (u, v) => mixCol([250, 245, 255, 255], [126, 34, 206, 255], clamp(Math.hypot(u - 0.5, v - 0.5) * 1.4, 0, 1)))
+    a.fillArmorTile(2, 1, [18, 10, 32], [5, 2, 12], [44, 26, 72], [192, 132, 252], { pleats: true, bevel: 1, seed: 21 })
+    a.tile(3, 1, (u, v) => mixCol([2, 1, 5, 255], [12, 6, 22, 255], v * 0.6))
+    a.save('suit_reaper.png')
+  }
+
+  // --- 8 HD 128x128 COMPANION ATLASES ---
+  const buildComp128 = (fileName, base, dark, light, accent, seed, opts = {}) => {
+    const a = makeAtlas128()
+    fillLowerRows(a, dark)
+    a.fillArmorTile(0, 0, base, dark, light, accent, { bevel: 2, seed })
+    a.fillArmorTile(1, 0, base, dark, light, accent, { bevel: 2, pleats: opts.pleats, seed: seed + 3 })
+    a.fillArmorTile(2, 0, base, dark, light, accent, { bevel: 2, seed: seed + 6 })
+    a.fillArmorTile(3, 0, base, dark, light, accent, { bevel: 2, seed: seed + 9 })
+    a.fillArmorTile(0, 1, base, dark, light, accent, { bevel: 2, seed: seed + 12 })
+    a.tile(1, 1, (u, v) => mixCol(light, accent, clamp(v * 0.8 + Math.abs(u - 0.5) * 0.4, 0, 1)))
+    a.fillArmorTile(2, 1, opts.drapeBase || dark, dark, light, accent, { pleats: true, bevel: 1, seed: seed + 15 })
+    a.fillArmorTile(3, 1, dark, [Math.max(0, dark[0] - 14), Math.max(0, dark[1] - 14), Math.max(0, dark[2] - 14)], base, accent, { bevel: 1, seed: seed + 18 })
+    if (opts.draw) opts.draw(a)
+    a.save(fileName)
+  }
+
+  buildComp128('comp_yeti.png', [224, 242, 254], [125, 174, 214], [255, 255, 255], [56, 189, 248], 31, {
+    pleats: true,
+    draw: (a) => {
+      a.drawGlow(0, 0, 10, 13, 4.8, 3.8, [224, 242, 254], [14, 165, 233], 1.3)
+      a.drawGlow(0, 0, 22, 13, 4.8, 3.8, [224, 242, 254], [14, 165, 233], 1.3)
+      a.drawLine(0, 0, 9, 22, 23, 22, [15, 23, 42], 2.2)
+      a.drawLine(0, 0, 10, 21, 11, 24, [255, 255, 255], 0.9)
+      a.drawLine(0, 0, 22, 21, 21, 24, [255, 255, 255], 0.9)
+      a.tile(1, 1, (u, v) => mixCol([240, 249, 255, 255], [2, 132, 199, 255], v))
+    }
+  })
+  buildComp128('comp_lava_tiger.png', [26, 22, 32], [10, 8, 14], [54, 42, 62], [251, 146, 60], 32, {
+    draw: (a) => {
+      a.drawGlow(0, 0, 10, 13, 4.8, 3.4, [254, 249, 195], [234, 88, 12], 1.3)
+      a.drawGlow(0, 0, 22, 13, 4.8, 3.4, [254, 249, 195], [234, 88, 12], 1.3)
+      a.drawLine(0, 0, 12, 19, 20, 19, [251, 146, 60], 1.3)
+      for (const sx of [6, 16, 26]) {
+        a.drawLine(2, 0, sx, 2, sx + 2, 29, [249, 115, 22], 1.8)
+        a.drawLine(3, 0, sx, 2, sx - 2, 29, [251, 146, 60], 1.6)
+      }
+      a.tile(1, 1, (u, v) => mixCol([254, 249, 195, 255], [234, 88, 12, 255], clamp(v * 0.95, 0, 1)))
+    }
+  })
+  buildComp128('comp_santa_sled.png', [185, 28, 28], [112, 16, 20], [239, 68, 68], [250, 204, 21], 33, {
+    drapeBase: [138, 92, 54],
+    draw: (a) => {
+      a.fillArmorTile(0, 0, [252, 216, 190], [220, 168, 140], [255, 238, 224], [255, 255, 255], { bevel: 1, seed: 34 })
+      a.drawGlow(0, 0, 10, 12, 2.2, 2.2, [15, 23, 42], [15, 23, 42], 1.0)
+      a.drawGlow(0, 0, 22, 12, 2.2, 2.2, [15, 23, 42], [15, 23, 42], 1.0)
+      a.drawLine(0, 0, 4, 22, 28, 22, [255, 255, 255], 5.5)
+      a.drawGlow(0, 0, 16, 16, 2.5, 2.0, [248, 113, 113], [220, 38, 38], 1.0)
+      a.drawLine(2, 0, 2, 4, 30, 4, [250, 204, 21], 1.8)
+      a.drawLine(2, 0, 2, 27, 30, 27, [250, 204, 21], 1.8)
+      a.tile(1, 1, (u, v) => mixCol([254, 249, 195, 255], [161, 98, 7, 255], clamp(v * 0.8 + Math.abs(u - 0.5) * 0.4, 0, 1)))
+    }
+  })
+  buildComp128('comp_black_cat.png', [26, 24, 34], [10, 10, 16], [58, 54, 74], [250, 204, 21], 35, {
+    draw: (a) => {
+      a.drawGlow(0, 0, 10, 13, 4.8, 3.8, [254, 249, 195], [234, 179, 8], 1.3)
+      a.drawGlow(0, 0, 22, 13, 4.8, 3.8, [254, 249, 195], [234, 179, 8], 1.3)
+      a.drawLine(0, 0, 10, 10, 10, 16, [10, 10, 14], 0.9)
+      a.drawLine(0, 0, 22, 10, 22, 16, [10, 10, 14], 0.9)
+      a.drawGlow(0, 0, 16, 19, 2.8, 2.0, [249, 168, 212], [219, 39, 119], 1.2)
+    }
+  })
+  buildComp128('comp_snow_owl.png', [241, 245, 249], [148, 163, 184], [255, 255, 255], [245, 158, 11], 36, {
+    pleats: true,
+    draw: (a) => {
+      a.drawGlow(0, 0, 9.5, 13, 5.2, 4.8, [15, 23, 42], [100, 116, 139], 1.0)
+      a.drawGlow(0, 0, 22.5, 13, 5.2, 4.8, [15, 23, 42], [100, 116, 139], 1.0)
+      a.drawGlow(0, 0, 9.5, 13, 3.8, 3.8, [254, 240, 138], [217, 119, 6], 1.1)
+      a.drawGlow(0, 0, 22.5, 13, 3.8, 3.8, [254, 240, 138], [217, 119, 6], 1.1)
+      a.drawGlow(0, 0, 9.5, 13, 1.5, 1.5, [15, 23, 42], [15, 23, 42], 1.0)
+      a.drawGlow(0, 0, 22.5, 13, 1.5, 1.5, [15, 23, 42], [15, 23, 42], 1.0)
+      for (let py = 4; py < 28; py += 6) {
+        for (let px = 4; px < 28; px += 7) a.drawLine(3, 0, px, py, px + 3, py, [100, 116, 139], 1.0, 0.85)
+      }
+      a.tile(1, 1, (u, v) => mixCol([253, 224, 71, 255], [180, 83, 9, 255], v))
+    }
+  })
+  buildComp128('comp_death_hound.png', [20, 26, 38], [8, 12, 20], [52, 64, 86], [34, 211, 238], 37, {
+    draw: (a) => {
+      a.drawGlow(0, 0, 10, 12.5, 4.6, 3.2, [236, 254, 255], [6, 182, 212], 1.3)
+      a.drawGlow(0, 0, 22, 12.5, 4.6, 3.2, [236, 254, 255], [6, 182, 212], 1.3)
+      for (const ry of [7, 15, 23]) {
+        a.drawLine(2, 0, 3, ry, 29, ry, [226, 232, 240], 1.8)
+        a.drawLine(3, 0, 4, ry, 28, ry, [34, 211, 238], 1.2, 0.85)
+      }
+      a.tile(1, 1, (u, v) => mixCol([236, 254, 255, 255], [8, 145, 178, 255], clamp(v * 0.9, 0, 1)))
+    }
+  })
+  buildComp128('comp_mini_me.png', [59, 7, 100], [26, 8, 52], [126, 34, 206], [233, 213, 255], 38, {
+    drapeBase: [76, 29, 149],
+    draw: (a) => {
+      a.drawGlow(0, 0, 10, 14, 4.4, 3.6, [236, 254, 255], [6, 182, 212], 1.2)
+      a.drawGlow(0, 0, 22, 14, 4.4, 3.6, [236, 254, 255], [6, 182, 212], 1.2)
+      a.drawLine(2, 0, 16, 4, 16, 26, [192, 132, 252], 2.0)
+      a.drawGlow(2, 0, 16, 12, 5.5, 5.5, [250, 245, 255], [168, 85, 247], 1.4)
+      a.tile(1, 1, (u, v) => mixCol([254, 249, 195, 255], [192, 132, 252, 255], clamp(v * 0.9, 0, 1)))
+    }
+  })
+  buildComp128('comp_black_spider.png', [18, 14, 26], [6, 4, 10], [42, 32, 58], [239, 68, 68], 39, {
+    draw: (a) => {
+      for (const [ex, ey] of [[7, 12], [12.5, 13], [19.5, 13], [25, 12], [9.5, 19], [22.5, 19]]) {
+        a.drawGlow(0, 0, ex, ey, 2.8, 2.8, [254, 202, 202], [220, 38, 38], 1.1)
+      }
+      // Crimson widow hourglass on abdomen back (3,0)
+      a.drawLine(3, 0, 11, 7, 21, 7, [239, 68, 68], 1.8)
+      a.drawLine(3, 0, 11, 7, 16, 16, [220, 38, 38], 2.6)
+      a.drawLine(3, 0, 21, 7, 16, 16, [220, 38, 38], 2.6)
+      a.drawLine(3, 0, 11, 25, 16, 16, [220, 38, 38], 2.6)
+      a.drawLine(3, 0, 21, 25, 16, 16, [220, 38, 38], 2.6)
+      a.drawLine(3, 0, 11, 25, 21, 25, [239, 68, 68], 1.8)
+      a.tile(1, 1, (u, v) => mixCol([254, 202, 202, 255], [153, 27, 27, 255], clamp(Math.hypot(u - 0.5, v - 0.5) * 1.4, 0, 1)))
+    }
+  })
+
+  console.log(`[generate-cosmetic-textures] Generated 8 wing sprites + 16 HD 128x128 sculpted atlases in ${OUT_DIR} & ${WEB_COSMETICS_DIR}`)
 }
 
 main()

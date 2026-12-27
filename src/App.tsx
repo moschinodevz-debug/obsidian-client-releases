@@ -76,6 +76,16 @@ export const App: React.FC = () => {
     })
     const unsubExit = api.onGameExit(() => setGameRunning(false))
     const unsubTelemetry = api.onLiveTelemetry((data) => patchTelemetry(data))
+    const unsubLockerSync = api.onIngameCosmeticsSync((data) => {
+      if (data?.cosmetics) {
+        useAuthStore.getState().applyIngameCosmeticsSync(data.cosmetics, data.skinModel)
+      }
+    })
+    const unsubHudSync = api.onIngameHudSync((data) => {
+      if (data?.overrides) {
+        useLunarModsStore.getState().applyIngameHudOverrides(data.overrides)
+      }
+    })
 
     let lastNotifiedUpdate = ''
     const handleUpdateToast = (st: { state: string; newVersion?: string; releaseNotes?: string; message: string }) => {
@@ -167,6 +177,8 @@ export const App: React.FC = () => {
       unsubCrash()
       unsubExit()
       unsubTelemetry()
+      unsubLockerSync()
+      unsubHudSync()
       unsubUpdate()
     }
   }, [

@@ -188,6 +188,22 @@ const clientAPI: ClientAPI = {
     ) => callback(data)
     ipcRenderer.on('telemetry:update', listener)
     return () => ipcRenderer.removeListener('telemetry:update', listener)
+  },
+  onIngameCosmeticsSync: (callback) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      data: { cosmetics: Record<string, string | null>; skinModel?: 'classic' | 'slim' }
+    ) => callback(data)
+    ipcRenderer.on('locker:ingame-sync', listener)
+    return () => ipcRenderer.removeListener('locker:ingame-sync', listener)
+  },
+  onIngameHudSync: (callback) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      data: { overrides: Record<string, Record<string, unknown>>; updatedAt?: number }
+    ) => callback(data)
+    ipcRenderer.on('hud:ingame-sync', listener)
+    return () => ipcRenderer.removeListener('hud:ingame-sync', listener)
   }
 }
 

@@ -1817,6 +1817,7 @@ interface LunarModsStoreState {
   enableAllInCategory: (category: ModConfig['category'], enabled: boolean) => void
   applyPresetProfile: (preset: 'pvp' | 'smp' | 'ultra-fps') => void
   replaceAllMods: (incoming: ModConfig[]) => void
+  applyIngameHudOverrides: (overrides: Record<string, Record<string, unknown>>) => void
 }
 
 function broadcastModsSync(mods: ModConfig[], eventType: string, payload?: unknown): void {
@@ -1958,6 +1959,47 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
         })
         broadcastModsSync(mergedMods, 'SYNC_FULL_STATE', { mods: mergedMods })
         set({ mods: mergedMods })
+      },
+
+      applyIngameHudOverrides: (overrides) => {
+        if (!overrides || typeof overrides !== 'object') return
+        set((state) => ({
+          mods: state.mods.map((m) => {
+            const ov = overrides[m.id]
+            if (!ov || typeof ov !== 'object') return m
+            const nextHud =
+              ov.hud && typeof ov.hud === 'object' && m.hud
+                ? {
+                    ...m.hud,
+                    ...(typeof (ov.hud as { x?: unknown }).x === 'number'
+                      ? { x: (ov.hud as { x: number }).x }
+                      : {}),
+                    ...(typeof (ov.hud as { y?: unknown }).y === 'number'
+                      ? { y: (ov.hud as { y: number }).y }
+                      : {}),
+                    ...(typeof (ov.hud as { scale?: unknown }).scale === 'number'
+                      ? { scale: (ov.hud as { scale: number }).scale }
+                      : {})
+                  }
+                : m.hud
+            const nextSettings =
+              ov.settings && typeof ov.settings === 'object'
+                ? { ...m.settings, ...(ov.settings as ModConfig['settings']) }
+                : m.settings
+            return {
+              ...m,
+              enabled: typeof ov.enabled === 'boolean' ? ov.enabled : m.enabled,
+              color: typeof ov.color === 'string' ? ov.color : m.color,
+              backgroundOpacity:
+                typeof ov.backgroundOpacity === 'number' ? ov.backgroundOpacity : m.backgroundOpacity,
+              borderEnabled: typeof ov.borderEnabled === 'boolean' ? ov.borderEnabled : m.borderEnabled,
+              textShadow: typeof ov.textShadow === 'boolean' ? ov.textShadow : m.textShadow,
+              chroma: typeof ov.chroma === 'boolean' ? ov.chroma : m.chroma,
+              hud: nextHud,
+              settings: nextSettings
+            }
+          })
+        }))
       }
     }),
     {

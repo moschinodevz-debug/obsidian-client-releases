@@ -4,7 +4,7 @@ import path from 'path'
 import zlib from 'zlib'
 import crypto from 'crypto'
 import axios from 'axios'
-import { app } from 'electron'
+import { app, BrowserWindow } from 'electron'
 import type { Account, SkinModel } from '../../../src/types/client'
 import { obsidianPresenceService } from '../social/obsidianPresenceService'
 import { friendsService } from '../social/friendsService'
@@ -1412,9 +1412,136 @@ class SkinCapeServer {
                     'utf-8'
                   )
                   fs.renameSync(tmpPath, target)
+                  for (const win of BrowserWindow.getAllWindows()) {
+                    if (!win.isDestroyed()) {
+                      win.webContents.send('hud:ingame-sync', {
+                        overrides: merged,
+                        updatedAt: payload.updatedAt ?? Date.now()
+                      })
+                    }
+                  }
                 }
                 res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
                 res.end(JSON.stringify({ ok: true }))
+              } catch {
+                res.writeHead(400, { 'Content-Type': 'application/json' })
+                res.end(JSON.stringify({ ok: false }))
+              }
+            })
+            return
+          }
+
+          // Localhost-only real-time sync of in-game 3D Locker cosmetics changes
+          if (urlPath === '/obsidian/set-cosmetics' && req.method === 'POST') {
+            const remoteAddr = req.socket?.remoteAddress || ''
+            const isLocal =
+              remoteAddr === '127.0.0.1' ||
+              remoteAddr === '::1' ||
+              remoteAddr === '::ffff:127.0.0.1'
+            if (!isLocal) {
+              res.writeHead(403, { 'Content-Type': 'application/json' })
+              res.end(JSON.stringify({ ok: false }))
+              return
+            }
+            const chunks: Buffer[] = []
+            req.on('data', (c: Buffer) => chunks.push(c))
+            req.on('end', () => {
+              try {
+                const payload = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+                  clearAll?: boolean
+                  slotKey?: string
+                  itemId?: string | null
+                  skinModel?: SkinModel
+                  cosmetics?: Record<string, string | null>
+                }
+                const accounts = configManager.get<Account[]>('accounts', [])
+                const activeId = configManager.get<string>('activeAccountId', '')
+                let baseAcc =
+                  this.activeLocalAccount ||
+                  accounts.find((a) => a.id === activeId) ||
+                  accounts[0] ||
+                  null
+                if (!baseAcc) {
+                  res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+                  res.end(JSON.stringify({ ok: false, error: 'no-active-account' }))
+                  return
+                }
+                const allowedKeys = [
+                  'capeId',
+                  'wingsId',
+                  'haloId',
+                  'bandanaId',
+                  'petId',
+                  'auraId',
+                  'backId',
+                  'suitId',
+                  'companionId',
+                  'trailId',
+                  'killEffectId'
+                ] as const
+                const nextCosmetics = { ...baseAcc.cosmetics }
+                if (payload.clearAll) {
+                  for (const k of allowedKeys) {
+                    nextCosmetics[k] = null
+                  }
+                } else if (payload.cosmetics && typeof payload.cosmetics === 'object') {
+                  for (const k of allowedKeys) {
+                    if (k in payload.cosmetics) {
+                      const val = payload.cosmetics[k]
+                      nextCosmetics[k] = typeof val === 'string' && val.trim().length > 0 ? val.trim() : null
+                    }
+                  }
+                } else if (payload.slotKey && (allowedKeys as readonly string[]).includes(payload.slotKey)) {
+                  const key = payload.slotKey as (typeof allowedKeys)[number]
+                  nextCosmetics[key] =
+                    typeof payload.itemId === 'string' && payload.itemId.trim().length > 0
+                      ? payload.itemId.trim()
+                      : null
+                }
+                const nextModel: SkinModel =
+                  payload.skinModel === 'slim'
+                    ? 'slim'
+                    : payload.skinModel === 'classic'
+                      ? 'classic'
+                      : baseAcc.skinModel
+                const updatedAcc: Account = {
+                  ...baseAcc,
+                  skinModel: nextModel,
+                  cosmetics: nextCosmetics
+                }
+                this.activeLocalAccount = updatedAcc
+                const nextAccounts = accounts.map((a) =>
+                  a.id === updatedAcc.id || a.username.toLowerCase() === updatedAcc.username.toLowerCase()
+                    ? updatedAcc
+                    : a
+                )
+                if (nextAccounts.length > 0) {
+                  configManager.set('accounts', nextAccounts)
+                }
+                const prof = configManager.get<{
+                  gameDirectory?: string
+                  version?: string
+                  isolatedDir?: boolean
+                  id?: string
+                }>('profile', {})
+                const gameDir = configManager.resolveGameDirectory(prof?.gameDirectory)
+                const mcVer = prof?.version || '26.4'
+                const profileDir =
+                  prof?.isolatedDir && prof?.id
+                    ? path.join(gameDir, 'profiles', prof.id)
+                    : gameDir
+                this.syncAccountTextures(updatedAcc, profileDir)
+                obsidianPresenceService.announceLocalAccount(updatedAcc, mcVer)
+                for (const win of BrowserWindow.getAllWindows()) {
+                  if (!win.isDestroyed()) {
+                    win.webContents.send('locker:ingame-sync', {
+                      cosmetics: nextCosmetics,
+                      skinModel: nextModel
+                    })
+                  }
+                }
+                res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+                res.end(JSON.stringify({ ok: true, cosmetics: nextCosmetics, skinModel: nextModel }))
               } catch {
                 res.writeHead(400, { 'Content-Type': 'application/json' })
                 res.end(JSON.stringify({ ok: false }))

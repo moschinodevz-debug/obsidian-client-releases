@@ -1,3 +1,19 @@
+# Obsidian Client v6.6.0
+
+Nuovo **Locker 3D direttamente in-game (`[L]`)** con anteprima live del giocatore e **sincronizzazione istantanea con il Launcher**, **texture cosmetiche HD 128x128** per Suits e Companions e **Menu Opzioni scorrevole** con navigazione da tastiera.
+
+## Novita principali
+- **Locker 3D in-game (`[L]`) e sync live Launcher ↔ Minecraft**:
+  - Nuova schermata `ObsidianLockerScreen`, apribile con **`L`** in gioco oppure dai pulsanti `LOCKER 3D (L)` nel menu Pausa, dal Menu Opzioni e dalla schermata titolo. Anteprima **entity 3D live** ruotabile a 360° trascinando, zoom con la rotella, toggle `SPIN ON`, selettore `Classic`/`Slim` e `Rimuovi Tutto`.
+  - Catalogo con 9 categorie, ricerca live, griglia di card con swatch bicolore, badge e indicatore `● ATTIVO`, barra di scorrimento trascinabile e rimozione rapida dell'equipaggiamento attivo.
+  - L'equipaggiamento viene salvato in `config/obsidian/cosmetics.json` e inviato al Launcher tramite endpoint locale `/obsidian/set-cosmetics` (solo `127.0.0.1`), che aggiorna account, skin/cape, Presence e lo stato dell'Armadietto/HUD senza riavviare. Nuovi canali IPC `locker:ingame-sync` e `hud:ingame-sync` sincronizzano la UI del Launcher in tempo reale.
+- **16 texture cosmetiche HD 128x128 (Suits & Companions 3D)**:
+  - Rigenerati gli atlanti 4-quadranti di `suit_void`, `suit_fire`, `suit_air`, `suit_earth`, `suit_plague`, `suit_samurai`, `suit_cyber`, `suit_reaper`, `comp_yeti`, `comp_lava_tiger`, `comp_santa_sled`, `comp_black_cat`, `comp_snow_owl`, `comp_death_hound`, `comp_mini_me` e `comp_black_spider`, distribuiti 1:1 tra Launcher (`src/assets/cosmetics/`) e mod (`textures/cosmetics/`).
+  - Modelli voxel 3D affinati sia in Java (`ObsidianMeshBuilder`, `ObsidianSuitsCompanionsRenderer`, `ObsidianExtraCosmetics`) sia in Three.js (`cosmeticSuitsCompanions3D.ts`, `cosmeticExtraMeshes3D.ts`), con filtro `NearestFilter` e anteprima Locker del Launcher più luminosa e zoomata.
+- **Menu Opzioni in-game piu' comodo**: scorrimento continuo con barra trascinabile e scissor dei contenuti, hit-test clippato, navigazione da tastiera (frecce Su/Giu, PgUp/PgDn, Home/End, Esc per tornare indietro/chiudere) e barra dei pulsanti del menu Pausa compatta con accesso diretto a Locker 3D.
+- **Dischi musicali "Le Basi"** (mod inclusa): metti i tuoi `.ogg` in `config/obsidian/le-basi-discs/` come `01.ogg`..`13.ogg` oppure `<nome_disco>.ogg`, modifica `slots.txt` per cambiare ordine e premi **F9** in gioco per ricaricare i suoni senza riavvio. Nessun file audio protetto e' distribuito con il client.
+- **Nessun taglio grafico**: shader e qualita' invariati fuori dalla modalita' esplicita Potato PC Turbo.
+
 # Obsidian Client v6.5.0
 
 Recupero completo degli **FPS**, nuova suite di **cosmetici, ali, Suits e Companions 3D pixel-art stile Lunar Client** con texture nitide 64x64 sincronizzate 1:1 tra Launcher e client in-game, **Menu Opzioni, HUD Editor e widget HUD ridisegnati in stile Lunar Client** e nuova mod attivabile **Cuori sopra i Player**.

@@ -191,13 +191,17 @@ export const CosmeticsSkinView: React.FC = () => {
         height: 460,
         skin: activeAccount.skinDataUrl || buildProceduralSkinDataUrl(activeAccount.username)
       })
-      viewer.fov = 52
-      viewer.zoom = 0.72
+      viewer.fov = 50
+      viewer.zoom = 0.56
       viewer.autoRotate = true
       viewer.autoRotateSpeed = 0.55
       viewer.animation = new skinview3d.WalkingAnimation()
       viewer.controls.enableZoom = true
       viewer.controls.enablePan = false
+      viewer.controls.minDistance = 24
+      viewer.controls.maxDistance = 120
+      viewer.globalLight.intensity = 2.85
+      viewer.cameraLight.intensity = 1.85
 
       const rootGroup = new THREE.Group()
       const headGroup = new THREE.Group()

@@ -837,6 +837,7 @@ interface AuthStoreState {
     skinModel?: SkinModel
     skinSourceName?: string
   }) => void
+  applyIngameCosmeticsSync: (cosmetics: Partial<CosmeticEquip>, skinModel?: SkinModel) => void
 }
 
 function readStoredLaunchMeta(): { version: string; gameDirectory: string } {
@@ -1064,7 +1065,20 @@ export const useAuthStore = create<AuthStoreState>()(
           const active = nextAccounts.find((a) => a.id === state.activeAccountId)
           syncActiveAccountEverywhere(active, nextAccounts)
           return { savedOutfits: nextOutfits, accounts: nextAccounts }
-        })
+        }),
+
+      applyIngameCosmeticsSync: (cosmetics, skinModel) =>
+        set((state) => ({
+          accounts: state.accounts.map((a) =>
+            a.id === state.activeAccountId
+              ? {
+                  ...a,
+                  skinModel: skinModel ?? a.skinModel,
+                  cosmetics: { ...a.cosmetics, ...cosmetics }
+                }
+              : a
+          )
+        }))
     }),
     {
       name: 'obsidian-auth-store-v2',
