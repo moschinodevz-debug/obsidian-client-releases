@@ -415,7 +415,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v6.6.0 inizializzato — Locker 3D in-game [L] con sincronizzazione live Launcher, texture cosmetiche HD 128x128 e Menu Opzioni scorrevole.'
+            'Obsidian Client v6.6.1 inizializzato — Locker 3D in-game [L], texture cosmetiche HD 128x128 e conversione automatica MP3 → OGG per i dischi Le Basi.'
         }
       ],
       crashReport: null,

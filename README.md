@@ -1,12 +1,14 @@
-# Obsidian Client v6.0.0
+# Obsidian Client v6.6.1
 
 Desktop Minecraft Launcher & Performance Client built with Electron, React, TypeScript, and Fabric.
 
 ## Download (Windows x64)
-Download the latest installer from **[GitHub Releases](https://github.com/moschinodevz-debug/obsidian-client-releases/releases/latest)** (`ObsidianClient-Setup-6.0.0.exe`).
+Download the latest installer from **[GitHub Releases](https://github.com/moschinodevz-debug/obsidian-client-releases/releases/latest)** (`ObsidianClient-Setup-6.6.1.exe`).
 Automatic background updates are enabled inside the desktop application.
 
-## Key Features (v6.0.0)
+## Key Features (v6.6.1)
+- **Locker 3D in-game (`[L]`) & sync live con il Launcher**: anteprima 3D ruotabile, 9 categorie, texture cosmetiche HD 128x128 per Suits/Companions, Menu Opzioni scorrevole e aggiornamento istantaneo di cosmetici/HUD tra Minecraft e Launcher.
+- **Dischi «Le Basi» con MP3 automatico**: inserisci `.ogg` o `.mp3` in `config/obsidian/le-basi-discs/` (`01.mp3`…`13.mp3` o `<nome_disco>.mp3`); il Launcher converte gli MP3 in OGG Vorbis una sola volta con ffmpeg portatile e **F9** ricarica in gioco. Nessun audio e' distribuito.
 - **Black, Violet & Optical Liquid Glass UI**: redesigned desktop launcher with crisp glass depth and zero legacy cyan/slate styling.
 - **Proxy Compatibility Fix (CoralMC & Large Networks)**: read-only bound-only registry tag merging + pre-freeze unbound holder sweep; **ViaFabricPlus** removed and stale JARs auto-cleaned.
 - **HyperFPS 6.0 Engine (Zero Visual Loss)**: adds ModernFix, Enhanced Block Entities, Exordium, ScalableLux, ThreadTweak, FastQuit, RRLS, conditional Nvidium, tuned Java 25 ZGC, Sodium 0.9.4, ImmediatelyFast HUD/screen batching, and C2ME tuning.

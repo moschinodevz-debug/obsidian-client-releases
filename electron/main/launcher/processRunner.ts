@@ -34,6 +34,7 @@ import {
 } from './jvmOptimizer'
 import { buildHardwareBoostPlan } from './hardwareProfiler'
 import { syncAutoTexturePack } from './autoTexturePackBuilder'
+import { ensureLeBasiMp3Conversion } from './leBasiConverter'
 import { syncSharedProfileBeforeLaunch, syncSharedProfileAfterExit } from './sharedProfileSync'
 import { lunarCoreBuilder } from '../automod/lunarCoreBuilder'
 import { proceduralModBuilder } from '../automod/proceduralModBuilder'
@@ -674,6 +675,18 @@ class ProcessRunner {
             )
           } else {
             hooks.onLog(makeLog('WARN', 'ObsidianLeBasi', 'obsidian-le-basi-26x.jar non trovato nel bundle risorse.'))
+          }
+
+          try {
+            await ensureLeBasiMp3Conversion(profileDir, hooks.onLog)
+          } catch (convErr) {
+            hooks.onLog(
+              makeLog(
+                'WARN',
+                'ObsidianLeBasi',
+                `Conversione MP3 saltata (${convErr instanceof Error ? convErr.message : 'errore'}).`
+              )
+            )
           }
         }
 

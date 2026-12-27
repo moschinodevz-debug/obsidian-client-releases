@@ -1,3 +1,17 @@
+# Obsidian Client v6.6.1
+
+**Supporto MP3 automatico per i dischi «Le Basi»**: ora puoi mettere direttamente i tuoi `.mp3` in `config/obsidian/le-basi-discs/` (come `01.mp3`…`13.mp3` oppure `<nome_disco>.mp3`) senza convertirli a mano.
+
+## Novita principali
+- **Conversione MP3 → OGG Vorbis locale e automatica**:
+  - Al lancio del gioco, il Launcher rileva gli `.mp3` presenti nella cartella dei dischi e li converte in `.ogg` (stereo 44100 Hz, `libvorbis`, qualita' `-q:a 4`) prima di avviare Minecraft.
+  - `ffmpeg` portatile viene scaricato **una sola volta** e memorizzato in `%LOCALAPPDATA%\obsidian-client\ffmpeg\ffmpeg.exe` (archivio ufficiale gyan.dev ~35 MB verificato via SHA-256), **solo se usi file MP3**; se `ffmpeg` e' gia' nel PATH viene usato quello. Nessun download per chi usa solo `.ogg`.
+  - Premendo **F9** in gioco puoi aggiungere o sostituire `.mp3` senza riavvio: la mod converte i file nuovi su un thread secondario (senza bloccare il render) e ricarica il resource pack.
+  - Priorita' e mappa slot invariate: `<nome_disco>.ogg/.mp3` prevale sullo slot numerato `01`..`13`, ordine modificabile in `slots.txt`, 23 dischi vanilla supportati. Gli `.ogg` esistenti non vengono riscritti se il `.mp3` non e' piu' recente.
+  - **Nessun audio distribuito**: la conversione avviene solo in locale sui file che possiedi; i dischi senza file restano originali.
+- Include tutte le funzioni di **v6.6.0** (Locker 3D in-game `[L]`, sync live Launcher ↔ Minecraft, texture cosmetiche HD 128x128, Menu Opzioni scorrevole).
+- **Nessun taglio grafico**: shader e qualita' invariati fuori dalla modalita' esplicita Potato PC Turbo.
+
 # Obsidian Client v6.6.0
 
 Nuovo **Locker 3D direttamente in-game (`[L]`)** con anteprima live del giocatore e **sincronizzazione istantanea con il Launcher**, **texture cosmetiche HD 128x128** per Suits e Companions e **Menu Opzioni scorrevole** con navigazione da tastiera.

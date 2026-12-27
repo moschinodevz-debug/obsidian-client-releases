@@ -24,7 +24,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
- * Obsidian Options v6.6.0 — Black/Violet Liquid Glass Mod Hub with crisp TTF typography
+ * Obsidian Options v6.6.1 — Black/Violet Liquid Glass Mod Hub with crisp TTF typography
  * and universal smooth pixel scrolling + scissor clipping + draggable scrollbar across
  * MODS, IMPOSTAZIONI, and per-mod Inspector views.
  */
@@ -339,7 +339,7 @@ public class ObsidianOptionsScreen extends Screen {
         String ver = "Obsidian v" + FabricLoader.getInstance()
                 .getModContainer("obsidian_social")
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("6.6.0");
+                .orElse("6.6.1");
         ObsidianUiFont.text(g, this.font, ver, winX + 14, footY + 12, 0xFF94A3B8, false);
 
         int bx = winX + winW - 12;
