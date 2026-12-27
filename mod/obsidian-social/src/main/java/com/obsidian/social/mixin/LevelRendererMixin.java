@@ -1,6 +1,7 @@
 package com.obsidian.social.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.obsidian.social.ccg.ObsidianCcgWorldRenderer;
 import com.obsidian.social.chest.ObsidianChestHighlightRenderer;
 import com.obsidian.social.cosmetics.ObsidianWorldFxRenderer;
 import com.obsidian.social.hud.ObsidianWaypointManager;
@@ -27,5 +28,6 @@ public abstract class LevelRendererMixin {
         ObsidianSchematicRenderer.render(poseStack, levelRenderState, collector);
         ObsidianWaypointManager.renderWorldBeams(poseStack, levelRenderState, collector);
         ObsidianChestHighlightRenderer.render(poseStack, levelRenderState, collector);
+        ObsidianCcgWorldRenderer.renderWorldSpots(poseStack, levelRenderState, collector);
     }
 }

@@ -98,6 +98,7 @@ public final class ObsidianHudConfig {
     private static volatile String dynamicLightsMode = "fast";
     private static volatile boolean dynamicLightsWaterSensitive = false;
     private static volatile boolean playerHealthIndicatorEnabled = false;
+    private static volatile boolean suitHideArmorAndSkinLayers = true;
     private static volatile String playerHealthStyle = "hearts";
     private static volatile boolean playerHealthShowAbsorption = true;
     private static volatile String playerHealthPosition = "above";
@@ -609,6 +610,10 @@ public final class ObsidianHudConfig {
                 playerHealthShowAbsorption = getBool(s, "showAbsorption", true);
                 playerHealthPosition = getStr(s, "position", "above");
             }
+            JsonObject mSuitHide = getModObj(modsObj, "suit-hide-armor");
+            if (mSuitHide != null) {
+                suitHideArmorAndSkinLayers = getBool(mSuitHide, "enabled", true);
+            }
             JsonObject mWp = getModObj(modsObj, "waypoints-manager");
             if (mWp != null) {
                 waypointsExplicitlyDisabled = !getBool(mWp, "enabled", true);
@@ -822,6 +827,7 @@ public final class ObsidianHudConfig {
     }
 
     public static boolean isEpic3dArmorEnabled() { return epic3dArmorEnabled; }
+    public static boolean isSuitHideArmorAndSkinLayers() { return suitHideArmorAndSkinLayers; }
     public static boolean isEpicArmorSculpted3D() { return epic3dArmorEnabled && epicArmorSculpted3D; }
     public static boolean isEpicArmorSculpted3DRaw() { return epicArmorSculpted3D; }
     public static boolean isEpicArmorGlowingTrimsEnabled() { return epic3dArmorEnabled && epicArmorGlowingTrims; }

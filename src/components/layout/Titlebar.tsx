@@ -29,6 +29,7 @@ const VIEW_LABELS: Record<ViewId, string> = {
   gallery: 'Galleria F2',
   servers: 'Servers',
   social: 'Social & Party',
+  ccg: 'Figurine CCG',
   console: 'Console & Log',
   settings: 'Impostazioni'
 }

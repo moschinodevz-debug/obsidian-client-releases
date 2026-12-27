@@ -1,6 +1,7 @@
 package com.obsidian.social.mixin;
 
 import com.obsidian.social.ObsidianSocialClient;
+import com.obsidian.social.ccg.ObsidianCcgManager;
 import com.obsidian.social.chest.ObsidianChestSearchManager;
 import com.obsidian.social.combat.ObsidianCombatOptimizer;
 import com.obsidian.social.cosmetics.ObsidianWorldFxRenderer;
@@ -77,6 +78,9 @@ public class MinecraftTickMixin {
         } catch (Throwable ignored) {}
         try {
             ObsidianMinimapRenderer.tick(mc);
+        } catch (Throwable ignored) {}
+        try {
+            ObsidianCcgManager.tick(mc);
         } catch (Throwable ignored) {}
     }
 }

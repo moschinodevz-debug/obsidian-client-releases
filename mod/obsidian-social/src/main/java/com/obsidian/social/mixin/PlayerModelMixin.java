@@ -1,7 +1,9 @@
 package com.obsidian.social.mixin;
 
+import com.obsidian.social.cosmetics.ObsidianSuitsCompanionsRenderer;
 import com.obsidian.social.emote.ObsidianAnimPackController;
 import com.obsidian.social.emote.ObsidianEmoteController;
+import com.obsidian.social.hud.ObsidianHudConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -55,6 +57,15 @@ public abstract class PlayerModelMixin extends HumanoidModel<AvatarRenderState> 
 
         Entity ent = mc.level.getEntity(state.id);
         if (!(ent instanceof Player player)) return;
+
+        if (ObsidianHudConfig.isSuitHideArmorAndSkinLayers() && ObsidianSuitsCompanionsRenderer.hasActiveSuit(player)) {
+            this.hat.visible = false;
+            this.jacket.visible = false;
+            this.leftSleeve.visible = false;
+            this.rightSleeve.visible = false;
+            this.leftPants.visible = false;
+            this.rightPants.visible = false;
+        }
 
         float emoteWeight = ObsidianEmoteController.getActiveEmoteWeight(player);
         ObsidianAnimPackController.applyPackToModel(

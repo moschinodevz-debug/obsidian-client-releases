@@ -3,6 +3,8 @@ package com.obsidian.social.mixin;
 import com.obsidian.social.ObsidianSocialClient;
 import com.obsidian.social.cosmetics.Obsidian3DArmorLayer;
 import com.obsidian.social.cosmetics.ObsidianCosmeticsLayer;
+import com.obsidian.social.cosmetics.ObsidianSuitsCompanionsRenderer;
+import com.obsidian.social.hud.ObsidianHudConfig;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.player.PlayerModel;
@@ -38,6 +40,23 @@ public abstract class AvatarRendererMixin extends LivingEntityRenderer<Avatar, A
         if (mc.options == null || mc.options.getCameraType() == CameraType.FIRST_PERSON) return;
         if (ObsidianSocialClient.getPeer(entity.getScoreboardName()) != null) {
             cir.setReturnValue(true);
+        }
+    }
+
+    @Inject(
+            method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V",
+            at = @At("TAIL"),
+            remap = false
+    )
+    private void obsidian$hideOuterSkinLayersWhenSuitActive(Avatar entity, AvatarRenderState state, float partialTick, CallbackInfo ci) {
+        if (state == null || entity == null) return;
+        if (ObsidianHudConfig.isSuitHideArmorAndSkinLayers() && ObsidianSuitsCompanionsRenderer.hasActiveSuit(entity)) {
+            state.showHat = false;
+            state.showJacket = false;
+            state.showLeftPants = false;
+            state.showRightPants = false;
+            state.showLeftSleeve = false;
+            state.showRightSleeve = false;
         }
     }
 }

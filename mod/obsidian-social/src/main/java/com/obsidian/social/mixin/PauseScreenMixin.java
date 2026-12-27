@@ -1,5 +1,6 @@
 package com.obsidian.social.mixin;
 
+import com.obsidian.social.ccg.ObsidianCcgScreen;
 import com.obsidian.social.cosmetics.ObsidianLockerScreen;
 import com.obsidian.social.hud.ObsidianHudEditorScreen;
 import com.obsidian.social.hud.ObsidianOptionsScreen;
@@ -29,7 +30,7 @@ public abstract class PauseScreenMixin extends Screen {
         boolean hosting = activeCode != null && !activeCode.isBlank();
 
         if (inSingleplayer) {
-            int totalW = 468;
+            int totalW = 540;
             int startX = (this.width - totalW) / 2;
             int btnY = 12;
 
@@ -38,25 +39,34 @@ public abstract class PauseScreenMixin extends Screen {
                                     Component.literal("OPTIONS").withColor(0xC084FC),
                                     btn -> mc.gui.setScreen(new ObsidianOptionsScreen((Screen) (Object) this))
                             )
-                            .bounds(startX, btnY, 74, 20)
+                            .bounds(startX, btnY, 66, 20)
                             .build()
             );
 
             this.addRenderableWidget(
                     Button.builder(
-                                    Component.literal("LOCKER 3D (L)").withColor(0xE879F9),
+                                    Component.literal("LOCKER (L)").withColor(0xE879F9),
                                     btn -> mc.gui.setScreen(new ObsidianLockerScreen((Screen) (Object) this))
                             )
-                            .bounds(startX + 79, btnY, 92, 20)
+                            .bounds(startX + 70, btnY, 76, 20)
                             .build()
             );
 
             this.addRenderableWidget(
                     Button.builder(
-                                    Component.literal("HUD (RShift)").withColor(0xF3E8FF),
+                                    Component.literal("FIGURINE (Y)").withColor(0xFDE047),
+                                    btn -> mc.gui.setScreen(new ObsidianCcgScreen((Screen) (Object) this))
+                            )
+                            .bounds(startX + 150, btnY, 82, 20)
+                            .build()
+            );
+
+            this.addRenderableWidget(
+                    Button.builder(
+                                    Component.literal("HUD").withColor(0xF3E8FF),
                                     btn -> mc.gui.setScreen(new ObsidianHudEditorScreen((Screen) (Object) this))
                             )
-                            .bounds(startX + 176, btnY, 84, 20)
+                            .bounds(startX + 236, btnY, 44, 20)
                             .build()
             );
 
@@ -70,7 +80,7 @@ public abstract class PauseScreenMixin extends Screen {
                                         }
                                     })
                             )
-                            .bounds(startX + 265, btnY, 118, 20)
+                            .bounds(startX + 284, btnY, 178, 20)
                             .build()
             );
 
@@ -79,11 +89,11 @@ public abstract class PauseScreenMixin extends Screen {
                                     Component.literal("AMICI (O)").withColor(0xE9D5FF),
                                     btn -> mc.gui.setScreen(new ObsidianFriendsScreen((Screen) (Object) this))
                             )
-                            .bounds(startX + 388, btnY, 80, 20)
+                            .bounds(startX + 466, btnY, 74, 20)
                             .build()
             );
         } else {
-            int totalW = 456;
+            int totalW = 528;
             int startX = (this.width - totalW) / 2;
             int btnY = 12;
 
@@ -92,16 +102,25 @@ public abstract class PauseScreenMixin extends Screen {
                                     Component.literal("OPTIONS").withColor(0xC084FC),
                                     btn -> mc.gui.setScreen(new ObsidianOptionsScreen((Screen) (Object) this))
                             )
-                            .bounds(startX, btnY, 86, 20)
+                            .bounds(startX, btnY, 76, 20)
                             .build()
             );
 
             this.addRenderableWidget(
                     Button.builder(
-                                    Component.literal("LOCKER 3D (L)").withColor(0xE879F9),
+                                    Component.literal("LOCKER (L)").withColor(0xE879F9),
                                     btn -> mc.gui.setScreen(new ObsidianLockerScreen((Screen) (Object) this))
                             )
-                            .bounds(startX + 92, btnY, 112, 20)
+                            .bounds(startX + 81, btnY, 92, 20)
+                            .build()
+            );
+
+            this.addRenderableWidget(
+                    Button.builder(
+                                    Component.literal("FIGURINE (Y)").withColor(0xFDE047),
+                                    btn -> mc.gui.setScreen(new ObsidianCcgScreen((Screen) (Object) this))
+                            )
+                            .bounds(startX + 178, btnY, 96, 20)
                             .build()
             );
 
@@ -110,7 +129,7 @@ public abstract class PauseScreenMixin extends Screen {
                                     Component.literal("HUD (RShift)").withColor(0xF3E8FF),
                                     btn -> mc.gui.setScreen(new ObsidianHudEditorScreen((Screen) (Object) this))
                             )
-                            .bounds(startX + 210, btnY, 126, 20)
+                            .bounds(startX + 279, btnY, 138, 20)
                             .build()
             );
 
@@ -119,7 +138,7 @@ public abstract class PauseScreenMixin extends Screen {
                                     Component.literal("AMICI (O)").withColor(0xE9D5FF),
                                     btn -> mc.gui.setScreen(new ObsidianFriendsScreen((Screen) (Object) this))
                             )
-                            .bounds(startX + 342, btnY, 114, 20)
+                            .bounds(startX + 422, btnY, 106, 20)
                             .build()
             );
         }

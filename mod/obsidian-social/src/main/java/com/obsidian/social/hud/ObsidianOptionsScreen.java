@@ -339,11 +339,13 @@ public class ObsidianOptionsScreen extends Screen {
         String ver = "Obsidian v" + FabricLoader.getInstance()
                 .getModContainer("obsidian_social")
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("6.6.1");
+                .orElse("6.7.0");
         ObsidianUiFont.text(g, this.font, ver, winX + 14, footY + 12, 0xFF94A3B8, false);
 
         int bx = winX + winW - 12;
         bx = drawFooterButton(g, bx, footY + 6, "CHIUDI", false, 0xFFE2E8F0, mouseX, mouseY, this::onClose);
+        bx = drawFooterButton(g, bx - 5, footY + 6, "FIGURINE [Y]", false, 0xFFF59E0B, mouseX, mouseY,
+                () -> this.minecraft.gui.setScreen(new com.obsidian.social.ccg.ObsidianCcgScreen(this.parent)));
         bx = drawFooterButton(g, bx - 5, footY + 6, "CASSE [G]", false, 0xFFFBBF24, mouseX, mouseY,
                 () -> this.minecraft.gui.setScreen(new ObsidianChestSearchScreen()));
         bx = drawFooterButton(g, bx - 5, footY + 6, "WAYPOINTS [K]", false, 0xFF38BDF8, mouseX, mouseY,
@@ -645,6 +647,7 @@ public class ObsidianOptionsScreen extends Screen {
                 {"liquid-chat", "Chat Senza Sfondo"},
                 {"tablist", "Tab List Obsidian"},
                 {"armor3d", "Armature 3D Scolpite"},
+                {"suit-hide-armor", "Suit copre Armatura/3D Skin"},
                 {"trims", "Trim Luminescenti"},
                 {"slash", "Sword 3D Slash"},
                 {"glint", "Glint Incantamento"},
@@ -705,6 +708,7 @@ public class ObsidianOptionsScreen extends Screen {
             case "liquid-chat" -> ObsidianHudConfig.isLiquidGlassChatEnabled();
             case "tablist" -> ObsidianHudConfig.isLiquidGlassTabListEnabled();
             case "armor3d" -> ObsidianHudConfig.isEpicArmorSculpted3D();
+            case "suit-hide-armor" -> ObsidianHudConfig.isSuitHideArmorAndSkinLayers();
             case "trims" -> ObsidianHudConfig.isEpicArmorGlowingTrimsRaw();
             case "slash" -> ObsidianHudConfig.isSword3dSlashEnabled();
             case "glint" -> ObsidianHudConfig.isEnhancedEnchantGlintEnabled();
@@ -738,6 +742,7 @@ public class ObsidianOptionsScreen extends Screen {
                 ObsidianHudConfig.setModValue("epic-3d-armor", null, next);
                 ObsidianHudConfig.setModValue("epic-3d-armor", "sculpted3D", next);
             }
+            case "suit-hide-armor" -> ObsidianHudConfig.setModValue("suit-hide-armor", null, !ObsidianHudConfig.isSuitHideArmorAndSkinLayers());
             case "trims" -> ObsidianHudConfig.setModValue("epic-3d-armor", "glowingTrims", !ObsidianHudConfig.isEpicArmorGlowingTrimsRaw());
             case "slash" -> ObsidianHudConfig.setModValue("sword-3d-slash", null, !ObsidianHudConfig.isSword3dSlashEnabled());
             case "glint" -> ObsidianHudConfig.setModValue("enhanced-enchant-glint", null, !ObsidianHudConfig.isEnhancedEnchantGlintEnabled());

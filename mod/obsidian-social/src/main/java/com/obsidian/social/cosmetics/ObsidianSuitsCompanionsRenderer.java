@@ -156,6 +156,20 @@ public final class ObsidianSuitsCompanionsRenderer {
         if (rzDeg != 0f) ps.rotate(Axis.ZP.rotationDegrees(-rzDeg));
     }
 
+    public static boolean hasActiveSuit(net.minecraft.world.entity.Entity entity) {
+        if (!(entity instanceof net.minecraft.world.entity.player.Player player)) return false;
+        com.obsidian.social.ObsidianSocialClient.PeerInfo peer =
+                com.obsidian.social.ObsidianSocialClient.getPeer(player.getScoreboardName());
+        return peer != null && peer.suitId != null && !peer.suitId.isBlank();
+    }
+
+    public static boolean hasActiveSuit(net.minecraft.client.renderer.entity.state.AvatarRenderState state) {
+        if (state == null || state.isSpectator || state.isInvisible) return false;
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc == null || mc.level == null) return false;
+        return hasActiveSuit(mc.level.getEntity(state.id));
+    }
+
     // =========================================================================
     // SCULPTED 3D SUITS (Lunar-Client-Grade Multi-Angle Geometry)
     // =========================================================================
@@ -238,14 +252,14 @@ public final class ObsidianSuitsCompanionsRenderer {
                 });
                 // Recessed glowing white eyes & crescent grin inside the dark void cavity (sealed at chin!)
                 col.submitCustomGeometry(ps, em, (pose, vc) ->
-                        boxPx(pose, vc, 0f, 3.85f, 4.18f, 8.1f, 8.1f, 0.35f, 0, 0, 3, 1, 3, 1, 255, 255, 255, 255, FULL_BRIGHT)
+                        boxPx(pose, vc, 0f, 3.85f, 4.28f, 8.75f, 8.3f, 0.42f, 0, 0, 3, 1, 3, 1, 255, 255, 255, 255, FULL_BRIGHT)
                 );
             }
             case "suit-elemental-fire" -> {
                 col.submitCustomGeometry(ps, rt, (pose, vc) -> {
                     // Contoured volcanic dome + angled cheek guards
                     ellPx(pose, vc, 0f, 5.4f, -0.1f, 4.8f, 3.8f, 4.8f, 8, 12, 1, 0, 255, 255, 255, 255, light);
-                    platePx(pose, vc, 9.2f, 8.8f, 0f, 0.1f, 6.2f, 8.6f, 8.4f, 0f, -0.3f, 0.0f, 0, 0, 3, 0, 1, 0, 255, 255, 255, 255, light);
+                    platePx(pose, vc, 9.2f, 9.0f, 0f, 0.1f, 6.2f, 8.95f, 8.8f, 0f, -0.15f, 0.0f, 0, 0, 3, 0, 1, 0, 255, 255, 255, 255, light);
                     for (int s = -1; s <= 1; s += 2) {
                         platePx(pose, vc, 1.5f, 5.4f, s * 4.4f, 0.6f, 5.4f, 1.7f, 4.8f, s * 3.9f, 1.2f, 0.2f, 1, 0, 1, 0, 0, 1, 255, 255, 255, 255, light);
                     }
@@ -273,7 +287,7 @@ public final class ObsidianSuitsCompanionsRenderer {
                 col.submitCustomGeometry(ps, rt, (pose, vc) -> {
                     // Streamlined silver-pearl Valkyrie aero-helm
                     ellPx(pose, vc, 0f, 4.8f, 0.0f, 4.75f, 4.3f, 4.85f, 9, 12, 1, 0, 255, 255, 255, 255, light);
-                    platePx(pose, vc, 8.8f, 8.6f, 0f, 0.15f, 6.2f, 8.2f, 8.2f, 0f, -0.2f, 0.0f, 0, 0, 3, 0, 1, 0, 255, 255, 255, 255, light);
+                    platePx(pose, vc, 9.1f, 8.9f, 0f, 0.15f, 6.2f, 8.95f, 8.75f, 0f, -0.1f, 0.0f, 0, 0, 3, 0, 1, 0, 255, 255, 255, 255, light);
                     // Central swept aero dorsal fin
                     platePx(pose, vc, 0.9f, 5.2f, 0f, 0.4f, 10.6f, 1.2f, 6.4f, 0f, -0.2f, 7.6f, 1, 1, 1, 1, 0, 1, 255, 255, 255, 255, light);
                 });
@@ -296,7 +310,7 @@ public final class ObsidianSuitsCompanionsRenderer {
                 col.submitCustomGeometry(ps, rt, (pose, vc) -> {
                     // Faceted beveled basalt knight helm
                     platePx(pose, vc, 8.2f, 8.2f, 0f, 0f, 8.8f, 9.5f, 9.4f, 0f, 0.1f, 5.4f, 1, 0, 1, 0, 1, 0, 255, 255, 255, 255, light);
-                    platePx(pose, vc, 9.4f, 9.2f, 0f, 0.1f, 5.6f, 8.4f, 8.6f, 0f, -0.2f, -0.1f, 0, 0, 3, 0, 1, 0, 255, 255, 255, 255, light);
+                    platePx(pose, vc, 9.4f, 9.2f, 0f, 0.1f, 5.6f, 8.95f, 8.85f, 0f, -0.1f, -0.1f, 0, 0, 3, 0, 1, 0, 255, 255, 255, 255, light);
                 });
                 // 3 radiating 3D faceted emerald bipyramid crown crystals
                 float[][] shards = {{0f, 9.7f, 0.4f, 1.35f, 2.8f, 0f}, {-2.8f, 9.1f, -0.3f, 0.95f, 2.1f, 24f}, {2.8f, 9.1f, -0.3f, 0.95f, 2.1f, -24f}};
@@ -356,7 +370,7 @@ public final class ObsidianSuitsCompanionsRenderer {
                                 1, 0, 3, 0, 2, 1, 255, 255, 255, 255, light);
                     }
                     // Crimson Menpo demon half-mask + recessed face shadow
-                    boxPx(pose, vc, 0f, 3.9f, 4.15f, 8.2f, 7.2f, 0.45f, 0, 0, 3, 1, 1, 0, 255, 255, 255, 255, light);
+                    boxPx(pose, vc, 0f, 3.9f, 4.25f, 8.75f, 7.6f, 0.5f, 0, 0, 3, 1, 1, 0, 255, 255, 255, 255, light);
                     platePx(pose, vc, 8.8f, 1.8f, 0f, 4.25f, 3.3f, 7.8f, 1.6f, 0f, 4.55f, 0.2f, 0, 0, 1, 0, 0, 1, 255, 255, 255, 255, light);
                     // Twin curved ivory Menpo tusks
                     for (int s = -1; s <= 1; s += 2) {
@@ -384,7 +398,7 @@ public final class ObsidianSuitsCompanionsRenderer {
                 col.submitCustomGeometry(ps, rt, (pose, vc) -> {
                     // Sculpted angular titanium Mecha helm
                     platePx(pose, vc, 8.0f, 8.2f, 0f, -0.1f, 9.0f, 9.4f, 9.2f, 0f, 0.1f, 5.4f, 1, 0, 3, 0, 1, 0, 255, 255, 255, 255, light);
-                    platePx(pose, vc, 9.4f, 9.0f, 0f, 0.1f, 5.6f, 8.2f, 8.4f, 0f, 0.0f, 0.0f, 0, 0, 3, 0, 0, 1, 255, 255, 255, 255, light);
+                    platePx(pose, vc, 9.4f, 9.0f, 0f, 0.1f, 5.6f, 8.9f, 8.85f, 0f, 0.0f, 0.0f, 0, 0, 3, 0, 0, 1, 255, 255, 255, 255, light);
                     // Side ear comms pods + swept-back cyber antennae blades
                     for (int s = -1; s <= 1; s += 2) {
                         platePx(pose, vc, 1.3f, 3.0f, s * 4.8f, -0.2f, 6.2f, 1.4f, 3.4f, s * 4.9f, -0.2f, 2.8f, 0, 1, 0, 1, 3, 1, 255, 255, 255, 255, light);
@@ -418,7 +432,7 @@ public final class ObsidianSuitsCompanionsRenderer {
                     }, 8, 1, 0, 255, 255, 255, 192, 132, 252, 255, light);
                 });
                 col.submitCustomGeometry(ps, em, (pose, vc) ->
-                        boxPx(pose, vc, 0f, 3.85f, 4.18f, 8.1f, 8.1f, 0.35f, 0, 0, 3, 1, 3, 1, 255, 255, 255, 255, FULL_BRIGHT)
+                        boxPx(pose, vc, 0f, 3.85f, 4.28f, 8.75f, 8.3f, 0.42f, 0, 0, 3, 1, 3, 1, 255, 255, 255, 255, FULL_BRIGHT)
                 );
             }
             default -> {}
@@ -437,10 +451,10 @@ public final class ObsidianSuitsCompanionsRenderer {
         boolean isReaper = "suit-reaper-cloak".equals(suitId);
 
         col.submitCustomGeometry(ps, rt, (pose, vc) -> {
-            // V-tapered contoured breastplate/cuirass (wider chest shoulders -> fitted waist!)
+            // V-tapered contoured breastplate/cuirass (wider chest shoulders -> fitted waist, guaranteed >8x4 base torso!)
             float topW = isEarth ? 10.2f : (isFire || isCyber) ? 9.8f : 9.4f;
-            float botW = isEarth ? 8.4f : 7.8f;
-            platePx(pose, vc, topW, 5.6f, 0f, 0.1f, 6.2f, botW, 4.8f, 0f, 0.0f, -6.1f, 2, 0, 3, 0, 0, 1, 255, 255, 255, 255, light);
+            float botW = isEarth ? 8.85f : 8.55f;
+            platePx(pose, vc, topW, 5.6f, 0f, 0.1f, 6.2f, botW, 5.05f, 0f, 0.0f, -6.1f, 2, 0, 3, 0, 0, 1, 255, 255, 255, 255, light);
             // Sculpted raised sternum pectoral armor plate
             if (!isPlague) {
                 platePx(pose, vc, 7.6f, 1.3f, 0f, 2.75f, 5.0f, 5.2f, 0.7f, 0f, 2.35f, -0.5f, 2, 0, 2, 0, 0, 1, 255, 255, 255, 255, light);
@@ -573,11 +587,11 @@ public final class ObsidianSuitsCompanionsRenderer {
         }
         ps.popPose();
 
-        // Fitted dark undersuit full-arm sleeve (prevents ANY exposed peach/purple player skin at elbows!) + tapered gauntlet
+        // Fitted dark undersuit full-arm sleeve (prevents ANY exposed player skin at elbows!) + tapered gauntlet
         col.submitCustomGeometry(ps, rt, (pose, vc) -> {
-            platePx(pose, vc, 4.45f, 4.45f, 0f, 0f, 1.8f, 4.45f, 4.45f, 0f, 0f, -9.95f,
+            platePx(pose, vc, 4.72f, 4.72f, 0f, 0f, 1.8f, 4.72f, 4.72f, 0f, 0f, -9.95f,
                     3, 1, 3, 1, 3, 1, 255, 255, 255, 255, light);
-            platePx(pose, vc, 4.65f, 4.65f, 0f, 0f, -4.6f, 4.95f, 4.95f, 0f, 0f, -9.85f,
+            platePx(pose, vc, 4.9f, 4.9f, 0f, 0f, -4.6f, 5.2f, 5.2f, 0f, 0f, -9.85f,
                     0, 1, 0, 1, 3, 1, 255, 255, 255, 255, light);
         });
         col.submitCustomGeometry(ps, em, (pose, vc) -> {
@@ -594,8 +608,8 @@ public final class ObsidianSuitsCompanionsRenderer {
         boolean isAir = "suit-elemental-air".equals(suitId);
         col.submitCustomGeometry(ps, rt, (pose, vc) -> {
             // Fitted thigh armor + tapered armored greave boot
-            platePx(pose, vc, 4.7f, 4.7f, 0f, 0f, -0.3f, 4.5f, 4.5f, 0f, 0f, -5.2f, 0, 1, 0, 1, 3, 1, 255, 255, 255, 255, light);
-            platePx(pose, vc, 4.8f, 4.8f, 0f, 0.05f, -5.5f, 5.4f, 5.8f, 0f, 0.45f, -12.1f, 3, 1, 0, 1, 0, 1, 255, 255, 255, 255, light);
+            platePx(pose, vc, 4.9f, 4.9f, 0f, 0f, -0.3f, 4.75f, 4.75f, 0f, 0f, -5.2f, 0, 1, 0, 1, 3, 1, 255, 255, 255, 255, light);
+            platePx(pose, vc, 5.05f, 5.05f, 0f, 0.05f, -5.5f, 5.4f, 5.8f, 0f, 0.45f, -12.1f, 3, 1, 0, 1, 0, 1, 255, 255, 255, 255, light);
         });
         col.submitCustomGeometry(ps, em, (pose, vc) -> {
             // Sculpted diamond knee crest

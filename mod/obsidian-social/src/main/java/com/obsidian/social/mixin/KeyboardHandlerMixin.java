@@ -1,6 +1,7 @@
 package com.obsidian.social.mixin;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.obsidian.social.ccg.ObsidianCcgScreen;
 import com.obsidian.social.chest.ObsidianChestSearchScreen;
 import com.obsidian.social.cosmetics.ObsidianLockerScreen;
 import com.obsidian.social.emote.ObsidianEmoteWheelScreen;
@@ -108,6 +109,17 @@ public abstract class KeyboardHandlerMixin {
         // Right Shift (SDL3 InputConstants.KEY_RSHIFT = 229) opens in-game Lunar HUD Editor
         if (keyEvent.key() == InputConstants.KEY_RSHIFT && mc.gui.screen() == null) {
             mc.execute(() -> mc.gui.setScreen(new ObsidianHudEditorScreen()));
+            ci.cancel();
+            return;
+        }
+
+        // Key Y opens Obsidian Figurine CCG (Album, Packs, Missions, Survival Trading Posts)
+        if (keyEvent.key() == InputConstants.KEY_Y && mc.gui.screen() == null) {
+            mc.execute(() -> {
+                if (mc.gui.screen() == null) {
+                    mc.gui.setScreen(new ObsidianCcgScreen(null));
+                }
+            });
             ci.cancel();
             return;
         }

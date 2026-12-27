@@ -10,6 +10,7 @@ import { obsidianPresenceService } from '../social/obsidianPresenceService'
 import { friendsService } from '../social/friendsService'
 import { partyVoiceService } from '../social/partyVoiceService'
 import { worldHostService } from '../social/worldHostService'
+import { ccgService } from '../social/ccgService'
 import { systemMediaService } from '../media/systemMediaService'
 import { authService } from './authService'
 import { configManager } from '../store/configManager'
@@ -882,20 +883,21 @@ class SkinCapeServer {
               emoteStartedAt: p.emoteStartedAt ?? 0,
               skinModel: p.skinModel
             }))
-            // Guarantee local player is ALWAYS present in /obsidian/peers.json even before MQTT finishes connecting
-            if (
-              this.activeLocalAccount &&
-              !list.some((p) => p.username.toLowerCase() === this.activeLocalAccount!.username.toLowerCase())
-            ) {
+            // Authoritative local player entry in /obsidian/peers.json (always overwrite stale MQTT echoes)
+            if (this.activeLocalAccount) {
               const localAcc = this.activeLocalAccount
               const c = localAcc.cosmetics
-              list.push({
+              const existingIdx = list.findIndex(
+                (p) => p.username.toLowerCase() === localAcc.username.toLowerCase()
+              )
+              const prevLocal = existingIdx >= 0 ? list[existingIdx] : null
+              const authoritativeLocal = {
                 username: localAcc.username,
-                badge: 'OBSIDIAN',
-                badgeColor: '#A855F7',
-                logoColor: c?.logoColor ?? 'purple',
+                badge: prevLocal?.badge ?? 'OBSIDIAN',
+                badgeColor: prevLocal?.badgeColor ?? '#A855F7',
+                logoColor: c?.logoColor ?? prevLocal?.logoColor ?? 'purple',
                 badgeId: c?.badgeId ?? null,
-                nametagStyle: c?.nametagStyle ?? 'minimal',
+                nametagStyle: c?.nametagStyle ?? prevLocal?.nametagStyle ?? 'minimal',
                 hasCustomSkin: Boolean(localAcc.skinDataUrl),
                 capeId: c?.capeId ?? null,
                 wingsId: c?.wingsId ?? null,
@@ -909,10 +911,15 @@ class SkinCapeServer {
                 trailId: c?.trailId ?? null,
                 killEffectId: c?.killEffectId ?? null,
                 animationPack: c?.animationPack ?? 'default',
-                emoteId: obsidianPresenceService.getLocalPeer()?.emoteId ?? null,
-                emoteStartedAt: obsidianPresenceService.getLocalPeer()?.emoteStartedAt ?? 0,
+                emoteId: obsidianPresenceService.getLocalPeer()?.emoteId ?? prevLocal?.emoteId ?? null,
+                emoteStartedAt: obsidianPresenceService.getLocalPeer()?.emoteStartedAt ?? prevLocal?.emoteStartedAt ?? 0,
                 skinModel: localAcc.skinModel
-              })
+              }
+              if (existingIdx >= 0) {
+                list[existingIdx] = authoritativeLocal
+              } else {
+                list.push(authoritativeLocal)
+              }
             }
             // Also duplicate local peer cosmetics/badge under active per-server SP alias (e.g. MrMainnn_)
             if (
@@ -1449,6 +1456,7 @@ class SkinCapeServer {
               try {
                 const payload = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
                   clearAll?: boolean
+                  fullReplace?: boolean
                   slotKey?: string
                   itemId?: string | null
                   skinModel?: SkinModel
@@ -1485,11 +1493,19 @@ class SkinCapeServer {
                     nextCosmetics[k] = null
                   }
                 } else if (payload.cosmetics && typeof payload.cosmetics === 'object') {
+                  const fullReplace = payload.fullReplace !== false
                   for (const k of allowedKeys) {
-                    if (k in payload.cosmetics) {
+                    if (fullReplace || k in payload.cosmetics) {
                       const val = payload.cosmetics[k]
                       nextCosmetics[k] = typeof val === 'string' && val.trim().length > 0 ? val.trim() : null
                     }
+                  }
+                  if (payload.slotKey && (allowedKeys as readonly string[]).includes(payload.slotKey)) {
+                    const key = payload.slotKey as (typeof allowedKeys)[number]
+                    nextCosmetics[key] =
+                      typeof payload.itemId === 'string' && payload.itemId.trim().length > 0
+                        ? payload.itemId.trim()
+                        : null
                   }
                 } else if (payload.slotKey && (allowedKeys as readonly string[]).includes(payload.slotKey)) {
                   const key = payload.slotKey as (typeof allowedKeys)[number]
@@ -1548,6 +1564,103 @@ class SkinCapeServer {
               }
             })
             return
+          }
+
+          // Localhost-only Obsidian Figurine CCG endpoints for in-game Fabric mod
+          if (urlPath.startsWith('/obsidian/ccg/')) {
+            const remoteAddr = req.socket?.remoteAddress || ''
+            const isLocal =
+              remoteAddr === '127.0.0.1' ||
+              remoteAddr === '::1' ||
+              remoteAddr === '::ffff:127.0.0.1'
+            if (!isLocal) {
+              res.writeHead(403, { 'Content-Type': 'application/json' })
+              res.end(JSON.stringify({ ok: false }))
+              return
+            }
+
+            if (urlPath === '/obsidian/ccg/state' && req.method === 'GET') {
+              const worldKey = parsedUrl.searchParams.get('worldKey') ?? undefined
+              const dim = parsedUrl.searchParams.get('dim') ?? undefined
+              const px = parsedUrl.searchParams.get('x')
+              const py = parsedUrl.searchParams.get('y')
+              const pz = parsedUrl.searchParams.get('z')
+              const snap = ccgService.getSnapshot(
+                worldKey,
+                dim,
+                px !== null ? Number(px) : undefined,
+                py !== null ? Number(py) : undefined,
+                pz !== null ? Number(pz) : undefined
+              )
+              const notices = ccgService.drainNotices()
+              res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+              res.end(JSON.stringify({ ...snap, notices }))
+              return
+            }
+
+            if (req.method === 'POST') {
+              const chunks: Buffer[] = []
+              req.on('data', (c: Buffer) => chunks.push(c))
+              req.on('end', () => {
+                try {
+                  const body = chunks.length
+                    ? (JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>)
+                    : {}
+                  let out: unknown = { ok: false, error: 'endpoint non trovato' }
+                  if (urlPath === '/obsidian/ccg/open-pack') {
+                    out = ccgService.openPack(String(body.packId || 'starter'), Boolean(body.freeDaily))
+                  } else if (urlPath === '/obsidian/ccg/claim-mission') {
+                    out = ccgService.claimMission(String(body.missionId || ''))
+                  } else if (urlPath === '/obsidian/ccg/progress') {
+                    const deltas = (body.deltas && typeof body.deltas === 'object' ? body.deltas : body) as Record<string, number>
+                    out = ccgService.recordProgress(deltas)
+                  } else if (urlPath === '/obsidian/ccg/salvage') {
+                    out = ccgService.salvageDuplicate(String(body.cardId || ''))
+                  } else if (urlPath === '/obsidian/ccg/spot-create') {
+                    out = ccgService.createTradingSpot({
+                      name: String(body.name || 'Banco Scambi'),
+                      worldKey: String(body.worldKey || 'local'),
+                      dimension: String(body.dimension || 'minecraft:overworld'),
+                      x: Number(body.x || 0),
+                      y: Number(body.y || 64),
+                      z: Number(body.z || 0),
+                      radius: body.radius !== undefined ? Number(body.radius) : 8
+                    })
+                  } else if (urlPath === '/obsidian/ccg/spot-delete') {
+                    out = ccgService.deleteTradingSpot(String(body.spotId || ''))
+                  } else if (urlPath === '/obsidian/ccg/spot-presence') {
+                    ccgService.reportSpotPresence(
+                      String(body.worldKey || 'local'),
+                      String(body.dimension || 'minecraft:overworld'),
+                      String(body.spotId || ''),
+                      Number(body.x || 0),
+                      Number(body.y || 64),
+                      Number(body.z || 0)
+                    )
+                    out = { ok: true }
+                  } else if (urlPath === '/obsidian/ccg/npc-trade') {
+                    out = ccgService.npcTrade(String(body.dealId || ''), Boolean(body.atTradingSpot))
+                  } else if (urlPath === '/obsidian/ccg/trade-action') {
+                    out = ccgService.handleTradeAction({
+                      action: String(body.action || 'cancel') as 'invite' | 'accept' | 'decline' | 'update' | 'ready' | 'cancel',
+                      target: typeof body.target === 'string' ? body.target : undefined,
+                      tradeId: typeof body.tradeId === 'string' ? body.tradeId : undefined,
+                      spotId: typeof body.spotId === 'string' ? body.spotId : undefined,
+                      spotName: typeof body.spotName === 'string' ? body.spotName : undefined,
+                      cards: Array.isArray(body.cards) ? (body.cards as string[]) : undefined,
+                      coins: body.coins !== undefined ? Number(body.coins) : undefined,
+                      ready: body.ready !== undefined ? Boolean(body.ready) : undefined
+                    })
+                  }
+                  res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+                  res.end(JSON.stringify(out))
+                } catch {
+                  res.writeHead(400, { 'Content-Type': 'application/json' })
+                  res.end(JSON.stringify({ ok: false }))
+                }
+              })
+              return
+            }
           }
 
           // Localhost-only Obsidian AuthGuard endpoint for silent server /login or /register

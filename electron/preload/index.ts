@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type {
   Account,
   AutoModRecipe,
+  CcgProfileSnapshot,
   ClientAPI,
   ConsoleLogEntry,
   CrashAnalysis,
@@ -197,6 +198,16 @@ const clientAPI: ClientAPI = {
     ipcRenderer.on('locker:ingame-sync', listener)
     return () => ipcRenderer.removeListener('locker:ingame-sync', listener)
   },
+  // Obsidian Figurine CCG
+  ccgGetState: () => ipcRenderer.invoke('ccg:getState'),
+  ccgOpenPack: (packId: string, freeDaily?: boolean) =>
+    ipcRenderer.invoke('ccg:openPack', packId, freeDaily),
+  ccgClaimMission: (missionId: string) => ipcRenderer.invoke('ccg:claimMission', missionId),
+  ccgSalvage: (cardId: string) => ipcRenderer.invoke('ccg:salvage', cardId),
+  ccgNpcTrade: (dealId: string, atTradingSpot: boolean) =>
+    ipcRenderer.invoke('ccg:npcTrade', dealId, atTradingSpot),
+  ccgDeleteSpot: (spotId: string) => ipcRenderer.invoke('ccg:deleteSpot', spotId),
+
   onIngameHudSync: (callback) => {
     const listener = (
       _event: Electron.IpcRendererEvent,
@@ -204,6 +215,12 @@ const clientAPI: ClientAPI = {
     ) => callback(data)
     ipcRenderer.on('hud:ingame-sync', listener)
     return () => ipcRenderer.removeListener('hud:ingame-sync', listener)
+  },
+  onCcgStateUpdated: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, snapshot: CcgProfileSnapshot) =>
+      callback(snapshot)
+    ipcRenderer.on('ccg:state-updated', listener)
+    return () => ipcRenderer.removeListener('ccg:state-updated', listener)
   }
 }
 

@@ -59,6 +59,9 @@ const ACC_TOPIC_PREFIX = 'obsidian-mc-net/v1/acc/'
 const PARTY_TOPIC_PREFIX = 'obsidian-mc-net/v1/party/'
 const PINV_TOPIC_PREFIX = 'obsidian-mc-net/v1/pinv/'
 const VOICE_TOPIC_PREFIX = 'obsidian-mc-net/v1/voice/'
+const CCG_SPOT_TOPIC_PREFIX = 'obsidian-mc-net/v1/ccg-spot/'
+const CCG_TRADE_TOPIC_PREFIX = 'obsidian-mc-net/v1/ccg-trade/'
+const CCG_SPOT_PRESENCE_PREFIX = 'obsidian-mc-net/v1/ccg-presence/'
 const PRUNE_MS = 90 * 60 * 1000
 
 function encodeMqttString(str: string): Buffer {
@@ -216,11 +219,13 @@ class ObsidianPresenceService {
           this.ws.send(buildUnsubscribePacket(this.packetCounter++, `${REQ_TOPIC_PREFIX}${prev}/+`))
           this.ws.send(buildUnsubscribePacket(this.packetCounter++, `${ACC_TOPIC_PREFIX}${prev}/+`))
           this.ws.send(buildUnsubscribePacket(this.packetCounter++, `${PINV_TOPIC_PREFIX}${prev}/+`))
+          this.ws.send(buildUnsubscribePacket(this.packetCounter++, `${CCG_TRADE_TOPIC_PREFIX}${prev}`))
         }
         this.ws.send(buildSubscribePacket(this.packetCounter++, `${INBOX_TOPIC_PREFIX}${clean}`))
         this.ws.send(buildSubscribePacket(this.packetCounter++, `${REQ_TOPIC_PREFIX}${clean}/+`))
         this.ws.send(buildSubscribePacket(this.packetCounter++, `${ACC_TOPIC_PREFIX}${clean}/+`))
         this.ws.send(buildSubscribePacket(this.packetCounter++, `${PINV_TOPIC_PREFIX}${clean}/+`))
+        this.ws.send(buildSubscribePacket(this.packetCounter++, `${CCG_TRADE_TOPIC_PREFIX}${clean}`))
       } catch {
         // ignore
       }
@@ -642,6 +647,7 @@ class ObsidianPresenceService {
             this.ws?.send(buildSubscribePacket(this.packetCounter++, `${REQ_TOPIC_PREFIX}${this.subscribedInboxUser}/+`))
             this.ws?.send(buildSubscribePacket(this.packetCounter++, `${ACC_TOPIC_PREFIX}${this.subscribedInboxUser}/+`))
             this.ws?.send(buildSubscribePacket(this.packetCounter++, `${PINV_TOPIC_PREFIX}${this.subscribedInboxUser}/+`))
+            this.ws?.send(buildSubscribePacket(this.packetCounter++, `${CCG_TRADE_TOPIC_PREFIX}${this.subscribedInboxUser}`))
           }
           for (const extra of this.customTopics) {
             this.ws?.send(buildSubscribePacket(this.packetCounter++, extra))
@@ -698,7 +704,10 @@ class ObsidianPresenceService {
       topic.startsWith(ACC_TOPIC_PREFIX) ||
       topic.startsWith(PARTY_TOPIC_PREFIX) ||
       topic.startsWith(PINV_TOPIC_PREFIX) ||
-      topic.startsWith(VOICE_TOPIC_PREFIX)
+      topic.startsWith(VOICE_TOPIC_PREFIX) ||
+      topic.startsWith(CCG_SPOT_TOPIC_PREFIX) ||
+      topic.startsWith(CCG_TRADE_TOPIC_PREFIX) ||
+      topic.startsWith(CCG_SPOT_PRESENCE_PREFIX)
     ) {
       const payloadText = body.subarray(pos).toString('utf8').trim()
       for (const listener of this.socialListeners) {
@@ -744,6 +753,10 @@ class ObsidianPresenceService {
       if (!this.localPeer || this.localPeer.username.toLowerCase() !== key) {
         this.peers.delete(key)
       }
+      return
+    }
+
+    if (this.localPeer && this.localPeer.username.toLowerCase() === key) {
       return
     }
 

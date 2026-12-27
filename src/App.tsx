@@ -4,6 +4,7 @@ import { CheckCircle2, AlertTriangle, Info, XCircle, X } from 'lucide-react'
 import { useClientStore } from '@/store/useClientStore'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useLunarModsStore } from '@/store/useLunarModsStore'
+import { useCcgStore } from '@/store/useCcgStore'
 import { Titlebar } from '@/components/layout/Titlebar'
 import { UpdateBanner } from '@/components/layout/UpdateBanner'
 import { Sidebar } from '@/components/layout/Sidebar'
@@ -18,6 +19,7 @@ import { ModrinthBrowserView } from '@/components/views/ModrinthBrowserView'
 import { MediaGalleryView } from '@/components/views/MediaGalleryView'
 import { ServersView } from '@/components/views/ServersView'
 import { FriendsHostView } from '@/components/views/FriendsHostView'
+import { CcgView } from '@/components/views/CcgView'
 import { ConsoleLogsView } from '@/components/views/ConsoleLogsView'
 import { SettingsView } from '@/components/views/SettingsView'
 import { ModSettingsModal } from '@/components/modals/ModSettingsModal'
@@ -84,6 +86,11 @@ export const App: React.FC = () => {
     const unsubHudSync = api.onIngameHudSync((data) => {
       if (data?.overrides) {
         useLunarModsStore.getState().applyIngameHudOverrides(data.overrides)
+      }
+    })
+    const unsubCcgSync = api.onCcgStateUpdated((snap) => {
+      if (snap) {
+        useCcgStore.getState().applySnapshot(snap)
       }
     })
 
@@ -179,6 +186,7 @@ export const App: React.FC = () => {
       unsubTelemetry()
       unsubLockerSync()
       unsubHudSync()
+      unsubCcgSync()
       unsubUpdate()
     }
   }, [
@@ -284,6 +292,8 @@ export const App: React.FC = () => {
         return <ServersView />
       case 'social':
         return <FriendsHostView />
+      case 'ccg':
+        return <CcgView />
       case 'console':
         return <ConsoleLogsView />
       case 'settings':

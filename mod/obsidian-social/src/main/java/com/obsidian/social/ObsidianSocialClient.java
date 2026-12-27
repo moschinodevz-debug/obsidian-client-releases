@@ -1,6 +1,7 @@
 package com.obsidian.social;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -45,6 +46,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
     public static final FontDescription OBSIDIAN_ICON_FONT =
             new FontDescription.Resource(Identifier.fromNamespaceAndPath("obsidian_social", "icons"));
     private static final Gson GSON = new Gson();
+    private static final Gson GSON_NULLS = new GsonBuilder().serializeNulls().create();
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(4))
             .build();
@@ -638,7 +640,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
                 selfLowForGuard = mcGuard.getUser().getName().toLowerCase(Locale.ROOT);
             }
         } catch (Throwable ignored) {}
-        boolean preserveSelfCosmetics = (System.currentTimeMillis() - lastLocalCosmeticEditMs) < 4500L;
+        boolean preserveSelfCosmetics = (System.currentTimeMillis() - lastLocalCosmeticEditMs) < 6500L;
 
         JsonArray arr = root.getAsJsonArray("peers");
         Map<String, PeerInfo> next = new ConcurrentHashMap<>();
@@ -887,7 +889,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
             if (lc.badgeId != null) c.addProperty("badgeId", lc.badgeId);
             if (lc.nametagStyle != null) c.addProperty("nametagStyle", lc.nametagStyle);
             root.add("cosmetics", c);
-            Files.writeString(path, GSON.toJson(root), java.nio.charset.StandardCharsets.UTF_8);
+            Files.writeString(path, GSON_NULLS.toJson(root), java.nio.charset.StandardCharsets.UTF_8);
         } catch (Throwable ignored) {}
     }
 
@@ -958,6 +960,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
         LocalCosmetics lc = localCosmetics;
         JsonObject payload = new JsonObject();
         payload.addProperty("clearAll", clearAll);
+        payload.addProperty("fullReplace", true);
+        payload.addProperty("updatedAt", System.currentTimeMillis());
         if (slotKey != null) payload.addProperty("slotKey", slotKey);
         putOrNull(payload, "itemId", itemId);
         payload.addProperty("skinModel", lc.skinModel != null ? lc.skinModel : "classic");
@@ -974,7 +978,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
         putOrNull(c, "trailId", lc.trailId);
         putOrNull(c, "killEffectId", lc.killEffectId);
         payload.add("cosmetics", c);
-        String body = GSON.toJson(payload);
+        String body = GSON_NULLS.toJson(payload);
         IO_POOL.execute(() -> {
             try {
                 HttpRequest req = HttpRequest.newBuilder()

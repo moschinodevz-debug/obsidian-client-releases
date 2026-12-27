@@ -31,6 +31,7 @@ import { obsidianPresenceService } from './social/obsidianPresenceService'
 import { friendsService } from './social/friendsService'
 import { partyVoiceService } from './social/partyVoiceService'
 import { worldHostService } from './social/worldHostService'
+import { ccgService } from './social/ccgService'
 import { importSchematicFile } from './launcher/schematicImporter'
 import { scanProfileForIssues, applyDoctorFix } from './launcher/crashDoctor'
 import { buildHardwareBoostPlan, detectHardwareProfile } from './launcher/hardwareProfiler'
@@ -1285,4 +1286,22 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
       return { ok: false, error: err instanceof Error ? err.message : String(err) }
     }
   })
+
+  // Obsidian Figurine CCG
+  ipcMain.handle('ccg:getState', () => ccgService.getSnapshot())
+  ipcMain.handle('ccg:openPack', (_e, packId: string, freeDaily?: boolean) =>
+    ccgService.openPack(packId, Boolean(freeDaily))
+  )
+  ipcMain.handle('ccg:claimMission', (_e, missionId: string) =>
+    ccgService.claimMission(missionId)
+  )
+  ipcMain.handle('ccg:salvage', (_e, cardId: string) =>
+    ccgService.salvageDuplicate(cardId)
+  )
+  ipcMain.handle('ccg:npcTrade', (_e, dealId: string, atTradingSpot: boolean) =>
+    ccgService.npcTrade(dealId, Boolean(atTradingSpot))
+  )
+  ipcMain.handle('ccg:deleteSpot', (_e, spotId: string) =>
+    ccgService.deleteTradingSpot(spotId)
+  )
 }

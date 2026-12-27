@@ -7,6 +7,7 @@ import { liveBridgeServer } from './automod/liveBridgeServer'
 import { rpcManager } from './discord/rpcManager'
 import { obsidianPresenceService } from './social/obsidianPresenceService'
 import { friendsService } from './social/friendsService'
+import { ccgService } from './social/ccgService'
 import { partyVoiceService } from './social/partyVoiceService'
 import { systemMediaService } from './media/systemMediaService'
 import { registerIpcHandlers } from './ipcHandlers'
@@ -162,6 +163,7 @@ if (!gotSingleLock) {
     liveBridgeServer.start(25585)
     obsidianPresenceService.start()
     friendsService.start()
+    ccgService.start()
     partyVoiceService.start()
     systemMediaService.start()
     const savedProfile = configManager.get<{ version?: string; gameDirectory?: string; discordRpcEnabled?: boolean }>('profile', {})
@@ -200,6 +202,7 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
   partyVoiceService.stop()
   friendsService.stop()
+  ccgService.stop()
   systemMediaService.stop()
   obsidianPresenceService.stop()
   liveBridgeServer.stop()

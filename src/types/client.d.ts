@@ -11,6 +11,7 @@ export type ViewId =
   | 'gallery'
   | 'servers'
   | 'social'
+  | 'ccg'
   | 'console'
   | 'settings'
 
@@ -987,6 +988,14 @@ export interface ClientAPI {
   schematicsClearActive: (mcVersion: string, gameDirectory: string, profileId?: string) => Promise<{ ok: boolean }>
   schematicsImportFile: () => Promise<{ ok: boolean; schematic?: ObsidianSchematic; error?: string }>
 
+  // Obsidian Figurine CCG (Cards, Packs, Missions, Trading Posts & P2P Trades)
+  ccgGetState: () => Promise<CcgProfileSnapshot>
+  ccgOpenPack: (packId: string, freeDaily?: boolean) => Promise<CcgOpenPackResult>
+  ccgClaimMission: (missionId: string) => Promise<{ ok: boolean; coins?: number; reward?: number; error?: string }>
+  ccgSalvage: (cardId: string) => Promise<{ ok: boolean; coins?: number; error?: string }>
+  ccgNpcTrade: (dealId: string, atTradingSpot: boolean) => Promise<{ ok: boolean; cardId?: string; coins?: number; error?: string }>
+  ccgDeleteSpot: (spotId: string) => Promise<{ ok: boolean; error?: string }>
+
   // Real-time Event Listeners (Main -> Renderer)
   onLaunchProgress: (callback: (payload: LaunchProgressPayload) => void) => () => void
   onConsoleLog: (callback: (entry: ConsoleLogEntry) => void) => () => void
@@ -999,6 +1008,128 @@ export interface ClientAPI {
   onIngameHudSync: (
     callback: (data: { overrides: Record<string, Record<string, unknown>>; updatedAt?: number }) => void
   ) => () => void
+  onCcgStateUpdated: (callback: (snapshot: CcgProfileSnapshot) => void) => () => void
+}
+
+export type CcgRarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic'
+
+export interface CcgCardDef {
+  id: string
+  number: number
+  name: string
+  rarity: CcgRarity
+  biome: string
+  atk: number
+  def: number
+  salvageCoins: number
+  lore: string
+  accentHex: string
+}
+
+export interface CcgPackDef {
+  id: string
+  name: string
+  subtitle: string
+  costCoins: number
+  cardCount: number
+  coverFile: string
+  oddsLabel: string
+  accentHex: string
+}
+
+export interface CcgMissionState {
+  id: string
+  title: string
+  description: string
+  metric: string
+  progress: number
+  target: number
+  rewardCoins: number
+  daily: boolean
+  claimed: boolean
+}
+
+export interface CcgTradingSpot {
+  id: string
+  name: string
+  owner: string
+  worldKey: string
+  dimension: string
+  x: number
+  y: number
+  z: number
+  radius: number
+  createdAt: number
+  distance?: number
+  inRange?: boolean
+}
+
+export interface CcgSpotPlayer {
+  username: string
+  spotId: string
+  worldKey: string
+  updatedAt: number
+}
+
+export interface CcgNpcDeal {
+  id: string
+  title: string
+  wantCardId: string
+  wantCount: number
+  wantCoins: number
+  giveCardId: string
+  completed: boolean
+}
+
+export interface CcgTradeOffer {
+  cards: string[]
+  coins: number
+  ready: boolean
+}
+
+export interface CcgTradeInvite {
+  tradeId: string
+  from: string
+  spotId: string
+  spotName: string
+  createdAt: number
+}
+
+export interface CcgTradeSession {
+  tradeId: string
+  partner: string
+  spotId: string
+  spotName: string
+  mine: CcgTradeOffer
+  theirs: CcgTradeOffer
+  status: 'active' | 'completed' | 'cancelled'
+  updatedAt: number
+}
+
+export interface CcgOpenPackResult {
+  ok: boolean
+  error?: string
+  coins?: number
+  cards?: Array<{ cardId: string; isNew: boolean; rarity: CcgRarity }>
+}
+
+export interface CcgProfileSnapshot {
+  username: string
+  coins: number
+  owned: Record<string, number>
+  uniqueCount: number
+  totalCards: number
+  canClaimDailyPack: boolean
+  missions: CcgMissionState[]
+  tradingSpots: CcgTradingSpot[]
+  nearbySpotPlayers: CcgSpotPlayer[]
+  incomingTradeInvites: CcgTradeInvite[]
+  activeTrade: CcgTradeSession | null
+  npcDailyDeals: CcgNpcDeal[]
+  inTradingSpot: boolean
+  activeSpotId: string | null
+  activeSpotName: string | null
+  updatedAt: number
 }
 
 declare global {

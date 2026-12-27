@@ -1,3 +1,21 @@
+# Obsidian Client v6.7.0
+
+Nuovo **Figurine Obsidian CCG** (Card Collecting Game stile Minecraft con 36 figurine illustrate, 4 booster pack, missioni Survival per Coins, **Posti Scambi Survival** selezionabili in-game e scambi P2P live o col Mercante del Banco), piu fix definitivo per **Suits con armatura/3D skin** e per la **rimozione cosmetici da `[L]`**.
+
+## Novita principali
+- **Figurine Obsidian CCG (Launcher + In-Game `[Y]`)**:
+  - **36 Figurine Minecraft-style** (`128x160` pixel-art con sfondi bioma, illuminazione e cornici olografiche per rarita: 12 Comuni, 10 Rare, 7 Epiche, 5 Leggendarie, 2 Mitiche tra cui *Warden Sonico* e *Drago del Vuoto Obsidian*).
+  - **4 Booster Pack + Pack Gratis Giornaliero**: *Pack Esploratore* (`100C`), *Pack Overworld* (`250C`), *Pack Nether & End* (`500C`, 1 R+ garantita) e *Pack Mitico Obsidian* (`1000C`, 1 E+ garantita), con animazione di apertura e rivelazione delle carte sia in-game che nel Launcher (tilt 3D e riflesso olografico interattivo).
+  - **Missioni Survival per Obsidian Coins**: missioni giornaliere e traguardi automatici (blocchi scavati/piazzati, camminata, combattimento, apertura pack, creazione Posti Scambi e scambi completati) con riciclo delle figurine doppie (`x2+`).
+  - **Posti Scambi Survival & Scambi P2P Live**: costruisci il tuo banco in qualsiasi mondo Survival, guardalo e premi **`[Y]`** -> **SCAMBI** -> **`+ IMPOSTA BLOCCO MIRATO`**. Appare un emblema 3D fluttuante visibile in gioco (sincronizzato via MQTT con gli altri utenti Obsidian); entrando nel raggio del banco puoi scambiare figurine e Coins live P2P (con reset anti-truffa del `Pronto` a ogni modifica) o col **Mercante del Banco** (3 scambi giornalieri anche in solo).
+  - Accessibile da tasto **`Y`**, dal menu Pausa (**`FIGURINE (Y)`**), da **Opzioni Obsidian** e dalla nuova scheda **`Figurine CCG`** del Launcher.
+- **Fix rimozione cosmetici da `[L]` (non si rimettono piu dopo pochi secondi)**:
+  - `ObsidianSocialClient` serializza ora esplicitamente i campi `null` (`GSON_NULLS`) su `cosmetics.json` e `POST /obsidian/set-cosmetics` con flag `fullReplace: true`.
+  - `skinCapeServer.ts` tratta lo stato locale dell'account come autorevole in `/obsidian/peers.json` e cancella correttamente ogni slot rimosso; `obsidianPresenceService.ts` ignora gli eco MQTT ritardati del proprio stesso peer locale.
+- **Fix Suits 3D con armatura e layer 3D della skin**:
+  - Quando una Suit 3D e attiva (e il nuovo toggle **`Suit copre Armatura/3D Skin`** in Opzioni Obsidian e abilitato, attivo di default), vengono nascosti automaticamente l'armatura umana vanilla/3D (lasciando intatte le Elytra) e i layer esterni della skin (`hat`, `jacket`, `sleeves`, `pants`, inclusi quelli estrusi da `3dskinlayers`) in `AvatarRendererMixin`, `PlayerModelMixin`, `EquipmentLayerRendererMixin` e `Obsidian3DArmorLayer`.
+  - Aumentata leggermente la clearance di elmi, busto, maniche e gambali in `ObsidianSuitsCompanionsRenderer` per impedire affioramenti della skin base.
+
 # Obsidian Client v6.6.1
 
 **Supporto MP3 automatico per i dischi «Le Basi»**: ora puoi mettere direttamente i tuoi `.mp3` in `config/obsidian/le-basi-discs/` (come `01.mp3`…`13.mp3` oppure `<nome_disco>.mp3`) senza convertirli a mano.

@@ -2,6 +2,7 @@ package com.obsidian.social.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.obsidian.social.cosmetics.Obsidian3DArmorLayer;
+import com.obsidian.social.cosmetics.ObsidianSuitsCompanionsRenderer;
 import com.obsidian.social.hud.ObsidianHudConfig;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -46,6 +47,14 @@ public class EquipmentLayerRendererMixin {
             int initialOrder,
             CallbackInfoReturnable<Integer> cir
     ) {
+        if (renderState instanceof AvatarRenderState ars
+                && (layerType == EquipmentClientInfo.LayerType.HUMANOID
+                    || layerType == EquipmentClientInfo.LayerType.HUMANOID_LEGGINGS)
+                && ObsidianHudConfig.isSuitHideArmorAndSkinLayers()
+                && ObsidianSuitsCompanionsRenderer.hasActiveSuit(ars)) {
+            cir.setReturnValue(initialOrder);
+            return;
+        }
         if (!ObsidianHudConfig.isEpicArmorSculpted3D()) return;
         if (!(renderState instanceof AvatarRenderState)) return;
         if (layerType != EquipmentClientInfo.LayerType.HUMANOID

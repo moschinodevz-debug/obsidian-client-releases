@@ -1,5 +1,6 @@
 package com.obsidian.social.mixin;
 
+import com.obsidian.social.ccg.ObsidianCcgWorldRenderer;
 import com.obsidian.social.chest.ObsidianChestHighlightRenderer;
 import com.obsidian.social.hud.ObsidianFoodMaterialHud;
 import com.obsidian.social.hud.ObsidianHudConfig;
@@ -152,6 +153,9 @@ public abstract class HudMixin {
         } catch (Throwable ignored) {}
         try {
             ObsidianChestHighlightRenderer.renderHudMarkers(graphics, mc);
+        } catch (Throwable ignored) {}
+        try {
+            ObsidianCcgWorldRenderer.renderHudLabels(graphics, mc);
         } catch (Throwable ignored) {}
         try {
             if (!this.isHidden) {

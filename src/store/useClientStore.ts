@@ -415,7 +415,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v6.6.1 inizializzato — Locker 3D in-game [L], texture cosmetiche HD 128x128 e conversione automatica MP3 → OGG per i dischi Le Basi.'
+            'Obsidian Client v6.7.0 inizializzato — Figurine Obsidian CCG (36 carte, 4 pack, missioni Coins e Posti Scambi Survival [Y]), fix Suits con armatura/3D skin e fix rimozione cosmetici [L].'
         }
       ],
       crashReport: null,

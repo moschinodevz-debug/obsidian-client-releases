@@ -147,6 +147,7 @@ public final class Obsidian3DArmorLayer extends RenderLayer<AvatarRenderState, P
     ) {
         if (!ObsidianHudConfig.isEpicArmorSculpted3D()) return;
         if (state == null || state.isSpectator || state.isInvisible) return;
+        if (ObsidianHudConfig.isSuitHideArmorAndSkinLayers() && ObsidianSuitsCompanionsRenderer.hasActiveSuit(state)) return;
         if (state.distanceToCameraSq > 40.0 * 40.0) return;
         if (IrisBridge.isRenderingShadowPass()) return;
 

@@ -15,7 +15,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Boxes,
-  Camera
+  Camera,
+  Sparkles
 } from 'lucide-react'
 import { useClientStore } from '@/store/useClientStore'
 import { useLunarModsStore } from '@/store/useLunarModsStore'
@@ -51,7 +52,8 @@ export const Sidebar: React.FC = () => {
       items: [
         { id: 'home', label: 'Launchpad', icon: Home },
         { id: 'servers', label: 'Server Multiplayer', icon: Server },
-        { id: 'social', label: 'Social & Party', icon: Users }
+        { id: 'social', label: 'Social & Party', icon: Users },
+        { id: 'ccg', label: 'Figurine CCG', icon: Sparkles }
       ]
     },
     {
@@ -207,7 +209,7 @@ export const Sidebar: React.FC = () => {
           <div className="flex items-center justify-between mb-1">
             <span className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-100">
               <Zap className="w-3.5 h-3.5 text-emerald-400" />
-              Obsidian v6.6.1
+              Obsidian v6.7.0
             </span>
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10B981]" />
           </div>
