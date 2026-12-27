@@ -1,6 +1,7 @@
 package com.obsidian.social.ui;
 
 import com.obsidian.social.ObsidianSocialClient;
+import com.obsidian.social.cosmetics.ObsidianLockerScreen;
 import com.obsidian.social.hud.ObsidianHudEditorScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -59,6 +60,13 @@ public class ObsidianTitleScreen extends Screen {
                 right - iconSize, topY, iconSize,
                 ObsidianThemeRenderer.TEX_ICON_POWER, Component.literal("Quit"),
                 mc::stop
+        ));
+
+        // Quick top-left LOCKER 3D capsule button directly below the account pill
+        this.addRenderableWidget(new StadiumCapsuleButton(
+                24, 46, 106, 20,
+                "LOCKER 3D (L)", null, false, false,
+                () -> mc.gui.setScreen(new ObsidianLockerScreen(this))
         ));
 
         // Center 4-row Stadium Capsule Stack matching reference mockup
@@ -158,11 +166,12 @@ public class ObsidianTitleScreen extends Screen {
         // 2. Top-left Account Pill: protruding 3D obsidian block + live 2D head + Name + green ONLINE
         String username = (mc != null && mc.getUser() != null) ? mc.getUser().getName() : "Player";
         int onlinePeers = Math.max(1, ObsidianSocialClient.getPeerCount());
-        int nameW = this.font.width(username);
+        int nameW = ObsidianUiFont.width(this.font, username);
         int pillX = 24;
         int pillY = 14;
         int pillH = 26;
-        int pillW = Math.max(88, 42 + nameW + 16);
+        int statusW = ObsidianUiFont.width(this.font, "ONLINE (" + onlinePeers + ")");
+        int pillW = Math.max(96, 42 + Math.max(nameW, statusW + 6) + 16);
 
         ObsidianThemeRenderer.drawStadiumCapsule(
                 g, pillX, pillY, pillW, pillH,
@@ -191,18 +200,14 @@ public class ObsidianTitleScreen extends Screen {
         g.blit(GuiPipeline.TEXTURED, skinTex, headX, headY, 40.0f, 8.0f, 16, 16, 8, 8, 64, 64, 0xFFFFFFFF);
 
         int textX = headX + 21;
-        g.text(this.font, username, textX, pillY + 5, 0xFFF8FAFC, true);
-        // Green dot + ONLINE
-        g.fill(textX, pillY + 16, textX + 3, pillY + 19, 0xFF34D399);
-        g.pose().pushMatrix();
-        g.pose().translate((float) (textX + 6), (float) (pillY + 15));
-        g.pose().scale(0.68f, 0.68f);
-        g.text(this.font, "ONLINE (" + onlinePeers + ")", 0, 0, 0xFF6EE7B7, false);
-        g.pose().popMatrix();
+        ObsidianUiFont.text(g, this.font, username, textX, pillY + 4, 0xFFF8FAFC, true);
+        // Green dot + crisp native-scale ONLINE indicator (zero fractional scaling blur)
+        g.fill(textX, pillY + 17, textX + 3, pillY + 20, 0xFF34D399);
+        ObsidianUiFont.text(g, this.font, "ONLINE (" + onlinePeers + ")", textX + 6, pillY + 14, 0xFF6EE7B7, false);
 
         // 3. Bottom-left subtle version label matching mockup
         String mcVer = (mc != null) ? mc.getLaunchedVersion() : "26.4";
-        g.text(this.font, "Obsidian Client  •  " + mcVer, 12, this.height - 15, 0xCCFFFFFF, true);
+        ObsidianUiFont.text(g, this.font, "Obsidian Client  •  " + mcVer, 12, this.height - 15, 0xCCFFFFFF, true);
     }
 
     @Override
@@ -264,7 +269,7 @@ public class ObsidianTitleScreen extends Screen {
 
             int textColor = hovered ? 0xFFFFFFFF : (this.primary ? 0xFFFDF8FF : 0xFFF1F5F9);
             if (this.line2 == null) {
-                int textW = font.width(this.line1);
+                int textW = ObsidianUiFont.width(font, this.line1);
                 if (this.showPlayIcon) {
                     int iconSize = 9;
                     int totalW = iconSize + 6 + textW;
@@ -272,18 +277,13 @@ public class ObsidianTitleScreen extends Screen {
                     g.blit(GuiPipeline.TEXTURED, ObsidianThemeRenderer.TEX_ICON_PLAY,
                             drawX, y + (h - iconSize) / 2,
                             0.0f, 0.0f, iconSize, iconSize, 64, 64, 64, 64, 0xFFFFFFFF);
-                    g.text(font, this.line1, drawX + iconSize + 6, y + (h - 8) / 2, textColor, true);
+                    ObsidianUiFont.text(g, font, this.line1, drawX + iconSize + 6, y + (h - 9) / 2, textColor, true);
                 } else {
-                    g.centeredText(font, this.line1, x + w / 2, y + (h - 8) / 2, textColor);
+                    ObsidianUiFont.centeredShadow(g, font, this.line1, x + w / 2, y + (h - 9) / 2, textColor);
                 }
             } else {
-                float sc = 0.80f;
-                g.pose().pushMatrix();
-                g.pose().translate((float) (x + w / 2), (float) (y + h / 2 - 7));
-                g.pose().scale(sc, sc);
-                g.centeredText(font, this.line1, 0, 0, textColor);
-                g.centeredText(font, this.line2, 0, 9, 0xFFE9D5FF);
-                g.pose().popMatrix();
+                ObsidianUiFont.centeredShadow(g, font, this.line1, x + w / 2, y + 3, textColor);
+                ObsidianUiFont.centered(g, font, this.line2, x + w / 2, y + 12, 0xFFE9D5FF);
             }
         }
 

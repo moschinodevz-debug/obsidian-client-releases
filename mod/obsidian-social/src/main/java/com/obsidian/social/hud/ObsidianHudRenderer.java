@@ -1,6 +1,7 @@
 package com.obsidian.social.hud;
 
 import com.obsidian.social.ui.ObsidianThemeRenderer;
+import com.obsidian.social.ui.ObsidianUiFont;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -41,6 +42,9 @@ public final class ObsidianHudRenderer {
     private static long chromaCacheMs = -1L;
     private static int chromaCacheRgb = 0xA855F7;
     private static Font metricCacheFont = null;
+    private static boolean metricCacheModernFont = true;
+    private static boolean armorCacheModernFont = true;
+    private static boolean potionCacheModernFont = true;
     private static int lastFpsTextValue = Integer.MIN_VALUE;
     private static String fpsTextCache = "240 FPS";
     private static int fpsTextWidth = 0;
@@ -129,13 +133,9 @@ public final class ObsidianHudRenderer {
 
     private static int getFpsTextWidth(Font font, Minecraft mc) {
         getFpsText(mc);
-        if (metricCacheFont != font) {
-            metricCacheFont = font;
-            fpsTextWidth = 0;
-            pingTextWidth = 0;
-        }
+        ensureMetricFont(font);
         if (fpsTextWidth == 0) {
-            fpsTextWidth = font.width(fpsTextCache);
+            fpsTextWidth = ObsidianUiFont.width(font, fpsTextCache);
         }
         return fpsTextWidth;
     }
@@ -154,14 +154,16 @@ public final class ObsidianHudRenderer {
         getPingText(mc);
         ensureMetricFont(font);
         if (pingTextWidth == 0) {
-            pingTextWidth = font.width(pingTextCache);
+            pingTextWidth = ObsidianUiFont.width(font, pingTextCache);
         }
         return pingTextWidth;
     }
 
     private static void ensureMetricFont(Font font) {
-        if (metricCacheFont != font) {
+        boolean modern = ObsidianUiFont.isModern();
+        if (metricCacheFont != font || metricCacheModernFont != modern) {
             metricCacheFont = font;
+            metricCacheModernFont = modern;
             fpsTextWidth = 0;
             pingTextWidth = 0;
             cpsTextWidth = 0;
@@ -192,7 +194,7 @@ public final class ObsidianHudRenderer {
     private static int getCpsTextWidth(Font font) {
         getCpsText();
         ensureMetricFont(font);
-        if (cpsTextWidth == 0) cpsTextWidth = font.width(cpsTextCache);
+        if (cpsTextWidth == 0) cpsTextWidth = ObsidianUiFont.width(font, cpsTextCache);
         return cpsTextWidth;
     }
 
@@ -210,7 +212,7 @@ public final class ObsidianHudRenderer {
     private static int getBpsTextWidth(Font font, Minecraft mc) {
         getBpsText(mc);
         ensureMetricFont(font);
-        if (bpsTextWidth == 0) bpsTextWidth = font.width(bpsTextCache);
+        if (bpsTextWidth == 0) bpsTextWidth = ObsidianUiFont.width(font, bpsTextCache);
         return bpsTextWidth;
     }
 
@@ -228,7 +230,7 @@ public final class ObsidianHudRenderer {
     private static int getSprintTextWidth(Font font) {
         getSprintText();
         ensureMetricFont(font);
-        if (sprintTextWidth == 0) sprintTextWidth = font.width(sprintTextCache);
+        if (sprintTextWidth == 0) sprintTextWidth = ObsidianUiFont.width(font, sprintTextCache);
         return sprintTextWidth;
     }
 
@@ -245,7 +247,7 @@ public final class ObsidianHudRenderer {
     private static int getRamTextWidth(Font font) {
         getRamText();
         ensureMetricFont(font);
-        if (ramTextWidth == 0) ramTextWidth = font.width(ramTextCache);
+        if (ramTextWidth == 0) ramTextWidth = ObsidianUiFont.width(font, ramTextCache);
         return ramTextWidth;
     }
 
@@ -254,7 +256,7 @@ public final class ObsidianHudRenderer {
         ensureMetricFont(font);
         if (!txt.equals(lastClockTextCache) || clockTextWidth == 0) {
             lastClockTextCache = txt;
-            clockTextWidth = font.width(txt);
+            clockTextWidth = ObsidianUiFont.width(font, txt);
         }
         return clockTextWidth;
     }
@@ -269,7 +271,7 @@ public final class ObsidianHudRenderer {
         ensureMetricFont(font);
         if (!txt.equals(lastServerTextCache) || serverTextWidth == 0) {
             lastServerTextCache = txt;
-            serverTextWidth = font.width(txt);
+            serverTextWidth = ObsidianUiFont.width(font, txt);
         }
         return serverTextWidth;
     }
@@ -288,7 +290,7 @@ public final class ObsidianHudRenderer {
     private static int getReachTextWidth(Font font) {
         getReachText();
         ensureMetricFont(font);
-        if (reachTextWidth == 0) reachTextWidth = font.width(reachTextCache);
+        if (reachTextWidth == 0) reachTextWidth = ObsidianUiFont.width(font, reachTextCache);
         return reachTextWidth;
     }
 
@@ -305,7 +307,7 @@ public final class ObsidianHudRenderer {
     private static int getComboTextWidth(Font font) {
         getComboText();
         ensureMetricFont(font);
-        if (comboTextWidth == 0) comboTextWidth = font.width(comboTextCache);
+        if (comboTextWidth == 0) comboTextWidth = ObsidianUiFont.width(font, comboTextCache);
         return comboTextWidth;
     }
 
@@ -314,15 +316,17 @@ public final class ObsidianHudRenderer {
         ensureMetricFont(font);
         if (lines != lastMeasuredCoordLines || coordLinesMaxWidth == 0) {
             lastMeasuredCoordLines = lines;
-            coordLinesMaxWidth = Math.max(font.width(lines[0]), font.width(lines[1]));
+            coordLinesMaxWidth = Math.max(ObsidianUiFont.width(font, lines[0]), ObsidianUiFont.width(font, lines[1]));
         }
         return coordLinesMaxWidth;
     }
 
     private static void refreshArmorCache(Minecraft mc, Font font, boolean preview, long now) {
-        if (armorCacheValid && armorCachePreview == preview && now - armorCacheMs < 180L) return;
+        boolean modern = ObsidianUiFont.isModern();
+        if (armorCacheValid && armorCachePreview == preview && armorCacheModernFont == modern && now - armorCacheMs < 180L) return;
         armorCacheValid = true;
         armorCachePreview = preview;
+        armorCacheModernFont = modern;
         armorCacheMs = now;
         int count = 0;
         if (mc != null && mc.player != null) {
@@ -356,7 +360,7 @@ public final class ObsidianHudRenderer {
             String txt = getDurabilityPointsText(stack);
             armorTextCache[i] = txt;
             if (!txt.isEmpty()) {
-                int tw = font.width(txt);
+                int tw = ObsidianUiFont.width(font, txt);
                 armorWidthCache[i] = tw;
                 if (tw > maxNumW) maxNumW = tw;
                 int max = Math.max(1, stack.getMaxDamage());
@@ -377,9 +381,11 @@ public final class ObsidianHudRenderer {
     }
 
     private static void refreshPotionCache(Minecraft mc, Font font, boolean preview, long now) {
-        if (potionCacheValid && potionCachePreview == preview && now - potionCacheMs < 200L) return;
+        boolean modern = ObsidianUiFont.isModern();
+        if (potionCacheValid && potionCachePreview == preview && potionCacheModernFont == modern && now - potionCacheMs < 200L) return;
         potionCacheValid = true;
         potionCachePreview = preview;
+        potionCacheModernFont = modern;
         potionCacheMs = now;
         List<String> lines = new ArrayList<>(4);
         if (mc != null && mc.player != null) {
@@ -397,7 +403,7 @@ public final class ObsidianHudRenderer {
         }
         int maxW = 76;
         for (String l : lines) {
-            int w = font.width(l) + 10;
+            int w = ObsidianUiFont.width(font, l) + 10;
             if (w > maxW) maxW = w;
         }
         potionLinesCache = lines;
@@ -486,7 +492,7 @@ public final class ObsidianHudRenderer {
         int bgAlpha = (int) Math.round(cfg.bgOpacity * 255.0);
         int border = cfg.chroma ? (0x99000000 | getChromaColor()) : 0x33FFFFFF;
         drawGlassPanel(g, w, h, bgAlpha, border, cfg.borderEnabled);
-        g.text(font, text, 5, 4, textColor, cfg.textShadow);
+        ObsidianUiFont.text(g, font, text, 5, 4, textColor, cfg.textShadow);
     }
 
     private static void measureWidget(ObsidianHudConfig.WidgetConfig cfg, Font font, Minecraft mc, boolean preview, int[] out) {
@@ -612,7 +618,7 @@ public final class ObsidianHudRenderer {
                 int pct = getUsedMemoryPct();
                 int bgAlpha = (int) Math.round(cfg.bgOpacity * 255.0);
                 drawGlassPanel(g, w, h, bgAlpha, 0x66A855F7, cfg.borderEnabled);
-                g.text(font, getRamText(), 5, 3, resolveAccentColor(cfg), cfg.textShadow);
+                ObsidianUiFont.text(g, font, getRamText(), 5, 3, resolveAccentColor(cfg), cfg.textShadow);
                 g.fill(5, 13, w - 5, 16, 0x38E9D5FF);
                 int barFill = (int) Math.round(((w - 10) * pct) / 100.0);
                 g.fill(5, 13, 5 + barFill, 16, pct > 85 ? 0xFFF43F5E : 0xFFC084FC);
@@ -638,8 +644,8 @@ public final class ObsidianHudRenderer {
                 String[] lines = buildCoordLines(mc);
                 int bgAlpha = (int) Math.round(cfg.bgOpacity * 255.0);
                 drawGlassPanel(g, w, h, bgAlpha, 0x66A855F7, cfg.borderEnabled);
-                g.text(font, lines[0], 5, 4, resolveAccentColor(cfg), cfg.textShadow);
-                g.text(font, lines[1], 5, 15, 0xFFCBD5E1, cfg.textShadow);
+                ObsidianUiFont.text(g, font, lines[0], 5, 4, resolveAccentColor(cfg), cfg.textShadow);
+                ObsidianUiFont.text(g, font, lines[1], 5, 15, 0xFFCBD5E1, cfg.textShadow);
                 break;
             }
             case "keystrokes": {
@@ -656,7 +662,7 @@ public final class ObsidianHudRenderer {
                 drawGlassPanel(g, w, h, bgAlpha, 0x66A855F7, cfg.borderEnabled);
                 int y = 4;
                 for (String l : potionLinesCache) {
-                    g.text(font, l, 5, y, resolveAccentColor(cfg), cfg.textShadow);
+                    ObsidianUiFont.text(g, font, l, 5, y, resolveAccentColor(cfg), cfg.textShadow);
                     y += 11;
                 }
                 break;
@@ -707,8 +713,8 @@ public final class ObsidianHudRenderer {
             g.fill(x + 18, y + h / 2 - 1, x + w - 18, y + h / 2 + 1, textCol);
             return;
         }
-        int tw = font.width(label);
-        g.text(font, label, x + (w - tw) / 2, y + (h - 8) / 2, textCol, !active && cfg.textShadow);
+        int tw = ObsidianUiFont.width(font, label);
+        ObsidianUiFont.text(g, font, label, x + (w - tw) / 2, y + (h - 9) / 2, textCol, !active && cfg.textShadow);
     }
 
     private static List<ItemStack> collectArmorAndToolRows(Minecraft mc, boolean preview) {
@@ -755,7 +761,7 @@ public final class ObsidianHudRenderer {
             String numText = armorTextCache[i];
             if (numText != null && !numText.isEmpty()) {
                 int tx = iconX - 4 - armorWidthCache[i];
-                g.text(font, numText, tx, y + 4, armorColorCache[i], true);
+                ObsidianUiFont.text(g, font, numText, tx, y + 4, armorColorCache[i], true);
             }
             if (stack != null && !stack.isEmpty()) {
                 g.item(stack, iconX, y);

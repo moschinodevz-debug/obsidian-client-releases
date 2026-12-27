@@ -556,37 +556,70 @@ public final class ObsidianExtraCosmetics {
                 return true;
             }
             case "halo-glitched-mask" -> {
-                col.submitCustomGeometry(ps, techType, (pose, vc) ->
-                        drawTexturedBox(pose, vc, -0.26f, -0.34f, -0.295f, 0.26f, -0.10f, -0.26f, 15, 23, 42, 255, light)
-                );
+                // Contoured 3-plane wrap-around cyberpunk glitch mask
+                col.submitCustomGeometry(ps, techType, (pose, vc) -> {
+                    drawSculptedPlate(pose, vc, 0.28f, 0.036f, 0f, -0.285f, -0.34f, 0.26f, 0.032f, 0f, -0.292f, -0.10f, 0, 0, 0, 0, 0, 0, 15, 23, 42, 255, light);
+                });
+                for (int s = -1; s <= 1; s += 2) {
+                    final int side = s;
+                    ps.pushPose();
+                    ps.translate(side * 0.135f, -0.22f, -0.285f);
+                    ps.rotate(Axis.YP.rotationDegrees(side * 22f));
+                    col.submitCustomGeometry(ps, techType, (pose, vc) ->
+                            drawSculptedPlate(pose, vc, 0.18f, 0.03f, side * 0.07f, 0.02f, -0.11f, 0.17f, 0.03f, side * 0.07f, 0.02f, 0.11f, 0, 0, 0, 0, 0, 0, 22, 32, 54, 255, light)
+                    );
+                    ps.popPose();
+                }
                 col.submitCustomGeometry(ps, glowType, (pose, vc) -> {
-                    float shift = (float) Math.sin(t * 14.0) * 0.018f;
-                    drawTexturedBox(pose, vc, -0.21f + shift, -0.29f, -0.308f, -0.06f + shift, -0.23f, -0.292f, 6, 182, 212, 255, FULL_BRIGHT);
-                    drawTexturedBox(pose, vc, 0.06f - shift, -0.29f, -0.308f, 0.21f - shift, -0.23f, -0.292f, 236, 72, 153, 255, FULL_BRIGHT);
-                    drawTexturedBox(pose, vc, -0.14f, -0.18f, -0.308f, 0.14f, -0.145f, -0.292f, 255, 255, 255, 240, FULL_BRIGHT);
+                    float shift = (float) Math.sin(t * 14.0) * 0.016f;
+                    drawDiamondCrystal(pose, vc, -0.125f + shift, -0.255f, -0.312f, 0.068f, 0.028f, 4, 6, 182, 212, 255, FULL_BRIGHT);
+                    drawDiamondCrystal(pose, vc, 0.125f - shift, -0.255f, -0.312f, 0.068f, 0.028f, 4, 236, 72, 153, 255, FULL_BRIGHT);
+                    drawSplineTube(pose, vc, new float[][]{{-0.12f, -0.165f, -0.31f, 0.014f}, {0.12f, -0.165f, -0.31f, 0.014f}}, 5, 255, 255, 255, 240, FULL_BRIGHT);
                 });
                 return true;
             }
             case "halo-skull-mask" -> {
+                // Contoured 3-plane skull war-mask with sculpted gold jaw teeth
                 col.submitCustomGeometry(ps, clothType, (pose, vc) ->
-                        drawTexturedBox(pose, vc, -0.26f, -0.36f, -0.30f, 0.26f, -0.08f, -0.255f, 37, 99, 235, 255, light)
+                        drawSculptedPlate(pose, vc, 0.28f, 0.042f, 0f, -0.288f, -0.36f, 0.22f, 0.036f, 0f, -0.295f, -0.07f, 0, 0, 0, 0, 0, 0, 37, 99, 235, 255, light)
                 );
+                for (int s = -1; s <= 1; s += 2) {
+                    final int side = s;
+                    ps.pushPose();
+                    ps.translate(side * 0.13f, -0.22f, -0.286f);
+                    ps.rotate(Axis.YP.rotationDegrees(side * 24f));
+                    col.submitCustomGeometry(ps, clothType, (pose, vc) ->
+                            drawSculptedPlate(pose, vc, 0.18f, 0.035f, side * 0.07f, 0.022f, -0.125f, 0.15f, 0.032f, side * 0.06f, 0.02f, 0.115f, 0, 0, 0, 0, 0, 0, 29, 78, 216, 255, light)
+                    );
+                    ps.popPose();
+                }
                 col.submitCustomGeometry(ps, goldType, (pose, vc) -> {
-                    drawTexturedBox(pose, vc, -0.18f, -0.30f, -0.312f, -0.05f, -0.22f, -0.296f, 250, 204, 21, 255, FULL_BRIGHT);
-                    drawTexturedBox(pose, vc, 0.05f, -0.30f, -0.312f, 0.18f, -0.22f, -0.296f, 250, 204, 21, 255, FULL_BRIGHT);
+                    drawEllipsoid(pose, vc, -0.11f, -0.26f, -0.312f, 0.056f, 0.038f, 0.022f, 6, 8, 250, 204, 21, 255, FULL_BRIGHT);
+                    drawEllipsoid(pose, vc, 0.11f, -0.26f, -0.312f, 0.056f, 0.038f, 0.022f, 6, 8, 250, 204, 21, 255, FULL_BRIGHT);
                     for (int i = -1; i <= 1; i++) {
-                        drawTexturedBox(pose, vc, i * 0.075f - 0.02f, -0.16f, -0.312f, i * 0.075f + 0.02f, -0.10f, -0.296f, 254, 240, 138, 255, FULL_BRIGHT);
+                        drawDiamondCrystal(pose, vc, i * 0.055f, -0.125f, -0.314f, 0.018f, 0.034f, 4, 254, 240, 138, 255, FULL_BRIGHT);
                     }
                 });
                 return true;
             }
             case "halo-samurai-mask" -> {
+                // Contoured 3-plane crimson Menpo demon half-mask with curved ivory tusks
                 col.submitCustomGeometry(ps, clothType, (pose, vc) ->
-                        drawTexturedBox(pose, vc, -0.27f, -0.22f, -0.30f, 0.27f, -0.02f, -0.24f, 185, 28, 28, 255, light)
+                        drawSculptedPlate(pose, vc, 0.28f, 0.048f, 0f, -0.285f, -0.23f, 0.20f, 0.042f, 0f, -0.305f, -0.015f, 0, 0, 0, 0, 0, 0, 185, 28, 28, 255, light)
                 );
+                for (int s = -1; s <= 1; s += 2) {
+                    final int side = s;
+                    ps.pushPose();
+                    ps.translate(side * 0.135f, -0.12f, -0.278f);
+                    ps.rotate(Axis.YP.rotationDegrees(side * 26f));
+                    col.submitCustomGeometry(ps, clothType, (pose, vc) ->
+                            drawSculptedPlate(pose, vc, 0.18f, 0.038f, side * 0.07f, 0.022f, -0.095f, 0.14f, 0.035f, side * 0.06f, 0.018f, 0.095f, 0, 0, 0, 0, 0, 0, 153, 27, 27, 255, light)
+                    );
+                    ps.popPose();
+                }
                 col.submitCustomGeometry(ps, techType, (pose, vc) -> {
                     for (int s = -1; s <= 1; s += 2) {
-                        drawSplineTube(pose, vc, new float[][]{{s * 0.12f, -0.12f, -0.30f, 0.022f}, {s * 0.20f, -0.17f, -0.34f, 0.008f}}, 5, 226, 232, 240, 255, light);
+                        drawSplineTube(pose, vc, new float[][]{{s * 0.11f, -0.10f, -0.302f, 0.026f}, {s * 0.175f, -0.145f, -0.335f, 0.018f}, {s * 0.21f, -0.205f, -0.345f, 0.006f}}, 6, 250, 245, 232, 255, light);
                     }
                 });
                 return true;
@@ -849,25 +882,32 @@ public final class ObsidianExtraCosmetics {
                 return true;
             }
             case "pet-dragon-black" -> {
-                float flap = (float) Math.sin(t * 7.0) * 26.0f;
+                float flap = (float) Math.sin(t * 7.0) * 28.0f;
                 col.submitCustomGeometry(ps, dark, (pose, vc) -> {
-                    drawVoxelBox(pose, vc, -0.07f, -0.04f, -0.10f, 0.07f, 0.06f, 0.10f, 0, 0, 22, 20, 30, 255, light);
-                    drawVoxelBox(pose, vc, -0.055f, -0.13f, -0.16f, 0.055f, -0.02f, -0.06f, 0, 0, 26, 24, 36, 255, light);
-                    drawVoxelBox(pose, vc, -0.03f, -0.17f, -0.09f, -0.01f, -0.13f, -0.06f, 1, 0, 48, 32, 72, 255, light);
-                    drawVoxelBox(pose, vc, 0.01f, -0.17f, -0.09f, 0.03f, -0.13f, -0.06f, 1, 0, 48, 32, 72, 255, light);
-                    drawVoxelBox(pose, vc, -0.022f, -0.02f, 0.10f, 0.022f, 0.02f, 0.24f, 1, 1, 20, 18, 28, 255, light);
+                    // Sculpted dragon torso, arched neck, horned snout & sinuous tail (brightened obsidian for crisp silhouette)
+                    drawEllipsoid(pose, vc, 0f, 0.01f, 0f, 0.072f, 0.056f, 0.11f, 8, 10, 46, 38, 68, 255, light);
+                    drawSplineTube(pose, vc, new float[][]{{0f, -0.01f, -0.08f, 0.044f}, {0f, -0.085f, -0.125f, 0.036f}, {0f, -0.105f, -0.175f, 0.042f}}, 7, 50, 42, 74, 255, light);
+                    drawSplineTube(pose, vc, new float[][]{{0f, -0.105f, -0.175f, 0.032f}, {0f, -0.095f, -0.235f, 0.014f}}, 6, 54, 46, 80, 255, light);
+                    for (int s = -1; s <= 1; s += 2) {
+                        drawSplineTube(pose, vc, new float[][]{{s * 0.026f, -0.132f, -0.15f, 0.014f}, {s * 0.05f, -0.185f, -0.11f, 0.005f}}, 5, 92, 58, 138, 255, light);
+                    }
+                    drawSplineTube(pose, vc, new float[][]{{0f, 0.01f, 0.095f, 0.032f}, {0.02f, 0.03f, 0.185f, 0.020f}, {-0.015f, -0.01f, 0.255f, 0.008f}}, 6, 44, 36, 66, 255, light);
                 });
                 col.submitCustomGeometry(ps, glow, (pose, vc) -> {
-                    drawVoxelBox(pose, vc, -0.042f, -0.095f, -0.168f, -0.015f, -0.075f, -0.155f, 0, 0, 168, 85, 247, 255, FULL_BRIGHT);
-                    drawVoxelBox(pose, vc, 0.015f, -0.095f, -0.168f, 0.042f, -0.075f, -0.155f, 0, 0, 168, 85, 247, 255, FULL_BRIGHT);
+                    drawEllipsoid(pose, vc, -0.032f, -0.11f, -0.195f, 0.014f, 0.012f, 0.012f, 5, 6, 192, 132, 252, 255, FULL_BRIGHT);
+                    drawEllipsoid(pose, vc, 0.032f, -0.11f, -0.195f, 0.014f, 0.012f, 0.012f, 5, 6, 192, 132, 252, 255, FULL_BRIGHT);
+                    drawDiamondCrystal(pose, vc, -0.015f, -0.01f, 0.265f, 0.020f, 0.028f, 4, 168, 85, 247, 255, FULL_BRIGHT);
                 });
                 for (int s = -1; s <= 1; s += 2) {
                     final int side = s;
                     ps.pushPose();
-                    ps.translate(side * 0.07f, -0.02f, 0f);
+                    ps.translate(side * 0.055f, -0.02f, -0.02f);
                     ps.rotate(Axis.ZP.rotationDegrees(side * flap));
-                    col.submitCustomGeometry(ps, dark, (pose, vc) ->
-                            drawVoxelBox(pose, vc, 0f, -0.012f, -0.05f, side * 0.18f, 0.012f, 0.07f, 1, 0, 42, 26, 68, 255, light)
+                    col.submitCustomGeometry(ps, glow, (pose, vc) ->
+                            drawWingMembraneWeb(pose, vc,
+                                    0f, 0f, -0.04f, side * 0.21f, -0.08f, -0.03f,
+                                    0f, 0.02f, 0.07f, side * 0.17f, 0.03f, 0.09f,
+                                    0.018f, 0f, 1f, 109, 40, 217, 225, FULL_BRIGHT)
                     );
                     ps.popPose();
                 }
@@ -875,75 +915,89 @@ public final class ObsidianExtraCosmetics {
             }
             case "pet-capybara" -> {
                 col.submitCustomGeometry(ps, fabric, (pose, vc) -> {
-                    drawVoxelBox(pose, vc, -0.09f, -0.04f, -0.12f, 0.09f, 0.10f, 0.12f, 1, 0, 146, 64, 14, 255, light);
-                    drawVoxelBox(pose, vc, -0.075f, -0.14f, -0.22f, 0.075f, -0.01f, -0.06f, 0, 0, 161, 80, 26, 255, light);
-                    drawVoxelBox(pose, vc, -0.055f, -0.11f, -0.27f, 0.055f, -0.03f, -0.21f, 1, 1, 120, 53, 15, 255, light);
-                    drawVoxelBox(pose, vc, -0.07f, -0.17f, -0.10f, -0.04f, -0.14f, -0.07f, 1, 1, 120, 53, 15, 255, light);
-                    drawVoxelBox(pose, vc, 0.04f, -0.17f, -0.10f, 0.07f, -0.14f, -0.07f, 1, 1, 120, 53, 15, 255, light);
-                    drawVoxelBox(pose, vc, -0.06f, -0.10f, -0.228f, -0.035f, -0.08f, -0.218f, 1, 1, 18, 12, 8, 255, light);
-                    drawVoxelBox(pose, vc, 0.035f, -0.10f, -0.228f, 0.06f, -0.08f, -0.218f, 1, 1, 18, 12, 8, 255, light);
-                    drawVoxelBox(pose, vc, -0.035f, -0.19f, -0.165f, 0.035f, -0.135f, -0.095f, 0, 1, 251, 146, 60, 255, light);
+                    // Plump rounded capybara body, snout, ears & 4 stubby paws
+                    drawEllipsoid(pose, vc, 0f, 0.02f, 0f, 0.095f, 0.078f, 0.135f, 8, 12, 152, 74, 24, 255, light);
+                    drawEllipsoid(pose, vc, 0f, -0.065f, -0.145f, 0.076f, 0.068f, 0.088f, 8, 10, 164, 86, 30, 255, light);
+                    drawEllipsoid(pose, vc, 0f, -0.055f, -0.225f, 0.054f, 0.045f, 0.048f, 6, 8, 124, 58, 18, 255, light);
+                    for (int s = -1; s <= 1; s += 2) {
+                        drawEllipsoid(pose, vc, s * 0.058f, -0.125f, -0.115f, 0.024f, 0.022f, 0.018f, 5, 6, 118, 52, 16, 255, light);
+                        drawEllipsoid(pose, vc, s * 0.052f, -0.085f, -0.195f, 0.013f, 0.011f, 0.010f, 5, 5, 20, 14, 10, 255, light);
+                        for (float pz : new float[]{-0.07f, 0.07f}) {
+                            drawEllipsoid(pose, vc, s * 0.06f, 0.092f, pz, 0.026f, 0.032f, 0.028f, 5, 6, 118, 52, 16, 255, light);
+                        }
+                    }
+                    // Spherical yuzu orange + tiny green leaf on head!
+                    drawEllipsoid(pose, vc, 0f, -0.158f, -0.145f, 0.038f, 0.034f, 0.038f, 7, 8, 251, 146, 60, 255, light);
+                    drawDiamondCrystal(pose, vc, 0.018f, -0.195f, -0.145f, 0.015f, 0.012f, 4, 34, 197, 94, 255, light);
                 });
                 return true;
             }
             case "pet-cockatiel" -> {
                 col.submitCustomGeometry(ps, fabric, (pose, vc) -> {
-                    drawVoxelBox(pose, vc, -0.065f, -0.08f, -0.06f, 0.065f, 0.09f, 0.06f, 1, 0, 226, 232, 240, 255, light);
-                    drawVoxelBox(pose, vc, -0.055f, -0.18f, -0.055f, 0.055f, -0.08f, 0.055f, 0, 0, 254, 240, 138, 255, light);
-                    drawVoxelBox(pose, vc, -0.015f, -0.25f, -0.01f, 0.015f, -0.18f, 0.03f, 0, 1, 250, 204, 21, 255, light);
-                    drawVoxelBox(pose, vc, -0.02f, -0.13f, -0.085f, 0.02f, -0.105f, -0.055f, 1, 1, 245, 158, 11, 255, light);
-                    drawVoxelBox(pose, vc, -0.062f, -0.13f, -0.045f, -0.048f, -0.105f, -0.015f, 0, 1, 251, 146, 60, 255, light);
-                    drawVoxelBox(pose, vc, 0.048f, -0.13f, -0.045f, 0.062f, -0.105f, -0.015f, 0, 1, 251, 146, 60, 255, light);
+                    // Plump rounded bird body, yellow head, curved crest plumes, beak & folded wings
+                    drawEllipsoid(pose, vc, 0f, 0.01f, 0f, 0.068f, 0.088f, 0.065f, 8, 10, 226, 232, 240, 255, light);
+                    drawEllipsoid(pose, vc, 0f, -0.11f, -0.01f, 0.056f, 0.054f, 0.056f, 8, 10, 254, 240, 138, 255, light);
+                    drawSplineTube(pose, vc, new float[][]{{0f, -0.16f, -0.01f, 0.014f}, {0f, -0.22f, 0.015f, 0.008f}, {0f, -0.245f, 0.045f, 0.003f}}, 5, 250, 204, 21, 255, light);
+                    drawSplineTube(pose, vc, new float[][]{{0f, -0.105f, -0.06f, 0.018f}, {0f, -0.085f, -0.095f, 0.005f}}, 5, 245, 158, 11, 255, light);
+                    for (int s = -1; s <= 1; s += 2) {
+                        drawEllipsoid(pose, vc, s * 0.052f, -0.108f, -0.03f, 0.012f, 0.020f, 0.020f, 5, 6, 251, 146, 60, 255, light);
+                        drawEllipsoid(pose, vc, s * 0.068f, 0.0f, 0.01f, 0.020f, 0.062f, 0.042f, 6, 6, 203, 213, 225, 255, light);
+                    }
+                    drawSplineTube(pose, vc, new float[][]{{0f, 0.065f, 0.045f, 0.022f}, {0f, 0.135f, 0.115f, 0.008f}}, 5, 148, 163, 184, 255, light);
                 });
                 return true;
             }
             case "pet-black-hole" -> {
+                // True spherical pitch-black event horizon + tilted spinning smooth torus accretion disk + photon ring!
                 col.submitCustomGeometry(ps, dark, (pose, vc) ->
-                        drawVoxelBox(pose, vc, -0.085f, -0.125f, -0.085f, 0.085f, 0.045f, 0.085f, 0, 0, 10, 8, 16, 255, FULL_BRIGHT)
+                        drawEllipsoid(pose, vc, 0f, -0.04f, 0f, 0.092f, 0.092f, 0.092f, 12, 14, 6, 4, 12, 255, FULL_BRIGHT)
                 );
                 ps.pushPose();
                 ps.translate(0f, -0.04f, 0f);
-                ps.rotate(Axis.XP.rotationDegrees(72f));
-                ps.rotate(Axis.ZP.rotationDegrees((float) (t * 95.0)));
+                ps.rotate(Axis.XP.rotationDegrees(22f));
+                ps.rotate(Axis.YP.rotationDegrees((float) (t * 95.0)));
                 col.submitCustomGeometry(ps, glow, (pose, vc) -> {
-                    drawVoxelBox(pose, vc, -0.17f, -0.02f, -0.17f, 0.17f, 0.02f, -0.125f, 0, 0, 192, 132, 252, 245, FULL_BRIGHT);
-                    drawVoxelBox(pose, vc, -0.17f, -0.02f, 0.125f, 0.17f, 0.02f, 0.17f, 0, 0, 192, 132, 252, 245, FULL_BRIGHT);
-                    drawVoxelBox(pose, vc, -0.17f, -0.02f, -0.125f, -0.125f, 0.02f, 0.125f, 0, 0, 168, 85, 247, 245, FULL_BRIGHT);
-                    drawVoxelBox(pose, vc, 0.125f, -0.02f, -0.125f, 0.17f, 0.02f, 0.125f, 0, 0, 168, 85, 247, 245, FULL_BRIGHT);
+                    drawSmoothTorus(pose, vc, 0.175f, 0.024f, 24, 8, 192, 132, 252, 245, FULL_BRIGHT);
+                    drawSmoothTorus(pose, vc, 0.125f, 0.012f, 20, 6, 250, 232, 255, 255, FULL_BRIGHT);
                 });
                 ps.popPose();
                 return true;
             }
             case "pet-grim-reaper" -> {
+                // Flowing wavy tattered spirit cloak, rounded cowl hood & curved crescent scythe!
                 col.submitCustomGeometry(ps, fabric, (pose, vc) -> {
-                    drawVoxelBox(pose, vc, -0.08f, -0.09f, -0.06f, 0.08f, 0.12f, 0.06f, 1, 0, 20, 16, 38, 255, light);
-                    drawVoxelBox(pose, vc, -0.075f, -0.22f, -0.07f, 0.075f, -0.09f, 0.07f, 0, 0, 14, 10, 26, 255, light);
-                    drawVoxelBox(pose, vc, 0.10f, -0.20f, -0.03f, 0.12f, 0.12f, -0.01f, 1, 1, 148, 163, 184, 255, light);
+                    drawWavySpiritCloak(pose, vc, -0.095f, 0.135f, 0.055f, 0.118f, 12, t, 22, 16, 40, 255, light);
+                    drawEllipsoid(pose, vc, 0f, -0.145f, 0f, 0.072f, 0.072f, 0.072f, 8, 10, 14, 10, 26, 255, light);
+                    drawSplineTube(pose, vc, new float[][]{{0f, -0.195f, 0.015f, 0.046f}, {0f, -0.23f, 0.075f, 0.018f}, {0f, -0.20f, 0.125f, 0.005f}}, 6, 18, 12, 34, 255, light);
+                    drawSplineTube(pose, vc, new float[][]{{0.105f, 0.12f, -0.02f, 0.012f}, {0.115f, -0.20f, -0.02f, 0.012f}}, 6, 148, 163, 184, 255, light);
                 });
                 col.submitCustomGeometry(ps, glow, (pose, vc) -> {
-                    drawVoxelBox(pose, vc, -0.045f, -0.17f, -0.078f, -0.018f, -0.145f, -0.068f, 0, 0, 34, 211, 238, 255, FULL_BRIGHT);
-                    drawVoxelBox(pose, vc, 0.018f, -0.17f, -0.078f, 0.045f, -0.145f, -0.068f, 0, 0, 34, 211, 238, 255, FULL_BRIGHT);
-                    drawVoxelBox(pose, vc, -0.03f, -0.21f, -0.032f, 0.12f, -0.175f, -0.008f, 0, 1, 34, 211, 238, 255, FULL_BRIGHT);
+                    drawEllipsoid(pose, vc, -0.028f, -0.145f, -0.068f, 0.015f, 0.012f, 0.010f, 5, 5, 34, 211, 238, 255, FULL_BRIGHT);
+                    drawEllipsoid(pose, vc, 0.028f, -0.145f, -0.068f, 0.015f, 0.012f, 0.010f, 5, 5, 34, 211, 238, 255, FULL_BRIGHT);
+                    drawSplineTube(pose, vc, new float[][]{{0.115f, -0.19f, -0.02f, 0.018f}, {0.03f, -0.24f, -0.02f, 0.022f}, {-0.055f, -0.205f, -0.02f, 0.005f}}, 6, 56, 225, 255, 255, FULL_BRIGHT);
                 });
                 return true;
             }
             case "pet-bunny" -> {
-                float earBob = (float) Math.sin(t * 5.0) * 6.0f;
+                float earBob = (float) Math.sin(t * 5.0) * 8.0f;
                 col.submitCustomGeometry(ps, fabric, (pose, vc) -> {
-                    drawVoxelBox(pose, vc, -0.075f, -0.04f, -0.08f, 0.075f, 0.10f, 0.08f, 1, 0, 248, 250, 252, 255, light);
-                    drawVoxelBox(pose, vc, -0.068f, -0.15f, -0.072f, 0.068f, -0.04f, 0.062f, 0, 0, 255, 255, 255, 255, light);
-                    drawVoxelBox(pose, vc, -0.03f, 0.02f, 0.08f, 0.03f, 0.08f, 0.13f, 1, 1, 248, 250, 252, 255, light);
-                    drawVoxelBox(pose, vc, -0.042f, -0.11f, -0.082f, -0.022f, -0.09f, -0.070f, 1, 1, 24, 18, 30, 255, light);
-                    drawVoxelBox(pose, vc, 0.022f, -0.11f, -0.082f, 0.042f, -0.09f, -0.070f, 1, 1, 24, 18, 30, 255, light);
+                    // Plump rounded snowy bunny body, cheeks, pom tail & nose
+                    drawEllipsoid(pose, vc, 0f, 0.025f, 0f, 0.082f, 0.072f, 0.095f, 8, 12, 248, 250, 252, 255, light);
+                    drawEllipsoid(pose, vc, 0f, -0.085f, -0.035f, 0.070f, 0.062f, 0.066f, 8, 12, 255, 255, 255, 255, light);
+                    drawEllipsoid(pose, vc, 0f, 0.045f, 0.105f, 0.034f, 0.034f, 0.034f, 6, 8, 255, 255, 255, 255, light);
+                    drawEllipsoid(pose, vc, 0f, -0.075f, -0.102f, 0.014f, 0.011f, 0.010f, 5, 5, 244, 114, 182, 255, light);
+                    for (int s = -1; s <= 1; s += 2) {
+                        drawEllipsoid(pose, vc, s * 0.034f, -0.095f, -0.095f, 0.012f, 0.012f, 0.010f, 5, 5, 22, 16, 28, 255, light);
+                    }
                 });
                 for (int s = -1; s <= 1; s += 2) {
                     final int side = s;
                     ps.pushPose();
-                    ps.translate(side * 0.038f, -0.15f, 0f);
+                    ps.translate(side * 0.036f, -0.135f, -0.02f);
                     ps.rotate(Axis.XP.rotationDegrees(earBob * side));
                     col.submitCustomGeometry(ps, fabric, (pose, vc) -> {
-                        drawVoxelBox(pose, vc, -0.022f, -0.14f, -0.015f, 0.022f, 0f, 0.015f, 0, 0, 255, 255, 255, 255, light);
-                        drawVoxelBox(pose, vc, -0.012f, -0.11f, -0.020f, 0.012f, -0.02f, -0.010f, 0, 1, 244, 114, 182, 255, light);
+                        drawSplineTube(pose, vc, new float[][]{{0f, 0f, 0f, 0.022f}, {side * 0.012f, -0.09f, 0.01f, 0.024f}, {side * 0.015f, -0.155f, 0.02f, 0.012f}}, 6, 255, 255, 255, 255, light);
+                        drawEllipsoid(pose, vc, side * 0.01f, -0.08f, -0.014f, 0.011f, 0.048f, 0.008f, 5, 6, 244, 114, 182, 255, light);
                     });
                     ps.popPose();
                 }
@@ -1048,12 +1102,14 @@ public final class ObsidianExtraCosmetics {
                     float cx = (float) Math.cos(a) * 0.74f;
                     float cz = (float) Math.sin(a) * 0.74f;
                     float lift = (float) Math.sin(t * 3.0 + i) * 0.12f;
-                    col.submitCustomGeometry(ps, skullMat, (pose, vc) ->
-                            drawTexturedBox(pose, vc, cx - 0.075f, lift - 0.075f, cz - 0.075f, cx + 0.075f, lift + 0.075f, cz + 0.075f, 226, 232, 240, 255, FULL_BRIGHT)
-                    );
-                    col.submitCustomGeometry(ps, glow, (pose, vc) ->
-                            drawEllipsoid(pose, vc, cx, lift, cz - 0.078f, 0.032f, 0.022f, 0.015f, 5, 5, 34, 211, 238, 255, FULL_BRIGHT)
-                    );
+                    col.submitCustomGeometry(ps, skullMat, (pose, vc) -> {
+                        drawEllipsoid(pose, vc, cx, lift - 0.015f, cz, 0.072f, 0.068f, 0.074f, 7, 8, 226, 232, 240, 255, FULL_BRIGHT);
+                        drawSculptedPlate(pose, vc, 0.088f, 0.075f, cx, cz - 0.01f, lift + 0.03f, 0.062f, 0.055f, cx, cz - 0.012f, lift + 0.078f, 0, 0, 0, 0, 0, 0, 203, 213, 225, 255, FULL_BRIGHT);
+                    });
+                    col.submitCustomGeometry(ps, glow, (pose, vc) -> {
+                        drawEllipsoid(pose, vc, cx - 0.026f, lift - 0.012f, cz - 0.068f, 0.016f, 0.014f, 0.010f, 5, 5, 34, 211, 238, 255, FULL_BRIGHT);
+                        drawEllipsoid(pose, vc, cx + 0.026f, lift - 0.012f, cz - 0.068f, 0.016f, 0.014f, 0.010f, 5, 5, 34, 211, 238, 255, FULL_BRIGHT);
+                    });
                 }
                 return true;
             }

@@ -697,8 +697,8 @@ public final class ObsidianDynamicIsland {
                 ev.cachedTitle180 = truncate(font, ev.title, 180);
                 ev.cachedSub180 = truncate(font, ev.subtitle, 180);
             }
-            int titleW = font.width(ev.cachedTitle180);
-            int subW = font.width(ev.cachedSub180);
+            int titleW = ObsidianUiFont.width(font, ev.cachedTitle180);
+            int subW = ObsidianUiFont.width(font, ev.cachedSub180);
             int contentW = Math.max(titleW, subW);
             float rightPad = (ev.mode == Mode.MEDIA || ev.mode == Mode.DM || ev.mode == Mode.INVITE || voiceMuted) ? 30.0f : 12.0f;
             float muteExtra = (voiceMuted && (ev.mode == Mode.MEDIA || ev.mode == Mode.DM || ev.mode == Mode.INVITE)) ? 14.0f : 0.0f;
@@ -804,8 +804,8 @@ public final class ObsidianDynamicIsland {
                     ev.cachedDrawTitle = truncate(font, ev.title, maxTextW);
                     ev.cachedDrawSub = truncate(font, ev.subtitle, maxTextW);
                 }
-                g.text(font, ev.cachedDrawTitle, textX, textTop, whiteCol, false);
-                g.text(font, ev.cachedDrawSub, textX, textTop + 10, grayCol, false);
+                ObsidianUiFont.text(g, font, ev.cachedDrawTitle, textX, textTop, whiteCol, false);
+                ObsidianUiFont.text(g, font, ev.cachedDrawSub, textX, textTop + 10, grayCol, false);
 
                 if (voiceMuted) {
                     float mCx = curW - ((ev.mode == Mode.MEDIA || ev.mode == Mode.DM || ev.mode == Mode.INVITE) ? 33.0f : 15.0f);
@@ -840,9 +840,9 @@ public final class ObsidianDynamicIsland {
                 String leftLbl = "Ender Pearl";
                 String rightLbl = String.format(Locale.ROOT, "%.1fs", remSec);
                 int rightMargin = voiceMuted ? 22 : 9;
-                g.text(font, leftLbl, 26, 4, whiteCol, false);
-                int rw = font.width(rightLbl);
-                g.text(font, rightLbl, Math.max(82, Math.round(curW) - rightMargin - rw), 4, grayCol, false);
+                ObsidianUiFont.text(g, font, leftLbl, 26, 4, whiteCol, false);
+                int rw = ObsidianUiFont.width(font, rightLbl);
+                ObsidianUiFont.text(g, font, rightLbl, Math.max(82, Math.round(curW) - rightMargin - rw), 4, grayCol, false);
                 if (voiceMuted) {
                     drawIcon(g, TEX_MIC_OFF, curW - 16.5f, curH * 0.5f - 4.5f, 9.0f, (alphaByte << 24) | 0xF87171);
                 }
@@ -1422,7 +1422,7 @@ public final class ObsidianDynamicIsland {
 
     public static String truncate(Font font, String s, int maxW) {
         if (s == null || s.isEmpty()) return "";
-        if (font.width(s) <= maxW) return s;
+        if (ObsidianUiFont.width(font, s) <= maxW) return s;
         int lo = 1;
         int hi = s.length();
         int best = 0;
@@ -1431,7 +1431,7 @@ public final class ObsidianDynamicIsland {
             int mid = (lo + hi) >>> 1;
             sb.setLength(0);
             sb.append(s, 0, mid).append("...");
-            if (font.width(sb.toString()) <= maxW) {
+            if (ObsidianUiFont.width(font, sb.toString()) <= maxW) {
                 best = mid;
                 lo = mid + 1;
             } else {

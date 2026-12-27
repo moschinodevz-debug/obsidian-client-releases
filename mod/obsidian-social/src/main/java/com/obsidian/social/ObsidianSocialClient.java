@@ -78,7 +78,81 @@ public class ObsidianSocialClient implements ClientModInitializer {
     private static volatile String selfSkinFallbackCommand = null;
     private static volatile List<String> localEmoteWheel = Collections.emptyList();
     private static volatile String localAnimationPack = "default";
+    private static volatile LocalCosmetics localCosmetics = new LocalCosmetics();
+    private static volatile long lastLocalCosmeticEditMs = 0L;
     private static volatile boolean xaeroKeysSanitized = false;
+
+    public static final class LocalCosmetics {
+        public volatile String capeId = null;
+        public volatile String wingsId = null;
+        public volatile String haloId = null;
+        public volatile String bandanaId = null;
+        public volatile String petId = null;
+        public volatile String auraId = null;
+        public volatile String backId = null;
+        public volatile String suitId = null;
+        public volatile String companionId = null;
+        public volatile String trailId = null;
+        public volatile String killEffectId = null;
+        public volatile String skinModel = "classic";
+        public volatile String auraColor = "#A855F7";
+        public volatile String logoColor = "purple";
+        public volatile String badgeId = "obsidian_plus";
+        public volatile String nametagStyle = "minimal";
+
+        public String get(String slotKey) {
+            if (slotKey == null) return null;
+            return switch (slotKey) {
+                case "capeId" -> capeId;
+                case "wingsId" -> wingsId;
+                case "haloId" -> haloId;
+                case "bandanaId" -> bandanaId;
+                case "petId" -> petId;
+                case "auraId" -> auraId;
+                case "backId" -> backId;
+                case "suitId" -> suitId;
+                case "companionId" -> companionId;
+                case "trailId" -> trailId;
+                case "killEffectId" -> killEffectId;
+                case "skinModel" -> skinModel;
+                default -> null;
+            };
+        }
+
+        public void set(String slotKey, String value) {
+            String clean = (value == null || value.isBlank()) ? null : value.trim();
+            if (slotKey == null) return;
+            switch (slotKey) {
+                case "capeId" -> capeId = clean;
+                case "wingsId" -> wingsId = clean;
+                case "haloId" -> haloId = clean;
+                case "bandanaId" -> bandanaId = clean;
+                case "petId" -> petId = clean;
+                case "auraId" -> auraId = clean;
+                case "backId" -> backId = clean;
+                case "suitId" -> suitId = clean;
+                case "companionId" -> companionId = clean;
+                case "trailId" -> trailId = clean;
+                case "killEffectId" -> killEffectId = clean;
+                case "skinModel" -> skinModel = "slim".equalsIgnoreCase(clean) ? "slim" : "classic";
+                default -> {}
+            }
+        }
+
+        public void clearAllEquipment() {
+            capeId = null;
+            wingsId = null;
+            haloId = null;
+            bandanaId = null;
+            petId = null;
+            auraId = null;
+            backId = null;
+            suitId = null;
+            companionId = null;
+            trailId = null;
+            killEffectId = null;
+        }
+    }
     private static final Pattern MC_COLOR_STRIP = Pattern.compile("\u00A7[0-9a-fklmnorA-FKLMNOR]");
 
     private static final Map<String, String> CONFIRMED_SERVER_SKIN_HASH = new ConcurrentHashMap<>();
@@ -386,6 +460,7 @@ public class ObsidianSocialClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ObsidianHudConfig.init();
+        loadLocalCosmeticsFromDisk();
         serverBaseUrl = resolveBaseUrl();
         try {
             cacheDir = Files.createTempDirectory("obsidian-skin-cache");
@@ -556,6 +631,15 @@ public class ObsidianSocialClient implements ClientModInitializer {
             selfSkinFallbackCommand = null;
         }
 
+        String selfLowForGuard = null;
+        try {
+            Minecraft mcGuard = Minecraft.getInstance();
+            if (mcGuard != null && mcGuard.getUser() != null && mcGuard.getUser().getName() != null) {
+                selfLowForGuard = mcGuard.getUser().getName().toLowerCase(Locale.ROOT);
+            }
+        } catch (Throwable ignored) {}
+        boolean preserveSelfCosmetics = (System.currentTimeMillis() - lastLocalCosmeticEditMs) < 4500L;
+
         JsonArray arr = root.getAsJsonArray("peers");
         Map<String, PeerInfo> next = new ConcurrentHashMap<>();
         for (JsonElement el : arr) {
@@ -590,6 +674,41 @@ public class ObsidianSocialClient implements ClientModInitializer {
             if (skinModel == null || skinModel.isBlank()) skinModel = "classic";
 
             String k = username.toLowerCase(Locale.ROOT);
+            boolean isSelf = selfLowForGuard != null && selfLowForGuard.equals(k);
+            if (isSelf) {
+                if (preserveSelfCosmetics) {
+                    LocalCosmetics lc = localCosmetics;
+                    capeId = lc.capeId;
+                    wingsId = lc.wingsId;
+                    haloId = lc.haloId;
+                    bandanaId = lc.bandanaId;
+                    petId = lc.petId;
+                    auraId = lc.auraId;
+                    backId = lc.backId;
+                    suitId = lc.suitId;
+                    companionId = lc.companionId;
+                    trailId = lc.trailId;
+                    killEffectId = lc.killEffectId;
+                    skinModel = lc.skinModel;
+                } else {
+                    LocalCosmetics lc = localCosmetics;
+                    lc.capeId = capeId;
+                    lc.wingsId = wingsId;
+                    lc.haloId = haloId;
+                    lc.bandanaId = bandanaId;
+                    lc.petId = petId;
+                    lc.auraId = auraId;
+                    lc.backId = backId;
+                    lc.suitId = suitId;
+                    lc.companionId = companionId;
+                    lc.trailId = trailId;
+                    lc.killEffectId = killEffectId;
+                    lc.skinModel = skinModel;
+                    if (logoColor != null) lc.logoColor = logoColor;
+                    if (badgeId != null) lc.badgeId = badgeId;
+                    if (nametagStyle != null) lc.nametagStyle = nametagStyle;
+                }
+            }
             PeerInfo prev = PEERS.get(k);
             if (prev == null && (System.currentTimeMillis() - MOD_BOOT_MS) > 10_000L) {
                 Minecraft mcSelf = Minecraft.getInstance();
@@ -657,32 +776,216 @@ public class ObsidianSocialClient implements ClientModInitializer {
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.getUser() != null && username.equalsIgnoreCase(mc.getUser().getName())) {
+            LocalCosmetics lc = localCosmetics;
             return new PeerInfo(
                     username,
                     "OBSIDIAN",
                     0xA855F7,
-                    "purple",
-                    "obsidian_plus",
-                    "minimal",
+                    lc.logoColor != null ? lc.logoColor : "purple",
+                    lc.badgeId != null ? lc.badgeId : "obsidian_plus",
+                    lc.nametagStyle != null ? lc.nametagStyle : "minimal",
                     false,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
+                    lc.capeId,
+                    lc.wingsId,
+                    lc.haloId,
+                    lc.bandanaId,
+                    lc.petId,
+                    lc.auraId,
+                    lc.backId,
+                    lc.suitId,
+                    lc.companionId,
+                    lc.trailId,
+                    lc.killEffectId,
                     localAnimationPack,
                     null,
                     0L,
-                    "classic"
+                    lc.skinModel != null ? lc.skinModel : "classic"
             );
         }
         return null;
+    }
+
+    public static LocalCosmetics getSelfCosmetics() {
+        return localCosmetics;
+    }
+
+    private static Path getLocalCosmeticsPath() {
+        Path gameDir;
+        try {
+            gameDir = Minecraft.getInstance().gameDirectory.toPath();
+        } catch (Throwable t) {
+            gameDir = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir();
+        }
+        return gameDir.resolve("config").resolve("obsidian").resolve("cosmetics.json");
+    }
+
+    private static void loadLocalCosmeticsFromDisk() {
+        try {
+            Path path = getLocalCosmeticsPath();
+            if (!Files.exists(path)) return;
+            String json = Files.readString(path, java.nio.charset.StandardCharsets.UTF_8);
+            JsonObject root = GSON.fromJson(json, JsonObject.class);
+            if (root == null) return;
+            LocalCosmetics lc = localCosmetics;
+            String model = optStr(root, "skinModel");
+            if (model != null) lc.skinModel = "slim".equalsIgnoreCase(model) ? "slim" : "classic";
+            if (root.has("cosmetics") && root.get("cosmetics").isJsonObject()) {
+                JsonObject c = root.getAsJsonObject("cosmetics");
+                lc.capeId = optStr(c, "capeId");
+                lc.wingsId = optStr(c, "wingsId");
+                lc.haloId = optStr(c, "haloId");
+                lc.bandanaId = optStr(c, "bandanaId");
+                lc.petId = optStr(c, "petId");
+                lc.auraId = optStr(c, "auraId");
+                lc.backId = optStr(c, "backId");
+                lc.suitId = optStr(c, "suitId");
+                lc.companionId = optStr(c, "companionId");
+                lc.trailId = optStr(c, "trailId");
+                lc.killEffectId = optStr(c, "killEffectId");
+                String ac = optStr(c, "auraColor");
+                if (ac != null) lc.auraColor = ac;
+                String lcol = optStr(c, "logoColor");
+                if (lcol != null) lc.logoColor = lcol;
+                String bid = optStr(c, "badgeId");
+                if (bid != null) lc.badgeId = bid;
+                String nts = optStr(c, "nametagStyle");
+                if (nts != null) lc.nametagStyle = nts;
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private static void saveLocalCosmeticsToDisk() {
+        try {
+            Path path = getLocalCosmeticsPath();
+            Files.createDirectories(path.getParent());
+            JsonObject root;
+            if (Files.exists(path)) {
+                root = GSON.fromJson(Files.readString(path, java.nio.charset.StandardCharsets.UTF_8), JsonObject.class);
+                if (root == null) root = new JsonObject();
+            } else {
+                root = new JsonObject();
+            }
+            LocalCosmetics lc = localCosmetics;
+            root.addProperty("skinModel", lc.skinModel != null ? lc.skinModel : "classic");
+            root.addProperty("updatedAt", System.currentTimeMillis());
+            JsonObject c = root.has("cosmetics") && root.get("cosmetics").isJsonObject()
+                    ? root.getAsJsonObject("cosmetics")
+                    : new JsonObject();
+            putOrNull(c, "capeId", lc.capeId);
+            putOrNull(c, "wingsId", lc.wingsId);
+            putOrNull(c, "haloId", lc.haloId);
+            putOrNull(c, "bandanaId", lc.bandanaId);
+            putOrNull(c, "petId", lc.petId);
+            putOrNull(c, "auraId", lc.auraId);
+            putOrNull(c, "backId", lc.backId);
+            putOrNull(c, "suitId", lc.suitId);
+            putOrNull(c, "companionId", lc.companionId);
+            putOrNull(c, "trailId", lc.trailId);
+            putOrNull(c, "killEffectId", lc.killEffectId);
+            if (lc.auraColor != null) c.addProperty("auraColor", lc.auraColor);
+            if (lc.logoColor != null) c.addProperty("logoColor", lc.logoColor);
+            if (lc.badgeId != null) c.addProperty("badgeId", lc.badgeId);
+            if (lc.nametagStyle != null) c.addProperty("nametagStyle", lc.nametagStyle);
+            root.add("cosmetics", c);
+            Files.writeString(path, GSON.toJson(root), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Throwable ignored) {}
+    }
+
+    private static void putOrNull(JsonObject obj, String key, String value) {
+        if (value == null || value.isBlank()) {
+            obj.add(key, com.google.gson.JsonNull.INSTANCE);
+        } else {
+            obj.addProperty(key, value);
+        }
+    }
+
+    private static void rebuildSelfPeerImmediate(boolean invalidateSkin) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.getUser() == null || mc.getUser().getName() == null) return;
+        String username = mc.getUser().getName();
+        String key = username.toLowerCase(Locale.ROOT);
+        PeerInfo prev = PEERS.get(key);
+        LocalCosmetics lc = localCosmetics;
+        PEERS.put(key, new PeerInfo(
+                username,
+                prev != null ? prev.badge : "OBSIDIAN",
+                prev != null ? prev.badgeColorInt : 0xA855F7,
+                prev != null ? prev.logoColor : (lc.logoColor != null ? lc.logoColor : "purple"),
+                prev != null ? prev.badgeId : lc.badgeId,
+                prev != null ? prev.nametagStyle : lc.nametagStyle,
+                prev != null && prev.hasCustomSkin,
+                lc.capeId,
+                lc.wingsId,
+                lc.haloId,
+                lc.bandanaId,
+                lc.petId,
+                lc.auraId,
+                lc.backId,
+                lc.suitId,
+                lc.companionId,
+                lc.trailId,
+                lc.killEffectId,
+                prev != null ? prev.animationPack : localAnimationPack,
+                prev != null ? prev.emoteId : null,
+                prev != null ? prev.emoteStartedAt : 0L,
+                lc.skinModel != null ? lc.skinModel : "classic"
+        ));
+        if (invalidateSkin) {
+            ObsidianSkinBridge.clearUser(username);
+            bumpSkinRevision();
+        }
+    }
+
+    public static void updateLocalCosmetic(String slotKey, String itemId) {
+        if (slotKey == null || slotKey.isBlank()) return;
+        localCosmetics.set(slotKey, itemId);
+        lastLocalCosmeticEditMs = System.currentTimeMillis();
+        boolean invalidateSkin = "capeId".equals(slotKey) || "skinModel".equals(slotKey);
+        rebuildSelfPeerImmediate(invalidateSkin);
+        saveLocalCosmeticsToDisk();
+        pushCosmeticsToElectronAsync(false, slotKey, itemId);
+    }
+
+    public static void clearAllLocalCosmetics() {
+        localCosmetics.clearAllEquipment();
+        lastLocalCosmeticEditMs = System.currentTimeMillis();
+        rebuildSelfPeerImmediate(true);
+        saveLocalCosmeticsToDisk();
+        pushCosmeticsToElectronAsync(true, null, null);
+    }
+
+    private static void pushCosmeticsToElectronAsync(boolean clearAll, String slotKey, String itemId) {
+        LocalCosmetics lc = localCosmetics;
+        JsonObject payload = new JsonObject();
+        payload.addProperty("clearAll", clearAll);
+        if (slotKey != null) payload.addProperty("slotKey", slotKey);
+        putOrNull(payload, "itemId", itemId);
+        payload.addProperty("skinModel", lc.skinModel != null ? lc.skinModel : "classic");
+        JsonObject c = new JsonObject();
+        putOrNull(c, "capeId", lc.capeId);
+        putOrNull(c, "wingsId", lc.wingsId);
+        putOrNull(c, "haloId", lc.haloId);
+        putOrNull(c, "bandanaId", lc.bandanaId);
+        putOrNull(c, "petId", lc.petId);
+        putOrNull(c, "auraId", lc.auraId);
+        putOrNull(c, "backId", lc.backId);
+        putOrNull(c, "suitId", lc.suitId);
+        putOrNull(c, "companionId", lc.companionId);
+        putOrNull(c, "trailId", lc.trailId);
+        putOrNull(c, "killEffectId", lc.killEffectId);
+        payload.add("cosmetics", c);
+        String body = GSON.toJson(payload);
+        IO_POOL.execute(() -> {
+            try {
+                HttpRequest req = HttpRequest.newBuilder()
+                        .uri(URI.create(serverBaseUrl + "/obsidian/set-cosmetics"))
+                        .header("Content-Type", "application/json")
+                        .timeout(Duration.ofSeconds(3))
+                        .POST(HttpRequest.BodyPublishers.ofString(body, java.nio.charset.StandardCharsets.UTF_8))
+                        .build();
+                HTTP.send(req, HttpResponse.BodyHandlers.discarding());
+            } catch (Throwable ignored) {}
+        });
     }
 
     public static int getPeerCount() {

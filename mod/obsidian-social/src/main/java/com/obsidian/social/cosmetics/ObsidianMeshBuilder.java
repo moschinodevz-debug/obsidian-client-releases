@@ -604,4 +604,394 @@ public final class ObsidianMeshBuilder {
         // Right (+X)
         quadSingle(pose, vc, maxX, minY, minZ, u0, v0, maxX, minY, maxZ, u1, v0, maxX, maxY, maxZ, u1, v1, maxX, maxY, minZ, u0, v1, sideR, sideG, sideB, a, light, 1, 0, 0);
     }
+
+    /**
+     * Converts a 4x4 atlas tile index (tx, ty in 0..3) to inset UV bounds {u0, v0, u1, v1}.
+     * Uses a 0.005f inset so linear/bilinear filtering never bleeds across neighboring tiles.
+     */
+    private static void tileBounds(int tx, int ty, float[] out) {
+        out[0] = (tx & 3) * 0.25f + 0.005f;
+        out[1] = (ty & 3) * 0.25f + 0.005f;
+        out[2] = ((tx & 3) + 1) * 0.25f - 0.005f;
+        out[3] = ((ty & 3) + 1) * 0.25f - 0.005f;
+    }
+
+    private static void quadShaded(
+            PoseStack.Pose pose,
+            VertexConsumer vc,
+            float x1, float y1, float z1, float u1, float v1,
+            float x2, float y2, float z2, float u2, float v2,
+            float x3, float y3, float z3, float u3, float v3,
+            float x4, float y4, float z4, float u4, float v4,
+            int r, int g, int b, int a,
+            int light
+    ) {
+        float ux = x2 - x1, uy = y2 - y1, uz = z2 - z1;
+        float vx = x4 - x1, vy = y4 - y1, vz = z4 - z1;
+        float nx = uy * vz - uz * vy;
+        float ny = uz * vx - ux * vz;
+        float nz = ux * vy - uy * vx;
+        float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+        if (len > 1e-5f) {
+            nx /= len;
+            ny /= len;
+            nz /= len;
+        } else {
+            nx = 0f;
+            ny = -1f;
+            nz = 0f;
+        }
+        quadSingle(pose, vc, x1, y1, z1, u1, v1, x2, y2, z2, u2, v2, x3, y3, z3, u3, v3, x4, y4, z4, u4, v4, r, g, b, a, light, nx, ny, nz);
+    }
+
+    /**
+     * Sculpted tapered trapezoidal 3D armor plate / frustum with separate UV tiles
+     * for front (-Z), back (+Z), and side/top/bottom faces inside a 4x4 128x128 atlas.
+     * Coordinates are in PlayerModel space (+Y DOWN, -Z FRONT).
+     */
+    public static void drawSculptedPlate(
+            PoseStack.Pose pose,
+            VertexConsumer vc,
+            float topW, float topD, float topOffX, float topOffZ, float yTop,
+            float botW, float botD, float botOffX, float botOffZ, float yBot,
+            int frontTx, int frontTy,
+            int backTx, int backTy,
+            int sideTx, int sideTy,
+            int r, int g, int b, int a,
+            int light
+    ) {
+        float thw = topW * 0.5f, thd = topD * 0.5f;
+        float bhw = botW * 0.5f, bhd = botD * 0.5f;
+
+        // Top corners (yTop < yBot in PlayerModel space)
+        float tlfX = topOffX - thw, tlfZ = topOffZ - thd;
+        float trfX = topOffX + thw, trfZ = topOffZ - thd;
+        float trbX = topOffX + thw, trbZ = topOffZ + thd;
+        float tlbX = topOffX - thw, tlbZ = topOffZ + thd;
+
+        // Bottom corners
+        float blfX = botOffX - bhw, blfZ = botOffZ - bhd;
+        float brfX = botOffX + bhw, brfZ = botOffZ - bhd;
+        float brbX = botOffX + bhw, brbZ = botOffZ + bhd;
+        float blbX = botOffX - bhw, blbZ = botOffZ + bhd;
+
+        float[] f = new float[4];
+        float[] bk = new float[4];
+        float[] sd = new float[4];
+        tileBounds(frontTx, frontTy, f);
+        tileBounds(backTx, backTy, bk);
+        tileBounds(sideTx, sideTy, sd);
+
+        int topR = Math.min(255, (int) (r * 1.07f)), topG = Math.min(255, (int) (g * 1.07f)), topB = Math.min(255, (int) (b * 1.07f));
+        int frontR = Math.min(255, (int) (r * 0.99f)), frontG = Math.min(255, (int) (g * 0.99f)), frontB = Math.min(255, (int) (b * 0.99f));
+        int backR = (int) (r * 0.91f), backG = (int) (g * 0.91f), backB = (int) (b * 0.91f);
+        int sideR = (int) (r * 0.84f), sideG = (int) (g * 0.84f), sideB = (int) (b * 0.84f);
+        int botR = (int) (r * 0.70f), botG = (int) (g * 0.70f), botB = (int) (b * 0.70f);
+
+        // Front (-Z)
+        quadShaded(pose, vc, tlfX, yTop, tlfZ, f[0], f[1], trfX, yTop, trfZ, f[2], f[1], brfX, yBot, brfZ, f[2], f[3], blfX, yBot, blfZ, f[0], f[3], frontR, frontG, frontB, a, light);
+        // Back (+Z)
+        quadShaded(pose, vc, trbX, yTop, trbZ, bk[0], bk[1], tlbX, yTop, tlbZ, bk[2], bk[1], blbX, yBot, blbZ, bk[2], bk[3], brbX, yBot, brbZ, bk[0], bk[3], backR, backG, backB, a, light);
+        // Top (-Y)
+        quadShaded(pose, vc, tlbX, yTop, tlbZ, sd[0], sd[1], trbX, yTop, trbZ, sd[2], sd[1], trfX, yTop, trfZ, sd[2], sd[3], tlfX, yTop, tlfZ, sd[0], sd[3], topR, topG, topB, a, light);
+        // Bottom (+Y)
+        quadShaded(pose, vc, blfX, yBot, blfZ, sd[0], sd[1], brfX, yBot, brfZ, sd[2], sd[1], brbX, yBot, brbZ, sd[2], sd[3], blbX, yBot, blbZ, sd[0], sd[3], botR, botG, botB, a, light);
+        // Left (-X)
+        quadShaded(pose, vc, tlbX, yTop, tlbZ, sd[0], sd[1], tlfX, yTop, tlfZ, sd[2], sd[1], blfX, yBot, blfZ, sd[2], sd[3], blbX, yBot, blbZ, sd[0], sd[3], sideR, sideG, sideB, a, light);
+        // Right (+X)
+        quadShaded(pose, vc, trfX, yTop, trfZ, sd[0], sd[1], trbX, yTop, trbZ, sd[2], sd[1], brbX, yBot, brbZ, sd[2], sd[3], brfX, yBot, brfZ, sd[0], sd[3], sideR, sideG, sideB, a, light);
+    }
+
+    /**
+     * Smooth 3D spline tube with UVs mapped cleanly inside atlas tile (tx, ty)
+     * and smooth start->end RGB color gradient (for curved horns, beaks, tails, runners & spider legs).
+     */
+    public static void drawTileSplineTube(
+            PoseStack.Pose pose,
+            VertexConsumer vc,
+            float[][] knots,
+            int sides,
+            int tx, int ty,
+            int r0, int g0, int b0,
+            int r1, int g1, int b1,
+            int a,
+            int light
+    ) {
+        int n = knots.length;
+        if (n < 2) return;
+
+        TubeScratch sc = (n <= MAX_KNOTS && sides < MAX_SIDES) ? TUBE_SCRATCH.get() : null;
+        float[][] ringX = sc != null ? sc.ringX : new float[n][sides + 1];
+        float[][] ringY = sc != null ? sc.ringY : new float[n][sides + 1];
+        float[][] ringZ = sc != null ? sc.ringZ : new float[n][sides + 1];
+        float[][] normX = sc != null ? sc.normX : new float[n][sides + 1];
+        float[][] normY = sc != null ? sc.normY : new float[n][sides + 1];
+        float[][] normZ = sc != null ? sc.normZ : new float[n][sides + 1];
+
+        for (int i = 0; i < n; i++) {
+            int prev = Math.max(0, i - 1);
+            int next = Math.min(n - 1, i + 1);
+            float tdx = knots[next][0] - knots[prev][0];
+            float tdy = knots[next][1] - knots[prev][1];
+            float tdz = knots[next][2] - knots[prev][2];
+            float tLen = (float) Math.sqrt(tdx * tdx + tdy * tdy + tdz * tdz);
+            if (tLen < 1e-5f) {
+                tdx = 0f; tdy = 1f; tdz = 0f;
+            } else {
+                tdx /= tLen; tdy /= tLen; tdz /= tLen;
+            }
+            float upX = Math.abs(tdy) > 0.9f ? 1f : 0f;
+            float upY = Math.abs(tdy) > 0.9f ? 0f : 1f;
+            float ux = tdy * 0f - tdz * upY;
+            float uy = tdz * upX - tdx * 0f;
+            float uz = tdx * upY - tdy * upX;
+            float uLen = (float) Math.sqrt(ux * ux + uy * uy + uz * uz);
+            ux /= uLen; uy /= uLen; uz /= uLen;
+            float wx = tdy * uz - tdz * uy;
+            float wy = tdz * ux - tdx * uz;
+            float wz = tdx * uy - tdy * ux;
+
+            float cx = knots[i][0], cy = knots[i][1], cz = knots[i][2], rad = knots[i][3];
+            for (int s = 0; s <= sides; s++) {
+                double ang = (s * Math.PI * 2.0) / sides;
+                float ca = (float) Math.cos(ang), sa = (float) Math.sin(ang);
+                float nx = ca * ux + sa * wx, ny = ca * uy + sa * wy, nz = ca * uz + sa * wz;
+                normX[i][s] = nx; normY[i][s] = ny; normZ[i][s] = nz;
+                ringX[i][s] = cx + nx * rad; ringY[i][s] = cy + ny * rad; ringZ[i][s] = cz + nz * rad;
+            }
+        }
+
+        float[] tb = new float[4];
+        tileBounds(tx, ty, tb);
+        for (int i = 0; i < n - 1; i++) {
+            float k0 = (float) i / (n - 1);
+            float k1 = (float) (i + 1) / (n - 1);
+            float v0 = tb[1] + k0 * (tb[3] - tb[1]);
+            float v1 = tb[1] + k1 * (tb[3] - tb[1]);
+            int cr0 = (int) (r0 + (r1 - r0) * k0), cg0 = (int) (g0 + (g1 - g0) * k0), cb0 = (int) (b0 + (b1 - b0) * k0);
+            int cr1 = (int) (r0 + (r1 - r0) * k1), cg1 = (int) (g0 + (g1 - g0) * k1), cb1 = (int) (b0 + (b1 - b0) * k1);
+            for (int s = 0; s < sides; s++) {
+                float u0 = tb[0] + ((float) s / sides) * (tb[2] - tb[0]);
+                float u1 = tb[0] + ((float) (s + 1) / sides) * (tb[2] - tb[0]);
+                emit(pose, vc, ringX[i][s], ringY[i][s], ringZ[i][s], u0, v0, cr0, cg0, cb0, a, light, normX[i][s], normY[i][s], normZ[i][s]);
+                emit(pose, vc, ringX[i][s + 1], ringY[i][s + 1], ringZ[i][s + 1], u1, v0, cr0, cg0, cb0, a, light, normX[i][s + 1], normY[i][s + 1], normZ[i][s + 1]);
+                emit(pose, vc, ringX[i + 1][s + 1], ringY[i + 1][s + 1], ringZ[i + 1][s + 1], u1, v1, cr1, cg1, cb1, a, light, normX[i + 1][s + 1], normY[i + 1][s + 1], normZ[i + 1][s + 1]);
+                emit(pose, vc, ringX[i + 1][s], ringY[i + 1][s], ringZ[i + 1][s], u0, v1, cr1, cg1, cb1, a, light, normX[i + 1][s], normY[i + 1][s], normZ[i + 1][s]);
+            }
+        }
+        // Cap ends cleanly so open horn/beak/leg tips never show hollow holes
+        float[] tip = knots[n - 1];
+        float[] base = knots[0];
+        for (int s = 0; s < sides; s++) {
+            float u = tb[0] + 0.5f * (tb[2] - tb[0]);
+            if (tip[3] > 0.002f) {
+                triSingle(pose, vc, ringX[n - 1][s], ringY[n - 1][s], ringZ[n - 1][s], u, tb[3],
+                        ringX[n - 1][s + 1], ringY[n - 1][s + 1], ringZ[n - 1][s + 1], u, tb[3],
+                        tip[0], tip[1], tip[2], u, tb[3], r1, g1, b1, a, light);
+            }
+            if (base[3] > 0.002f) {
+                triSingle(pose, vc, ringX[0][s + 1], ringY[0][s + 1], ringZ[0][s + 1], u, tb[1],
+                        ringX[0][s], ringY[0][s], ringZ[0][s], u, tb[1],
+                        base[0], base[1], base[2], u, tb[1], r0, g0, b0, a, light);
+            }
+        }
+    }
+
+    /**
+     * Smooth 3D Ellipsoid mapped cleanly inside atlas tile (tx, ty) so domes,
+     * lenses, animal bodies/heads, owl breasts, gift sacks & spider abdomens never bleed across tiles.
+     */
+    public static void drawTileEllipsoid(
+            PoseStack.Pose pose,
+            VertexConsumer vc,
+            float cx, float cy, float cz,
+            float rx, float ry, float rz,
+            int latSegs, int lonSegs,
+            int tx, int ty,
+            int r, int g, int b, int a,
+            int light
+    ) {
+        float[] tb = new float[4];
+        tileBounds(tx, ty, tb);
+        for (int lat = 0; lat < latSegs; lat++) {
+            double th0 = Math.PI * ((double) lat / latSegs - 0.5);
+            double th1 = Math.PI * ((double) (lat + 1) / latSegs - 0.5);
+            float v0 = tb[1] + ((float) lat / latSegs) * (tb[3] - tb[1]);
+            float v1 = tb[1] + ((float) (lat + 1) / latSegs) * (tb[3] - tb[1]);
+            float cosT0 = (float) Math.cos(th0), sinT0 = (float) Math.sin(th0);
+            float cosT1 = (float) Math.cos(th1), sinT1 = (float) Math.sin(th1);
+            for (int lon = 0; lon < lonSegs; lon++) {
+                double ph0 = (lon * Math.PI * 2.0) / lonSegs;
+                double ph1 = ((lon + 1) * Math.PI * 2.0) / lonSegs;
+                float u0 = tb[0] + ((float) lon / lonSegs) * (tb[2] - tb[0]);
+                float u1 = tb[0] + ((float) (lon + 1) / lonSegs) * (tb[2] - tb[0]);
+                float cosP0 = (float) Math.cos(ph0), sinP0 = (float) Math.sin(ph0);
+                float cosP1 = (float) Math.cos(ph1), sinP1 = (float) Math.sin(ph1);
+
+                float nx00 = cosT0 * cosP0, ny00 = sinT0, nz00 = cosT0 * sinP0;
+                float nx10 = cosT0 * cosP1, ny10 = sinT0, nz10 = cosT0 * sinP1;
+                float nx11 = cosT1 * cosP1, ny11 = sinT1, nz11 = cosT1 * sinP1;
+                float nx01 = cosT1 * cosP0, ny01 = sinT1, nz01 = cosT1 * sinP0;
+
+                emit(pose, vc, cx + nx00 * rx, cy + ny00 * ry, cz + nz00 * rz, u0, v0, r, g, b, a, light, nx00, ny00, nz00);
+                emit(pose, vc, cx + nx01 * rx, cy + ny01 * ry, cz + nz01 * rz, u0, v1, r, g, b, a, light, nx01, ny01, nz01);
+                emit(pose, vc, cx + nx11 * rx, cy + ny11 * ry, cz + nz11 * rz, u1, v1, r, g, b, a, light, nx11, ny11, nz11);
+                emit(pose, vc, cx + nx10 * rx, cy + ny10 * ry, cz + nz10 * rz, u1, v0, r, g, b, a, light, nx10, ny10, nz10);
+            }
+        }
+    }
+
+    /**
+     * Smooth 3D Torus mapped cleanly inside atlas tile (tx, ty), centered at (cx, cy, cz) lying in XZ plane.
+     */
+    public static void drawTileTorus(
+            PoseStack.Pose pose,
+            VertexConsumer vc,
+            float cx, float cy, float cz,
+            float majorRadius, float tubeRadius,
+            int majorSegs, int minorSegs,
+            int tx, int ty,
+            int r, int g, int b, int a,
+            int light
+    ) {
+        float[] tb = new float[4];
+        tileBounds(tx, ty, tb);
+        for (int i = 0; i < majorSegs; i++) {
+            double a0 = (i * Math.PI * 2.0) / majorSegs;
+            double a1 = ((i + 1) * Math.PI * 2.0) / majorSegs;
+            float u0 = tb[0] + ((float) i / majorSegs) * (tb[2] - tb[0]);
+            float u1 = tb[0] + ((float) (i + 1) / majorSegs) * (tb[2] - tb[0]);
+            float cosA0 = (float) Math.cos(a0), sinA0 = (float) Math.sin(a0);
+            float cosA1 = (float) Math.cos(a1), sinA1 = (float) Math.sin(a1);
+            for (int j = 0; j < minorSegs; j++) {
+                double b0 = (j * Math.PI * 2.0) / minorSegs;
+                double b1 = ((j + 1) * Math.PI * 2.0) / minorSegs;
+                float v0 = tb[1] + ((float) j / minorSegs) * (tb[3] - tb[1]);
+                float v1 = tb[1] + ((float) (j + 1) / minorSegs) * (tb[3] - tb[1]);
+                float cosB0 = (float) Math.cos(b0), sinB0 = (float) Math.sin(b0);
+                float cosB1 = (float) Math.cos(b1), sinB1 = (float) Math.sin(b1);
+                float r0 = majorRadius + tubeRadius * cosB0;
+                float r1 = majorRadius + tubeRadius * cosB1;
+                emit(pose, vc, cx + r0 * cosA0, cy + tubeRadius * sinB0, cz + r0 * sinA0, u0, v0, r, g, b, a, light, cosB0 * cosA0, sinB0, cosB0 * sinA0);
+                emit(pose, vc, cx + r0 * cosA1, cy + tubeRadius * sinB0, cz + r0 * sinA1, u1, v0, r, g, b, a, light, cosB0 * cosA1, sinB0, cosB0 * sinA1);
+                emit(pose, vc, cx + r1 * cosA1, cy + tubeRadius * sinB1, cz + r1 * sinA1, u1, v1, r, g, b, a, light, cosB1 * cosA1, sinB1, cosB1 * sinA1);
+                emit(pose, vc, cx + r1 * cosA0, cy + tubeRadius * sinB1, cz + r1 * sinA0, u0, v1, r, g, b, a, light, cosB1 * cosA0, sinB1, cosB1 * sinA0);
+            }
+        }
+    }
+
+    /**
+     * Faceted 3D bipyramid crystal mapped cleanly inside atlas tile (tx, ty).
+     */
+    public static void drawTileDiamondCrystal(
+            PoseStack.Pose pose,
+            VertexConsumer vc,
+            float cx, float cy, float cz,
+            float radius, float halfHeight,
+            int sides,
+            int tx, int ty,
+            int r, int g, int b, int a,
+            int light
+    ) {
+        float[] tb = new float[4];
+        tileBounds(tx, ty, tb);
+        float um = (tb[0] + tb[2]) * 0.5f;
+        float vm = (tb[1] + tb[3]) * 0.5f;
+        for (int i = 0; i < sides; i++) {
+            double a0 = (i * Math.PI * 2.0) / sides;
+            double a1 = ((i + 1) * Math.PI * 2.0) / sides;
+            float x0 = cx + (float) Math.cos(a0) * radius, z0 = cz + (float) Math.sin(a0) * radius;
+            float x1 = cx + (float) Math.cos(a1) * radius, z1 = cz + (float) Math.sin(a1) * radius;
+            int sr = (i % 2 == 0) ? r : Math.max(0, (int) (r * 0.84f));
+            int sg = (i % 2 == 0) ? g : Math.max(0, (int) (g * 0.84f));
+            int sb = (i % 2 == 0) ? b : Math.max(0, (int) (b * 0.84f));
+            triSingle(pose, vc, cx, cy - halfHeight, cz, um, tb[1], x1, cy, z1, tb[2], vm, x0, cy, z0, tb[0], vm, sr, sg, sb, a, light);
+            triSingle(pose, vc, cx, cy + halfHeight, cz, um, tb[3], x0, cy, z0, tb[0], vm, x1, cy, z1, tb[2], vm, (int) (sr * 0.86f), (int) (sg * 0.86f), (int) (sb * 0.86f), a, light);
+        }
+    }
+
+    /**
+     * Tapered 3D feather / wing-fin blade mapped inside atlas tile (tx, ty), extending along +X.
+     */
+    public static void drawTileFeatherBlade(
+            PoseStack.Pose pose,
+            VertexConsumer vc,
+            float length, float width, float archY, float sweepZ,
+            int tx, int ty,
+            int r, int g, int b, int a,
+            int light
+    ) {
+        float[] tb = new float[4];
+        tileBounds(tx, ty, tb);
+        int segs = 4;
+        for (int i = 0; i < segs; i++) {
+            float t0 = (float) i / segs;
+            float t1 = (float) (i + 1) / segs;
+            float hw0 = (float) Math.sin(Math.pow(t0, 0.7) * Math.PI * 0.88 + 0.12) * width * 0.5f;
+            float hw1 = (float) Math.sin(Math.pow(t1, 0.7) * Math.PI * 0.88 + 0.12) * width * 0.5f;
+            if (i == segs - 1) hw1 = width * 0.04f;
+            float x0 = t0 * length, x1 = t1 * length;
+            float y0 = t0 * t0 * archY, y1 = t1 * t1 * archY;
+            float z0 = t0 * t0 * sweepZ, z1 = t1 * t1 * sweepZ;
+            float u0 = tb[0] + t0 * (tb[2] - tb[0]);
+            float u1 = tb[0] + t1 * (tb[2] - tb[0]);
+            quadDoubleSided(pose, vc,
+                    x0, y0 - hw0, z0, u0, tb[1],
+                    x1, y1 - hw1, z1, u1, tb[1],
+                    x1, y1 + hw1, z1, u1, tb[3],
+                    x0, y0 + hw0, z0, u0, tb[3],
+                    r, g, b, a, light);
+        }
+    }
+
+    /**
+     * Flowing wavy conical cloak/skirt around Y axis mapped strictly inside atlas tile (tx, ty)
+     * with full alpha preserved (safe for RenderTypes.entityCutout atlases).
+     */
+    public static void drawTileWavySpiritCloak(
+            PoseStack.Pose pose,
+            VertexConsumer vc,
+            float topY, float botY,
+            float topR, float botR,
+            int segs,
+            double time,
+            int tx, int ty,
+            int r, int g, int b, int a,
+            int light
+    ) {
+        float[] tb = new float[4];
+        tileBounds(tx, ty, tb);
+        int rings = 4;
+        for (int ri = 0; ri < rings; ri++) {
+            float k0 = (float) ri / rings;
+            float k1 = (float) (ri + 1) / rings;
+            float v0 = tb[1] + k0 * (tb[3] - tb[1]);
+            float v1 = tb[1] + k1 * (tb[3] - tb[1]);
+            float y0 = topY + (botY - topY) * k0;
+            float y1 = topY + (botY - topY) * k1;
+            float rad0 = topR + (botR - topR) * k0;
+            float rad1 = topR + (botR - topR) * k1;
+
+            for (int s = 0; s < segs; s++) {
+                double a0 = (s * Math.PI * 2.0) / segs;
+                double a1 = ((s + 1) * Math.PI * 2.0) / segs;
+                float u0 = tb[0] + ((float) s / segs) * (tb[2] - tb[0]);
+                float u1 = tb[0] + ((float) (s + 1) / segs) * (tb[2] - tb[0]);
+
+                float w00 = (float) Math.sin(a0 * 3.0 + time * 4.5) * 0.022f * k0;
+                float w10 = (float) Math.sin(a1 * 3.0 + time * 4.5) * 0.022f * k0;
+                float w11 = (float) Math.sin(a1 * 3.0 + time * 4.5) * 0.028f * k1;
+                float w01 = (float) Math.sin(a0 * 3.0 + time * 4.5) * 0.028f * k1;
+
+                quadDoubleSided(
+                        pose, vc,
+                        (float) Math.cos(a0) * (rad0 + w00), y0, (float) Math.sin(a0) * (rad0 + w00), u0, v0,
+                        (float) Math.cos(a1) * (rad0 + w10), y0, (float) Math.sin(a1) * (rad0 + w10), u1, v0,
+                        (float) Math.cos(a1) * (rad1 + w11), y1, (float) Math.sin(a1) * (rad1 + w11), u1, v1,
+                        (float) Math.cos(a0) * (rad1 + w01), y1, (float) Math.sin(a0) * (rad1 + w01), u0, v1,
+                        r, g, b, a, light
+                );
+            }
+        }
+    }
 }

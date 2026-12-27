@@ -1,5 +1,6 @@
 package com.obsidian.social.mixin;
 
+import com.obsidian.social.cosmetics.ObsidianLockerScreen;
 import com.obsidian.social.hud.ObsidianHudEditorScreen;
 import com.obsidian.social.hud.ObsidianOptionsScreen;
 import com.obsidian.social.ui.ObsidianFriendsScreen;
@@ -28,16 +29,25 @@ public abstract class PauseScreenMixin extends Screen {
         boolean hosting = activeCode != null && !activeCode.isBlank();
 
         if (inSingleplayer) {
-            int totalW = 444;
+            int totalW = 468;
             int startX = (this.width - totalW) / 2;
             int btnY = 12;
 
             this.addRenderableWidget(
                     Button.builder(
-                                    Component.literal("OBSIDIAN OPTIONS").withColor(0xC084FC),
+                                    Component.literal("OPTIONS").withColor(0xC084FC),
                                     btn -> mc.gui.setScreen(new ObsidianOptionsScreen((Screen) (Object) this))
                             )
-                            .bounds(startX, btnY, 96, 20)
+                            .bounds(startX, btnY, 74, 20)
+                            .build()
+            );
+
+            this.addRenderableWidget(
+                    Button.builder(
+                                    Component.literal("LOCKER 3D (L)").withColor(0xE879F9),
+                                    btn -> mc.gui.setScreen(new ObsidianLockerScreen((Screen) (Object) this))
+                            )
+                            .bounds(startX + 79, btnY, 92, 20)
                             .build()
             );
 
@@ -46,13 +56,13 @@ public abstract class PauseScreenMixin extends Screen {
                                     Component.literal("HUD (RShift)").withColor(0xF3E8FF),
                                     btn -> mc.gui.setScreen(new ObsidianHudEditorScreen((Screen) (Object) this))
                             )
-                            .bounds(startX + 102, btnY, 96, 20)
+                            .bounds(startX + 176, btnY, 84, 20)
                             .build()
             );
 
             this.addRenderableWidget(
                     Button.builder(
-                                    Component.literal(hosting ? "STOP HOST (" + activeCode + ")" : "HOST MONDO GRATIS")
+                                    Component.literal(hosting ? "STOP (" + activeCode + ")" : "HOST MONDO")
                                             .withColor(hosting ? 0xFDA4AF : 0x6EE7B7),
                                     btn -> ObsidianFriendsScreen.startOrStopWorldHost(mc, () -> {
                                         if (mc.gui.screen() == (Screen) (Object) this) {
@@ -60,7 +70,7 @@ public abstract class PauseScreenMixin extends Screen {
                                         }
                                     })
                             )
-                            .bounds(startX + 204, btnY, 138, 20)
+                            .bounds(startX + 265, btnY, 118, 20)
                             .build()
             );
 
@@ -69,38 +79,47 @@ public abstract class PauseScreenMixin extends Screen {
                                     Component.literal("AMICI (O)").withColor(0xE9D5FF),
                                     btn -> mc.gui.setScreen(new ObsidianFriendsScreen((Screen) (Object) this))
                             )
-                            .bounds(startX + 348, btnY, 96, 20)
+                            .bounds(startX + 388, btnY, 80, 20)
                             .build()
             );
         } else {
-            int totalW = 402;
+            int totalW = 456;
             int startX = (this.width - totalW) / 2;
             int btnY = 12;
 
             this.addRenderableWidget(
                     Button.builder(
-                                    Component.literal("OBSIDIAN OPTIONS").withColor(0xC084FC),
+                                    Component.literal("OPTIONS").withColor(0xC084FC),
                                     btn -> mc.gui.setScreen(new ObsidianOptionsScreen((Screen) (Object) this))
                             )
-                            .bounds(startX, btnY, 110, 20)
+                            .bounds(startX, btnY, 86, 20)
                             .build()
             );
 
             this.addRenderableWidget(
                     Button.builder(
-                                    Component.literal("OBSIDIAN HUD (RShift)").withColor(0xF3E8FF),
+                                    Component.literal("LOCKER 3D (L)").withColor(0xE879F9),
+                                    btn -> mc.gui.setScreen(new ObsidianLockerScreen((Screen) (Object) this))
+                            )
+                            .bounds(startX + 92, btnY, 112, 20)
+                            .build()
+            );
+
+            this.addRenderableWidget(
+                    Button.builder(
+                                    Component.literal("HUD (RShift)").withColor(0xF3E8FF),
                                     btn -> mc.gui.setScreen(new ObsidianHudEditorScreen((Screen) (Object) this))
                             )
-                            .bounds(startX + 116, btnY, 174, 20)
+                            .bounds(startX + 210, btnY, 126, 20)
                             .build()
             );
 
             this.addRenderableWidget(
                     Button.builder(
-                                    Component.literal("AMICI & MONDI (O)").withColor(0xE9D5FF),
+                                    Component.literal("AMICI (O)").withColor(0xE9D5FF),
                                     btn -> mc.gui.setScreen(new ObsidianFriendsScreen((Screen) (Object) this))
                             )
-                            .bounds(startX + 296, btnY, 106, 20)
+                            .bounds(startX + 342, btnY, 114, 20)
                             .build()
             );
         }

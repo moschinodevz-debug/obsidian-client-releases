@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Authentic Lunar Client Right-Shift HUD Layout Hub (v6.5.0).
+ * Authentic Lunar Client Right-Shift HUD Layout Hub (v6.6.0).
  * - Clean centered/bottom floating hub (Obsidian logo + emerald MODS pill + OPZIONI / WAYPOINTS / RESET / FATTO)
  * - Magnetic center & widget-edge snap guides
  * - Hover outline with corner handles, label pill, and quick gear icon opening the widget's inspector

@@ -1,0 +1,11 @@
+{
+  "providers": [
+    {
+      "type": "ttf",
+      "file": "obsidian_social:obsidian_sans.ttf",
+      "shift": [0.0, 0.5],
+      "size": 9.5,
+      "oversample": 6.0
+    }
+  ]
+}

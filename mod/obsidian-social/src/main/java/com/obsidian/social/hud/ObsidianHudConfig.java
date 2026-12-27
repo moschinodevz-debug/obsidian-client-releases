@@ -109,6 +109,13 @@ public final class ObsidianHudConfig {
     private static volatile boolean weatherClearEnabled = true;
     private static volatile boolean armorAlertEnabled = true;
     private static volatile int armorAlertThreshold = 20;
+    private static volatile boolean modernFontEnabled = true;
+
+    public static boolean isModernFontEnabled() { return modernFontEnabled; }
+    public static void setModernFontEnabled(boolean v) {
+        modernFontEnabled = v;
+        setModValue("obsidian-modern-font", null, v);
+    }
 
     public static boolean isProximityVoiceHudEnabled() { return proximityVoiceHudEnabled; }
     public static void setProximityVoiceHudEnabled(boolean v) { proximityVoiceHudEnabled = v; }
@@ -630,6 +637,10 @@ public final class ObsidianHudConfig {
                 armorAlertEnabled = getBool(mArmorAlert, "enabled", true);
                 JsonObject s = getSettingsObj(mArmorAlert);
                 armorAlertThreshold = (int) clamp(getInt(s, "thresholdPercent", 20), 5, 45);
+            }
+            JsonObject mModernFont = getModObj(modsObj, "obsidian-modern-font");
+            if (mModernFont != null) {
+                modernFontEnabled = getBool(mModernFont, "enabled", true);
             }
             for (WidgetConfig w : WIDGETS.values()) {
                 if (!modsObj.has(w.id) || !modsObj.get(w.id).isJsonObject()) continue;
