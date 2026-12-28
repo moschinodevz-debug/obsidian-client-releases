@@ -12,6 +12,7 @@ interface CcgStoreState {
   loading: boolean
   error: string | null
   lastOpenedPack: PulledCardEntry[] | null
+  lastOpenedPackId: string | null
   refresh: () => Promise<void>
   applySnapshot: (snap: CcgProfileSnapshot) => void
   openPack: (packId: string, freeDaily?: boolean) => Promise<CcgOpenPackResult>
@@ -45,6 +46,7 @@ export const useCcgStore = create<CcgStoreState>((set, get) => ({
   loading: false,
   error: null,
   lastOpenedPack: null,
+  lastOpenedPackId: null,
 
   refresh: async () => {
     if (!window.clientAPI?.ccgGetState) {
@@ -71,13 +73,13 @@ export const useCcgStore = create<CcgStoreState>((set, get) => ({
     }
     const res = await window.clientAPI.ccgOpenPack(packId, freeDaily)
     if (res.ok && res.cards) {
-      set({ lastOpenedPack: res.cards })
+      set({ lastOpenedPack: res.cards, lastOpenedPackId: packId })
       await get().refresh()
     }
     return res
   },
 
-  clearLastOpenedPack: () => set({ lastOpenedPack: null }),
+  clearLastOpenedPack: () => set({ lastOpenedPack: null, lastOpenedPackId: null }),
 
   claimMission: async (missionId) => {
     if (!window.clientAPI?.ccgClaimMission) {

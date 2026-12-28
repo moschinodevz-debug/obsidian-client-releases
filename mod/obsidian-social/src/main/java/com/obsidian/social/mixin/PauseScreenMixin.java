@@ -15,8 +15,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Mixin(PauseScreen.class)
 public abstract class PauseScreenMixin extends Screen {
+
+    private record DockItem(String label, int color, int weight, Runnable action) {}
 
     protected PauseScreenMixin(Component title) {
         super(title);
@@ -28,119 +33,93 @@ public abstract class PauseScreenMixin extends Screen {
         boolean inSingleplayer = mc != null && mc.getSingleplayerServer() != null;
         String activeCode = ObsidianFriendsScreen.getActiveRoomCode();
         boolean hosting = activeCode != null && !activeCode.isBlank();
+        Screen self = (Screen) (Object) this;
 
+        List<DockItem> items = new ArrayList<>(6);
+        items.add(new DockItem("OPTIONS", 0xC084FC, 72,
+                () -> mc.gui.setScreen(new ObsidianOptionsScreen(self))));
+        items.add(new DockItem("LOCKER (L)", 0xE879F9, 80,
+                () -> mc.gui.setScreen(new ObsidianLockerScreen(self))));
+        items.add(new DockItem("FIGURINE (Y)", 0xFDE047, 88,
+                () -> mc.gui.setScreen(new ObsidianCcgScreen(self))));
+        items.add(new DockItem("HUD (RShift)", 0xF3E8FF, 82,
+                () -> mc.gui.setScreen(new ObsidianHudEditorScreen(self))));
         if (inSingleplayer) {
-            int totalW = 540;
-            int startX = (this.width - totalW) / 2;
-            int btnY = 12;
+            items.add(new DockItem(
+                    hosting ? "STOP (" + activeCode + ")" : "HOST MONDO",
+                    hosting ? 0xFDA4AF : 0x6EE7B7,
+                    hosting ? 104 : 88,
+                    () -> ObsidianFriendsScreen.startOrStopWorldHost(mc, () -> {
+                        if (mc.gui.screen() == self) {
+                            mc.gui.setScreen(new PauseScreen(true));
+                        }
+                    })
+            ));
+        }
+        items.add(new DockItem("AMICI (O)", 0xE9D5FF, 76,
+                () -> mc.gui.setScreen(new ObsidianFriendsScreen(self))));
 
-            this.addRenderableWidget(
-                    Button.builder(
-                                    Component.literal("OPTIONS").withColor(0xC084FC),
-                                    btn -> mc.gui.setScreen(new ObsidianOptionsScreen((Screen) (Object) this))
-                            )
-                            .bounds(startX, btnY, 66, 20)
-                            .build()
-            );
+        // Ensure every pill stays >= 58px so AbstractButtonMixin always draws matching SDF pills
+        final int gap = 4;
+        final int rowH = 20;
+        if (this.width >= 510) {
+            int maxTotal = Math.max(300, this.width - 16);
+            int sumW = 0;
+            for (DockItem d : items) sumW += d.weight;
+            int avail = maxTotal - gap * (items.size() - 1);
+            double scale = sumW > avail ? (avail / (double) sumW) : 1.0;
 
-            this.addRenderableWidget(
-                    Button.builder(
-                                    Component.literal("LOCKER (L)").withColor(0xE879F9),
-                                    btn -> mc.gui.setScreen(new ObsidianLockerScreen((Screen) (Object) this))
-                            )
-                            .bounds(startX + 70, btnY, 76, 20)
-                            .build()
-            );
-
-            this.addRenderableWidget(
-                    Button.builder(
-                                    Component.literal("FIGURINE (Y)").withColor(0xFDE047),
-                                    btn -> mc.gui.setScreen(new ObsidianCcgScreen((Screen) (Object) this))
-                            )
-                            .bounds(startX + 150, btnY, 82, 20)
-                            .build()
-            );
-
-            this.addRenderableWidget(
-                    Button.builder(
-                                    Component.literal("HUD").withColor(0xF3E8FF),
-                                    btn -> mc.gui.setScreen(new ObsidianHudEditorScreen((Screen) (Object) this))
-                            )
-                            .bounds(startX + 236, btnY, 44, 20)
-                            .build()
-            );
-
-            this.addRenderableWidget(
-                    Button.builder(
-                                    Component.literal(hosting ? "STOP (" + activeCode + ")" : "HOST MONDO")
-                                            .withColor(hosting ? 0xFDA4AF : 0x6EE7B7),
-                                    btn -> ObsidianFriendsScreen.startOrStopWorldHost(mc, () -> {
-                                        if (mc.gui.screen() == (Screen) (Object) this) {
-                                            mc.gui.setScreen(new PauseScreen(true));
-                                        }
-                                    })
-                            )
-                            .bounds(startX + 284, btnY, 178, 20)
-                            .build()
-            );
-
-            this.addRenderableWidget(
-                    Button.builder(
-                                    Component.literal("AMICI (O)").withColor(0xE9D5FF),
-                                    btn -> mc.gui.setScreen(new ObsidianFriendsScreen((Screen) (Object) this))
-                            )
-                            .bounds(startX + 466, btnY, 74, 20)
-                            .build()
-            );
+            int[] widths = new int[items.size()];
+            int totalW = gap * (items.size() - 1);
+            for (int i = 0; i < items.size(); i++) {
+                widths[i] = Math.max(58, (int) Math.round(items.get(i).weight * scale));
+                totalW += widths[i];
+            }
+            int curX = (this.width - totalW) / 2;
+            int btnY = 10;
+            for (int i = 0; i < items.size(); i++) {
+                DockItem d = items.get(i);
+                this.addRenderableWidget(
+                        Button.builder(Component.literal(d.label).withColor(d.color), btn -> d.action.run())
+                                .bounds(curX, btnY, widths[i], rowH)
+                                .build()
+                );
+                curX += widths[i] + gap;
+            }
         } else {
-            int totalW = 528;
-            int startX = (this.width - totalW) / 2;
-            int btnY = 12;
+            // Compact window: wrap cleanly into 2 centered Liquid Glass pill rows well above vanilla PauseScreen buttons
+            int split = 3;
+            List<DockItem> row1 = items.subList(0, Math.min(split, items.size()));
+            List<DockItem> row2 = items.size() > split ? items.subList(split, items.size()) : List.of();
+            layoutCenteredRow(row1, 6, rowH, gap);
+            if (!row2.isEmpty()) {
+                layoutCenteredRow(row2, 29, rowH, gap);
+            }
+        }
+    }
 
+    private void layoutCenteredRow(List<DockItem> row, int y, int h, int gap) {
+        int maxTotal = Math.max(200, this.width - 16);
+        int sumW = 0;
+        for (DockItem d : row) sumW += Math.max(66, d.weight + 8);
+        int avail = maxTotal - gap * (row.size() - 1);
+        double scale = sumW > avail ? (avail / (double) sumW) : 1.0;
+
+        int[] widths = new int[row.size()];
+        int totalW = gap * (row.size() - 1);
+        for (int i = 0; i < row.size(); i++) {
+            widths[i] = Math.max(58, (int) Math.round(Math.max(66, row.get(i).weight + 8) * scale));
+            totalW += widths[i];
+        }
+        int curX = (this.width - totalW) / 2;
+        for (int i = 0; i < row.size(); i++) {
+            DockItem d = row.get(i);
             this.addRenderableWidget(
-                    Button.builder(
-                                    Component.literal("OPTIONS").withColor(0xC084FC),
-                                    btn -> mc.gui.setScreen(new ObsidianOptionsScreen((Screen) (Object) this))
-                            )
-                            .bounds(startX, btnY, 76, 20)
+                    Button.builder(Component.literal(d.label).withColor(d.color), btn -> d.action.run())
+                            .bounds(curX, y, widths[i], h)
                             .build()
             );
-
-            this.addRenderableWidget(
-                    Button.builder(
-                                    Component.literal("LOCKER (L)").withColor(0xE879F9),
-                                    btn -> mc.gui.setScreen(new ObsidianLockerScreen((Screen) (Object) this))
-                            )
-                            .bounds(startX + 81, btnY, 92, 20)
-                            .build()
-            );
-
-            this.addRenderableWidget(
-                    Button.builder(
-                                    Component.literal("FIGURINE (Y)").withColor(0xFDE047),
-                                    btn -> mc.gui.setScreen(new ObsidianCcgScreen((Screen) (Object) this))
-                            )
-                            .bounds(startX + 178, btnY, 96, 20)
-                            .build()
-            );
-
-            this.addRenderableWidget(
-                    Button.builder(
-                                    Component.literal("HUD (RShift)").withColor(0xF3E8FF),
-                                    btn -> mc.gui.setScreen(new ObsidianHudEditorScreen((Screen) (Object) this))
-                            )
-                            .bounds(startX + 279, btnY, 138, 20)
-                            .build()
-            );
-
-            this.addRenderableWidget(
-                    Button.builder(
-                                    Component.literal("AMICI (O)").withColor(0xE9D5FF),
-                                    btn -> mc.gui.setScreen(new ObsidianFriendsScreen((Screen) (Object) this))
-                            )
-                            .bounds(startX + 422, btnY, 106, 20)
-                            .build()
-            );
+            curX += widths[i] + gap;
         }
     }
 }

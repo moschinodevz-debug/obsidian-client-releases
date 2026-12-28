@@ -138,6 +138,7 @@ export const CcgView: React.FC = () => {
   const snapshot = useCcgStore((s) => s.snapshot)
   const loading = useCcgStore((s) => s.loading)
   const lastOpenedPack = useCcgStore((s) => s.lastOpenedPack)
+  const lastOpenedPackId = useCcgStore((s) => s.lastOpenedPackId)
   const refresh = useCcgStore((s) => s.refresh)
   const openPack = useCcgStore((s) => s.openPack)
   const clearLastOpenedPack = useCcgStore((s) => s.clearLastOpenedPack)
@@ -150,11 +151,57 @@ export const CcgView: React.FC = () => {
   const [rarityFilter, setRarityFilter] = useState<CcgRarity | 'all'>('all')
   const [selectedCardId, setSelectedCardId] = useState<string>('obsidian_void_dragon')
   const [openingPackId, setOpeningPackId] = useState<string | null>(null)
+  const [revealStage, setRevealStage] = useState<'pack' | 'ripping' | 'cards'>('pack')
   const [revealed, setRevealed] = useState<Set<number>>(new Set())
+  const [ripBurstSeed, setRipBurstSeed] = useState(0)
 
   useEffect(() => {
     refresh()
   }, [refresh])
+
+  useEffect(() => {
+    if (lastOpenedPack && lastOpenedPack.length > 0) {
+      setRevealStage('pack')
+      setRevealed(new Set())
+      setRipBurstSeed((s) => s + 1)
+    }
+  }, [lastOpenedPack])
+
+  const activePackMeta = useMemo(
+    () => CCG_PACKS.find((p) => p.id === lastOpenedPackId) ?? CCG_PACKS[0],
+    [lastOpenedPackId]
+  )
+
+  const bestPullColor = useMemo(() => {
+    if (!lastOpenedPack || lastOpenedPack.length === 0) return '#C084FC'
+    let best = -1
+    let col = '#94A3B8'
+    for (const p of lastOpenedPack) {
+      const m = CCG_RARITY_META[p.rarity]
+      if (m.order > best) {
+        best = m.order
+        col = m.color
+      }
+    }
+    return col
+  }, [lastOpenedPack])
+
+  const handleRipPack = () => {
+    if (revealStage !== 'pack') return
+    setRevealStage('ripping')
+    setTimeout(() => {
+      setRevealStage('cards')
+    }, 520)
+  }
+
+  const handleRevealAllCascade = () => {
+    if (!lastOpenedPack) return
+    lastOpenedPack.forEach((_, idx) => {
+      setTimeout(() => {
+        setRevealed((prev) => new Set(prev).add(idx))
+      }, idx * 130)
+    })
+  }
 
   const filteredCards = useMemo(
     () => (rarityFilter === 'all' ? CCG_CARDS : CCG_CARDS.filter((c) => c.rarity === rarityFilter)),
@@ -544,77 +591,234 @@ export const CcgView: React.FC = () => {
         </div>
       )}
 
-      {/* Pack Reveal Modal */}
+      {/* 60fps 2-Stage Pack Rip & 3D Card Flip Cinema */}
       <AnimatePresence>
         {lastOpenedPack && lastOpenedPack.length > 0 && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex flex-col items-center justify-center p-6 gap-6"
+            className="fixed inset-0 z-50 bg-[#07050E]/90 backdrop-blur-xl flex flex-col items-center justify-center p-6 gap-6 overflow-hidden"
           >
-            <div className="text-center">
-              <div className="text-lg font-bold text-white">Pacchetto Aperto!</div>
-              <div className="text-xs text-zinc-400 mt-1">
-                Clicca ogni figurina per rivelarla
-              </div>
-            </div>
+            {/* Dynamic best-rarity radial aura */}
+            <motion.div
+              animate={
+                revealStage === 'ripping'
+                  ? { scale: [1, 2.1], opacity: [0.35, 0.85, 0.25] }
+                  : { scale: [1, 1.08, 1], opacity: [0.22, 0.34, 0.22] }
+              }
+              transition={{ duration: revealStage === 'ripping' ? 0.5 : 3.0, repeat: revealStage === 'ripping' ? 0 : Infinity }}
+              className="pointer-events-none absolute w-[480px] h-[480px] rounded-full blur-[90px]"
+              style={{ background: bestPullColor }}
+            />
 
-            <div className="flex flex-wrap items-center justify-center gap-4 max-w-4xl">
-              {lastOpenedPack.map((pulled, idx) => {
-                const card = CCG_CARDS_BY_ID[pulled.cardId] ?? CCG_CARDS[0]
-                const isRev = revealed.has(idx)
-                const meta = CCG_RARITY_META[card.rarity]
-                return (
-                  <motion.div
-                    key={`${pulled.cardId}-${idx}`}
-                    initial={{ y: 40, opacity: 0, scale: 0.85 }}
-                    animate={{ y: 0, opacity: 1, scale: 1 }}
-                    transition={{ delay: idx * 0.08, type: 'spring', stiffness: 360, damping: 24 }}
-                    className="flex flex-col items-center gap-2"
-                  >
-                    {isRev ? (
-                      <HoloCard card={card} ownedCount={1} large={lastOpenedPack.length <= 3} />
-                    ) : (
-                      <button
-                        onClick={() => setRevealed((prev) => new Set(prev).add(idx))}
-                        className="w-[144px] h-[180px] rounded-xl overflow-hidden border border-violet-400/50 hover:scale-105 transition-transform shadow-2xl"
-                      >
-                        <img
-                          src={getCcgArtUrl('card_back.png')}
-                          alt="Rivela"
-                          className="w-full h-full object-cover"
-                          style={{ imageRendering: 'pixelated' }}
-                        />
-                      </button>
-                    )}
-                    <div
-                      className="text-[10px] font-bold uppercase tracking-wider"
-                      style={{ color: isRev ? meta.color : '#A78BFA' }}
-                    >
-                      {isRev ? (pulled.isNew ? 'NUOVA!' : 'DOPPIA') : 'Clicca per rivelare'}
-                    </div>
-                  </motion.div>
-                )
-              })}
-            </div>
+            {revealStage !== 'cards' ? (
+              <div className="relative z-10 flex flex-col items-center gap-6">
+                <div className="text-center">
+                  <div className="text-lg font-bold text-white tracking-tight">{activePackMeta.name}</div>
+                  <div className="text-xs text-zinc-300 mt-1">
+                    {revealStage === 'pack' ? 'Clicca il pack per strapparlo!' : 'Apertura in corso...'}
+                  </div>
+                </div>
 
-            <div className="flex items-center gap-3">
-              {revealed.size < lastOpenedPack.length && (
-                <button
-                  onClick={() => setRevealed(new Set(lastOpenedPack.map((_, i) => i)))}
-                  className="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold"
+                {/* Interactive Foil Pack Pouch with clean top-strip rip */}
+                <motion.button
+                  onClick={handleRipPack}
+                  initial={{ y: 60, scale: 0.82, opacity: 0 }}
+                  animate={
+                    revealStage === 'ripping'
+                      ? { scale: [1, 1.08, 0.96], x: [0, -6, 6, -4, 4, 0] }
+                      : { y: 0, scale: 1, opacity: 1 }
+                  }
+                  whileHover={revealStage === 'pack' ? { scale: 1.06, rotate: [-1.2, 1.2, 0] } : undefined}
+                  transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+                  className="relative w-[200px] h-[250px] focus:outline-none cursor-pointer"
                 >
-                  Rivela Tutte
+                  {/* Top foil tear strip flying upward-right */}
+                  <motion.img
+                    src={getCcgArtUrl(activePackMeta.coverFile)}
+                    alt=""
+                    draggable={false}
+                    className="absolute inset-0 w-full h-full object-cover rounded-2xl pointer-events-none"
+                    style={{ imageRendering: 'pixelated', clipPath: 'inset(0 0 86% 0)' }}
+                    animate={
+                      revealStage === 'ripping'
+                        ? { x: 64, y: -92, rotate: 24, opacity: 0 }
+                        : { x: 0, y: 0, rotate: 0, opacity: 1 }
+                    }
+                    transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                  />
+                  {/* Bottom pouch dropping away */}
+                  <motion.img
+                    src={getCcgArtUrl(activePackMeta.coverFile)}
+                    alt={activePackMeta.name}
+                    draggable={false}
+                    className="absolute inset-0 w-full h-full object-cover rounded-2xl shadow-2xl"
+                    style={{
+                      imageRendering: 'pixelated',
+                      clipPath: 'inset(14% 0 0 0)',
+                      boxShadow: `0 22px 60px -12px ${bestPullColor}AA`
+                    }}
+                    animate={
+                      revealStage === 'ripping'
+                        ? { y: 54, opacity: 0, scale: 0.92 }
+                        : { y: 0, opacity: 1, scale: 1 }
+                    }
+                    transition={{ duration: 0.46, ease: [0.22, 1, 0.36, 1] }}
+                  />
+                  {/* Glowing perforated rip line */}
+                  <motion.div
+                    className="absolute left-0 right-0 h-[3px] rounded-full pointer-events-none"
+                    style={{
+                      top: '14%',
+                      background: `linear-gradient(90deg, transparent 0%, #FFFFFF 50%, ${bestPullColor} 100%)`,
+                      boxShadow: `0 0 18px ${bestPullColor}`
+                    }}
+                    animate={
+                      revealStage === 'ripping'
+                        ? { scaleX: [0, 1.3], opacity: [1, 0] }
+                        : { opacity: [0.35, 0.95, 0.35] }
+                    }
+                    transition={{ duration: revealStage === 'ripping' ? 0.3 : 1.4, repeat: revealStage === 'ripping' ? 0 : Infinity }}
+                  />
+                </motion.button>
+
+                {/* Confetti sparkles exploding outward on rip */}
+                {revealStage === 'ripping' &&
+                  Array.from({ length: 28 }).map((_, i) => {
+                    const ang = (i / 28) * Math.PI * 2 + (ripBurstSeed % 5) * 0.1
+                    const dist = 110 + (i % 5) * 32
+                    return (
+                      <motion.span
+                        key={`sp-${ripBurstSeed}-${i}`}
+                        initial={{ x: 0, y: -30, scale: 0, opacity: 1 }}
+                        animate={{
+                          x: Math.cos(ang) * dist,
+                          y: Math.sin(ang) * dist - 20,
+                          scale: [0, 1.3, 0],
+                          opacity: [1, 1, 0]
+                        }}
+                        transition={{ duration: 0.55, ease: 'easeOut' }}
+                        className="pointer-events-none absolute top-1/2 left-1/2 w-2.5 h-2.5 rounded-sm"
+                        style={{ backgroundColor: i % 2 === 0 ? bestPullColor : '#FFFFFF' }}
+                      />
+                    )
+                  })}
+
+                <button
+                  onClick={() => setRevealStage('cards')}
+                  className="text-[11px] font-semibold text-zinc-400 hover:text-white underline underline-offset-4 transition-colors"
+                >
+                  Salta animazione
                 </button>
-              )}
-              <button
-                onClick={clearLastOpenedPack}
-                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
-              >
-                {revealed.size < lastOpenedPack.length ? 'Chiudi' : 'Continua'}
-              </button>
-            </div>
+              </div>
+            ) : (
+              <div className="relative z-10 flex flex-col items-center gap-6 w-full max-w-5xl">
+                <div className="text-center">
+                  <div className="text-lg font-bold text-white">Pacchetto Aperto!</div>
+                  <div className="text-xs text-zinc-300 mt-1">
+                    Clicca ogni figurina per svelarla con effetto 3D
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-4">
+                  {lastOpenedPack.map((pulled, idx) => {
+                    const card = CCG_CARDS_BY_ID[pulled.cardId] ?? CCG_CARDS[0]
+                    const isRev = revealed.has(idx)
+                    const meta = CCG_RARITY_META[card.rarity]
+                    const wClass = lastOpenedPack.length <= 3 ? 'w-[178px] h-[222px]' : 'w-[152px] h-[190px]'
+                    return (
+                      <motion.div
+                        key={`${pulled.cardId}-${idx}`}
+                        initial={{ y: 50, opacity: 0, scale: 0.78 }}
+                        animate={{ y: 0, opacity: 1, scale: 1 }}
+                        transition={{ delay: idx * 0.075, type: 'spring', stiffness: 320, damping: 22 }}
+                        className="flex flex-col items-center gap-2.5"
+                      >
+                        <div
+                          className={cn('relative cursor-pointer', wClass)}
+                          style={{ perspective: '1100px' }}
+                          onClick={() => {
+                            if (!isRev) setRevealed((prev) => new Set(prev).add(idx))
+                          }}
+                        >
+                          {/* Starburst ring pop when flipping */}
+                          {isRev && (
+                            <motion.div
+                              initial={{ scale: 0.6, opacity: 0.9 }}
+                              animate={{ scale: 1.55, opacity: 0 }}
+                              transition={{ duration: 0.55, ease: 'easeOut' }}
+                              className="pointer-events-none absolute -inset-2 rounded-2xl border-2"
+                              style={{ borderColor: meta.color }}
+                            />
+                          )}
+                          <motion.div
+                            animate={{ rotateY: isRev ? 180 : 0 }}
+                            whileHover={!isRev ? { y: -8, scale: 1.05 } : { scale: 1.03 }}
+                            transition={{ duration: 0.52, ease: [0.22, 1, 0.36, 1] }}
+                            className="relative w-full h-full"
+                            style={{ transformStyle: 'preserve-3d' }}
+                          >
+                            {/* Face-down Back */}
+                            <div
+                              className="absolute inset-0 rounded-xl overflow-hidden border shadow-2xl"
+                              style={{
+                                backfaceVisibility: 'hidden',
+                                borderColor: meta.order >= 3 ? `${meta.color}AA` : 'rgba(192,132,252,0.45)',
+                                boxShadow: meta.order >= 3 ? `0 0 24px -4px ${meta.glow}` : undefined
+                              }}
+                            >
+                              <img
+                                src={getCcgArtUrl('card_back.png')}
+                                alt="Svela"
+                                draggable={false}
+                                className="w-full h-full object-cover"
+                                style={{ imageRendering: 'pixelated' }}
+                              />
+                            </div>
+
+                            {/* Face-up Card */}
+                            <div
+                              className="absolute inset-0 flex items-center justify-center"
+                              style={{
+                                backfaceVisibility: 'hidden',
+                                transform: 'rotateY(180deg)'
+                              }}
+                            >
+                              <HoloCard card={card} ownedCount={1} />
+                            </div>
+                          </motion.div>
+                        </div>
+
+                        <div
+                          className="text-[10px] font-bold uppercase tracking-wider"
+                          style={{ color: isRev ? meta.color : '#CBD5E1' }}
+                        >
+                          {isRev ? (pulled.isNew ? 'NUOVA!' : 'DOPPIA') : 'Clicca per svelare'}
+                        </div>
+                      </motion.div>
+                    )
+                  })}
+                </div>
+
+                <div className="flex items-center gap-3">
+                  {revealed.size < lastOpenedPack.length && (
+                    <button
+                      onClick={handleRevealAllCascade}
+                      className="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition-colors"
+                    >
+                      Rivela Tutte
+                    </button>
+                  )}
+                  <button
+                    onClick={clearLastOpenedPack}
+                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors"
+                  >
+                    {revealed.size < lastOpenedPack.length ? 'Chiudi' : 'Continua'}
+                  </button>
+                </div>
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

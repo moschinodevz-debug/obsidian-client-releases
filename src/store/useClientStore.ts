@@ -415,7 +415,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v6.7.0 inizializzato — Figurine Obsidian CCG (36 carte, 4 pack, missioni Coins e Posti Scambi Survival [Y]), fix Suits con armatura/3D skin e fix rimozione cosmetici [L].'
+            'Obsidian Client v6.7.1 inizializzato — Nuove grafiche e animazioni ultra fluide per apertura pack e flip 3D delle Figurine CCG (in-game [Y] e Launcher), effetti sonori dedicati e barra ESC Liquid Glass responsive.'
         }
       ],
       crashReport: null,

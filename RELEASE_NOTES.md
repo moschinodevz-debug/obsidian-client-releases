@@ -1,3 +1,21 @@
+# Obsidian Client v6.7.1
+
+Grafiche ridisegnate e animazioni ultra fluide per l'apertura dei booster pack e il flip 3D delle **Figurine Obsidian CCG** (sia in-game che nel Launcher), con effetti sonori dedicati e barra del **menu ESC** Liquid Glass completamente responsive.
+
+## Novita principali
+- **Artwork Figurine CCG ridisegnate (`128x160` pixel-art, 42 asset aggiornati)**:
+  - Compositing a 3 passaggi per tutte le 36 figurine con ombra d'appoggio, contorno dark ink definito (`#07090F`), aura laterale per rarita e highlight speculare in alto a sinistra.
+  - Sfondi bioma arricchiti con raggi volumetrici angolati, nubi/luna, elementi iconici (torri ossidiana dell'End con cristalli magenta, cascate di lava e guglie di basalto del Nether, pilastri prismarine oceanici, viticci sculk del Deep Dark), nebbia all'orizzonte e scintille starburst per Epiche, Leggendarie e Mitiche.
+  - Nuove buste pack cilindriche 3D con banda superiore perforata da strappo, doppi riflessi diagonali e stemmi centrali dedicati (`Esploratore`, `Overworld`, `Nether & End`, `Mitico Obsidian`).
+  - Retro carta ridisegnato con doppia cornice smussata viola/ciano, pattern romboidale, anello runico concentrico e cubo Obsidian 3D luminoso.
+- **Animazioni fluide di apertura pack e flip 3D (In-Game `[Y]` + Launcher)**:
+  - In-game (`ObsidianCcgScreen`): nuova sequenza fisica `PACK_INTRO` -> `PACK_CHARGING` -> `PACK_BURST` -> `CARDS_FAN_OUT` con vibrazione crescente, lampo sulla linea di strappo perforata, separazione animata della fascia superiore, flash additivo, onde d'urto concentriche, particelle con gravita, ventaglio elastico delle carte, **flip 3D a coseno**, effetto `"RIVELA TUTTE"` a cascata (`0.13s`), alone pulsante e riflesso olografico diagonale su Epiche/Leggendarie/Mitiche.
+  - Effetti sonori dedicati di apertura, strappo, flip e ritrovamento Leggendario/Mitico integrati con `SimpleSoundInstance`.
+  - Launcher (`CcgView`): nuova apertura a 2 fasi con Framer Motion — busta interattiva con linea di strappo, separazione del top foil, aura radiale di rarita e 28 scintille; poi ventaglio spring e **flip CSS 3D `rotateY(180deg)`** con onda a cascata `"Rivela Tutte"` (`130ms`).
+- **Menu ESC Liquid Glass responsive**:
+  - `PauseScreenMixin` ricalcola dinamicamente dimensioni e layout della dock superiore: ogni pulsante ha larghezza minima `>= 58px` (render uniforme come pillola SDF Liquid Glass tramite `AbstractButtonMixin`), su singola riga centrata con finestre larghe (`>= 510px`) e doppia riga ordinata su finestre strette, senza tagli o sovrapposizioni.
+  - `ObsidianCcgScreen` si integra col menu `ESC` mantenendo in pausa il singleplayer (`isPauseScreen()` attivo quando aperto da `PauseScreen`) con pulsante rapido `<- ESC`, sfondo glass e Kawase blur.
+
 # Obsidian Client v6.7.0
 
 Nuovo **Figurine Obsidian CCG** (Card Collecting Game stile Minecraft con 36 figurine illustrate, 4 booster pack, missioni Survival per Coins, **Posti Scambi Survival** selezionabili in-game e scambi P2P live o col Mercante del Banco), piu fix definitivo per **Suits con armatura/3D skin** e per la **rimozione cosmetici da `[L]`**.

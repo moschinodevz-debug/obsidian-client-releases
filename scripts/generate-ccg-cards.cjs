@@ -329,7 +329,7 @@ function paintCardFrame(cv, rarity, seed) {
   }
 }
 
-function paintBiomeBg(cv, biomeKey, accentHex, seed) {
+function paintBiomeBg(cv, biomeKey, accentHex, rarity, seed) {
   const w = cv.w
   const h = cv.h
   const b = BIOMES[biomeKey] || BIOMES.plains
@@ -342,19 +342,96 @@ function paintBiomeBg(cv, biomeKey, accentHex, seed) {
     const t = Math.min(1, y / horizonY)
     const sky = mixRgb(top, bot, t * t)
     for (let x = 0; x < w; x++) {
-      cv.blend(x, y, sky[0], sky[1], sky[2], 1)
+      // Subtle atmospheric vertical dither
+      const d = (hash2(x >> 1, y >> 1, seed + 3) - 0.5) * 0.04
+      const c = mulRgb(sky, 1 + d)
+      cv.blend(x, y, c[0], c[1], c[2], 1)
     }
   }
 
-  // Distant voxel mountains / pillars silhouette
-  for (let x = 0; x < w; x += 4) {
-    const hh = 8 + Math.floor(hash2(x >> 2, 9, seed) * 26)
-    cv.rect(x, horizonY - hh, 4, hh, mulRgb(bot, 0.62), 0.85)
+  // Angled volumetric light shafts / god-rays across upper sky
+  for (let r = 0; r < 3; r++) {
+    const baseRx = 18 + r * 36 + (hash2(r, 2, seed) - 0.5) * 14
+    for (let y = 6; y < horizonY + 12; y++) {
+      const cx = baseRx + (y / h) * 32
+      const rw = 6 + r * 2 + (y / h) * 10
+      const alpha = (1 - y / (horizonY + 16)) * 0.085
+      for (let x = Math.max(6, Math.floor(cx - rw)); x <= Math.min(w - 7, Math.ceil(cx + rw)); x++) {
+        const f = 1 - Math.abs(x - cx) / rw
+        cv.blend(x, y, 255, 255, 255, alpha * f)
+      }
+    }
   }
 
-  // Ambient moonlight / portal sun behind center
-  cv.addGlow(w * 0.5, h * 0.42, 54, acc, 0.34)
-  cv.addGlow(w * 0.5, h * 0.40, 26, mixRgb(acc, [255, 255, 255], 0.45), 0.30)
+  // Far layered clouds / celestial moon / dimension features
+  if (biomeKey === 'plains' || biomeKey === 'forest' || biomeKey === 'sky') {
+    const mx = 26 + Math.floor(hash2(3, 5, seed) * 28)
+    const my = 24 + Math.floor(hash2(7, 9, seed) * 14)
+    cv.addGlow(mx, my, 20, [224, 242, 254], 0.25)
+    cv.rect(mx - 6, my - 6, 12, 12, [241, 245, 249], 0.65)
+    cv.rect(14, 34, 24, 5, [255, 255, 255], 0.10)
+    cv.rect(86, 26, 28, 6, [255, 255, 255], 0.10)
+  }
+
+  // Biome-specific midground landmarks behind the subject
+  if (biomeKey === 'end') {
+    // Obsidian pillars with magenta crystal tops
+    for (const [px, ph] of [[14, 56], [30, 38], [94, 48], [108, 62]]) {
+      cv.rect(px, horizonY - ph, 10, ph, [16, 10, 26], 0.92)
+      cv.rect(px, horizonY - ph, 2, ph, [76, 29, 149], 0.5)
+      cv.diamond(px + 5, horizonY - ph - 4, 3, 4, hex('#e879f9'), 0.9)
+      cv.addGlow(px + 5, horizonY - ph - 4, 8, hex('#d946ef'), 0.45)
+    }
+  } else if (biomeKey === 'nether') {
+    // Basalt spires & distant molten lava falls
+    for (const [px, ph] of [[14, 60], [98, 56]]) {
+      cv.rect(px, 6, 8, horizonY - 6, hex('#f97316'), 0.55)
+      cv.rect(px + 2, 6, 3, horizonY - 6, hex('#fde047'), 0.55)
+      cv.addGlow(px + 4, horizonY - 8, 16, hex('#f97316'), 0.35)
+    }
+    for (let x = 0; x < w; x += 6) {
+      const hh = 12 + Math.floor(hash2(x >> 2, 9, seed) * 32)
+      cv.rect(x, horizonY - hh, 6, hh, mulRgb(bot, 0.48), 0.9)
+    }
+  } else if (biomeKey === 'ocean') {
+    // Prismarine temple columns & caustic light streaks
+    for (const [px, ph] of [[16, 52], [96, 44]]) {
+      cv.rect(px, horizonY - ph, 10, ph, hex('#0f766e'), 0.6)
+      cv.rect(px + 2, horizonY - ph + 4, 2, ph - 8, hex('#5eead4'), 0.35)
+    }
+    for (let i = 0; i < 6; i++) {
+      cv.line(18 + i * 18, 6, 30 + i * 16, horizonY, 3, hex('#7dd3fc'), 0.08)
+    }
+  } else if (biomeKey === 'deepdark') {
+    // Glowing sculk tendrils climbing pillars
+    for (const px of [12, 26, 98, 110]) {
+      cv.rect(px, 14, 6, horizonY - 14, [6, 20, 26], 0.9)
+      for (let ty = 20; ty < horizonY; ty += 12) {
+        cv.rect(px + 1, ty, 3, 3, hex('#2dd4bf'), 0.7)
+        cv.addGlow(px + 2, ty + 1, 5, hex('#14b8a6'), 0.35)
+      }
+    }
+  } else {
+    // Two-layer parallax voxel hills
+    for (let x = 0; x < w; x += 4) {
+      const hh = 14 + Math.floor(hash2(x >> 2, 5, seed) * 24)
+      cv.rect(x, horizonY - hh, 4, hh, mulRgb(bot, 0.48), 0.78)
+    }
+    for (let x = 0; x < w; x += 4) {
+      const hh = 6 + Math.floor(hash2(x >> 2, 9, seed) * 16)
+      cv.rect(x, horizonY - hh, 4, hh, mulRgb(bot, 0.72), 0.92)
+    }
+  }
+
+  // Horizon atmospheric mist band
+  for (let y = horizonY - 16; y <= horizonY + 2; y++) {
+    const f = 1 - Math.abs(y - (horizonY - 4)) / 14
+    if (f > 0) cv.rect(0, y, w, 1, mixRgb(bot, acc, 0.38), f * 0.28)
+  }
+
+  // Ambient central halo behind subject
+  cv.addGlow(w * 0.5, h * 0.42, 60, acc, 0.42)
+  cv.addGlow(w * 0.5, h * 0.40, 28, mixRgb(acc, [255, 255, 255], 0.52), 0.34)
 
   // Ground slab + pixelated grass/stone lip
   const gr = hex(b.ground)
@@ -363,30 +440,91 @@ function paintBiomeBg(cv, biomeKey, accentHex, seed) {
     const depth = (y - horizonY) / (h - horizonY)
     for (let x = 0; x < w; x++) {
       const n = (hash2(x >> 2, y >> 2, seed + 17) - 0.5) * 0.14
-      const base = y < horizonY + 5 ? gt : mulRgb(gr, 1 - depth * 0.45)
+      const base = y < horizonY + 5 ? gt : mulRgb(gr, 1 - depth * 0.48)
       const c = mulRgb(base, 1 + n)
       cv.blend(x, y, c[0], c[1], c[2], 1)
     }
   }
 
   // Glowing pedestal circle under subject
-  cv.addGlow(w * 0.5, h * 0.72, 34, acc, 0.28)
-  for (let dx = -34; dx <= 34; dx++) {
-    const dyMax = Math.round(Math.sqrt(1 - (dx / 34) ** 2) * 7)
+  cv.addGlow(w * 0.5, h * 0.72, 38, acc, 0.36)
+  for (let dx = -38; dx <= 38; dx++) {
+    const dyMax = Math.round(Math.sqrt(1 - (dx / 38) ** 2) * 8)
     for (let dy = -dyMax; dy <= dyMax; dy++) {
-      cv.blend(w / 2 + dx, Math.round(h * 0.73 + dy), acc[0], acc[1], acc[2], 0.16)
+      cv.blend(w / 2 + dx, Math.round(h * 0.73 + dy), acc[0], acc[1], acc[2], 0.22)
     }
   }
 
-  // Atmospheric particles
+  // Atmospheric particles + bright starburst flecks on high-rarity cards
   const pCol = hex(b.particle)
-  for (let i = 0; i < 34; i++) {
+  const highRarity = rarity === 'epic' || rarity === 'legendary' || rarity === 'mythic'
+  for (let i = 0; i < (highRarity ? 42 : 30); i++) {
     const px = 10 + Math.floor(hash2(i, 3, seed) * (w - 20))
     const py = 10 + Math.floor(hash2(i, 7, seed) * (h - 32))
-    const sz = hash2(i, 11, seed) > 0.75 ? 2 : 1
-    cv.rect(px, py, sz, sz, pCol, 0.45 + hash2(i, 13, seed) * 0.5)
+    const sz = hash2(i, 11, seed) > 0.78 ? 2 : 1
+    cv.rect(px, py, sz, sz, pCol, 0.48 + hash2(i, 13, seed) * 0.5)
     if (b.mood === 'embers' || b.mood === 'sculk') {
-      cv.addGlow(px, py, 4, pCol, 0.28)
+      cv.addGlow(px, py, 4, pCol, 0.32)
+    }
+    if (highRarity && i < 6) {
+      cv.rect(px - 2, py, 5, 1, [255, 255, 255], 0.85)
+      cv.rect(px, py - 2, 1, 5, [255, 255, 255], 0.85)
+      cv.addGlow(px, py, 6, acc, 0.42)
+    }
+  }
+}
+
+// 3-pass TCG Subject Compositor: soft shadow + 1px dark ink outline + directional rim highlight
+function compositeSubject(bg, subj, accentHex) {
+  const w = bg.w
+  const h = bg.h
+  const acc = hex(accentHex)
+  // Pass 1: grounded oval drop shadow + outer accent aura
+  bg.addGlow(w * 0.5, h * 0.71, 30, [0, 0, 0], 0.46)
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const a = subj.buf[(y * w + x) * 4 + 3]
+      if (a > 90) continue
+      const nA = Math.max(
+        subj.buf[((y - 1) * w + x) * 4 + 3],
+        subj.buf[((y + 1) * w + x) * 4 + 3],
+        subj.buf[(y * w + x - 1) * 4 + 3],
+        subj.buf[(y * w + x + 1) * 4 + 3]
+      )
+      if (nA > 140) {
+        bg.blend(x, y, 7, 9, 15, 0.88) // crisp dark ink outline
+      } else {
+        const n2 = Math.max(
+          y > 2 ? subj.buf[((y - 2) * w + x) * 4 + 3] : 0,
+          y < h - 3 ? subj.buf[((y + 2) * w + x) * 4 + 3] : 0,
+          x > 2 ? subj.buf[(y * w + x - 2) * 4 + 3] : 0,
+          x < w - 3 ? subj.buf[(y * w + x + 2) * 4 + 3] : 0
+        )
+        if (n2 > 140) {
+          bg.blend(x, y, acc[0], acc[1], acc[2], 0.24) // subtle rim aura
+        }
+      }
+    }
+  }
+  // Pass 2: composite foreground + top-left subtle specular rim light
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4
+      const a = subj.buf[i + 3] / 255
+      if (a <= 0.01) continue
+      let r = subj.buf[i]
+      let g = subj.buf[i + 1]
+      let b = subj.buf[i + 2]
+      if (x > 0 && y > 0 && a > 0.7) {
+        const upEmpty = subj.buf[((y - 1) * w + x) * 4 + 3] < 40
+        const leftEmpty = subj.buf[(y * w + x - 1) * 4 + 3] < 40
+        if (upEmpty || leftEmpty) {
+          r = clamp(r + 28)
+          g = clamp(g + 28)
+          b = clamp(b + 32)
+        }
+      }
+      bg.blend(x, y, r, g, b, a)
     }
   }
 }
@@ -911,7 +1049,7 @@ const CARD_DEFS = [
   }}
 ]
 
-function generatePack(fileName, topHex, botHex, accentHex, seed) {
+function generatePack(fileName, topHex, botHex, accentHex, styleKey, seed) {
   const w = 128
   const h = 160
   const cv = new Canvas(w, h)
@@ -923,35 +1061,94 @@ function generatePack(fileName, topHex, botHex, accentHex, seed) {
     const t = y / (h - 1)
     const c = mixRgb(top, bot, t)
     for (let x = 0; x < w; x++) {
-      // Vertical metallic foil sheen
-      const sheen = Math.pow(Math.max(0, Math.sin((x / w) * Math.PI * 2 + 0.5)), 4) * 0.22
-      const crimp = y < 12 || y > h - 13 ? ((x % 4 < 2) ? 0.16 : -0.18) : 0
-      const out = mulRgb(c, 1 + sheen + crimp)
+      // Realistic 3D cylindrical pouch lighting (dark edges, bright dual vertical foil ribbons)
+      const nx = (x / (w - 1)) * 2 - 1
+      const cyl = Math.sqrt(Math.max(0.18, 1 - nx * nx * 0.78))
+      const foil = Math.pow(Math.max(0, Math.sin((x / w) * Math.PI * 2.4 + 0.65)), 5) * 0.28
+      const crimp = y < 14 || y > h - 15 ? ((x % 4 < 2) ? 0.18 : -0.22) : 0
+      const out = mulRgb(c, cyl * (0.94 + foil) + crimp)
       cv.blend(x, y, out[0], out[1], out[2], 1)
     }
   }
 
-  // Border crimp seams
-  cv.rect(0, 12, w, 2, acc, 0.9)
-  cv.rect(0, h - 14, w, 2, acc, 0.9)
-  cv.rect(2, 14, 2, h - 28, acc, 0.45)
-  cv.rect(w - 4, 14, 2, h - 28, acc, 0.45)
+  // Serrated perforated tear-strip at y=14..18 with side tear notches
+  cv.rect(0, 14, w, 2, acc, 0.95)
+  cv.rect(0, h - 16, w, 2, acc, 0.95)
+  for (let x = 4; x < w - 4; x += 6) {
+    cv.rect(x, 18, 3, 1, [255, 255, 255], 0.55)
+  }
+  cv.rect(0, 16, 4, 4, [0, 0, 0], 0.85)
+  cv.rect(w - 4, 16, 4, 4, [0, 0, 0], 0.85)
+  cv.rect(2, 16, 2, h - 32, acc, 0.45)
+  cv.rect(w - 4, 16, 2, h - 32, acc, 0.45)
 
-  // Center holographic emblem
-  cv.addGlow(64, 80, 48, acc, 0.48)
-  cv.diamond(64, 80, 32, 40, mulRgb(bot, 0.7), 0.95)
-  cv.diamond(64, 80, 27, 34, acc, 0.95)
-  cv.diamond(64, 80, 22, 28, mulRgb(top, 0.85), 1)
-  cv.isoCube(64, 80, 14, mixRgb(acc, [255, 255, 255], 0.5), acc, mulRgb(acc, 0.55), 0.06, seed)
+  // Center radiant medallion backdrop
+  cv.addGlow(64, 82, 54, acc, 0.52)
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2
+    cv.line(64, 82, 64 + Math.cos(a) * 52, 82 + Math.sin(a) * 52, 2.5, acc, 0.14)
+  }
+  cv.diamond(64, 82, 36, 44, mulRgb(bot, 0.55), 0.96)
+  cv.diamond(64, 82, 32, 39, acc, 0.96)
+  cv.diamond(64, 82, 27, 33, mulRgb(top, 0.78), 1)
 
-  // Diagonal foil highlights
-  for (let y = 14; y < h - 14; y++) {
+  // Unique sculpted center crest per booster pack
+  if (styleKey === 'starter') {
+    // Silver/emerald crossed pickaxe + gem
+    for (let i = 0; i < 7; i++) {
+      cv.vox(48 + i * 5, 96 - i * 5, 6, 6, hex('#92400e'), 0.08, 0.06, 10 + i)
+      cv.vox(80 - i * 5, 96 - i * 5, 6, 6, hex('#92400e'), 0.08, 0.06, 20 + i)
+    }
+    cv.vox(54, 58, 22, 6, hex('#e2e8f0'), 0.14, 0.04, 30)
+    cv.diamond(64, 82, 8, 10, hex('#38bdf8'), 1)
+    cv.diamond(62, 79, 3, 4, [255, 255, 255], 0.9)
+  } else if (styleKey === 'overworld') {
+    // Emerald & gold grass block + Diamond Sword behind
+    for (let i = 0; i < 9; i++) {
+      cv.vox(42 + i * 5, 102 - i * 5, 6, 6, hex('#67e8f9'), 0.14, 0.05, 10 + i)
+    }
+    cv.isoCube(64, 83, 15, hex('#4ade80'), hex('#78350f'), hex('#5c2d0e'), 0.08, seed)
+    cv.diamond(64, 56, 6, 6, hex('#fde047'), 1)
+  } else if (styleKey === 'nether_end') {
+    // Split molten flame & void crystal medallion
+    for (let y = 50; y <= 114; y++) {
+      for (let x = 36; x <= 63; x++) {
+        if (Math.abs(x - 64) / 26 + Math.abs(y - 82) / 32 <= 1) {
+          cv.blend(x, y, 249, 115, 22, 0.28)
+        }
+      }
+      for (let x = 64; x <= 92; x++) {
+        if (Math.abs(x - 64) / 26 + Math.abs(y - 82) / 32 <= 1) {
+          cv.blend(x, y, 192, 132, 252, 0.28)
+        }
+      }
+    }
+    cv.isoCube(64, 82, 14, hex('#fde047'), hex('#ea580c'), hex('#7e22ce'), 0.08, seed)
+  } else {
+    // Mythic Obsidian: arcane halo rings + prismatic floating crystal crown + core
+    for (let a = 0; a < 48; a++) {
+      const th = (a / 48) * Math.PI * 2
+      cv.rect(Math.round(64 + Math.cos(th) * 28), Math.round(82 + Math.sin(th) * 28), 2, 2, hex('#67e8f9'), 0.72)
+    }
+    cv.vox(52, 54, 6, 9, hex('#fde047'), 0.16, 0.04, 1)
+    cv.vox(61, 49, 6, 14, hex('#fef08a'), 0.18, 0.04, 2)
+    cv.vox(70, 54, 6, 9, hex('#fde047'), 0.16, 0.04, 3)
+    cv.isoCube(64, 85, 15, hex('#67e8f9'), hex('#e879f9'), hex('#4c1d95'), 0.06, seed)
+  }
+
+  // Twin diagonal holographic gloss sweeps
+  for (let y = 16; y < h - 16; y++) {
     for (let x = 0; x < w; x++) {
-      const d = (x + y * 0.7 - 95) / 14
-      const g = Math.exp(-d * d) * 0.18
+      const d1 = (x + y * 0.65 - 88) / 11
+      const d2 = (x + y * 0.65 - 122) / 6
+      const g = Math.exp(-d1 * d1) * 0.20 + Math.exp(-d2 * d2) * 0.14
       if (g > 0.02) cv.blend(x, y, 255, 255, 255, g)
     }
   }
+
+  // Subtle decorative bottom pill bars
+  cv.rect(24, h - 32, 80, 3, acc, 0.85)
+  cv.rect(36, h - 26, 56, 2, [255, 255, 255], 0.55)
 
   saveBoth(fileName, w, h, cv.buf)
 }
@@ -960,9 +1157,10 @@ function generateCardBack() {
   const w = 128
   const h = 160
   const cv = new Canvas(w, h)
-  const bg0 = hex('#090512')
-  const bg1 = hex('#1d1036')
+  const bg0 = hex('#080410')
+  const bg1 = hex('#241046')
   const gold = hex('#c084fc')
+  const cyan = hex('#67e8f9')
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const dx = (x - w / 2) / (w / 2)
@@ -970,17 +1168,38 @@ function generateCardBack() {
       const d = Math.min(1, Math.hypot(dx, dy))
       const c = mixRgb(bg1, bg0, d)
       cv.blend(x, y, c[0], c[1], c[2], 1)
+      // Subtle diamond lattice filigree
+      const pat = (Math.abs((x + y) % 16 - 8) === 0 || Math.abs((x - y + 256) % 16 - 8) === 0)
+      if (pat && x > 10 && x < w - 10 && y > 10 && y < h - 10) {
+        cv.blend(x, y, gold[0], gold[1], gold[2], 0.10)
+      }
     }
   }
-  // Ornate border
-  cv.rect(6, 6, w - 12, 2, gold, 0.85)
-  cv.rect(6, h - 8, w - 12, 2, gold, 0.85)
-  cv.rect(6, 6, 2, h - 12, gold, 0.85)
-  cv.rect(w - 8, 6, 2, h - 12, gold, 0.85)
-  cv.addGlow(64, 80, 44, hex('#a855f7'), 0.45)
-  cv.diamond(64, 80, 28, 36, hex('#581c87'), 0.95)
-  cv.diamond(64, 80, 23, 30, hex('#c084fc'), 0.9)
-  cv.isoCube(64, 80, 13, hex('#e879f9'), hex('#9333ea'), hex('#4c1d95'), 0.06, 99)
+  // Ornate double beveled frame
+  cv.rect(5, 5, w - 10, 2, gold, 0.92)
+  cv.rect(5, h - 7, w - 10, 2, gold, 0.92)
+  cv.rect(5, 5, 2, h - 10, gold, 0.92)
+  cv.rect(w - 7, 5, 2, h - 10, gold, 0.92)
+  cv.rect(9, 9, w - 18, 1, cyan, 0.45)
+  cv.rect(9, h - 10, w - 18, 1, cyan, 0.45)
+  cv.rect(9, 9, 1, h - 18, cyan, 0.45)
+  cv.rect(w - 10, 9, 1, h - 18, cyan, 0.45)
+
+  for (const [cx, cy] of [[10, 10], [w - 11, 10], [10, h - 11], [w - 11, h - 11]]) {
+    cv.diamond(cx, cy, 5, 5, hex('#581c87'), 1)
+    cv.diamond(cx, cy, 3, 3, cyan, 1)
+  }
+
+  // Concentric arcane rings + glowing 3D Obsidian cube
+  cv.addGlow(64, 80, 50, hex('#a855f7'), 0.52)
+  for (let a = 0; a < 48; a++) {
+    const th = (a / 48) * Math.PI * 2
+    cv.rect(Math.round(64 + Math.cos(th) * 34), Math.round(80 + Math.sin(th) * 34), 2, 2, cyan, 0.55)
+  }
+  cv.diamond(64, 80, 28, 36, hex('#4c1d95'), 0.98)
+  cv.diamond(64, 80, 24, 31, gold, 0.95)
+  cv.diamond(64, 80, 20, 26, hex('#1a0a2e'), 1)
+  cv.isoCube(64, 81, 13, hex('#e879f9'), hex('#9333ea'), hex('#4c1d95'), 0.06, 99)
   saveBoth('card_back.png', w, h, cv.buf)
 }
 
@@ -1015,15 +1234,17 @@ function main() {
   for (let i = 0; i < CARD_DEFS.length; i++) {
     const def = CARD_DEFS[i]
     const cv = new Canvas(128, 160)
-    paintBiomeBg(cv, def.biome, def.accent, 100 + i * 7)
-    def.draw(cv)
+    paintBiomeBg(cv, def.biome, def.accent, def.rarity, 100 + i * 7)
+    const subj = new Canvas(128, 160)
+    def.draw(subj)
+    compositeSubject(cv, subj, def.accent)
     paintCardFrame(cv, def.rarity, 500 + i * 13)
     saveBoth(`${def.id}.png`, 128, 160, cv.buf)
   }
-  generatePack('pack_starter.png', '#334155', '#0f172a', '#94a3b8', 1)
-  generatePack('pack_overworld.png', '#047857', '#052e16', '#34d399', 2)
-  generatePack('pack_nether_end.png', '#7e22ce', '#450a0a', '#fb923c', 3)
-  generatePack('pack_mythic_obsidian.png', '#a21caf', '#090512', '#67e8f9', 4)
+  generatePack('pack_starter.png', '#334155', '#0f172a', '#94a3b8', 'starter', 1)
+  generatePack('pack_overworld.png', '#047857', '#052e16', '#34d399', 'overworld', 2)
+  generatePack('pack_nether_end.png', '#7e22ce', '#450a0a', '#fb923c', 'nether_end', 3)
+  generatePack('pack_mythic_obsidian.png', '#a21caf', '#090512', '#67e8f9', 'mythic', 4)
   generateCardBack()
   generateTradeSpotIcon()
 
