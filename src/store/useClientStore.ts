@@ -415,7 +415,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v6.8.0 inizializzato — Nuova Free Camera Fair-Play [F6] stile Spectator (rotellina velocita, collisione anti-XRay, zero packet spoofing, limite 48m su server multiplayer e uscita automatica se colpito).'
+            'Obsidian Client v6.9.0 inizializzato — Ispezione 3D cliccabile su tutte le Figurine CCG (in-game [Y] e Launcher) con flip 180 gradi, barre ATK/DEF ed effetti speciali dedicati per Rare, Epiche, Leggendarie e Mitiche.'
         }
       ],
       crashReport: null,

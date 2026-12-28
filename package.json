@@ -1,10 +1,10 @@
 {
   "name": "obsidian-lunar-client",
-  "version": "6.8.0",
+  "version": "6.9.0",
   "description": "Obsidian Client - Next-Gen Minecraft Client & Launcher (Lunar Parity, Cracked/Premium, Minecraft 26.3 & Autonomous Mod Engine)",
   "main": "./out/main/index.js",
   "author": "moschinodevz-debug",
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "https://github.com/moschinodevz-debug/obsidian-client-releases.git"
@@ -94,7 +94,13 @@
         ]
       }
     ],
-    "copyright": "Copyright (c) 2026 Obsidian Client",
+    "copyright": "Copyright (c) 2026 Obsidian Client - GNU GPL v3.0",
+    "extraFiles": [
+      {
+        "from": "LICENSE",
+        "to": "LICENSE.txt"
+      }
+    ],
     "win": {
       "verifyUpdateCodeSignature": false,
       "requestedExecutionLevel": "asInvoker",

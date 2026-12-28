@@ -154,4 +154,44 @@ public final class ObsidianCcgCatalog {
             default -> "Comune";
         };
     }
+
+    public static String specialEffectLabel(CardDef def) {
+        if (def == null) return "FINITURA CLASSICA";
+        return switch (def.id) {
+            case "obsidian_void_dragon" -> "FULMINI DEL VUOTO & AURA COSMICA";
+            case "warden_sonic_lord" -> "ONDE SONIC BOOM SCULK";
+            case "wither_boss" -> "SCARICHE ANIMA & CENERE";
+            case "ender_dragon" -> "RAGGI CRISTALLO DELL'END";
+            case "netherite_forge" -> "BRACI DI MAGMA & CALORE";
+            case "beacon_pyramid" -> "FASCIO DI LUCE CELESTE";
+            case "dragon_egg" -> "ANELLI TELETRASPORTO END";
+            default -> switch (def.rarity == null ? "common" : def.rarity) {
+                case "mythic" -> "AURA COSMICA PRISMATICA";
+                case "legendary" -> "AURA SOLARE LEGGENDARIA";
+                case "epic" -> "RIFLESSO OLOGRAFICO ARCANO";
+                case "rare" -> "BAGLIORE ZAFFIRO";
+                default -> "FINITURA CLASSICA";
+            };
+        };
+    }
+
+    public static int secondaryFxColor(CardDef def) {
+        if (def == null) return 0xE2E8F0;
+        return switch (def.id) {
+            case "obsidian_void_dragon" -> 0x38BDF8;
+            case "warden_sonic_lord" -> 0x67E8F9;
+            case "wither_boss" -> 0x0EA5E9;
+            case "ender_dragon" -> 0xA855F7;
+            case "netherite_forge" -> 0xFACC15;
+            case "beacon_pyramid" -> 0xE0F2FE;
+            case "dragon_egg" -> 0xE879F9;
+            default -> switch (def.rarity == null ? "common" : def.rarity) {
+                case "mythic" -> 0x38BDF8;
+                case "legendary" -> 0xFDE047;
+                case "epic" -> 0x38BDF8;
+                case "rare" -> 0x93C5FD;
+                default -> 0xE2E8F0;
+            };
+        };
+    }
 }

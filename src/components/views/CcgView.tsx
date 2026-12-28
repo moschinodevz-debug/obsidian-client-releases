@@ -14,9 +14,22 @@ import {
   Shield,
   Sword,
   RefreshCw,
-  ArrowLeftRight
+  ArrowLeftRight,
+  Eye,
+  RotateCw,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  Zap
 } from 'lucide-react'
-import { CCG_CARDS, CCG_CARDS_BY_ID, CCG_PACKS, CCG_RARITY_META, getCcgArtUrl } from '@/data/ccgCatalog'
+import {
+  CCG_CARDS,
+  CCG_CARDS_BY_ID,
+  CCG_PACKS,
+  CCG_RARITY_META,
+  getCcgArtUrl,
+  getCcgCardFxMeta
+} from '@/data/ccgCatalog'
 import { useCcgStore } from '@/store/useCcgStore'
 import { useClientStore } from '@/store/useClientStore'
 import type { CcgCardDef, CcgRarity } from '@/types/client'
@@ -37,7 +50,10 @@ const HoloCard: React.FC<HoloCardProps> = ({ card, ownedCount, selected, large, 
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, hovering: false })
   const meta = CCG_RARITY_META[card.rarity]
   const owned = ownedCount > 0
-  const isHolo = owned && (card.rarity === 'epic' || card.rarity === 'legendary' || card.rarity === 'mythic')
+  const isRare = owned && card.rarity === 'rare'
+  const isEpic = owned && card.rarity === 'epic'
+  const isLegendary = owned && card.rarity === 'legendary'
+  const isMythic = owned && card.rarity === 'mythic'
 
   const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -62,75 +78,594 @@ const HoloCard: React.FC<HoloCardProps> = ({ card, ownedCount, selected, large, 
     >
       <div
         className={cn(
-          'relative rounded-xl overflow-hidden border transition-[transform,box-shadow] duration-150 ease-out bg-[#10121A]',
+          'relative rounded-xl transition-[transform,box-shadow] duration-150 ease-out',
           large ? 'w-[220px] h-[275px]' : 'w-full aspect-[4/5]',
+          (isLegendary || isMythic) ? 'p-[2px]' : 'p-0',
           selected && 'ring-2 ring-offset-2 ring-offset-[#0B0C10]'
         )}
         style={{
-          transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(${tilt.hovering ? 1.03 : 1})`,
-          borderColor: owned ? meta.color : 'rgba(255,255,255,0.08)',
-          boxShadow: owned && (tilt.hovering || selected || large) ? `0 12px 32px -8px ${meta.glow}` : undefined,
+          transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(${tilt.hovering ? 1.035 : 1})`,
+          boxShadow:
+            owned && (tilt.hovering || selected || large || isLegendary || isMythic)
+              ? isMythic
+                ? '0 14px 36px -8px rgba(244,114,182,0.65), 0 0 22px -6px rgba(56,189,248,0.55)'
+                : isLegendary
+                  ? '0 14px 34px -8px rgba(251,191,36,0.58)'
+                  : `0 12px 32px -8px ${meta.glow}`
+              : undefined,
           ['--tw-ring-color' as string]: meta.color
         }}
       >
-        <img
-          src={getCcgArtUrl(owned ? `${card.id}.png` : 'card_back.png')}
-          alt={owned ? card.name : 'Bloccata'}
-          draggable={false}
+        {/* Spinning animated conic gradient frame for Legendary & Mythic */}
+        {(isLegendary || isMythic) && (
+          <div className="pointer-events-none absolute inset-0 rounded-xl overflow-hidden">
+            <div
+              className={cn(
+                'absolute -inset-[60%]',
+                isMythic ? 'ccg-border-mythic' : 'ccg-border-legendary'
+              )}
+            />
+          </div>
+        )}
+
+        <div
           className={cn(
-            'w-full h-full object-cover',
-            !owned && 'opacity-45 grayscale-[35%]'
+            'relative w-full h-full rounded-[10px] overflow-hidden bg-[#10121A]',
+            !(isLegendary || isMythic) && 'border'
           )}
-          style={{ imageRendering: 'pixelated' }}
-        />
-
-        {/* Dynamic holographic glare */}
-        {isHolo && (
-          <div
-            className="pointer-events-none absolute inset-0 transition-opacity duration-150"
-            style={{
-              opacity: tilt.hovering ? 0.55 : 0.16,
-              background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.65) 0%, rgba(192,132,252,0.22) 28%, rgba(56,189,248,0.16) 52%, transparent 72%)`,
-              mixBlendMode: 'screen'
-            }}
+          style={
+            !(isLegendary || isMythic)
+              ? { borderColor: owned ? meta.color : 'rgba(255,255,255,0.08)' }
+              : undefined
+          }
+        >
+          <img
+            src={getCcgArtUrl(owned ? `${card.id}.png` : 'card_back.png')}
+            alt={owned ? card.name : 'Bloccata'}
+            draggable={false}
+            className={cn(
+              'w-full h-full object-cover',
+              !owned && 'opacity-45 grayscale-[35%]'
+            )}
+            style={{ imageRendering: 'pixelated' }}
           />
-        )}
 
-        {/* Duplicate badge */}
-        {ownedCount >= 2 && (
-          <div className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-[#0B0D14]/90 border border-amber-400/50 text-[10px] font-mono font-bold text-amber-300">
-            x{ownedCount}
-          </div>
-        )}
+          {/* Tiered Holographic Glare & Prism Foil */}
+          {isRare && (
+            <div
+              className="pointer-events-none absolute inset-0 transition-opacity duration-150"
+              style={{
+                opacity: tilt.hovering ? 0.42 : 0.12,
+                background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(186,230,253,0.65) 0%, rgba(56,189,248,0.22) 38%, transparent 72%)`,
+                mixBlendMode: 'screen'
+              }}
+            />
+          )}
+          {isEpic && (
+            <div
+              className="pointer-events-none absolute inset-0 transition-opacity duration-150"
+              style={{
+                opacity: tilt.hovering ? 0.58 : 0.2,
+                background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.68) 0%, rgba(192,132,252,0.34) 30%, rgba(56,189,248,0.2) 55%, transparent 75%)`,
+                mixBlendMode: 'screen'
+              }}
+            />
+          )}
+          {isLegendary && (
+            <div
+              className="pointer-events-none absolute inset-0 transition-opacity duration-150"
+              style={{
+                opacity: tilt.hovering ? 0.72 : 0.3,
+                background: `linear-gradient(${115 + (tilt.gx - 50) * 0.8}deg, transparent 15%, rgba(254,240,138,0.45) 38%, rgba(255,255,255,0.72) 50%, rgba(251,146,60,0.38) 62%, transparent 85%)`,
+                mixBlendMode: 'screen'
+              }}
+            />
+          )}
+          {isMythic && (
+            <div
+              className="pointer-events-none absolute inset-0 transition-opacity duration-150"
+              style={{
+                opacity: tilt.hovering ? 0.82 : 0.36,
+                background: `linear-gradient(${120 + (tilt.gx - 50) * 1.1}deg, transparent 8%, rgba(244,114,182,0.45) 26%, rgba(168,85,247,0.42) 42%, rgba(255,255,255,0.75) 52%, rgba(56,189,248,0.46) 66%, rgba(250,204,21,0.38) 80%, transparent 94%)`,
+                mixBlendMode: 'screen'
+              }}
+            />
+          )}
 
-        {/* Card number */}
-        <div className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[#0B0D14]/80 text-[9px] font-mono text-zinc-300">
-          #{String(card.number).padStart(2, '0')}
-        </div>
+          {/* Corner glints on Legendary & Mythic cards */}
+          {(isLegendary || isMythic) && (
+            <>
+              <span
+                className="pointer-events-none absolute top-1.5 left-1.5 w-2 h-2 rounded-full animate-pulse"
+                style={{
+                  backgroundColor: isMythic ? '#67E8F9' : '#FEF08A',
+                  boxShadow: isMythic ? '0 0 10px #F472B6' : '0 0 10px #FBBF24'
+                }}
+              />
+              <span
+                className="pointer-events-none absolute bottom-10 right-1.5 w-1.5 h-1.5 rounded-full animate-pulse"
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  boxShadow: isMythic ? '0 0 8px #38BDF8' : '0 0 8px #FBBF24'
+                }}
+              />
+            </>
+          )}
 
-        {/* Locked icon */}
-        {!owned && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="w-9 h-9 rounded-full bg-[#0B0D14]/80 border border-white/15 flex items-center justify-center">
-              <Lock className="w-4 h-4 text-zinc-400" />
+          {/* Duplicate badge */}
+          {ownedCount >= 2 && (
+            <div className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-[#0B0D14]/90 border border-amber-400/50 text-[10px] font-mono font-bold text-amber-300">
+              x{ownedCount}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Bottom nameplate */}
-        <div className="absolute bottom-0 inset-x-0 px-2 pb-1.5 pt-4 bg-gradient-to-t from-[#090A10] via-[#090A10]/85 to-transparent">
-          <div className="text-[11px] font-bold text-white truncate text-center leading-tight">
-            {owned ? card.name : 'Sconosciuta'}
+          {/* Card number */}
+          <div className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[#0B0D14]/80 text-[9px] font-mono text-zinc-300">
+            #{String(card.number).padStart(2, '0')}
           </div>
-          <div
-            className="text-[9px] font-semibold uppercase tracking-wider text-center mt-0.5"
-            style={{ color: owned ? meta.color : '#64748B' }}
-          >
-            {meta.label}
+
+          {/* Locked icon */}
+          {!owned && (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="w-9 h-9 rounded-full bg-[#0B0D14]/80 border border-white/15 flex items-center justify-center">
+                <Lock className="w-4 h-4 text-zinc-400" />
+              </div>
+            </div>
+          )}
+
+          {/* Bottom nameplate */}
+          <div className="absolute bottom-0 inset-x-0 px-2 pb-1.5 pt-4 bg-gradient-to-t from-[#090A10] via-[#090A10]/85 to-transparent">
+            <div className="text-[11px] font-bold text-white truncate text-center leading-tight">
+              {owned ? card.name : 'Sconosciuta'}
+            </div>
+            <div
+              className="text-[9px] font-semibold uppercase tracking-wider text-center mt-0.5"
+              style={{ color: owned ? meta.color : '#64748B' }}
+            >
+              {meta.label}
+            </div>
           </div>
         </div>
       </div>
     </div>
+  )
+}
+
+interface CardShowcaseModalProps {
+  card: CcgCardDef
+  ownedCount: number
+  flipped: boolean
+  onToggleFlip: () => void
+  onClose: () => void
+  onPrev: () => void
+  onNext: () => void
+  onSalvage: (cardId: string) => void
+}
+
+const CardShowcaseModal: React.FC<CardShowcaseModalProps> = ({
+  card,
+  ownedCount,
+  flipped,
+  onToggleFlip,
+  onClose,
+  onPrev,
+  onNext,
+  onSalvage
+}) => {
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, hovering: false })
+  const meta = CCG_RARITY_META[card.rarity]
+  const fx = getCcgCardFxMeta(card)
+  const owned = ownedCount > 0
+  const isLegendary = owned && card.rarity === 'legendary'
+  const isMythic = owned && card.rarity === 'mythic'
+  const isHighFx = owned && (card.rarity === 'epic' || isLegendary || isMythic)
+
+  const handleStageMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+    const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+    setTilt({
+      rx: (0.5 - py) * 24,
+      ry: (px - 0.5) * 24,
+      gx: px * 100,
+      gy: py * 100,
+      hovering: true
+    })
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onClose}
+      className="fixed inset-0 z-[60] bg-[#05030B]/88 backdrop-blur-2xl flex items-center justify-center p-4 sm:p-6"
+    >
+      <motion.div
+        initial={{ scale: 0.88, y: 24, opacity: 0 }}
+        animate={{ scale: 1, y: 0, opacity: 1 }}
+        exit={{ scale: 0.92, y: 16, opacity: 0 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-[820px] rounded-3xl bg-[#100B1C]/95 border border-white/[0.12] shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-[1fr_340px]"
+      >
+        {/* Top accent hairline */}
+        <div
+          className="absolute inset-x-0 top-0 h-[2px] z-20"
+          style={{
+            background: isMythic
+              ? 'linear-gradient(90deg, #F472B6, #A855F7, #38BDF8, #FACC15, #F472B6)'
+              : isLegendary
+                ? 'linear-gradient(90deg, transparent, #FBBF24, #FEF08A, #F97316, transparent)'
+                : `linear-gradient(90deg, transparent, ${meta.color}, transparent)`
+          }}
+        />
+
+        {/* Close Button */}
+        <button
+          onClick={onClose}
+          className="absolute top-3.5 right-3.5 z-30 w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-rose-500/80 border border-white/[0.1] flex items-center justify-center text-zinc-300 hover:text-white transition-colors"
+          title="Chiudi [ESC]"
+        >
+          <X className="w-4 h-4" />
+        </button>
+
+        {/* Left 3D Stage & Card-Specific Special Effects */}
+        <div
+          onMouseMove={handleStageMove}
+          onMouseLeave={() => setTilt({ rx: 0, ry: 0, gx: 50, gy: 50, hovering: false })}
+          className="relative min-h-[380px] sm:min-h-[450px] flex flex-col items-center justify-center p-6 overflow-hidden select-none"
+          style={{
+            background: owned
+              ? `radial-gradient(circle at 50% 50%, ${card.accentHex}30 0%, ${fx.secondaryColor}14 45%, #090612 100%)`
+              : 'radial-gradient(circle at 50% 50%, rgba(148,163,184,0.12) 0%, #090612 100%)'
+          }}
+        >
+          {/* Rotating Sunburst Rays behind Legendary / Mythic / Epic cards */}
+          {isHighFx && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
+              <div
+                className="w-[460px] h-[460px] rounded-full ccg-ray-spin opacity-45"
+                style={{
+                  background: isMythic
+                    ? `repeating-conic-gradient(from 0deg, ${card.accentHex}55 0deg 10deg, transparent 10deg 26deg)`
+                    : isLegendary
+                      ? 'repeating-conic-gradient(from 0deg, rgba(251,191,36,0.45) 0deg 12deg, transparent 12deg 30deg)'
+                      : 'repeating-conic-gradient(from 0deg, rgba(192,132,252,0.32) 0deg 15deg, transparent 15deg 60deg)',
+                  maskImage: 'radial-gradient(circle, black 18%, transparent 70%)',
+                  WebkitMaskImage: 'radial-gradient(circle, black 18%, transparent 70%)'
+                }}
+              />
+              {isMythic && (
+                <div
+                  className="absolute w-[380px] h-[380px] rounded-full ccg-ray-spin-rev opacity-40"
+                  style={{
+                    background: `repeating-conic-gradient(from 15deg, ${fx.secondaryColor}55 0deg 14deg, transparent 14deg 45deg)`,
+                    maskImage: 'radial-gradient(circle, black 15%, transparent 68%)',
+                    WebkitMaskImage: 'radial-gradient(circle, black 15%, transparent 68%)'
+                  }}
+                />
+              )}
+            </div>
+          )}
+
+          {/* Card-specific bespoke environmental FX */}
+          {owned && fx.kind === 'beacon' && (
+            <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-24 bg-gradient-to-t from-cyan-300/35 via-white/30 to-cyan-200/35 blur-md animate-pulse" />
+          )}
+
+          {owned && (fx.kind === 'warden_sonic' || fx.kind === 'dragon_egg') && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              {[0, 0.7, 1.4].map((delay, idx) => (
+                <div
+                  key={idx}
+                  className="absolute w-52 h-52 rounded-full border-2 ccg-sonic-pulse"
+                  style={{
+                    borderColor: fx.kind === 'warden_sonic' ? '#2DD4BF' : '#C084FC',
+                    boxShadow: fx.kind === 'warden_sonic' ? '0 0 22px #2DD4BF' : '0 0 22px #E879F9',
+                    animationDelay: `${delay}s`
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
+          {owned && fx.kind === 'netherite' && (
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              {Array.from({ length: 18 }).map((_, i) => (
+                <span
+                  key={i}
+                  className="absolute bottom-2 rounded-full ccg-ember-rise"
+                  style={{
+                    left: `${10 + ((i * 19) % 80)}%`,
+                    width: `${4 + (i % 4)}px`,
+                    height: `${4 + (i % 4)}px`,
+                    backgroundColor: i % 3 === 0 ? '#FACC15' : i % 2 === 0 ? '#F97316' : '#FFFFFF',
+                    boxShadow: '0 0 10px #F97316',
+                    animationDelay: `${(i * 0.21) % 2.1}s`,
+                    ['--ember-dur' as string]: `${1.8 + (i % 4) * 0.35}s`
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
+          {owned && (fx.kind === 'void_dragon' || fx.kind === 'wither') && (
+            <svg
+              viewBox="0 0 360 420"
+              className="pointer-events-none absolute inset-0 w-full h-full z-10 opacity-85"
+            >
+              <motion.path
+                d="M 48 64 L 84 96 L 68 128 L 96 164 L 64 218 L 88 264 L 54 326"
+                fill="none"
+                stroke={fx.kind === 'void_dragon' ? '#F472B6' : '#38BDF8'}
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                animate={{ opacity: [0.15, 0.95, 0.2, 0.85, 0.15] }}
+                transition={{ duration: 0.75, repeat: Infinity }}
+              />
+              <motion.path
+                d="M 312 72 L 278 110 L 298 152 L 266 202 L 296 258 L 272 316 L 306 356"
+                fill="none"
+                stroke={fx.kind === 'void_dragon' ? '#38BDF8' : '#E0F2FE'}
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                animate={{ opacity: [0.85, 0.15, 0.95, 0.25, 0.85] }}
+                transition={{ duration: 0.68, repeat: Infinity }}
+              />
+            </svg>
+          )}
+
+          {owned && (fx.kind === 'ender' || fx.kind === 'void_dragon' || fx.kind === 'arcane' || fx.kind === 'sapphire') && (
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              {Array.from({ length: isMythic ? 16 : isLegendary ? 12 : 8 }).map((_, i) => (
+                <motion.span
+                  key={i}
+                  className="absolute w-2 h-2 rounded-full"
+                  style={{
+                    left: `${12 + ((i * 23) % 76)}%`,
+                    top: `${12 + ((i * 29) % 74)}%`,
+                    backgroundColor: i % 2 === 0 ? card.accentHex : fx.secondaryColor,
+                    boxShadow: `0 0 10px ${card.accentHex}`
+                  }}
+                  animate={{
+                    y: [0, -18, 0],
+                    opacity: [0.2, 0.95, 0.2],
+                    scale: [0.7, 1.35, 0.7]
+                  }}
+                  transition={{ duration: 2.1 + (i % 4) * 0.45, delay: i * 0.15, repeat: Infinity }}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Giant Interactive 3D Tilting + Flipping Card */}
+          <div
+            className="relative z-20 w-[240px] h-[300px] sm:w-[256px] sm:h-[320px] cursor-pointer"
+            style={{ perspective: '1200px' }}
+            onClick={onToggleFlip}
+          >
+            <motion.div
+              animate={{
+                rotateY: (flipped ? 180 : 0) + tilt.ry,
+                rotateX: tilt.rx
+              }}
+              transition={{ type: 'spring', stiffness: 220, damping: 20 }}
+              className="relative w-full h-full"
+              style={{ transformStyle: 'preserve-3d' }}
+            >
+              {/* Front Face */}
+              <div
+                className={cn(
+                  'absolute inset-0 rounded-2xl overflow-hidden',
+                  (isLegendary || isMythic) ? 'p-[3px]' : 'border-2'
+                )}
+                style={{
+                  backfaceVisibility: 'hidden',
+                  borderColor: !(isLegendary || isMythic) ? (owned ? meta.color : 'rgba(255,255,255,0.16)') : undefined,
+                  boxShadow: owned
+                    ? isMythic
+                      ? '0 24px 64px -10px rgba(244,114,182,0.7), 0 0 40px -8px rgba(56,189,248,0.55)'
+                      : isLegendary
+                        ? '0 24px 58px -10px rgba(251,191,36,0.65)'
+                        : `0 20px 50px -12px ${meta.glow}`
+                    : '0 20px 40px -12px rgba(0,0,0,0.8)'
+                }}
+              >
+                {(isLegendary || isMythic) && (
+                  <div className="pointer-events-none absolute inset-0 rounded-2xl overflow-hidden">
+                    <div className={cn('absolute -inset-[60%]', isMythic ? 'ccg-border-mythic' : 'ccg-border-legendary')} />
+                  </div>
+                )}
+                <div className="relative w-full h-full rounded-[13px] overflow-hidden bg-[#0E1019]">
+                  <img
+                    src={getCcgArtUrl(owned ? `${card.id}.png` : 'card_back.png')}
+                    alt={owned ? card.name : 'Bloccata'}
+                    draggable={false}
+                    className={cn('w-full h-full object-cover', !owned && 'opacity-45 grayscale-[35%]')}
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+                  {owned && card.rarity !== 'common' && (
+                    <div
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        opacity: tilt.hovering ? 0.78 : 0.32,
+                        background: isMythic
+                          ? `linear-gradient(${115 + (tilt.gx - 50) * 1.2}deg, transparent 8%, rgba(244,114,182,0.45) 26%, rgba(168,85,247,0.45) 42%, rgba(255,255,255,0.78) 52%, rgba(56,189,248,0.48) 66%, rgba(250,204,21,0.4) 82%, transparent 94%)`
+                          : isLegendary
+                            ? `linear-gradient(${115 + (tilt.gx - 50) * 0.9}deg, transparent 14%, rgba(254,240,138,0.48) 38%, rgba(255,255,255,0.78) 50%, rgba(251,146,60,0.4) 64%, transparent 86%)`
+                            : `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.68) 0%, ${card.accentHex}44 36%, transparent 72%)`,
+                        mixBlendMode: 'screen'
+                      }}
+                    />
+                  )}
+                  {!owned && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/35">
+                      <div className="w-12 h-12 rounded-full bg-[#0B0D14]/90 border border-white/20 flex items-center justify-center">
+                        <Lock className="w-5 h-5 text-zinc-300" />
+                      </div>
+                      <span className="text-xs font-bold uppercase tracking-widest text-zinc-200">Bloccata</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Back Face (Ornate Obsidian Back) */}
+              <div
+                className="absolute inset-0 rounded-2xl overflow-hidden border-2 border-violet-400/60 shadow-2xl bg-[#0D0818]"
+                style={{
+                  backfaceVisibility: 'hidden',
+                  transform: 'rotateY(180deg)'
+                }}
+              >
+                <img
+                  src={getCcgArtUrl('card_back.png')}
+                  alt="Retro Figurina"
+                  draggable={false}
+                  className="w-full h-full object-cover"
+                  style={{ imageRendering: 'pixelated' }}
+                />
+                <div
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    opacity: tilt.hovering ? 0.45 : 0.16,
+                    background: `radial-gradient(circle at ${100 - tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.6) 0%, rgba(192,132,252,0.28) 40%, transparent 72%)`,
+                    mixBlendMode: 'screen'
+                  }}
+                />
+              </div>
+            </motion.div>
+          </div>
+
+          <div className="relative z-20 mt-4 text-[11px] text-zinc-400">
+            Muovi il mouse per il riflesso 3D • Clicca la carta o premi <span className="font-mono text-zinc-200">Spazio</span> per girarla
+          </div>
+        </div>
+
+        {/* Right Info & Actions Column */}
+        <div className="p-6 flex flex-col justify-between gap-4 border-t md:border-t-0 md:border-l border-white/[0.08] bg-[#120D20]/90">
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 flex-wrap pr-8">
+              <span
+                className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider text-white border"
+                style={{
+                  backgroundColor: `${meta.color}30`,
+                  borderColor: `${meta.color}99`
+                }}
+              >
+                {meta.label}
+              </span>
+              <span className="text-[11px] font-mono text-zinc-400">
+                #{String(card.number).padStart(2, '0')} • {card.biome}
+              </span>
+            </div>
+
+            <div>
+              <h2 className="text-xl font-bold text-white tracking-tight">
+                {owned ? card.name : 'Figurina Bloccata'}
+              </h2>
+              <div
+                className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[10px] font-bold uppercase tracking-wider"
+                style={{
+                  backgroundColor: `${card.accentHex}18`,
+                  borderColor: `${card.accentHex}55`,
+                  color: isLegendary || isMythic ? '#FEF08A' : '#E9D5FF'
+                }}
+              >
+                <Zap className="w-3 h-3" style={{ color: meta.color }} />
+                {fx.label}
+              </div>
+            </div>
+
+            <p className="text-xs text-zinc-300 leading-relaxed">
+              {owned
+                ? card.lore
+                : 'Apri i pacchetti Figurine o scambia in un Posto Scambi Survival per sbloccare questa figurina e i suoi effetti speciali.'}
+            </p>
+
+            {/* Animated ATK / DEF Stat Bars */}
+            <div className="space-y-2.5 pt-1">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-mono">
+                  <span className="inline-flex items-center gap-1.5 text-rose-300 font-semibold">
+                    <Sword className="w-3.5 h-3.5" /> ATTACCO (ATK)
+                  </span>
+                  <span className="text-white font-bold">{card.atk} / 20</span>
+                </div>
+                <div className="h-2 rounded-full bg-white/[0.07] overflow-hidden">
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${Math.min(100, (card.atk / 20) * 100)}%` }}
+                    transition={{ duration: 0.45, ease: 'easeOut' }}
+                    className="h-full rounded-full bg-gradient-to-r from-rose-500 to-pink-400"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-mono">
+                  <span className="inline-flex items-center gap-1.5 text-cyan-300 font-semibold">
+                    <Shield className="w-3.5 h-3.5" /> DIFESA (DEF)
+                  </span>
+                  <span className="text-white font-bold">{card.def} / 20</span>
+                </div>
+                <div className="h-2 rounded-full bg-white/[0.07] overflow-hidden">
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${Math.min(100, (card.def / 20) * 100)}%` }}
+                    transition={{ duration: 0.45, ease: 'easeOut' }}
+                    className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-sky-300"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-white/[0.04] border border-white/[0.07] px-3 py-2 flex items-center justify-between text-xs font-mono">
+              <span className="text-zinc-400">Collezione</span>
+              <span className={owned ? 'text-emerald-400 font-bold' : 'text-zinc-500'}>
+                {owned ? `Possedute: x${ownedCount}` : 'Non trovata'}
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2">
+              <button
+                onClick={onToggleFlip}
+                className="flex-1 py-2 px-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.1] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                Gira Carta
+              </button>
+              {ownedCount >= 2 && (
+                <button
+                  onClick={() => onSalvage(card.id)}
+                  className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <Recycle className="w-3.5 h-3.5" />
+                  +{card.salvageCoins} C
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={onPrev}
+                className="py-2 px-3 rounded-xl bg-[#1A142C] hover:bg-[#251B40] border border-white/[0.08] text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" /> Precedente
+              </button>
+              <button
+                onClick={onNext}
+                className="py-2 px-3 rounded-xl bg-[#1A142C] hover:bg-[#251B40] border border-white/[0.08] text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
+              >
+                Successiva <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
   )
 }
 
@@ -150,6 +685,8 @@ export const CcgView: React.FC = () => {
   const [tab, setTab] = useState<CcgTab>('album')
   const [rarityFilter, setRarityFilter] = useState<CcgRarity | 'all'>('all')
   const [selectedCardId, setSelectedCardId] = useState<string>('obsidian_void_dragon')
+  const [showcaseCardId, setShowcaseCardId] = useState<string | null>(null)
+  const [showcaseFlipped, setShowcaseFlipped] = useState(false)
   const [openingPackId, setOpeningPackId] = useState<string | null>(null)
   const [revealStage, setRevealStage] = useState<'pack' | 'ripping' | 'cards'>('pack')
   const [revealed, setRevealed] = useState<Set<number>>(new Set())
@@ -208,11 +745,51 @@ export const CcgView: React.FC = () => {
     [rarityFilter]
   )
 
+  const openCardShowcase = (cardId: string) => {
+    setSelectedCardId(cardId)
+    setShowcaseCardId(cardId)
+    setShowcaseFlipped(false)
+  }
+
+  const stepShowcase = (dir: -1 | 1) => {
+    if (!showcaseCardId) return
+    const pool = filteredCards.length > 0 ? filteredCards : CCG_CARDS
+    const idx = Math.max(
+      0,
+      pool.findIndex((c) => c.id === showcaseCardId)
+    )
+    const next = pool[(idx + dir + pool.length) % pool.length]
+    if (next) {
+      setSelectedCardId(next.id)
+      setShowcaseCardId(next.id)
+      setShowcaseFlipped(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!showcaseCardId) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowcaseCardId(null)
+      } else if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault()
+        setShowcaseFlipped((f) => !f)
+      } else if (e.key === 'ArrowLeft') {
+        stepShowcase(-1)
+      } else if (e.key === 'ArrowRight') {
+        stepShowcase(1)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
   const owned = snapshot?.owned ?? {}
   const coins = snapshot?.coins ?? 0
   const selectedCard = CCG_CARDS_BY_ID[selectedCardId] ?? CCG_CARDS[0]
   const selectedCount = owned[selectedCard.id] ?? 0
   const selectedMeta = CCG_RARITY_META[selectedCard.rarity]
+  const showcaseCard = showcaseCardId ? (CCG_CARDS_BY_ID[showcaseCardId] ?? null) : null
 
   const handleOpenPack = async (packId: string, freeDaily = false) => {
     setOpeningPackId(packId)
@@ -353,7 +930,7 @@ export const CcgView: React.FC = () => {
                   card={card}
                   ownedCount={owned[card.id] ?? 0}
                   selected={card.id === selectedCardId}
-                  onClick={() => setSelectedCardId(card.id)}
+                  onClick={() => openCardShowcase(card.id)}
                 />
               ))}
             </div>
@@ -361,7 +938,19 @@ export const CcgView: React.FC = () => {
 
           {/* Sticky 3D Inspector */}
           <div className="sticky top-4 rounded-2xl bg-[#11131D] border border-white/[0.08] p-4 flex flex-col items-center gap-3">
-            <HoloCard card={selectedCard} ownedCount={selectedCount} large />
+            <HoloCard
+              card={selectedCard}
+              ownedCount={selectedCount}
+              large
+              onClick={() => openCardShowcase(selectedCard.id)}
+            />
+            <button
+              onClick={() => openCardShowcase(selectedCard.id)}
+              className="w-full py-2 px-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              Ispeziona 3D & Effetti
+            </button>
             <div className="w-full text-center space-y-1">
               <div className="text-sm font-bold text-white">
                 {selectedCount > 0 ? selectedCard.name : 'Figurina Bloccata'}
@@ -739,7 +1328,11 @@ export const CcgView: React.FC = () => {
                           className={cn('relative cursor-pointer', wClass)}
                           style={{ perspective: '1100px' }}
                           onClick={() => {
-                            if (!isRev) setRevealed((prev) => new Set(prev).add(idx))
+                            if (!isRev) {
+                              setRevealed((prev) => new Set(prev).add(idx))
+                            } else {
+                              openCardShowcase(card.id)
+                            }
                           }}
                         >
                           {/* Starburst ring pop when flipping */}
@@ -794,7 +1387,7 @@ export const CcgView: React.FC = () => {
                           className="text-[10px] font-bold uppercase tracking-wider"
                           style={{ color: isRev ? meta.color : '#CBD5E1' }}
                         >
-                          {isRev ? (pulled.isNew ? 'NUOVA!' : 'DOPPIA') : 'Clicca per svelare'}
+                          {isRev ? (pulled.isNew ? 'NUOVA! • Clicca 3D' : 'DOPPIA • Clicca 3D') : 'Clicca per svelare'}
                         </div>
                       </motion.div>
                     )
@@ -820,6 +1413,22 @@ export const CcgView: React.FC = () => {
               </div>
             )}
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Fullscreen Interactive 3D Card Showcase Modal */}
+      <AnimatePresence>
+        {showcaseCard && (
+          <CardShowcaseModal
+            card={showcaseCard}
+            ownedCount={owned[showcaseCard.id] ?? 0}
+            flipped={showcaseFlipped}
+            onToggleFlip={() => setShowcaseFlipped((f) => !f)}
+            onClose={() => setShowcaseCardId(null)}
+            onPrev={() => stepShowcase(-1)}
+            onNext={() => stepShowcase(1)}
+            onSalvage={handleSalvage}
+          />
         )}
       </AnimatePresence>
     </div>

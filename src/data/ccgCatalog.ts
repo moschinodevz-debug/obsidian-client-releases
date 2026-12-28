@@ -113,6 +113,49 @@ export const CCG_CARDS_BY_ID: Record<string, CcgCardDef> = Object.fromEntries(
   CCG_CARDS.map((c) => [c.id, c])
 )
 
+export type CcgCardFxKind =
+  | 'classic'
+  | 'sapphire'
+  | 'arcane'
+  | 'wither'
+  | 'ender'
+  | 'netherite'
+  | 'beacon'
+  | 'dragon_egg'
+  | 'warden_sonic'
+  | 'void_dragon'
+
+export function getCcgCardFxMeta(card: CcgCardDef): {
+  label: string
+  kind: CcgCardFxKind
+  secondaryColor: string
+} {
+  switch (card.id) {
+    case 'obsidian_void_dragon':
+      return { label: 'FULMINI DEL VUOTO & AURA COSMICA', kind: 'void_dragon', secondaryColor: '#38BDF8' }
+    case 'warden_sonic_lord':
+      return { label: 'ONDE SONIC BOOM SCULK', kind: 'warden_sonic', secondaryColor: '#67E8F9' }
+    case 'wither_boss':
+      return { label: 'SCARICHE ANIMA & CENERE', kind: 'wither', secondaryColor: '#0EA5E9' }
+    case 'ender_dragon':
+      return { label: "RAGGI CRISTALLO DELL'END", kind: 'ender', secondaryColor: '#A855F7' }
+    case 'netherite_forge':
+      return { label: 'BRACI DI MAGMA & CALORE', kind: 'netherite', secondaryColor: '#FACC15' }
+    case 'beacon_pyramid':
+      return { label: 'FASCIO DI LUCE CELESTE', kind: 'beacon', secondaryColor: '#E0F2FE' }
+    case 'dragon_egg':
+      return { label: 'ANELLI TELETRASPORTO END', kind: 'dragon_egg', secondaryColor: '#E879F9' }
+    default:
+      if (card.rarity === 'epic') {
+        return { label: 'RIFLESSO OLOGRAFICO ARCANO', kind: 'arcane', secondaryColor: '#38BDF8' }
+      }
+      if (card.rarity === 'rare') {
+        return { label: 'BAGLIORE ZAFFIRO', kind: 'sapphire', secondaryColor: '#93C5FD' }
+      }
+      return { label: 'FINITURA CLASSICA', kind: 'classic', secondaryColor: '#E2E8F0' }
+  }
+}
+
 export const CCG_PACKS: CcgPackDef[] = [
   {
     id: 'starter',

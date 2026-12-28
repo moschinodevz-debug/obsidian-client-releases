@@ -1,3 +1,18 @@
+# Obsidian Client v6.9.0
+
+Nuova **Ispezione 3D cliccabile su tutte le Figurine Obsidian CCG** (sia in-game `[Y]` che nel Launcher) con **effetti visivi e sonori dedicati per ogni rarita e per tutte le Leggendarie e Mitiche**.
+
+## Novita principali
+- **Licenza GNU GPL v3.0**: Obsidian Client (Launcher e mod) e ora distribuito con licenza **GPL-3.0** (testo completo nel file `LICENSE`, incluso nell'installer come `LICENSE.txt` e nei metadati di `package.json` e `fabric.mod.json`). Il codice sorgente e disponibile nel repository GitHub del progetto. Nota: la GPL e una licenza di distribuzione e non sostituisce la firma digitale Authenticode dell'installer.
+- **Clicca qualsiasi figurina per ispezionarla in grande (In-Game `[Y]` + Launcher)**:
+  - Clicca una figurina nell'**Album**, nella **rivelazione dei Pacchetti** (una volta svelata) oppure nella scheda **Scambi** (Mercante e offerte P2P) per aprire il nuovo **Modal Showcase 3D**.
+  - Tilt e parallasse 3D reattivi al cursore, **flip 180 gradi** cliccando la carta o premendo `Spazio` per ammirare il retro Obsidian, descrizione completa (`lore`), barre animate **ATK / DEF**, riciclo doppie diretto e navigazione rapida `< Precedente` / `Successiva >` (anche con frecce `Sinistra` / `Destra`).
+- **Effetti speciali dedicati per Leggendarie, Mitiche, Epiche e Rare**:
+  - **Mitiche (`Drago Obsidian`, `Warden Sonico`)**: bordo prismatico arcobaleno animato, doppi raggi cosmici controrotanti, foil olografico multi-banda reattivo al mouse, **Fulmini del Vuoto** animati per il *Drago Obsidian* e **onde concentriche Sonic Boom Sculk** con suono dedicato per il *Warden Sonico*.
+  - **Leggendarie (5 effetti unici)**: raggi dorati rotanti, cornice oro pulsante, scintille angolari ed effetti su misura per ciascuna carta — *Wither* (scariche elettriche dell'anima), *Ender Dragon* (raggi di cristallo dell'End), *Lingotto Netherite* (braci di magma ascendenti), *Faro Massimo* (fascio di luce celeste verticale) e *Uovo di Drago* (anelli di teletrasporto dell'End).
+  - **Epiche & Rare**: riflesso olografico arcano viola/ciano e bagliore zaffiro con particelle ambientali e suoni dedicati all'apertura.
+  - Anche nell'**Album** e durante l'**apertura pacchetti**, le carte Leggendarie e Mitiche risaltano subito con cornici animate, scintille, doppie onde d'urto e suono celebrativo.
+
 # Obsidian Client v6.8.0
 
 Nuova **Free Camera Fair-Play (`[F6]`)** con comandi e fluidita identici alla modalita Spectator, progettata fin dall'inizio per essere **non-cheat e sicura sui server multiplayer**.

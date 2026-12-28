@@ -49,11 +49,14 @@ public class ObsidianCcgScreen extends Screen {
     }
 
     private static final class SparkParticle {
-        float x, y, vx, vy, size, life, maxLife;
+        float x, y, vx, vy, size, life, maxLife, gravity;
         int rgb;
         SparkParticle(float x, float y, float vx, float vy, float size, int rgb, float maxLife) {
+            this(x, y, vx, vy, size, rgb, maxLife, 170f);
+        }
+        SparkParticle(float x, float y, float vx, float vy, float size, int rgb, float maxLife, float gravity) {
             this.x = x; this.y = y; this.vx = vx; this.vy = vy;
-            this.size = size; this.rgb = rgb; this.life = 0f; this.maxLife = maxLife;
+            this.size = size; this.rgb = rgb; this.life = 0f; this.maxLife = maxLife; this.gravity = gravity;
         }
     }
 
@@ -89,6 +92,20 @@ public class ObsidianCcgScreen extends Screen {
     private float[] cardCascadeDelay = new float[0];
     private final List<SparkParticle> particles = new ArrayList<>();
     private final List<RingWave> rings = new ArrayList<>();
+
+    // Interactive 3D Card Inspection Showcase Modal state
+    private String showcaseCardId = null;
+    private float showcaseTime = 0f;
+    private float showcaseFlip = 0f;
+    private float showcaseFlipTarget = 0f;
+    private float showcaseTiltX = 0f;
+    private float showcaseTiltY = 0f;
+    private float showcasePulseTimer = 0f;
+    private float showcaseEmitAccum = 0f;
+    private float lightningTimer = 0f;
+    private int lightningSeed = 1;
+    private final List<SparkParticle> showcaseParticles = new ArrayList<>();
+    private final List<RingWave> showcaseRings = new ArrayList<>();
 
     // Smooth scrolling
     private float scrollY = 0.0f;
@@ -243,7 +260,7 @@ public class ObsidianCcgScreen extends Screen {
                 case "PACKS" -> renderPacksTab(g, mc, snap, bodyTop, bodyBot, mx, my);
                 case "MISSIONI" -> renderMissionsTab(g, snap, bodyTop, bodyBot, mx, my);
                 case "SCAMBI" -> renderTradingTab(g, mc, snap, bodyTop, bodyBot, mx, my);
-                default -> renderAlbumTab(g, snap, bodyTop, bodyBot, mx, my);
+                default -> renderAlbumTab(g, mc, snap, bodyTop, bodyBot, mx, my);
             }
         }
 
@@ -258,8 +275,13 @@ public class ObsidianCcgScreen extends Screen {
                     winX + 12, bodyBot + 6, 0xFF34D399, false);
         } else {
             ObsidianUiFont.text(g, this.font,
-                    "[Y] Apri/Chiudi • Costruisci un Posto Scambi in Survival per scambiare • [ESC] Indietro",
+                    "[Y] Apri/Chiudi • Clicca una figurina per ispezionarla in 3D • [ESC] Indietro",
                     winX + 12, bodyBot + 6, 0xFF94A3B8, false);
+        }
+
+        // Render Interactive 3D Card Showcase Modal cleanly on top of any active tab or Pack Reveal
+        if (this.showcaseCardId != null) {
+            updateAndRenderCardShowcase(g, mc, snap, mx, my, dt);
         }
     }
 
@@ -443,10 +465,13 @@ public class ObsidianCcgScreen extends Screen {
                         this.cardPopBounce[i] = 1.0f;
                         float slotCx = startX + i * (cardW + 10) + cardW * 0.5f;
                         float slotCy = baseY + cardH * 0.5f;
-                        spawnBurst(slotCx, slotCy, rCol, highRarity ? 28 : 16, highRarity ? 155f : 105f);
-                        this.rings.add(new RingWave(slotCx, slotCy, highRarity ? 95f : 64f, rCol, 0.48f));
                         int rRank = rarityRank(pc.rarity);
+                        spawnBurst(slotCx, slotCy, rCol, rRank >= 4 ? 42 : (highRarity ? 28 : 16), rRank >= 4 ? 195f : (highRarity ? 155f : 105f));
+                        this.rings.add(new RingWave(slotCx, slotCy, rRank >= 4 ? 112f : (highRarity ? 95f : 64f), rCol, 0.52f));
                         if (rRank >= 4) {
+                            this.rings.add(new RingWave(slotCx, slotCy, 74f, 0xFFFFFF, 0.42f));
+                            this.burstFlashAlpha = Math.max(this.burstFlashAlpha, rRank >= 5 ? 0.55f : 0.35f);
+                            playSoundAmbience(mc, SoundEvents.BEACON_ACTIVATE, rRank >= 5 ? 1.18f : 1.35f, 0.28f);
                             playUiSound(mc, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 0.8f);
                         } else {
                             playSoundAmbience(mc, SoundEvents.AMETHYST_BLOCK_CHIME, 0.95f + rRank * 0.14f, 0.85f);
@@ -502,16 +527,24 @@ public class ObsidianCcgScreen extends Screen {
                 if (showFront) {
                     ObsidianUiFont.centered(g, this.font, ObsidianUiFont.truncate(this.font, def.name, cardW + 4),
                             labelCx, labelY, 0xFFFFFFFF);
-                    ObsidianUiFont.centered(g, this.font,
-                            pc.isNew ? "NUOVA!" : ObsidianCcgCatalog.rarityLabel(pc.rarity).toUpperCase(),
-                            labelCx, labelY + 11, pc.isNew ? 0xFF34D399 : (0xFF000000 | rCol));
+                    if (hov && this.cardFlip[i] >= 0.99f) {
+                        ObsidianUiFont.centered(g, this.font, "CLICCA: ISPEZIONA",
+                                labelCx, labelY + 11, 0xFF38BDF8);
+                    } else {
+                        ObsidianUiFont.centered(g, this.font,
+                                pc.isNew ? "NUOVA!" : ObsidianCcgCatalog.rarityLabel(pc.rarity).toUpperCase(),
+                                labelCx, labelY + 11, pc.isNew ? 0xFF34D399 : (0xFF000000 | rCol));
+                    }
                 } else {
                     ObsidianUiFont.centered(g, this.font, "SVELA", labelCx, labelY + 2, hov ? 0xFFFFFFFF : 0xFFE9D5FF);
                 }
 
                 final int idx = i;
+                final String pulledId = pc.cardId;
                 hits.add(new HitRect(Math.round(curX), baseY - 12, Math.round(curX) + cardW, baseY + cardH + 4, false, () -> {
-                    if (!this.cardFlipping[idx] && this.cardFlip[idx] < 1f) {
+                    if (this.cardFlip[idx] >= 0.99f) {
+                        openShowcase(mc, pulledId, true);
+                    } else if (!this.cardFlipping[idx] && this.cardFlip[idx] < 1f) {
                         this.cardFlipping[idx] = true;
                         playUiSound(mc, SoundEvents.BOOK_PAGE_TURN, 1.2f, 0.85f);
                     }
@@ -595,9 +628,609 @@ public class ObsidianCcgScreen extends Screen {
     }
 
     // =========================================================================
+    // INTERACTIVE 3D CARD SHOWCASE MODAL & BESPOKE LEGENDARY / MYTHIC FX
+    // =========================================================================
+    private void openShowcase(Minecraft mc, String cardId, boolean owned) {
+        if (cardId == null) return;
+        this.showcaseCardId = cardId;
+        this.selectedCardId = cardId;
+        this.showcaseTime = 0f;
+        this.showcaseFlip = 0f;
+        this.showcaseFlipTarget = 0f;
+        this.showcasePulseTimer = 0f;
+        this.showcaseEmitAccum = 0f;
+        this.lightningTimer = 0f;
+        this.showcaseParticles.clear();
+        this.showcaseRings.clear();
+
+        ObsidianCcgCatalog.CardDef def = ObsidianCcgCatalog.CARDS_BY_ID.get(cardId);
+        if (def == null || !owned) {
+            playUiClick(mc);
+            return;
+        }
+        int rank = rarityRank(def.rarity);
+        int mw = Math.min(548, Math.max(360, this.width - 28));
+        int mh = Math.min(346, Math.max(236, this.height - 24));
+        int mx0 = (this.width - mw) / 2;
+        int my0 = (this.height - mh) / 2;
+        float stageCx = mx0 + Math.round(mw * 0.47f) * 0.5f;
+        float stageCy = my0 + mh * 0.5f;
+        int secCol = ObsidianCcgCatalog.secondaryFxColor(def);
+
+        if (rank >= 5) {
+            playSoundAmbience(mc, "warden_sonic_lord".equals(cardId)
+                    ? SoundEvents.WARDEN_SONIC_BOOM : SoundEvents.BEACON_ACTIVATE, 1.12f, 0.30f);
+            playUiSound(mc, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.08f, 0.55f);
+            spawnShowcaseBurst(stageCx, stageCy, def.accentRgb, secCol, 44, 195f);
+            this.showcaseRings.add(new RingWave(stageCx, stageCy, 140f, def.accentRgb, 0.65f));
+            this.showcaseRings.add(new RingWave(stageCx, stageCy, 96f, secCol, 0.52f));
+        } else if (rank == 4) {
+            playSoundAmbience(mc, SoundEvents.BEACON_ACTIVATE, 1.32f, 0.28f);
+            playSoundAmbience(mc, SoundEvents.AMETHYST_BLOCK_CHIME, 1.15f, 0.72f);
+            spawnShowcaseBurst(stageCx, stageCy, 0xFBBF24, def.accentRgb, 32, 160f);
+            this.showcaseRings.add(new RingWave(stageCx, stageCy, 115f, 0xFBBF24, 0.58f));
+        } else if (rank == 3) {
+            playSoundAmbience(mc, SoundEvents.ENCHANTMENT_TABLE_USE, 1.15f, 0.42f);
+            spawnShowcaseBurst(stageCx, stageCy, 0xC084FC, secCol, 20, 125f);
+            this.showcaseRings.add(new RingWave(stageCx, stageCy, 82f, 0xC084FC, 0.48f));
+        } else if (rank == 2) {
+            playSoundAmbience(mc, SoundEvents.AMETHYST_BLOCK_CHIME, 1.35f, 0.50f);
+            spawnShowcaseBurst(stageCx, stageCy, 0x38BDF8, 0xFFFFFF, 12, 95f);
+        } else {
+            playUiClick(mc);
+        }
+    }
+
+    private void spawnShowcaseBurst(float cx, float cy, int col1, int col2, int count, float speed) {
+        for (int i = 0; i < count; i++) {
+            float ang = rng.nextFloat() * (float) (Math.PI * 2.0);
+            float spd = speed * (0.30f + rng.nextFloat() * 0.85f);
+            int pick = i % 3;
+            int col = pick == 0 ? col1 : (pick == 1 ? col2 : 0xFFFFFF);
+            float sz = 2.0f + rng.nextFloat() * 3.0f;
+            float life = 0.55f + rng.nextFloat() * 0.55f;
+            this.showcaseParticles.add(new SparkParticle(cx, cy,
+                    (float) Math.cos(ang) * spd, (float) Math.sin(ang) * spd, sz, col, life, 35f));
+        }
+    }
+
+    private void stepShowcaseCard(Minecraft mc, ObsidianCcgManager.Snapshot snap, int dir) {
+        List<ObsidianCcgCatalog.CardDef> pool = new ArrayList<>();
+        for (ObsidianCcgCatalog.CardDef c : ObsidianCcgCatalog.CARDS) {
+            if ("all".equals(this.rarityFilter) || c.rarity.equals(this.rarityFilter)) pool.add(c);
+        }
+        if (pool.isEmpty()) pool = ObsidianCcgCatalog.CARDS;
+        int idx = 0;
+        for (int i = 0; i < pool.size(); i++) {
+            if (pool.get(i).id.equals(this.showcaseCardId)) {
+                idx = i;
+                break;
+            }
+        }
+        int nextIdx = (idx + dir + pool.size()) % pool.size();
+        ObsidianCcgCatalog.CardDef nextDef = pool.get(nextIdx);
+        boolean nextOwned = snap.owned.getOrDefault(nextDef.id, 0) > 0;
+        openShowcase(mc, nextDef.id, nextOwned);
+    }
+
+    private void updateAndRenderCardShowcase(GuiGraphicsExtractor g, Minecraft mc,
+                                             ObsidianCcgManager.Snapshot snap, int mx, int my, float dt) {
+        ObsidianCcgCatalog.CardDef def = ObsidianCcgCatalog.CARDS_BY_ID.get(this.showcaseCardId);
+        if (def == null) {
+            this.showcaseCardId = null;
+            return;
+        }
+        // Modal exclusively owns all hit-testing
+        this.hits.clear();
+
+        int count = snap.owned.getOrDefault(def.id, 0);
+        boolean owned = count > 0;
+        int rank = rarityRank(def.rarity);
+        int rCol = ObsidianCcgCatalog.rarityColor(def.rarity);
+        int secCol = ObsidianCcgCatalog.secondaryFxColor(def);
+
+        this.showcaseTime += dt;
+        this.showcasePulseTimer += dt;
+        this.lightningTimer += dt;
+        if (this.lightningTimer >= 0.09f) {
+            this.lightningTimer = 0f;
+            this.lightningSeed = rng.nextInt(100000);
+        }
+        this.showcaseFlip += (this.showcaseFlipTarget - this.showcaseFlip) * Math.min(1f, dt * 11.5f);
+        if (Math.abs(this.showcaseFlipTarget - this.showcaseFlip) < 0.004f) {
+            this.showcaseFlip = this.showcaseFlipTarget;
+        }
+
+        // Fullscreen Liquid Glass modal scrim (click outside to close)
+        g.fill(0, 0, this.width, this.height, 0xCC06030E);
+
+        int mw = Math.min(548, Math.max(360, this.width - 28));
+        int mh = Math.min(346, Math.max(236, this.height - 24));
+        int mx0 = (this.width - mw) / 2;
+        int my0 = (this.height - mh) / 2;
+
+        // Register click-outside-to-close BEFORE modal widgets so inner widgets win hit-test (reversed loop)
+        hits.add(new HitRect(0, 0, this.width, this.height, false, () -> {
+            if (!inside(mx, my, mx0, my0, mx0 + mw, my0 + mh)) {
+                this.showcaseCardId = null;
+                playUiClick(mc);
+            }
+        }));
+
+        int topAccent = (owned && rank >= 5) ? hsvToRgb((this.showcaseTime * 0.28f) % 1f, 0.78f, 1.0f) : rCol;
+        ObsidianThemeRenderer.drawSmoothGlassPanel(g, mx0, my0, mw, mh, 0xF2100820);
+        g.fill(mx0 + 16, my0, mx0 + mw - 16, my0 + 2, 0xDD000000 | topAccent);
+
+        // Split left 3D showcase stage & right info sheet
+        int stageW = Math.round(mw * 0.47f);
+        int stageX = mx0 + 8;
+        int stageY = my0 + 8;
+        int stageH = mh - 16;
+        float cardCx = stageX + stageW * 0.5f;
+        float cardCy = stageY + stageH * 0.5f;
+
+        // Smooth mouse-tracked tilt
+        float rawTx = Math.max(-1f, Math.min(1f, (mx - cardCx) / Math.max(60f, stageW * 0.5f)));
+        float rawTy = Math.max(-1f, Math.min(1f, (my - cardCy) / Math.max(60f, stageH * 0.5f)));
+        this.showcaseTiltX += (rawTx - this.showcaseTiltX) * Math.min(1f, dt * 10f);
+        this.showcaseTiltY += (rawTy - this.showcaseTiltY) * Math.min(1f, dt * 10f);
+
+        // Atmospheric stage backdrop tinted by rarity
+        if (owned) {
+            int bgA = rank >= 5 ? 0x42 : (rank == 4 ? 0x36 : (rank == 3 ? 0x28 : 0x1A));
+            g.fillGradient(stageX, stageY, stageX + stageW, stageY + stageH,
+                    (bgA << 24) | def.accentRgb, (0x18 << 24) | secCol);
+        } else {
+            g.fill(stageX, stageY, stageX + stageW, stageY + stageH, 0x55090612);
+        }
+
+        // Clip all behind-card & particle FX cleanly inside the modal
+        g.enableScissor(mx0 + 4, my0 + 4, mx0 + mw - 4, my0 + mh - 4);
+
+        // ---- BEHIND-CARD ROTATING SUNBURSTS & SIGNATURE FX (OWNED) ----
+        int baseCardW = Math.min(152, Math.min(stageW - 44, Math.round((stageH - 52) * 0.8f)));
+        int baseCardH = Math.round(baseCardW * 1.25f);
+        if (owned) {
+            if (rank >= 5) {
+                drawRotatingSunburst(g, cardCx, cardCy, 14, baseCardH * 0.78f, 14f,
+                        this.showcaseTime * 0.35f, def.accentRgb, 0x32);
+                drawRotatingSunburst(g, cardCx, cardCy, 8, baseCardH * 0.62f, 10f,
+                        -this.showcaseTime * 0.55f, secCol, 0x2C);
+            } else if (rank == 4) {
+                drawRotatingSunburst(g, cardCx, cardCy, 12, baseCardH * 0.74f, 12f,
+                        this.showcaseTime * 0.42f, 0xFBBF24, 0x34);
+                drawRotatingSunburst(g, cardCx, cardCy, 6, baseCardH * 0.56f, 8f,
+                        -this.showcaseTime * 0.25f, def.accentRgb, 0x22);
+            } else if (rank == 3) {
+                drawRotatingSunburst(g, cardCx, cardCy, 6, baseCardH * 0.58f, 10f,
+                        this.showcaseTime * 0.24f, 0xC084FC, 0x20);
+            }
+
+            // Card-specific behind-card FX
+            if ("beacon_pyramid".equals(def.id)) {
+                float pulse = 0.75f + 0.25f * (float) Math.sin(this.showcaseTime * 4.5f);
+                int beamW = Math.round(28 * pulse);
+                g.fillGradient(Math.round(cardCx) - beamW, stageY, Math.round(cardCx) + beamW, stageY + stageH,
+                        0x58E0F2FE, 0x1867E8F9);
+                g.fill(Math.round(cardCx) - 7, stageY, Math.round(cardCx) + 7, stageY + stageH, 0x44FFFFFF);
+            } else if ("ender_dragon".equals(def.id)) {
+                drawRotatingSunburst(g, cardCx, cardCy, 4, baseCardH * 0.72f, 7f,
+                        (float) (Math.PI * 0.25) + (float) Math.sin(this.showcaseTime * 1.4f) * 0.12f, 0xE879F9, 0x3E);
+            }
+
+            // Continuous ambient particle & pulse emitter
+            emitShowcaseAmbientFx(def, rank, cardCx, cardCy, baseCardW, baseCardH, dt);
+        }
+
+        // Expanding showcase rings (behind card)
+        for (int i = this.showcaseRings.size() - 1; i >= 0; i--) {
+            RingWave rw = this.showcaseRings.get(i);
+            rw.life += dt;
+            if (rw.life >= rw.maxLife) {
+                this.showcaseRings.remove(i);
+                continue;
+            }
+            float p = rw.life / rw.maxLife;
+            int rad = Math.max(6, Math.round(rw.maxR * (1f - (1f - p) * (1f - p))));
+            int a = Math.max(0, Math.round((1f - p) * 200f));
+            g.outline(Math.round(rw.cx) - rad, Math.round(rw.cy) - Math.round(rad * 0.85f),
+                    rad * 2, Math.round(rad * 1.7f), (a << 24) | rw.rgb);
+        }
+
+        // ---- INTERACTIVE 3D TILTING & FLIPPING CARD SURFACE ----
+        float introScale = easeOutBack(Math.min(1f, this.showcaseTime / 0.34f));
+        float bobY = (float) Math.sin(this.showcaseTime * 2.2f) * 3.5f;
+        float flipCos = (float) Math.abs(Math.cos(this.showcaseFlip * Math.PI));
+        boolean showFront = owned && this.showcaseFlip < 0.5f;
+
+        int drawW = Math.max(6, Math.round(baseCardW * flipCos * introScale));
+        int drawH = Math.max(8, Math.round(baseCardH * introScale));
+        float parX = this.showcaseTiltX * 6.0f;
+        float parY = this.showcaseTiltY * 4.5f;
+        int cxInt = Math.round(cardCx + parX);
+        int cyInt = Math.round(cardCy + bobY + parY);
+        int dx0 = cxInt - drawW / 2;
+        int dy0 = cyInt - drawH / 2;
+
+        g.pose().pushMatrix();
+        g.pose().translate(cxInt, cyInt);
+        g.pose().rotate(this.showcaseTiltX * 0.055f);
+        g.pose().translate(-cxInt, -cyInt);
+
+        // Glowing multi-layer frame halo
+        if (owned) {
+            int frameCol = rank >= 5
+                    ? hsvToRgb((this.showcaseTime * 0.32f) % 1f, 0.82f, 1.0f)
+                    : (rank == 4 ? 0xFBBF24 : rCol);
+            int pulseA = (int) Math.round((rank >= 4 ? 115 : 70) + 45 * Math.sin(this.showcaseTime * 5.0f));
+            g.fill(dx0 - 6, dy0 - 6, dx0 + drawW + 6, dy0 + drawH + 6, ((pulseA / 2) << 24) | frameCol);
+            g.fill(dx0 - 3, dy0 - 3, dx0 + drawW + 3, dy0 + drawH + 3, (pulseA << 24) | frameCol);
+            if (rank >= 4) {
+                g.outline(dx0 - 4, dy0 - 4, drawW + 8, drawH + 8, 0xCC000000 | frameCol);
+            }
+        } else {
+            g.fill(dx0 - 2, dy0 - 2, dx0 + drawW + 2, dy0 + drawH + 2, 0x66334155);
+        }
+
+        // Card texture (front or ornate Obsidian back)
+        g.blit(GuiPipeline.TEXTURED,
+                showFront ? def.texture : ObsidianCcgCatalog.TEX_CARD_BACK,
+                dx0, dy0, 0f, 0f, drawW, drawH, 128, 160, 128, 160,
+                owned ? 0xFFFFFFFF : 0xFF6B7280);
+
+        // Interactive multi-band Holographic Foil Glare on front face
+        if (showFront && drawW > 24) {
+            renderShowcaseHoloGlare(g, def, rank, dx0, dy0, drawW, drawH);
+        } else if (!owned && drawW > 24) {
+            ObsidianUiFont.centered(g, this.font, "BLOCCATA", cxInt, cyInt - 4, 0xFFE2E8F0);
+        }
+
+        // Corner sparkles on Legendary / Mythic cards
+        if (owned && rank >= 4 && drawW > 40) {
+            int glintCol = rank >= 5 ? hsvToRgb((this.showcaseTime * 0.45f + 0.5f) % 1f, 0.7f, 1f) : 0xFEF08A;
+            drawStarSparkle(g, dx0 + 4, dy0 + 4, 5, glintCol, this.showcaseTime * 4.2f);
+            drawStarSparkle(g, dx0 + drawW - 4, dy0 + 4, 5, 0xFFFFFF, this.showcaseTime * 4.2f + 1.5f);
+            drawStarSparkle(g, dx0 + 4, dy0 + drawH - 4, 4, 0xFFFFFF, this.showcaseTime * 4.2f + 3.0f);
+            drawStarSparkle(g, dx0 + drawW - 4, dy0 + drawH - 4, 5, glintCol, this.showcaseTime * 4.2f + 4.5f);
+        }
+        g.pose().popMatrix();
+
+        // Foreground Void / Soul Lightning Arcs for Obsidian Void Dragon & Wither Boss
+        if (owned && ("obsidian_void_dragon".equals(def.id) || "wither_boss".equals(def.id))) {
+            int boltPrimary = "obsidian_void_dragon".equals(def.id) ? 0xF472B6 : 0x38BDF8;
+            int boltSecondary = "obsidian_void_dragon".equals(def.id) ? 0xC084FC : 0xE0F2FE;
+            drawLightningPerimeter(g, dx0 - 8, dy0 - 8, drawW + 16, drawH + 16, boltPrimary, boltSecondary);
+        }
+
+        // Render foreground ambient particles
+        for (int i = this.showcaseParticles.size() - 1; i >= 0; i--) {
+            SparkParticle sp = this.showcaseParticles.get(i);
+            sp.life += dt;
+            if (sp.life >= sp.maxLife) {
+                this.showcaseParticles.remove(i);
+                continue;
+            }
+            sp.x += sp.vx * dt;
+            sp.y += sp.vy * dt;
+            sp.vy += sp.gravity * dt;
+            sp.vx *= 0.985f;
+            float fade = 1f - (sp.life / sp.maxLife);
+            int a = Math.max(0, Math.min(255, Math.round(fade * 255f)));
+            int sz = Math.max(1, Math.round(sp.size * (0.45f + fade * 0.55f)));
+            g.fill(Math.round(sp.x), Math.round(sp.y), Math.round(sp.x) + sz, Math.round(sp.y) + sz, (a << 24) | sp.rgb);
+        }
+        g.disableScissor();
+
+        // Click directly on the card to flip 180 degrees
+        hits.add(new HitRect(dx0 - 4, dy0 - 4, dx0 + drawW + 4, dy0 + drawH + 4, false, () -> {
+            this.showcaseFlipTarget = this.showcaseFlipTarget < 0.5f ? 1f : 0f;
+            playUiSound(mc, SoundEvents.BOOK_PAGE_TURN, 1.15f, 0.85f);
+        }));
+
+        // Small hint below card
+        ObsidianUiFont.centered(g, this.font, "Clicca la figurina o [SPAZIO] per girarla",
+                Math.round(cardCx), my0 + mh - 18, 0xFF94A3B8);
+
+        // ---- RIGHT SIDE DETAILED INFO PANEL ----
+        int infoX = stageX + stageW + 12;
+        int infoW = (mx0 + mw - 12) - infoX;
+        int iy = my0 + 12;
+
+        // Close X pill
+        int closeX = mx0 + mw - 28;
+        boolean closeHov = inside(mx, my, closeX, my0 + 10, closeX + 18, my0 + 28);
+        ObsidianThemeRenderer.drawSmoothPill(g, closeX, my0 + 10, 18, 18, false, closeHov ? 0xE6DC2626 : 0xAA25183E);
+        ObsidianUiFont.centered(g, this.font, "X", closeX + 9, my0 + 15, 0xFFFFFFFF);
+        hits.add(new HitRect(closeX, my0 + 10, closeX + 18, my0 + 28, false, () -> {
+            this.showcaseCardId = null;
+            playUiClick(mc);
+        }));
+
+        // Rarity pill + Number + Biome
+        String rarText = ObsidianCcgCatalog.rarityLabel(def.rarity).toUpperCase();
+        int rarW = ObsidianUiFont.width(this.font, rarText) + 14;
+        ObsidianThemeRenderer.drawSmoothPill(g, infoX, iy, rarW, 16, true, 0xDD000000 | topAccent);
+        ObsidianUiFont.centered(g, this.font, rarText, infoX + rarW / 2, iy + 4, 0xFFFFFFFF);
+
+        String numBiome = "#" + String.format("%02d", def.number) + "  •  " + def.biome;
+        ObsidianUiFont.text(g, this.font, ObsidianUiFont.truncate(this.font, numBiome, infoW - rarW - 28),
+                infoX + rarW + 8, iy + 4, 0xFFCBD5E1, false);
+        iy += 24;
+
+        // Card Name
+        ObsidianUiFont.textBold(g, this.font,
+                ObsidianUiFont.truncate(this.font, owned ? def.name : "Figurina Bloccata", infoW - 6),
+                infoX, iy, 0xFFFFFFFF, true);
+        iy += 16;
+
+        // Special Effect badge pill
+        String fxLabel = "FX: " + ObsidianCcgCatalog.specialEffectLabel(def);
+        int fxPillH = 17;
+        ObsidianThemeRenderer.drawSmoothGlassPanel(g, infoX, iy, infoW, fxPillH,
+                rank >= 4 ? (0xAA000000 | ((topAccent >> 1) & 0x7F7F7F)) : 0x991C1430);
+        g.fill(infoX + 3, iy + 3, infoX + 5, iy + fxPillH - 3, 0xFF000000 | topAccent);
+        ObsidianUiFont.text(g, this.font, ObsidianUiFont.truncate(this.font, fxLabel, infoW - 14),
+                infoX + 9, iy + 5, rank >= 4 ? 0xFFFDE68A : 0xFFE9D5FF, false);
+        iy += 24;
+
+        // Word-wrapped lore text
+        String loreStr = owned
+                ? def.lore
+                : "Apri pacchetti Figurine oppure scambia in un Posto Scambi Survival per sbloccare questa figurina.";
+        List<String> loreLines = wrapText(loreStr, infoW - 6);
+        int maxLoreLines = Math.min(3, loreLines.size());
+        for (int li = 0; li < maxLoreLines; li++) {
+            ObsidianUiFont.text(g, this.font, loreLines.get(li), infoX, iy, 0xFFCBD5E1, false);
+            iy += 11;
+        }
+        iy += 8;
+
+        // Animated ATK & DEF Stat Bars
+        float statEase = Math.min(1f, this.showcaseTime / 0.42f);
+        statEase = 1f - (1f - statEase) * (1f - statEase);
+        iy = drawShowcaseStatBar(g, infoX, iy, infoW, "ATTACCO (ATK)", def.atk, 20, 0xFB7185, statEase);
+        iy = drawShowcaseStatBar(g, infoX, iy, infoW, "DIFESA (DEF)", def.def, 20, 0x22D3EE, statEase);
+        iy += 4;
+
+        // Collection count & salvage value
+        ObsidianUiFont.text(g, this.font,
+                owned ? ("Possedute: x" + count + "   |   Riciclo: +" + def.salvageCoins + "C")
+                      : ("Non trovata   |   Riciclo doppia: +" + def.salvageCoins + "C"),
+                infoX, iy, owned ? 0xFF34D399 : 0xFF94A3B8, false);
+
+        // Action Buttons anchored cleanly at bottom of right info column
+        int navY = my0 + mh - 30;
+        int actY = navY - 25;
+        int halfAct = (infoW - 6) / 2;
+        drawPillBtn(g, infoX, actY, count >= 2 ? halfAct : infoW, 20, "GIRA [SPAZIO]", false, mx, my, () -> {
+            this.showcaseFlipTarget = this.showcaseFlipTarget < 0.5f ? 1f : 0f;
+            playUiSound(mc, SoundEvents.BOOK_PAGE_TURN, 1.15f, 0.85f);
+        });
+        if (count >= 2) {
+            final String cid = def.id;
+            drawPillBtn(g, infoX + halfAct + 6, actY, infoW - halfAct - 6, 20,
+                    "RICICLA +" + def.salvageCoins + "C", true, mx, my,
+                    () -> ObsidianCcgManager.salvageCardAsync(cid));
+        }
+
+        // Prev / Next navigation pills
+        int halfNav = (infoW - 6) / 2;
+        drawPillBtn(g, infoX, navY, halfNav, 20, "< PREC", false, mx, my,
+                () -> stepShowcaseCard(mc, snap, -1));
+        drawPillBtn(g, infoX + halfNav + 6, navY, infoW - halfNav - 6, 20, "SUCC >", false, mx, my,
+                () -> stepShowcaseCard(mc, snap, 1));
+    }
+
+    private void emitShowcaseAmbientFx(ObsidianCcgCatalog.CardDef def, int rank,
+                                       float cx, float cy, int cardW, int cardH, float dt) {
+        if (rank < 2) return;
+        int secCol = ObsidianCcgCatalog.secondaryFxColor(def);
+
+        // Periodic pulse rings for Warden Sonic Boom & Dragon Egg Teleport
+        if ("warden_sonic_lord".equals(def.id) && this.showcasePulseTimer >= 1.05f) {
+            this.showcasePulseTimer = 0f;
+            this.showcaseRings.add(new RingWave(cx, cy, cardH * 0.78f, 0x2DD4BF, 0.92f));
+            this.showcaseRings.add(new RingWave(cx, cy, cardH * 0.58f, 0x67E8F9, 0.74f));
+        } else if ("dragon_egg".equals(def.id) && this.showcasePulseTimer >= 1.35f) {
+            this.showcasePulseTimer = 0f;
+            this.showcaseRings.add(new RingWave(cx, cy, cardH * 0.68f, 0xC084FC, 0.85f));
+            this.showcaseRings.add(new RingWave(cx, cy, cardH * 0.48f, 0xE879F9, 0.65f));
+        } else if ("obsidian_void_dragon".equals(def.id) && this.showcasePulseTimer >= 1.45f) {
+            this.showcasePulseTimer = 0f;
+            this.showcaseRings.add(new RingWave(cx, cy, cardH * 0.74f, 0xF472B6, 0.82f));
+        }
+
+        float rate = rank >= 5 ? 28f : (rank == 4 ? 20f : (rank == 3 ? 11f : 5f));
+        this.showcaseEmitAccum += dt * rate;
+        while (this.showcaseEmitAccum >= 1f) {
+            this.showcaseEmitAccum -= 1f;
+            if (this.showcaseParticles.size() > 95) break;
+
+            if ("netherite_forge".equals(def.id)) {
+                float px = cx + (rng.nextFloat() - 0.5f) * (cardW + 24);
+                float py = cy + cardH * 0.5f + rng.nextFloat() * 10f;
+                int col = rng.nextFloat() < 0.5f ? 0xF97316 : (rng.nextBoolean() ? 0xFACC15 : 0xFFFFFF);
+                this.showcaseParticles.add(new SparkParticle(px, py,
+                        (rng.nextFloat() - 0.5f) * 28f, -45f - rng.nextFloat() * 55f,
+                        2.0f + rng.nextFloat() * 2.5f, col, 0.85f + rng.nextFloat() * 0.7f, -24f));
+            } else if ("beacon_pyramid".equals(def.id)) {
+                float px = cx + (rng.nextFloat() - 0.5f) * (cardW + 30);
+                float py = cy + (rng.nextFloat() - 0.5f) * (cardH + 30);
+                int col = rng.nextBoolean() ? 0x67E8F9 : 0xFFFFFF;
+                this.showcaseParticles.add(new SparkParticle(px, py,
+                        0f, -26f - rng.nextFloat() * 35f,
+                        1.8f + rng.nextFloat() * 2.4f, col, 0.7f + rng.nextFloat() * 0.6f, 0f));
+            } else {
+                float ang = rng.nextFloat() * (float) (Math.PI * 2.0);
+                float rx = (cardW * 0.52f + 6f) * (float) Math.cos(ang);
+                float ry = (cardH * 0.52f + 6f) * (float) Math.sin(ang);
+                float spd = 16f + rng.nextFloat() * 32f;
+                int col = rng.nextInt(3) == 0 ? def.accentRgb : (rng.nextBoolean() ? secCol : 0xFFFFFF);
+                this.showcaseParticles.add(new SparkParticle(cx + rx, cy + ry,
+                        (float) Math.cos(ang) * spd, (float) Math.sin(ang) * spd - 8f,
+                        1.8f + rng.nextFloat() * 2.4f, col, 0.75f + rng.nextFloat() * 0.65f, 0f));
+            }
+        }
+    }
+
+    private void drawRotatingSunburst(GuiGraphicsExtractor g, float cx, float cy,
+                                      int rays, float radius, float halfThick, float rotOffset, int rgb, int alpha) {
+        int rInt = Math.round(radius);
+        int tInt = Math.max(2, Math.round(halfThick));
+        int cStart = (alpha << 24) | (rgb & 0xFFFFFF);
+        int cEnd = rgb & 0xFFFFFF;
+        for (int i = 0; i < rays; i++) {
+            float ang = rotOffset + (float) (i * (Math.PI * 2.0 / rays));
+            g.pose().pushMatrix();
+            g.pose().translate(cx, cy);
+            g.pose().rotate(ang);
+            g.fillGradient(-tInt, 0, tInt, rInt, cStart, cEnd);
+            g.pose().popMatrix();
+        }
+    }
+
+    private void renderShowcaseHoloGlare(GuiGraphicsExtractor g, ObsidianCcgCatalog.CardDef def,
+                                         int rank, int x, int y, int w, int h) {
+        int bands = rank >= 5 ? 5 : (rank == 4 ? 3 : (rank == 3 ? 2 : (rank == 2 ? 1 : 0)));
+        if (bands <= 0) return;
+        float tiltShift = this.showcaseTiltX * (w * 0.45f);
+        for (int b = 0; b < bands; b++) {
+            float phase = (this.showcaseTime * (42f + b * 14f) + b * (w * 0.45f) + tiltShift) % (w + 46f);
+            if (phase < 0f) phase += (w + 46f);
+            int sx0 = Math.max(x + 3, x + Math.round(phase) - 20);
+            int sx1 = Math.min(x + w - 3, sx0 + (rank >= 4 ? 14 : 10));
+            if (sx1 <= sx0) continue;
+            int bandCol;
+            if (rank >= 5) {
+                bandCol = (0x34 << 24) | hsvToRgb((this.showcaseTime * 0.35f + b * 0.18f) % 1f, 0.72f, 1.0f);
+            } else if (rank == 4) {
+                bandCol = b == 1 ? 0x42FFFFFF : ((0x2E << 24) | (b == 0 ? 0xFBBF24 : def.accentRgb));
+            } else if (rank == 3) {
+                bandCol = b == 0 ? 0x34C084FC : 0x2838BDF8;
+            } else {
+                bandCol = 0x2E93C5FD;
+            }
+            g.fill(sx0, y + 4, sx1, y + h - 4, bandCol);
+        }
+    }
+
+    private void drawLightningPerimeter(GuiGraphicsExtractor g, int x, int y, int w, int h, int col1, int col2) {
+        Random lr = new Random(this.lightningSeed * 31L + 7L);
+        for (int b = 0; b < 4; b++) {
+            int side = (b + this.lightningSeed) % 4;
+            float sx, sy, ex, ey;
+            if (side == 0) {
+                sx = x + lr.nextFloat() * w * 0.4f; sy = y;
+                ex = x + w * 0.55f + lr.nextFloat() * w * 0.45f; ey = y;
+            } else if (side == 1) {
+                sx = x + w; sy = y + lr.nextFloat() * h * 0.35f;
+                ex = x + w; ey = y + h * 0.55f + lr.nextFloat() * h * 0.45f;
+            } else if (side == 2) {
+                sx = x + lr.nextFloat() * w * 0.4f; sy = y + h;
+                ex = x + w * 0.55f + lr.nextFloat() * w * 0.45f; ey = y + h;
+            } else {
+                sx = x; sy = y + lr.nextFloat() * h * 0.35f;
+                ex = x; ey = y + h * 0.55f + lr.nextFloat() * h * 0.45f;
+            }
+            float px = sx;
+            float py = sy;
+            int segs = 4;
+            for (int s = 1; s <= segs; s++) {
+                float u = s / (float) segs;
+                float nx = sx + (ex - sx) * u + (s < segs ? (lr.nextFloat() - 0.5f) * 14f : 0f);
+                float ny = sy + (ey - sy) * u + (s < segs ? (lr.nextFloat() - 0.5f) * 14f : 0f);
+                drawBoltSegment(g, px, py, nx, ny, 3.0f, 0x88000000 | (b % 2 == 0 ? col1 : col2));
+                drawBoltSegment(g, px, py, nx, ny, 1.3f, 0xEEFFFFFF);
+                px = nx;
+                py = ny;
+            }
+        }
+    }
+
+    private void drawBoltSegment(GuiGraphicsExtractor g, float x1, float y1, float x2, float y2, float thick, int argb) {
+        float dx = x2 - x1;
+        float dy = y2 - y1;
+        float len = (float) Math.hypot(dx, dy);
+        if (len < 1f) return;
+        float ang = (float) Math.atan2(dy, dx);
+        int tHalf = Math.max(1, Math.round(thick * 0.5f));
+        g.pose().pushMatrix();
+        g.pose().translate(x1, y1);
+        g.pose().rotate(ang);
+        g.fill(0, -tHalf, Math.round(len), tHalf, argb);
+        g.pose().popMatrix();
+    }
+
+    private void drawStarSparkle(GuiGraphicsExtractor g, int cx, int cy, int arm, int rgb, float phase) {
+        float pulse = 0.45f + 0.55f * (float) Math.sin(phase);
+        int a = Math.max(40, Math.min(255, Math.round(pulse * 255f)));
+        int len = Math.max(2, Math.round(arm * pulse));
+        int col = (a << 24) | (rgb & 0xFFFFFF);
+        g.fill(cx - len, cy, cx + len + 1, cy + 1, col);
+        g.fill(cx, cy - len, cx + 1, cy + len + 1, col);
+    }
+
+    private int drawShowcaseStatBar(GuiGraphicsExtractor g, int x, int y, int w,
+                                    String label, int val, int maxVal, int rgb, float ease) {
+        ObsidianUiFont.text(g, this.font, label, x, y, 0xFFE2E8F0, false);
+        String valStr = val + " / " + maxVal;
+        int vw = ObsidianUiFont.width(this.font, valStr);
+        ObsidianUiFont.textBold(g, this.font, valStr, x + w - vw, y, 0xFF000000 | rgb, false);
+        int barY = y + 11;
+        g.fill(x, barY, x + w, barY + 5, 0x661F1B33);
+        int fillW = Math.round(w * Math.min(1f, (val / (float) maxVal) * ease));
+        if (fillW > 0) {
+            g.fill(x, barY, x + fillW, barY + 5, 0xFF000000 | rgb);
+            g.fill(x, barY, x + fillW, barY + 2, 0x66FFFFFF);
+        }
+        return y + 22;
+    }
+
+    private List<String> wrapText(String text, int maxW) {
+        List<String> out = new ArrayList<>();
+        if (text == null || text.isBlank()) return out;
+        String[] words = text.split("\\s+");
+        StringBuilder line = new StringBuilder();
+        for (String w : words) {
+            String cand = line.length() == 0 ? w : (line + " " + w);
+            if (ObsidianUiFont.width(this.font, cand) <= maxW) {
+                line.setLength(0);
+                line.append(cand);
+            } else {
+                if (line.length() > 0) out.add(line.toString());
+                line.setLength(0);
+                line.append(w);
+            }
+        }
+        if (line.length() > 0) out.add(line.toString());
+        return out;
+    }
+
+    private static int hsvToRgb(float h, float s, float v) {
+        float hh = (h - (float) Math.floor(h)) * 6f;
+        int sector = (int) hh;
+        float f = hh - sector;
+        float p = v * (1f - s);
+        float q = v * (1f - s * f);
+        float t = v * (1f - s * (1f - f));
+        float r, g, b;
+        switch (sector % 6) {
+            case 0 -> { r = v; g = t; b = p; }
+            case 1 -> { r = q; g = v; b = p; }
+            case 2 -> { r = p; g = v; b = t; }
+            case 3 -> { r = p; g = q; b = v; }
+            case 4 -> { r = t; g = p; b = v; }
+            default -> { r = v; g = p; b = q; }
+        }
+        return ((Math.round(r * 255f) & 0xFF) << 16)
+                | ((Math.round(g * 255f) & 0xFF) << 8)
+                | (Math.round(b * 255f) & 0xFF);
+    }
+
+    // =========================================================================
     // ALBUM, PACKS, MISSIONI & SCAMBI TABS (Liquid Glass Polished)
     // =========================================================================
-    private void renderAlbumTab(GuiGraphicsExtractor g, ObsidianCcgManager.Snapshot snap, int topY, int botY, int mx, int my) {
+    private void renderAlbumTab(GuiGraphicsExtractor g, Minecraft mc, ObsidianCcgManager.Snapshot snap, int topY, int botY, int mx, int my) {
         int fx = winX + 12;
         for (String rf : RARITY_FILTERS) {
             String lbl = "all".equals(rf) ? "TUTTE" : ObsidianCcgCatalog.rarityLabel(rf).toUpperCase();
@@ -619,7 +1252,7 @@ public class ObsidianCcgScreen extends Screen {
         int inspX = winX + winW - inspW - 12;
         int inspY = topY + 21;
         int inspH = Math.max(120, botY - inspY - 4);
-        renderCardInspector(g, snap, inspX, inspY, inspW, inspH, mx, my);
+        renderCardInspector(g, mc, snap, inspX, inspY, inspW, inspH, mx, my);
 
         int gridX = winX + 12;
         int gridW = Math.max(180, inspX - gridX - 10);
@@ -660,21 +1293,35 @@ public class ObsidianCcgScreen extends Screen {
             boolean owned = count > 0;
             boolean sel = c.id.equals(this.selectedCardId);
             boolean hov = inside(mx, my, cx, cy, cx + cardW, cy + 74) && my >= gridY && my <= gridY + gridH;
+            if (hov && this.showcaseCardId == null) {
+                this.selectedCardId = c.id;
+            }
             int drawY = hov ? cy - 2 : cy;
             int rCol = ObsidianCcgCatalog.rarityColor(c.rarity);
+            int rRank = rarityRank(c.rarity);
 
-            if (sel) {
+            if (owned && rRank >= 5) {
+                int prism = hsvToRgb(((System.currentTimeMillis() % 3200L) / 3200f + i * 0.08f) % 1f, 0.82f, 1.0f);
+                g.fill(cx - 2, drawY - 2, cx + cardW + 2, drawY + 76, 0xCC000000 | prism);
+            } else if (owned && rRank == 4) {
+                int goldA = (int) Math.round(130 + 60 * Math.sin(System.currentTimeMillis() / 260.0 + i));
+                g.fill(cx - 2, drawY - 2, cx + cardW + 2, drawY + 76, (goldA << 24) | 0xFBBF24);
+            } else if (sel) {
                 g.fill(cx - 2, drawY - 2, cx + cardW + 2, drawY + 76, 0x99000000 | rCol);
             }
             g.blit(GuiPipeline.TEXTURED, owned ? c.texture : ObsidianCcgCatalog.TEX_CARD_BACK,
                     cx, drawY, 0f, 0f, cardW, 74, 128, 160, 128, 160, owned ? 0xFFFFFFFF : 0xFF64748B);
 
             if (owned) {
-                if (rarityRank(c.rarity) >= 3) {
-                    int sweep = (int) ((System.currentTimeMillis() / 22L + i * 19L) % (cardW + 30)) - 15;
+                if (rRank >= 3) {
+                    int sweep = (int) ((System.currentTimeMillis() / (rRank >= 4 ? 15L : 22L) + i * 19L) % (cardW + 30)) - 15;
                     int sx0 = Math.max(cx + 3, cx + sweep);
-                    int sx1 = Math.min(cx + cardW - 3, cx + sweep + 8);
-                    if (sx1 > sx0) g.fill(sx0, drawY + 4, sx1, drawY + 69, 0x26FFFFFF);
+                    int sx1 = Math.min(cx + cardW - 3, cx + sweep + (rRank >= 4 ? 11 : 8));
+                    if (sx1 > sx0) g.fill(sx0, drawY + 4, sx1, drawY + 69, rRank >= 4 ? 0x3CFFFFFF : 0x26FFFFFF);
+                }
+                if (rRank >= 4) {
+                    drawStarSparkle(g, cx + 6, drawY + 6, 3, rRank >= 5 ? 0x67E8F9 : 0xFEF08A,
+                            (float) (System.currentTimeMillis() / 220.0 + i));
                 }
                 ObsidianUiFont.centered(g, this.font,
                         ObsidianUiFont.truncate(this.font, c.name, cardW - 8),
@@ -690,46 +1337,65 @@ public class ObsidianCcgScreen extends Screen {
                 ObsidianUiFont.centered(g, this.font, "#" + c.number, cx + cardW / 2, drawY + 61, 0xFF94A3B8);
             }
             final String cid = c.id;
-            hits.add(new HitRect(cx, cy, cx + cardW, cy + 74, true, () -> this.selectedCardId = cid));
+            final boolean isOwned = owned;
+            hits.add(new HitRect(cx, cy, cx + cardW, cy + 74, true, () -> openShowcase(mc, cid, isOwned)));
         }
         g.disableScissor();
     }
 
-    private void renderCardInspector(GuiGraphicsExtractor g, ObsidianCcgManager.Snapshot snap,
+    private void renderCardInspector(GuiGraphicsExtractor g, Minecraft mc, ObsidianCcgManager.Snapshot snap,
                                      int x, int y, int w, int h, int mx, int my) {
         ObsidianThemeRenderer.drawSmoothGlassPanel(g, x, y, w, h, 0xCC18102A);
         ObsidianCcgCatalog.CardDef c = ObsidianCcgCatalog.CARDS_BY_ID.getOrDefault(
                 this.selectedCardId, ObsidianCcgCatalog.CARDS.get(0));
         int count = snap.owned.getOrDefault(c.id, 0);
+        boolean owned = count > 0;
         int rCol = ObsidianCcgCatalog.rarityColor(c.rarity);
+        int rRank = rarityRank(c.rarity);
 
-        int artW = Math.min(96, w - 24);
+        int artW = Math.min(92, w - 28);
         int artH = Math.round(artW * 1.25f);
         int ax = x + (w - artW) / 2;
-        int ay = y + 9;
-        if (count > 0) {
-            g.fill(ax - 3, ay - 3, ax + artW + 3, ay + artH + 3, 0x44000000 | rCol);
+        int ay = y + 8;
+        if (owned) {
+            int haloCol = rRank >= 5
+                    ? hsvToRgb(((System.currentTimeMillis() % 3000L) / 3000f), 0.8f, 1.0f)
+                    : rCol;
+            g.fill(ax - 3, ay - 3, ax + artW + 3, ay + artH + 3, (rRank >= 4 ? 0x77000000 : 0x44000000) | haloCol);
         }
-        g.blit(GuiPipeline.TEXTURED, count > 0 ? c.texture : ObsidianCcgCatalog.TEX_CARD_BACK,
-                ax, ay, 0f, 0f, artW, artH, 128, 160, 128, 160, count > 0 ? 0xFFFFFFFF : 0xFF5A6578);
+        g.blit(GuiPipeline.TEXTURED, owned ? c.texture : ObsidianCcgCatalog.TEX_CARD_BACK,
+                ax, ay, 0f, 0f, artW, artH, 128, 160, 128, 160, owned ? 0xFFFFFFFF : 0xFF5A6578);
+        final String inspectId = c.id;
+        hits.add(new HitRect(ax, ay, ax + artW, ay + artH, false, () -> openShowcase(mc, inspectId, owned)));
 
-        int ty = ay + artH + 8;
-        ObsidianUiFont.centered(g, this.font, ObsidianUiFont.truncate(this.font, count > 0 ? c.name : "Non trovata", w - 12),
+        int ty = ay + artH + 7;
+        ObsidianUiFont.centered(g, this.font, ObsidianUiFont.truncate(this.font, owned ? c.name : "Non trovata", w - 12),
                 x + w / 2, ty, 0xFFFFFFFF);
-        ty += 12;
+        ty += 11;
         ObsidianUiFont.centered(g, this.font,
                 ObsidianCcgCatalog.rarityLabel(c.rarity).toUpperCase() + "  #" + c.number,
                 x + w / 2, ty, 0xFF000000 | rCol);
-        ty += 12;
+        ty += 11;
         ObsidianUiFont.centered(g, this.font, "ATK " + c.atk + "  |  DEF " + c.def + "  |  " + c.biome,
                 x + w / 2, ty, 0xFFCBD5E1);
-        ty += 12;
-        ObsidianUiFont.centered(g, this.font, count > 0 ? ("Possedute: x" + count) : "Apri pack o scambia!",
-                x + w / 2, ty, count > 0 ? 0xFF34D399 : 0xFF94A3B8);
+        ty += 11;
+        if (owned && ty + 48 < y + h) {
+            List<String> lines = wrapText(c.lore, w - 16);
+            for (int li = 0; li < Math.min(2, lines.size()); li++) {
+                ObsidianUiFont.centered(g, this.font, lines.get(li), x + w / 2, ty, 0xFF94A3B8);
+                ty += 10;
+            }
+        } else {
+            ObsidianUiFont.centered(g, this.font, owned ? ("Possedute: x" + count) : "Apri pack o scambia!",
+                    x + w / 2, ty, owned ? 0xFF34D399 : 0xFF94A3B8);
+        }
 
-        if (count >= 2 && ty + 24 < y + h) {
-            int by = y + h - 26;
-            drawPillBtn(g, x + 12, by, w - 24, 19, "RICICLA +" + c.salvageCoins + "C", false, mx, my,
+        int inspectY = y + h - (count >= 2 ? 48 : 25);
+        drawPillBtn(g, x + 12, inspectY, w - 24, 18, "ISPEZIONA 3D", true, mx, my,
+                () -> openShowcase(mc, inspectId, owned));
+        if (count >= 2) {
+            int by = y + h - 25;
+            drawPillBtn(g, x + 12, by, w - 24, 18, "RICICLA +" + c.salvageCoins + "C", false, mx, my,
                     () -> ObsidianCcgManager.salvageCardAsync(c.id));
         }
     }
@@ -883,7 +1549,7 @@ public class ObsidianCcgScreen extends Screen {
 
         int bodyY = topY + 36;
         if (snap.activeTrade != null) {
-            renderActiveTradePane(g, snap, snap.activeTrade, x, bodyY, w, botY - bodyY - 4, mx, my);
+            renderActiveTradePane(g, mc, snap, snap.activeTrade, x, bodyY, w, botY - bodyY - 4, mx, my);
             return;
         }
 
@@ -982,9 +1648,15 @@ public class ObsidianCcgScreen extends Screen {
                     d.completed ? 0x99120D1F : (canDo ? 0xDD15332A : 0xCC19112A));
             if (want != null) {
                 g.blit(GuiPipeline.TEXTURED, want.texture, rx + 6, ry + 6, 0f, 0f, 32, 40, 128, 160, 128, 160, 0xFFFFFFFF);
+                final String wid = want.id;
+                final boolean wOwned = snap.owned.getOrDefault(wid, 0) > 0;
+                hits.add(new HitRect(rx + 6, ry + 6, rx + 38, ry + 46, false, () -> openShowcase(mc, wid, wOwned)));
             }
             if (give != null) {
                 g.blit(GuiPipeline.TEXTURED, give.texture, rx + 58, ry + 6, 0f, 0f, 32, 40, 128, 160, 128, 160, 0xFFFFFFFF);
+                final String gid = give.id;
+                final boolean gOwned = snap.owned.getOrDefault(gid, 0) > 0;
+                hits.add(new HitRect(rx + 58, ry + 6, rx + 90, ry + 46, false, () -> openShowcase(mc, gid, gOwned)));
             }
             ObsidianUiFont.centered(g, this.font, "->", rx + 48, ry + 22, 0xFF34D399);
 
@@ -1001,7 +1673,7 @@ public class ObsidianCcgScreen extends Screen {
         }
     }
 
-    private void renderActiveTradePane(GuiGraphicsExtractor g, ObsidianCcgManager.Snapshot snap,
+    private void renderActiveTradePane(GuiGraphicsExtractor g, Minecraft mc, ObsidianCcgManager.Snapshot snap,
                                        ObsidianCcgManager.TradeSession tr, int x, int y, int w, int h, int mx, int my) {
         ObsidianThemeRenderer.drawSmoothGlassPanel(g, x, y, w, h, 0xDD1A1130);
         ObsidianUiFont.textBold(g, this.font, "SCAMBIO LIVE CON " + tr.partner + " @ " + tr.spotName, x + 12, y + 8, 0xFFE9D5FF, false);
@@ -1013,13 +1685,13 @@ public class ObsidianCcgScreen extends Screen {
         ObsidianThemeRenderer.drawSmoothGlassPanel(g, x + 10, paneY, halfW, paneH, tr.mine.ready ? 0xDD133126 : 0xCC0D0A18);
         ObsidianUiFont.text(g, this.font, "TU: " + tr.mine.coins + "C" + (tr.mine.ready ? "  [PRONTO]" : ""),
                 x + 18, paneY + 6, tr.mine.ready ? 0xFF34D399 : 0xFFFFFFFF, false);
-        drawOfferCards(g, tr.mine.cards, x + 18, paneY + 18, true, tr);
+        drawOfferCards(g, mc, snap, tr.mine.cards, x + 18, paneY + 18, true, tr);
 
         int px2 = x + 20 + halfW;
         ObsidianThemeRenderer.drawSmoothGlassPanel(g, px2, paneY, halfW, paneH, tr.theirs.ready ? 0xDD133126 : 0xCC0D0A18);
         ObsidianUiFont.text(g, this.font, tr.partner + ": " + tr.theirs.coins + "C" + (tr.theirs.ready ? "  [PRONTO]" : ""),
                 px2 + 8, paneY + 6, tr.theirs.ready ? 0xFF34D399 : 0xFFFFFFFF, false);
-        drawOfferCards(g, tr.theirs.cards, px2 + 8, paneY + 18, false, tr);
+        drawOfferCards(g, mc, snap, tr.theirs.cards, px2 + 8, paneY + 18, false, tr);
 
         int cy = paneY + paneH + 8;
         drawPillBtn(g, x + 10, cy, 52, 18, "-50C", false, mx, my,
@@ -1061,7 +1733,8 @@ public class ObsidianCcgScreen extends Screen {
         }
     }
 
-    private void drawOfferCards(GuiGraphicsExtractor g, List<String> cards, int x, int y,
+    private void drawOfferCards(GuiGraphicsExtractor g, Minecraft mc, ObsidianCcgManager.Snapshot snap,
+                                List<String> cards, int x, int y,
                                 boolean clickableRemove, ObsidianCcgManager.TradeSession tr) {
         for (int i = 0; i < cards.size(); i++) {
             ObsidianCcgCatalog.CardDef def = ObsidianCcgCatalog.CARDS_BY_ID.get(cards.get(i));
@@ -1075,6 +1748,9 @@ public class ObsidianCcgScreen extends Screen {
                     if (idx < next.size()) next.remove(idx);
                     sendTradeOffer(tr, next, tr.mine.coins);
                 }));
+            } else {
+                final String cid = def.id;
+                hits.add(new HitRect(cx, y, cx + 38, y + 48, false, () -> openShowcase(mc, cid, true)));
             }
         }
     }
@@ -1123,6 +1799,7 @@ public class ObsidianCcgScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
+        if (this.showcaseCardId != null) return true;
         if (this.packPhase == PackAnimPhase.NONE && this.maxScrollPx > 0f) {
             this.targetScrollY = Math.max(0f, Math.min(this.maxScrollPx, this.targetScrollY - (float) scrollY * 36f));
             return true;
@@ -1134,6 +1811,28 @@ public class ObsidianCcgScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         if (event == null) return super.keyPressed(event);
         int k = event.key();
+        if (this.showcaseCardId != null) {
+            Minecraft mc = Minecraft.getInstance();
+            if (k == InputConstants.KEY_ESCAPE) {
+                this.showcaseCardId = null;
+                playUiClick(mc);
+                return true;
+            }
+            if (k == InputConstants.KEY_SPACE || k == InputConstants.KEY_RETURN) {
+                this.showcaseFlipTarget = this.showcaseFlipTarget < 0.5f ? 1f : 0f;
+                playUiSound(mc, SoundEvents.BOOK_PAGE_TURN, 1.15f, 0.85f);
+                return true;
+            }
+            if (k == InputConstants.KEY_LEFT) {
+                stepShowcaseCard(mc, ObsidianCcgManager.getSnapshot(), -1);
+                return true;
+            }
+            if (k == InputConstants.KEY_RIGHT) {
+                stepShowcaseCard(mc, ObsidianCcgManager.getSnapshot(), 1);
+                return true;
+            }
+            return true;
+        }
         if (k == InputConstants.KEY_ESCAPE) {
             if (this.packPhase != PackAnimPhase.NONE) {
                 this.packPhase = PackAnimPhase.NONE;

@@ -324,3 +324,90 @@ input[type='range'].lunar-slider::-webkit-slider-thumb:hover {
   box-shadow: 0 0 8px var(--bulb-color, #a855f7), 0 0 14px var(--bulb-color, #a855f7);
   animation: xmasTwinkle 1.4s ease-in-out infinite;
 }
+
+/* Figurine CCG Legendary & Mythic GPU-composited FX */
+@keyframes ccgHoloSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ccgHoloSpinRev {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes ccgEmberRise {
+  0% {
+    transform: translateY(0px) scale(0.5);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(-220px) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes ccgSonicPulse {
+  0% {
+    transform: scale(0.45);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.95);
+    opacity: 0;
+  }
+}
+
+.ccg-border-legendary {
+  background: conic-gradient(
+    from 0deg,
+    #fbbf24,
+    #fef08a,
+    #f97316,
+    #fbbf24,
+    #fde047,
+    #d97706,
+    #fbbf24
+  );
+  animation: ccgHoloSpin 5.5s linear infinite;
+}
+
+.ccg-border-mythic {
+  background: conic-gradient(
+    from 0deg,
+    #f472b6,
+    #a855f7,
+    #38bdf8,
+    #2dd4bf,
+    #facc15,
+    #f472b6
+  );
+  animation: ccgHoloSpin 3.6s linear infinite;
+}
+
+.ccg-ray-spin {
+  animation: ccgHoloSpin 18s linear infinite;
+}
+
+.ccg-ray-spin-rev {
+  animation: ccgHoloSpinRev 13s linear infinite;
+}
+
+.ccg-ember-rise {
+  animation: ccgEmberRise var(--ember-dur, 2.2s) ease-out infinite;
+}
+
+.ccg-sonic-pulse {
+  animation: ccgSonicPulse 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
