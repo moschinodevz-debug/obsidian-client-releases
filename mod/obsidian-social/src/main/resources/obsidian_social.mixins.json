@@ -16,6 +16,7 @@
     "MinecraftTickMixin",
     "MouseHandlerMixin",
     "KeyboardHandlerMixin",
+    "KeyboardInputMixin",
     "CameraMixin",
     "GuiMixin",
     "AbstractButtonMixin",

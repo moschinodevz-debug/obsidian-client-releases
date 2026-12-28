@@ -5,6 +5,7 @@ import com.obsidian.social.ccg.ObsidianCcgScreen;
 import com.obsidian.social.chest.ObsidianChestSearchScreen;
 import com.obsidian.social.cosmetics.ObsidianLockerScreen;
 import com.obsidian.social.emote.ObsidianEmoteWheelScreen;
+import com.obsidian.social.hud.ObsidianFreecamController;
 import com.obsidian.social.hud.ObsidianFullscreenMapScreen;
 import com.obsidian.social.hud.ObsidianHudConfig;
 import com.obsidian.social.hud.ObsidianHudEditorScreen;
@@ -58,6 +59,15 @@ public abstract class KeyboardHandlerMixin {
         }
 
         if (action != 1) return;
+
+        // Free Camera (Fair-Play Spectator-style) toggle hotkey (default F6)
+        if (keyEvent.key() == ObsidianHudConfig.getFreecamKeyCode()
+                && mc.gui.screen() == null
+                && ObsidianHudConfig.isFreecamEnabled()) {
+            ObsidianFreecamController.toggle(mc);
+            ci.cancel();
+            return;
+        }
 
         // Key F7 toggles Super Brightness (Fullbright) instantly with Dynamic Island toast
         if (keyEvent.key() == InputConstants.KEY_F7 && mc.gui.screen() == null) {

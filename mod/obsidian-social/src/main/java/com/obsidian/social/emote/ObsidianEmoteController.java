@@ -1,6 +1,7 @@
 package com.obsidian.social.emote;
 
 import com.obsidian.social.ObsidianSocialClient;
+import com.obsidian.social.hud.ObsidianFreecamController;
 import com.obsidian.social.hud.ObsidianFreelookController;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -223,7 +224,7 @@ public final class ObsidianEmoteController {
             startX = mc.player.getX();
             startZ = mc.player.getZ();
         }
-        if (mc != null && mc.options != null && !ObsidianFreelookController.isActive()) {
+        if (mc != null && mc.options != null && !ObsidianFreelookController.isActive() && !ObsidianFreecamController.isActive()) {
             if (!cameraSwitched) {
                 savedCameraType = mc.options.getCameraType() != null ? mc.options.getCameraType() : CameraType.FIRST_PERSON;
                 if (savedCameraType == CameraType.FIRST_PERSON) {
@@ -256,7 +257,7 @@ public final class ObsidianEmoteController {
         if (!cameraSwitched) return;
         cameraSwitched = false;
         Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.options != null && !ObsidianFreelookController.isActive()) {
+        if (mc != null && mc.options != null && !ObsidianFreelookController.isActive() && !ObsidianFreecamController.isActive()) {
             mc.options.setCameraType(savedCameraType != null ? savedCameraType : CameraType.FIRST_PERSON);
         }
     }
@@ -287,7 +288,8 @@ public final class ObsidianEmoteController {
         }
 
         double moved = Math.hypot(mc.player.getX() - startX, mc.player.getZ() - startZ);
-        boolean attacking = mc.options != null && mc.options.keyAttack != null && mc.options.keyAttack.isDown();
+        boolean attacking = !ObsidianFreecamController.isActive()
+                && mc.options != null && mc.options.keyAttack != null && mc.options.keyAttack.isDown();
         if (moved > 0.22 || attacking || mc.player.isShiftKeyDown()) {
             stopLocalEmote(true);
         }

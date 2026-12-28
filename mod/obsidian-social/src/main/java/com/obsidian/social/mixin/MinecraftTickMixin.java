@@ -6,6 +6,7 @@ import com.obsidian.social.chest.ObsidianChestSearchManager;
 import com.obsidian.social.combat.ObsidianCombatOptimizer;
 import com.obsidian.social.cosmetics.ObsidianWorldFxRenderer;
 import com.obsidian.social.emote.ObsidianEmoteController;
+import com.obsidian.social.hud.ObsidianFreecamController;
 import com.obsidian.social.hud.ObsidianHudConfig;
 import com.obsidian.social.hud.ObsidianMinimapRenderer;
 import com.obsidian.social.hud.ObsidianWaypointManager;
@@ -20,6 +21,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Runs all Obsidian gameplay/social logic at the native 20 Hz client tick instead of
@@ -82,5 +84,37 @@ public class MinecraftTickMixin {
         try {
             ObsidianCcgManager.tick(mc);
         } catch (Throwable ignored) {}
+        try {
+            ObsidianFreecamController.tick(mc);
+        } catch (Throwable ignored) {}
+    }
+
+    @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true, remap = false)
+    private void obsidian$blockAttackInFreecam(CallbackInfoReturnable<Boolean> cir) {
+        if (ObsidianFreecamController.isActive()) {
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true, remap = false)
+    private void obsidian$blockContinueAttackInFreecam(boolean leftClick, CallbackInfo ci) {
+        if (ObsidianFreecamController.isActive()) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true, remap = false)
+    private void obsidian$blockUseItemInFreecam(CallbackInfo ci) {
+        if (ObsidianFreecamController.isActive()) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "pickBlockOrEntity", at = @At("HEAD"), cancellable = true, remap = false)
+    private void obsidian$handleMiddleClickInFreecam(CallbackInfo ci) {
+        if (ObsidianFreecamController.isActive()) {
+            ObsidianFreecamController.handleMiddleClickReset();
+            ci.cancel();
+        }
     }
 }

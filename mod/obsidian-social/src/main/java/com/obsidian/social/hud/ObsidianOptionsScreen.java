@@ -187,6 +187,10 @@ public class ObsidianOptionsScreen extends Screen {
         addBoolMod("chest-item-search", "Cerca Item Casse [G]", "MONDO", "Evidenzia casse attraverso muri",
                 ObsidianHudConfig::isChestSearchEnabled,
                 (v) -> ObsidianHudConfig.setModValue("chest-item-search", null, v));
+        addBoolMod("freecam", "Free Camera [" + ObsidianHudConfig.getFreecamHotkey() + "]", "MONDO",
+                "Visuale libera stile Spectator (Fair-Play, no X-Ray)",
+                ObsidianHudConfig::isFreecamEnabled,
+                (v) -> ObsidianHudConfig.setModValue("freecam", null, v));
         addBoolMod("combat-auto-optimizer", "Combat Turbo", "FPS", "Boost FPS in boss fight & PvP",
                 ObsidianHudConfig::isCombatOptimizerEnabled,
                 (v) -> ObsidianHudConfig.setModValue("combat-auto-optimizer", null, v));
@@ -339,7 +343,7 @@ public class ObsidianOptionsScreen extends Screen {
         String ver = "Obsidian v" + FabricLoader.getInstance()
                 .getModContainer("obsidian_social")
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("6.7.1");
+                .orElse("6.8.0");
         ObsidianUiFont.text(g, this.font, ver, winX + 14, footY + 12, 0xFF94A3B8, false);
 
         int bx = winX + winW - 12;
@@ -619,6 +623,43 @@ public class ObsidianOptionsScreen extends Screen {
             y = drawToggleRow(g, rowX, y, rowW, "Sensibile all Acqua",
                     ObsidianHudConfig.isDynamicLightsWaterSensitive(), mx, my, true,
                     () -> ObsidianHudConfig.setModValue("dynamic-lights", "waterSensitive", !ObsidianHudConfig.isDynamicLightsWaterSensitive()));
+        } else if ("freecam".equals(cur.id)) {
+            y = drawChoiceRow(g, rowX, y, rowW, "Tasto Rapido",
+                    new String[]{"F6", "F8", "H", "X"},
+                    new String[]{"F6", "F8", "H", "X"},
+                    ObsidianHudConfig.getFreecamHotkey(), true,
+                    (v) -> {
+                        ObsidianHudConfig.setModStringValue("freecam", "hotkey", v);
+                        buildModEntries();
+                    });
+            double baseSpd = ObsidianHudConfig.getFreecamBaseSpeed();
+            y = drawSliderRow(g, rowX, y, rowW, "Velocita Volo Base",
+                    String.format(Locale.ROOT, "%.2fx", baseSpd),
+                    (baseSpd - 0.3) / 2.7, true,
+                    (ratio) -> ObsidianHudConfig.setModDoubleValue("freecam", "baseSpeed", 0.3 + ratio * 2.7));
+            y = drawToggleRow(g, rowX, y, rowW, "Inerzia Fluida Stile Spectator",
+                    ObsidianHudConfig.isFreecamSmoothInertia(), mx, my, true,
+                    () -> ObsidianHudConfig.setModValue("freecam", "smoothInertia", !ObsidianHudConfig.isFreecamSmoothInertia()));
+            y = drawToggleRow(g, rowX, y, rowW, "Volo Solo Orizzontale (WASD)",
+                    ObsidianHudConfig.isFreecamHorizontalOnly(), mx, my, true,
+                    () -> ObsidianHudConfig.setModValue("freecam", "horizontalOnly", !ObsidianHudConfig.isFreecamHorizontalOnly()));
+            y = drawToggleRow(g, rowX, y, rowW, "Esci Subito se Colpito",
+                    ObsidianHudConfig.isFreecamExitOnDamage(), mx, my, true,
+                    () -> ObsidianHudConfig.setModValue("freecam", "exitOnDamage", !ObsidianHudConfig.isFreecamExitOnDamage()));
+            y = drawToggleRow(g, rowX, y, rowW, "Mostra Pillola Stato HUD",
+                    ObsidianHudConfig.isFreecamShowHudPill(), mx, my, true,
+                    () -> ObsidianHudConfig.setModValue("freecam", "showHudPill", !ObsidianHudConfig.isFreecamShowHudPill()));
+            y = drawToggleRow(g, rowX, y, rowW, "Inverti Asse Verticale",
+                    ObsidianHudConfig.isFreecamInvertPitch(), mx, my, true,
+                    () -> ObsidianHudConfig.setModValue("freecam", "invertPitch", !ObsidianHudConfig.isFreecamInvertPitch()));
+            y = drawToggleRow(g, rowX, y, rowW, "Noclip Blocchi (Solo SP / Creative)",
+                    ObsidianHudConfig.isFreecamSpNoclip(), mx, my, true,
+                    () -> ObsidianHudConfig.setModValue("freecam", "spNoclip", !ObsidianHudConfig.isFreecamSpNoclip()));
+            ObsidianUiFont.text(g, this.font,
+                    ObsidianUiFont.truncate(this.font,
+                            "Fair-Play: nei server multiplayer Survival collisione muri, zero X-Ray e limite 48m sono sempre attivi.",
+                            rowW - 8),
+                    rowX + 4, y + 4, 0xFF38BDF8, false);
         } else {
             ObsidianUiFont.text(g, this.font, cur.description, rowX + 4, y + 6, 0xFFE2E8F0, false);
             y += 28;
@@ -634,6 +675,9 @@ public class ObsidianOptionsScreen extends Screen {
         ObsidianHudConfig.WidgetConfig w = ObsidianHudConfig.get(id);
         if (w != null) {
             return "minimap-xaero".equals(id) ? 310 : 185;
+        }
+        if ("freecam".equals(id)) {
+            return 275;
         }
         return 110;
     }
@@ -654,6 +698,7 @@ public class ObsidianOptionsScreen extends Screen {
                 {"auras", "Aure Reattive"},
                 {"tooltips", "Tooltip Olografici"},
                 {"freelook", "Freelook 360 [ALT]"},
+                {"freecam", "Free Camera Fair-Play [" + ObsidianHudConfig.getFreecamHotkey() + "]"},
                 {"zoom", "Smooth Zoom [C]"},
                 {"hearts", "Cuori sopra i Player"},
                 {"fullbright", "Super Brightness [F7]"},
@@ -715,6 +760,7 @@ public class ObsidianOptionsScreen extends Screen {
             case "auras" -> ObsidianHudConfig.isReactiveAurasEnabled();
             case "tooltips" -> ObsidianHudConfig.isHolographicTooltipsEnabled();
             case "freelook" -> ObsidianHudConfig.isFreelookEnabled();
+            case "freecam" -> ObsidianHudConfig.isFreecamEnabled();
             case "zoom" -> ObsidianHudConfig.isSmoothZoomEnabled();
             case "hearts" -> ObsidianHudConfig.isPlayerHealthIndicatorEnabled();
             case "fullbright" -> ObsidianHudConfig.isFullbrightEnabled();
@@ -749,6 +795,7 @@ public class ObsidianOptionsScreen extends Screen {
             case "auras" -> ObsidianHudConfig.setModValue("reactive-auras", null, !ObsidianHudConfig.isReactiveAurasEnabled());
             case "tooltips" -> ObsidianHudConfig.setModValue("holographic-tooltips", null, !ObsidianHudConfig.isHolographicTooltipsEnabled());
             case "freelook" -> ObsidianHudConfig.setModValue("freelook-360", null, !ObsidianHudConfig.isFreelookEnabled());
+            case "freecam" -> ObsidianHudConfig.setModValue("freecam", null, !ObsidianHudConfig.isFreecamEnabled());
             case "zoom" -> ObsidianHudConfig.setModValue("smooth-zoom", null, !ObsidianHudConfig.isSmoothZoomEnabled());
             case "hearts" -> ObsidianHudConfig.setModValue("player-health-indicator", null, !ObsidianHudConfig.isPlayerHealthIndicatorEnabled());
             case "fullbright" -> ObsidianHudConfig.setModValue("fullbright", null, !ObsidianHudConfig.isFullbrightEnabled());

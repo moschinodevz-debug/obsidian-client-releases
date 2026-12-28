@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.obsidian.social.ObsidianSocialClient;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -34,6 +35,18 @@ public final class ObsidianHudConfig {
     private static volatile boolean freelookEnabled = true;
     private static volatile boolean freelookInvertPitch = false;
     private static volatile boolean freelookThirdPersonBack = true;
+
+    // v6.8.0 Fair-Play Spectator-Style Free Camera
+    private static volatile boolean freecamEnabled = true;
+    private static volatile String freecamHotkey = "F6";
+    private static volatile double freecamBaseSpeed = 1.0;
+    private static volatile boolean freecamSmoothInertia = true;
+    private static volatile boolean freecamHorizontalOnly = false;
+    private static volatile boolean freecamExitOnDamage = true;
+    private static volatile boolean freecamShowHudPill = true;
+    private static volatile boolean freecamInvertPitch = false;
+    private static volatile boolean freecamSpNoclip = false;
+    private static volatile int freecamMaxDistance = 48;
 
     // v3.7.0 Epic 3D Visuals & Liquid Glass UI Toggles (hot-reloaded from lunar-client-config.json)
     private static volatile boolean epic3dArmorEnabled = true;
@@ -411,6 +424,61 @@ public final class ObsidianHudConfig {
         }
     }
 
+    public static synchronized void setModDoubleValue(String modId, String settingKey, double value) {
+        if (modId == null || settingKey == null || !Double.isFinite(value)) return;
+        double rounded = Math.round(value * 100.0) / 100.0;
+        try {
+            Path path = getConfigPath();
+            Files.createDirectories(path.getParent());
+
+            JsonObject root;
+            if (Files.exists(path)) {
+                root = GSON.fromJson(Files.readString(path, StandardCharsets.UTF_8), JsonObject.class);
+                if (root == null) root = new JsonObject();
+            } else {
+                root = new JsonObject();
+                root.addProperty("schemaVersion", 2);
+                root.addProperty("client", "Obsidian Client");
+            }
+
+            JsonObject modsObj = root.has("mods") && root.get("mods").isJsonObject()
+                    ? root.getAsJsonObject("mods")
+                    : new JsonObject();
+            JsonObject mod = modsObj.has(modId) && modsObj.get(modId).isJsonObject()
+                    ? modsObj.getAsJsonObject(modId)
+                    : new JsonObject();
+            JsonObject settings = mod.has("settings") && mod.get("settings").isJsonObject()
+                    ? mod.getAsJsonObject("settings")
+                    : new JsonObject();
+            settings.addProperty(settingKey, rounded);
+            mod.add("settings", settings);
+            modsObj.add(modId, mod);
+            root.add("mods", modsObj);
+
+            JsonObject overrides = root.has("ingameOverrides") && root.get("ingameOverrides").isJsonObject()
+                    ? root.getAsJsonObject("ingameOverrides")
+                    : new JsonObject();
+            JsonObject omod = overrides.has(modId) && overrides.get(modId).isJsonObject()
+                    ? overrides.getAsJsonObject(modId)
+                    : new JsonObject();
+            JsonObject os = omod.has("settings") && omod.get("settings").isJsonObject()
+                    ? omod.getAsJsonObject("settings")
+                    : new JsonObject();
+            os.addProperty(settingKey, rounded);
+            omod.add("settings", os);
+            overrides.add(modId, omod);
+            root.add("ingameOverrides", overrides);
+
+            root.addProperty("updatedAt", System.currentTimeMillis());
+            Files.writeString(path, GSON.toJson(root), StandardCharsets.UTF_8);
+
+            pushOverridesToElectronAsync(overrides);
+            lastFileModifiedMs = -1L;
+            reloadIfChanged(true);
+        } catch (Exception ignored) {
+        }
+    }
+
     private static void pushOverridesToElectronAsync(JsonObject overrides) {
         if (overrides == null) return;
         JsonObject payload = new JsonObject();
@@ -647,6 +715,28 @@ public final class ObsidianHudConfig {
             if (mModernFont != null) {
                 modernFontEnabled = getBool(mModernFont, "enabled", true);
             }
+            JsonObject mFreecam = getModObj(modsObj, "freecam");
+            if (mFreecam != null) {
+                freecamEnabled = getBool(mFreecam, "enabled", true);
+                JsonObject s = getSettingsObj(mFreecam);
+                String hk = getStr(s, "hotkey", "F6").trim().toUpperCase(java.util.Locale.ROOT);
+                if ("F6".equals(hk) || "F8".equals(hk) || "H".equals(hk) || "X".equals(hk)) {
+                    freecamHotkey = hk;
+                } else {
+                    freecamHotkey = "F6";
+                }
+                freecamBaseSpeed = clamp(getDouble(s, "baseSpeed", 1.0), 0.3, 3.0);
+                freecamSmoothInertia = getBool(s, "smoothInertia", true);
+                freecamHorizontalOnly = getBool(s, "horizontalOnly", false);
+                freecamExitOnDamage = getBool(s, "exitOnDamage", true);
+                freecamShowHudPill = getBool(s, "showHudPill", true);
+                freecamInvertPitch = getBool(s, "invertPitch", false);
+                freecamSpNoclip = getBool(s, "spNoclip", false);
+                freecamMaxDistance = (int) clamp(getInt(s, "maxDistance", 48), 16, 160);
+                if (!freecamEnabled && ObsidianFreecamController.isActive()) {
+                    ObsidianFreecamController.deactivate(Minecraft.getInstance(), null);
+                }
+            }
             for (WidgetConfig w : WIDGETS.values()) {
                 if (!modsObj.has(w.id) || !modsObj.get(w.id).isJsonObject()) continue;
                 JsonObject m = modsObj.getAsJsonObject(w.id);
@@ -825,6 +915,25 @@ public final class ObsidianHudConfig {
     public static boolean isFreelookThirdPersonBack() {
         return freelookThirdPersonBack;
     }
+
+    public static boolean isFreecamEnabled() { return freecamEnabled; }
+    public static String getFreecamHotkey() { return freecamHotkey; }
+    public static int getFreecamKeyCode() {
+        return switch (freecamHotkey) {
+            case "F8" -> InputConstants.KEY_F8;
+            case "H" -> InputConstants.KEY_H;
+            case "X" -> InputConstants.KEY_X;
+            default -> InputConstants.KEY_F6;
+        };
+    }
+    public static double getFreecamBaseSpeed() { return freecamBaseSpeed; }
+    public static boolean isFreecamSmoothInertia() { return freecamSmoothInertia; }
+    public static boolean isFreecamHorizontalOnly() { return freecamHorizontalOnly; }
+    public static boolean isFreecamExitOnDamage() { return freecamExitOnDamage; }
+    public static boolean isFreecamShowHudPill() { return freecamShowHudPill; }
+    public static boolean isFreecamInvertPitch() { return freecamInvertPitch; }
+    public static boolean isFreecamSpNoclip() { return freecamSpNoclip; }
+    public static int getFreecamMaxDistance() { return freecamMaxDistance; }
 
     public static boolean isEpic3dArmorEnabled() { return epic3dArmorEnabled; }
     public static boolean isSuitHideArmorAndSkinLayers() { return suitHideArmorAndSkinLayers; }

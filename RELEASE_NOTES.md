@@ -1,3 +1,21 @@
+# Obsidian Client v6.8.0
+
+Nuova **Free Camera Fair-Play (`[F6]`)** con comandi e fluidita identici alla modalita Spectator, progettata fin dall'inizio per essere **non-cheat e sicura sui server multiplayer**.
+
+## Novita principali
+- **Free Camera stile Spectator (`[F6]`, personalizzabile in `F6` / `F8` / `H` / `X`)**:
+  - Volo 3D fluido lungo la direzione dello sguardo (`W/A/S/D`), salita/discesa verticale (`Spazio` / `Shift`), boost `2x` (`Ctrl` / Sprint), **regolazione velocita con la rotellina del mouse (`0.15x` - `4.0x`)**, reset rapido a `1.0x` con click centrale e inerzia morbida in stile Spectator (`144Hz/240Hz` frame-rate-independent).
+  - Il tuo personaggio resta visibile in terza persona con skin, armatura, cosmetici 3D, Suits, Companions e perfino Emote attive (`[B]`) mentre voli intorno per screenshot o controllo build/schematiche.
+  - Nasconde automaticamente mano in prima persona, bobbing, outline blocchi e overlay fuoco/suffocazione sulla telecamera libera; la pillola di stato HUD rispetta `F1` per screenshot `F2` completamente puliti.
+  - Compatibile con Smooth Zoom (`[C]` + rotellina) mentre sei in Free Camera.
+- **Protezione Fair-Play & Anti-Cheat (Non-Cheat)**:
+  - **Zero modifica pacchetti di rete**: il giocatore riceve input neutri (`KeyboardInputMixin`) senza mai cancellare o falsificare pacchetti di movimento (`100%` compatibile con GrimAC, Vulcan, Matrix, CoralMC).
+  - **Collisione solida anti-XRay**: la telecamera ha un volume di collisione (`0.48^3`) gestito da `Entity.collideBoundingBox` che scivola sui muri impedendo di entrare nei blocchi o vedere grotte/casse nascoste. Il noclip opzionale e disponibile **solo** in Singleplayer/Creative e bloccato automaticamente nei server multiplayer Survival/Adventure.
+  - **Limite raggio & chunk**: raggio massimo `48m` nei server multiplayer Survival (`160m` in Singleplayer/Creative) e blocco ingresso nei chunk non caricati.
+  - **Zero interazioni remote & uscita su danno**: attacchi, piazzamento e uso blocchi sono bloccati durante la Free Camera; se il personaggio subisce danno, muore o cambia dimensione, la visuale torna istantaneamente al corpo con avviso sulla Dynamic Island.
+- **Configurazione completa in-game e nel Launcher**:
+  - Modulo `Free Camera (Fair-Play)` disponibile in **Moduli Client -> Mondo & QoL** nel Launcher e in **Opzioni Obsidian -> MODS / IMPOSTAZIONI** in-game con selettore tasto, slider velocita base (`0.3x - 3.0x`), inerzia, volo orizzontale, uscita su danno, pillola HUD, inversione asse Y e noclip solo SP/Creative.
+
 # Obsidian Client v6.7.1
 
 Grafiche ridisegnate e animazioni ultra fluide per l'apertura dei booster pack e il flip 3D delle **Figurine Obsidian CCG** (sia in-game che nel Launcher), con effetti sonori dedicati e barra del **menu ESC** Liquid Glass completamente responsive.

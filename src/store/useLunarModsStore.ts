@@ -1799,6 +1799,51 @@ export const INITIAL_LUNAR_MODS: ModConfig[] = [
         ]
       }
     ]
+  }),
+  makeMod({
+    id: 'freecam',
+    name: 'Free Camera (Fair-Play)',
+    description:
+      'Telecamera libera stile Spectator (tasto F6, rotellina velocita, click centrale reset) con protezione Fair-Play anti-XRay: collisione solida con i muri, limite 48m su server multiplayer, zero packet spoofing e uscita immediata se colpito.',
+    category: 'world',
+    icon: 'Video',
+    enabled: true,
+    isHud: false,
+    keybind: 'KEY_F6',
+    color: '#38BDF8',
+    tags: ['freecam', 'camera', 'spectator', 'fairplay', 'cinematic', 'screenshot'],
+    badge: 'FAIR-PLAY',
+    settings: {
+      hotkey: 'F6',
+      baseSpeed: 1.0,
+      smoothInertia: true,
+      horizontalOnly: false,
+      exitOnDamage: true,
+      showHudPill: true,
+      invertPitch: false,
+      spNoclip: false,
+      maxDistance: 48
+    },
+    schema: [
+      {
+        key: 'hotkey',
+        label: 'Tasto Attivazione',
+        type: 'select',
+        options: [
+          { value: 'F6', label: 'F6 (Predefinito)' },
+          { value: 'F8', label: 'F8' },
+          { value: 'H', label: 'H' },
+          { value: 'X', label: 'X' }
+        ]
+      },
+      { key: 'baseSpeed', label: 'Velocita Volo Base', type: 'slider', min: 0.3, max: 3.0, step: 0.1, unit: 'x' },
+      { key: 'smoothInertia', label: 'Inerzia Fluida Stile Spectator', type: 'boolean' },
+      { key: 'horizontalOnly', label: 'Volo Solo Orizzontale (WASD)', type: 'boolean' },
+      { key: 'exitOnDamage', label: 'Esci Automaticamente se Colpito', type: 'boolean' },
+      { key: 'showHudPill', label: 'Mostra Pillola Stato HUD', type: 'boolean' },
+      { key: 'invertPitch', label: 'Inverti Asse Verticale', type: 'boolean' },
+      { key: 'spNoclip', label: 'Attraversa Blocchi (Solo SP / Creative)', type: 'boolean' }
+    ]
   })
 ]
 
@@ -1898,7 +1943,7 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
         const pvpIds = new Set([
           'minimap-xaero', 'fps-counter', 'cps-counter', 'keystrokes', 'armor-status', 'potion-effects',
           'reach-display', 'combo-counter', 'ping-display', 'target-hud',
-          'togglesprint-sneak', 'freelook-360', 'smooth-zoom', 'crosshair-customizer',
+          'togglesprint-sneak', 'freelook-360', 'freecam', 'smooth-zoom', 'crosshair-customizer',
           'hit-color', 'old-animations', 'viewmodel-customizer', 'low-fire-shield',
           'no-hurt-cam', 'autogg-glhf', 'autotext-macros', 'fullbright', 'dynamic-lights', 'time-weather-changer',
           'particle-multiplier', 'block-outline', 'tnt-timer', 'chat-tweaks', 'nametag-tweaks',
@@ -1912,7 +1957,7 @@ export const useLunarModsStore = create<LunarModsStoreState>()(
         ])
         const smpIds = new Set([
           'minimap-xaero', 'fps-counter', 'coordinates-hud', 'bossbar-compass', 'armor-status', 'potion-effects',
-          'ping-display', 'clock-session-timer', 'togglesprint-sneak', 'freelook-360', 'smooth-zoom',
+          'ping-display', 'clock-session-timer', 'togglesprint-sneak', 'freelook-360', 'freecam', 'smooth-zoom',
           'scrollable-tooltips', 'inventory-hud', 'fullbright', 'dynamic-lights', 'waypoints-manager',
           'clear-glass-water', 'chat-tweaks', 'screenshot-manager',
           'borderless-fullscreen', 'epic-3d-armor', 'sword-3d-slash', 'enhanced-enchant-glint', 'reactive-auras',

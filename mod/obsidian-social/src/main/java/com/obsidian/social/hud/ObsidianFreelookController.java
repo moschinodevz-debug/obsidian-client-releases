@@ -21,6 +21,7 @@ public final class ObsidianFreelookController {
     public static void poll() {
         Minecraft mc = Minecraft.getInstance();
         boolean canRun = ObsidianHudConfig.isFreelookEnabled()
+                && !ObsidianFreecamController.isActive()
                 && mc != null
                 && mc.player != null
                 && mc.level != null

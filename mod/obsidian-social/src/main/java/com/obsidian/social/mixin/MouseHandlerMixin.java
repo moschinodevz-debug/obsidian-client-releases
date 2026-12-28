@@ -1,5 +1,6 @@
 package com.obsidian.social.mixin;
 
+import com.obsidian.social.hud.ObsidianFreecamController;
 import com.obsidian.social.hud.ObsidianFreelookController;
 import com.obsidian.social.hud.ObsidianInputTracker;
 import com.obsidian.social.hud.ObsidianZoomController;
@@ -33,6 +34,10 @@ public abstract class MouseHandlerMixin {
     private void obsidian$handleZoomScroll(long window, double xOffset, double yOffset, CallbackInfo ci) {
         if (ObsidianZoomController.handleScroll(yOffset)) {
             ci.cancel();
+            return;
+        }
+        if (ObsidianFreecamController.handleScroll(yOffset)) {
+            ci.cancel();
         }
     }
 
@@ -51,6 +56,9 @@ public abstract class MouseHandlerMixin {
             remap = false
     )
     private void obsidian$routeTurnForFreelook(LocalPlayer player, double yawDelta, double pitchDelta) {
+        if (ObsidianFreecamController.handleMouseTurn(yawDelta, pitchDelta)) {
+            return;
+        }
         if (ObsidianFreelookController.handleMouseTurn(yawDelta, pitchDelta)) {
             return;
         }

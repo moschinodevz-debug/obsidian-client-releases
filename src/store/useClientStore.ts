@@ -415,7 +415,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v6.7.1 inizializzato — Nuove grafiche e animazioni ultra fluide per apertura pack e flip 3D delle Figurine CCG (in-game [Y] e Launcher), effetti sonori dedicati e barra ESC Liquid Glass responsive.'
+            'Obsidian Client v6.8.0 inizializzato — Nuova Free Camera Fair-Play [F6] stile Spectator (rotellina velocita, collisione anti-XRay, zero packet spoofing, limite 48m su server multiplayer e uscita automatica se colpito).'
         }
       ],
       crashReport: null,

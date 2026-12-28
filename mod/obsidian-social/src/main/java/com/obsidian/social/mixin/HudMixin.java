@@ -3,6 +3,7 @@ package com.obsidian.social.mixin;
 import com.obsidian.social.ccg.ObsidianCcgWorldRenderer;
 import com.obsidian.social.chest.ObsidianChestHighlightRenderer;
 import com.obsidian.social.hud.ObsidianFoodMaterialHud;
+import com.obsidian.social.hud.ObsidianFreecamController;
 import com.obsidian.social.hud.ObsidianHudConfig;
 import com.obsidian.social.hud.ObsidianHudRenderer;
 import com.obsidian.social.hud.ObsidianMinimapRenderer;
@@ -159,6 +160,7 @@ public abstract class HudMixin {
         } catch (Throwable ignored) {}
         try {
             if (!this.isHidden) {
+                ObsidianFreecamController.renderHudOverlay(graphics, mc);
                 ObsidianDynamicIsland.render(graphics);
             }
         } catch (Throwable ignored) {}
