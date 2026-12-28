@@ -1,3 +1,21 @@
+# Obsidian Client v7.0.0
+
+Nuova **Ruota della Fortuna per Set Completati (stile apertura CoD)** nelle Figurine Obsidian CCG — disponibile sia **in-game (`[Y]` -> `RUOTA`)** che nel **Launcher (`Figurine CCG` -> `Ruota Set`)** — con premi crescenti per ogni rarita e **cosmetici 3D attivi e visibili anche sui server multiplayer**.
+
+## Novita principali
+- **6 Ruote Dedicate in base al Set Completato**:
+  - Completa il **Set Comune (12/12)**, **Set Raro (10/10)**, **Set Epico (7/7)**, **Set Leggendario (5/5)**, **Set Mitico (2/2)** oppure l'**Album Completo (36/36)** per sbloccare la relativa Ruota.
+  - Il **primo giro di ogni set completato e GRATIS** (`GIRA RUOTA GRATIS!`); dopo averlo riscattato, la ruota di quel tier resta sbloccata in modo permanente per ulteriori giri con Obsidian Coins (`400C` - `4000C`).
+  - Notifica automatica sulla **Dynamic Island** non appena completi un nuovo set da pack o scambi.
+- **Animazione Roulette Orizzontale Stile Apertura CoD / Supply Drop**:
+  - Striscia orizzontale da 48 caselle con mirino laser dorato centrale, decelerazione quartica realistica (`5.2s`), effetto near-miss sui premi top adiacenti, tick meccanico sincronizzato a ogni casella, pulsante **Salta Animazione**, esplosione particellare + raggi rotanti e fanfara celebrativa alla vincita.
+- **Premi scalati per tier e visibili anche sui server multiplayer**:
+  - **Comune / Raro**: Obsidian Coins, Pack Overworld / Nether & End, Badge Stella & Cristallo, Logo Smeraldo, Scia Aurora / Fulmine PvP + Kill Fulmine, Mantello Cyber Pulse, Pet Slime Smeraldo 3D e Ali Ghiaccio Frost 3D.
+  - **Epico**: 1200 Coins, 2x Pack Mitico, Pet Kitsune 3D + Scia Sakura + Kill Vortex, Ali Liquid Obsidian Glass + Halo Glitch, Suit Plague Doctor + Compagno Gatto Nero e Figurina Leggendaria garantita.
+  - **Leggendario**: 2200 Coins, 3x Pack Mitico, Loadout Samurai Oro 3D (Suit + Ali Valkyrie + Corona + Logo Oro), Set Paladino Celeste (Serafino + Excalibur + Aura Spade), Suit Elemental Fire + Tigre Lava 3D e Figurina Mitica garantita.
+  - **Mitico & Album Completo (36/36)**: 3500-6000 Coins, 4x-6x Pack Mitico, doppia Mitica+Leggendaria e Loadout Supremi 3D completi con **Logo Chroma** (**Overlord del Vuoto**, **Cyber Titan**, **Reaper del Nether + Corna thasup + Yeti**, **Bundle Supremo Obsidian con Mini-Me**, **Imperatore Dorato Supremo**).
+  - I cosmetici 3D, le scie, i Kill FX, i badge e il colore del logo vinti vengono equipaggiati all'istante, salvati su disco e sincronizzati via MQTT su tutti i server multiplayer (CoralMC, Aternos, SMP, Mondi Hostati).
+
 # Obsidian Client v6.9.1
 
 Risolto il taglio delle figurine negli **scambi live P2P (`[Y]` -> `SCAMBI`)**: ora vengono mostrate tutte le figurine possedute senza limiti.

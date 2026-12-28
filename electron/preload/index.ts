@@ -207,6 +207,7 @@ const clientAPI: ClientAPI = {
   ccgNpcTrade: (dealId: string, atTradingSpot: boolean) =>
     ipcRenderer.invoke('ccg:npcTrade', dealId, atTradingSpot),
   ccgDeleteSpot: (spotId: string) => ipcRenderer.invoke('ccg:deleteSpot', spotId),
+  ccgSpinWheel: (setId) => ipcRenderer.invoke('ccg:spinWheel', setId),
 
   onIngameHudSync: (callback) => {
     const listener = (

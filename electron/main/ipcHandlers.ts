@@ -1304,4 +1304,7 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
   ipcMain.handle('ccg:deleteSpot', (_e, spotId: string) =>
     ccgService.deleteTradingSpot(spotId)
   )
+  ipcMain.handle('ccg:spinWheel', (_e, setId: string) =>
+    ccgService.spinSetWheel(setId as import('../../src/types/client').CcgSetId)
+  )
 }

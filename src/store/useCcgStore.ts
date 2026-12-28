@@ -1,5 +1,11 @@
 import { create } from 'zustand'
-import type { CcgOpenPackResult, CcgProfileSnapshot, CcgRarity } from '@/types/client'
+import type {
+  CcgOpenPackResult,
+  CcgProfileSnapshot,
+  CcgRarity,
+  CcgSetId,
+  CcgWheelSpinResult
+} from '@/types/client'
 
 export interface PulledCardEntry {
   cardId: string
@@ -13,10 +19,13 @@ interface CcgStoreState {
   error: string | null
   lastOpenedPack: PulledCardEntry[] | null
   lastOpenedPackId: string | null
+  activeWheelSpin: CcgWheelSpinResult | null
   refresh: () => Promise<void>
   applySnapshot: (snap: CcgProfileSnapshot) => void
   openPack: (packId: string, freeDaily?: boolean) => Promise<CcgOpenPackResult>
   clearLastOpenedPack: () => void
+  spinWheel: (setId: CcgSetId) => Promise<CcgWheelSpinResult>
+  clearWheelSpin: () => void
   claimMission: (missionId: string) => Promise<{ ok: boolean; error?: string; reward?: number }>
   salvageCard: (cardId: string) => Promise<{ ok: boolean; error?: string }>
   deleteSpot: (spotId: string) => Promise<{ ok: boolean; error?: string }>
@@ -38,6 +47,9 @@ const FALLBACK_SNAPSHOT: CcgProfileSnapshot = {
   inTradingSpot: false,
   activeSpotId: null,
   activeSpotName: null,
+  sets: [],
+  availableFreeWheels: 0,
+  wheelHistory: [],
   updatedAt: Date.now()
 }
 
@@ -47,6 +59,7 @@ export const useCcgStore = create<CcgStoreState>((set, get) => ({
   error: null,
   lastOpenedPack: null,
   lastOpenedPackId: null,
+  activeWheelSpin: null,
 
   refresh: async () => {
     if (!window.clientAPI?.ccgGetState) {
@@ -80,6 +93,20 @@ export const useCcgStore = create<CcgStoreState>((set, get) => ({
   },
 
   clearLastOpenedPack: () => set({ lastOpenedPack: null, lastOpenedPackId: null }),
+
+  spinWheel: async (setId) => {
+    if (!window.clientAPI?.ccgSpinWheel) {
+      return { ok: false, error: 'Avvia il launcher desktop per girare la Ruota Set' }
+    }
+    const res = await window.clientAPI.ccgSpinWheel(setId)
+    if (res.ok && res.reel && res.prize) {
+      set({ activeWheelSpin: res })
+      await get().refresh()
+    }
+    return res
+  },
+
+  clearWheelSpin: () => set({ activeWheelSpin: null }),
 
   claimMission: async (missionId) => {
     if (!window.clientAPI?.ccgClaimMission) {

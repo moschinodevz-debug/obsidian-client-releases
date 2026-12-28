@@ -415,7 +415,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v6.9.1 inizializzato — Fix scambi CCG live: ora mostra tutte le figurine possedute in una griglia scorrevole con filtri rarita (Mitiche -> Comuni) e conteggio copie residue.'
+            'Obsidian Client v7.0.0 inizializzato — Nuova Ruota della Fortuna per Set Completati (stile apertura CoD) nelle Figurine CCG con premi scalati per rarita e cosmetici 3D visibili anche sui server multiplayer.'
         }
       ],
       crashReport: null,

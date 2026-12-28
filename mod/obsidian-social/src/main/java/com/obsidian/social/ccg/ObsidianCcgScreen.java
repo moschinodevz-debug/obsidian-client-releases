@@ -3,6 +3,7 @@ package com.obsidian.social.ccg;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.obsidian.social.ObsidianSocialClient;
 import com.obsidian.social.hud.ObsidianWaypointManager;
 import com.obsidian.social.ui.ObsidianBlurController;
 import com.obsidian.social.ui.ObsidianThemeRenderer;
@@ -33,7 +34,7 @@ import java.util.Random;
  * particle bursts, expanding ring waves, holographic foil sweeps, and MC 26.4 sound cues.
  */
 public class ObsidianCcgScreen extends Screen {
-    private static final String[] TABS = {"ALBUM", "PACKS", "MISSIONI", "SCAMBI"};
+    private static final String[] TABS = {"ALBUM", "PACKS", "RUOTA", "MISSIONI", "SCAMBI"};
     private static final String[] RARITY_FILTERS = {"all", "common", "rare", "epic", "legendary", "mythic"};
 
     private enum PackAnimPhase {
@@ -42,6 +43,12 @@ public class ObsidianCcgScreen extends Screen {
         PACK_CHARGING,
         PACK_BURST,
         CARDS_FAN_OUT
+    }
+
+    private enum WheelAnimPhase {
+        NONE,
+        SPINNING,
+        REWARD_REVEAL
     }
 
     private record HitRect(int x0, int y0, int x1, int y1, boolean clipped, Runnable action) {
@@ -95,6 +102,15 @@ public class ObsidianCcgScreen extends Screen {
     private float[] cardCascadeDelay = new float[0];
     private final List<SparkParticle> particles = new ArrayList<>();
     private final List<RingWave> rings = new ArrayList<>();
+
+    // CoD-Style Set Roulette Wheel Cinema state
+    private ObsidianCcgManager.WheelSpinResult activeWheelSpin = null;
+    private WheelAnimPhase wheelPhase = WheelAnimPhase.NONE;
+    private float wheelTime = 0f;
+    private float wheelJitterPx = 0f;
+    private int wheelLastSlot = -1;
+    private boolean wheelCosmeticsApplied = false;
+    private boolean wheelRequestInFlight = false;
 
     // Interactive 3D Card Inspection Showcase Modal state
     private String showcaseCardId = null;
@@ -212,24 +228,29 @@ public class ObsidianCcgScreen extends Screen {
         ObsidianUiFont.textBold(g, this.font, "FIGURINE", hx + 21, winY + 9, 0xFFF8FAFC, true);
 
         // Header Tabs as smooth pills
-        int tx = hx + 74;
+        int tx = hx + 72;
         for (String tab : TABS) {
-            int tw = ObsidianUiFont.width(this.font, tab) + 14;
+            int tw = ObsidianUiFont.width(this.font, tab) + 12;
             boolean active = tab.equals(this.activeTab);
             boolean hov = inside(mx, my, tx, winY + 6, tx + tw, winY + 24);
             ObsidianThemeRenderer.drawSmoothPill(g, tx, winY + 6, tw, 18, active,
                     active ? 0xEE8B5CF6 : (hov ? 0xCC352256 : 0x881A132C));
             ObsidianUiFont.centered(g, this.font, tab, tx + tw / 2, winY + 11, active ? 0xFFFFFFFF : 0xFFCBD5E1);
+            if ("RUOTA".equals(tab) && snap.availableFreeWheels > 0) {
+                float pulse = 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 180.0);
+                int dotA = (int) (180 + pulse * 75);
+                g.fill(tx + tw - 5, winY + 5, tx + tw - 1, winY + 9, (dotA << 24) | 0xFBBF24);
+            }
             final String target = tab;
             hits.add(new HitRect(tx, winY + 6, tx + tw, winY + 24, false, () -> {
-                if (this.packPhase != PackAnimPhase.NONE) return;
+                if (this.packPhase != PackAnimPhase.NONE || this.wheelPhase != WheelAnimPhase.NONE) return;
                 playUiClick(mc);
                 this.activeTab = target;
                 this.scrollY = 0f;
                 this.targetScrollY = 0f;
                 this.spotNameFocused = false;
             }));
-            tx += tw + 4;
+            tx += tw + 3;
         }
 
         // Right header badges: Coins, Album count, Close
@@ -256,11 +277,14 @@ public class ObsidianCcgScreen extends Screen {
         int bodyTop = winY + 36;
         int bodyBot = winY + winH - 22;
 
-        if (this.revealCards != null && this.packPhase != PackAnimPhase.NONE) {
+        if (this.activeWheelSpin != null && this.wheelPhase != WheelAnimPhase.NONE) {
+            updateAndRenderWheelCinema(g, mc, snap, bodyTop, bodyBot, mx, my, dt);
+        } else if (this.revealCards != null && this.packPhase != PackAnimPhase.NONE) {
             updateAndRenderPackCinema(g, mc, bodyTop, bodyBot, mx, my, dt);
         } else {
             switch (this.activeTab) {
                 case "PACKS" -> renderPacksTab(g, mc, snap, bodyTop, bodyBot, mx, my);
+                case "RUOTA" -> renderWheelTab(g, mc, snap, bodyTop, bodyBot, mx, my);
                 case "MISSIONI" -> renderMissionsTab(g, snap, bodyTop, bodyBot, mx, my);
                 case "SCAMBI" -> renderTradingTab(g, mc, snap, bodyTop, bodyBot, mx, my);
                 default -> renderAlbumTab(g, mc, snap, bodyTop, bodyBot, mx, my);
@@ -285,6 +309,472 @@ public class ObsidianCcgScreen extends Screen {
         // Render Interactive 3D Card Showcase Modal cleanly on top of any active tab or Pack Reveal
         if (this.showcaseCardId != null) {
             updateAndRenderCardShowcase(g, mc, snap, mx, my, dt);
+        }
+    }
+
+    // =========================================================================
+    // COD-STYLE SET ROULETTE WHEEL TAB & CINEMA
+    // =========================================================================
+    private void triggerWheelSpin(Minecraft mc, String setId) {
+        if (this.wheelRequestInFlight || setId == null || setId.isBlank()) return;
+        this.wheelRequestInFlight = true;
+        playUiClick(mc);
+        ObsidianCcgManager.spinSetWheelAsync(setId, res -> {
+            this.wheelRequestInFlight = false;
+            if (res != null && res.ok && res.reel != null && !res.reel.isEmpty()) {
+                startWheelCinema(mc, res);
+            }
+        });
+    }
+
+    private void startWheelCinema(Minecraft mc, ObsidianCcgManager.WheelSpinResult result) {
+        this.activeWheelSpin = result;
+        this.wheelPhase = WheelAnimPhase.SPINNING;
+        this.wheelTime = 0f;
+        this.wheelJitterPx = (rng.nextFloat() - 0.5f) * 28f;
+        this.wheelLastSlot = 2;
+        this.wheelCosmeticsApplied = false;
+        this.particles.clear();
+        this.rings.clear();
+        this.burstFlashAlpha = 0f;
+        playUiSound(mc, SoundEvents.UI_BUTTON_CLICK, 1.45f, 0.8f);
+    }
+
+    private void applyWheelRewardsNow() {
+        if (this.wheelCosmeticsApplied || this.activeWheelSpin == null) return;
+        this.wheelCosmeticsApplied = true;
+        if (this.activeWheelSpin.appliedCosmetics != null && !this.activeWheelSpin.appliedCosmetics.isEmpty()) {
+            ObsidianSocialClient.applyCosmeticRewardBundle(this.activeWheelSpin.appliedCosmetics);
+        }
+    }
+
+    private void finishWheelSpin(Minecraft mc, float cx, float cy) {
+        if (this.wheelPhase == WheelAnimPhase.REWARD_REVEAL || this.activeWheelSpin == null) return;
+        this.wheelPhase = WheelAnimPhase.REWARD_REVEAL;
+        this.wheelTime = 0f;
+        applyWheelRewardsNow();
+        ObsidianCcgManager.WheelPrize prize = this.activeWheelSpin.prize;
+        int col = prize != null ? prize.accentRgb : 0xFBBF24;
+        int rCol = prize != null ? ObsidianCcgCatalog.rarityColor(prize.rarity) : 0xFBBF24;
+        this.burstFlashAlpha = 0.75f;
+        this.rings.add(new RingWave(cx, cy, 175f, col, 0.68f));
+        this.rings.add(new RingWave(cx, cy, 118f, rCol, 0.54f));
+        for (int i = 0; i < 56; i++) {
+            float ang = rng.nextFloat() * (float) (Math.PI * 2.0);
+            float spd = 85f + rng.nextFloat() * 190f;
+            int pCol = (i % 3 == 0) ? col : ((i % 3 == 1) ? rCol : 0xFFFFFF);
+            this.particles.add(new SparkParticle(cx, cy,
+                    (float) Math.cos(ang) * spd, (float) Math.sin(ang) * spd,
+                    2.0f + rng.nextFloat() * 3.0f, pCol, 0.70f + rng.nextFloat() * 0.65f, 90f));
+        }
+        playUiSound(mc, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.05f, 0.72f);
+        playSoundAmbience(mc, SoundEvents.BEACON_ACTIVATE, 1.22f, 0.34f);
+    }
+
+    private void renderWheelTab(GuiGraphicsExtractor g, Minecraft mc, ObsidianCcgManager.Snapshot snap,
+                                int topY, int botY, int mx, int my) {
+        int padX = winX + 12;
+        int availW = winW - 24;
+
+        // Top info banner
+        ObsidianThemeRenderer.drawSmoothGlassPanel(g, padX, topY, availW, 30, 0xCC1B1130);
+        g.fill(padX + 10, topY, padX + availW - 10, topY + 2, 0xDDFBBF24);
+        ObsidianUiFont.textBold(g, this.font, "RUOTA FORTUNA PER SET (STILE COD)", padX + 10, topY + 6, 0xFFFDE047, true);
+        String subTxt = snap.availableFreeWheels > 0
+                ? snap.availableFreeWheels + " Giro GRATIS pronto! Cosmetici 3D attivi anche sui server!"
+                : "Completa un set (Comune/Raro/Epico/Leggendario/Mitico/36) -> 1 Giro GRATIS!";
+        ObsidianUiFont.text(g, this.font, subTxt, padX + 10, topY + 17,
+                snap.availableFreeWheels > 0 ? 0xFF34D399 : 0xFFCBD5E1, false);
+
+        int listTop = topY + 36;
+        int listH = Math.max(60, botY - listTop - 4);
+        this.clipX0 = padX;
+        this.clipY0 = listTop;
+        this.clipX1 = padX + availW;
+        this.clipY1 = listTop + listH;
+
+        List<ObsidianCcgManager.SetProgress> sets = snap.sets;
+        int cols = availW >= 460 ? 2 : 1;
+        int gapX = 8;
+        int gapY = 8;
+        int cardW = (availW - 8 - (cols - 1) * gapX) / cols;
+        int cardH = 104;
+        int rows = (sets.size() + cols - 1) / cols;
+        int histH = snap.wheelHistory.isEmpty() ? 0 : (24 + Math.min(4, snap.wheelHistory.size()) * 16);
+        int contentH = Math.max(listH, rows * (cardH + gapY) + histH + 6);
+        this.maxScrollPx = Math.max(0f, contentH - listH);
+
+        g.enableScissor(this.clipX0, this.clipY0, this.clipX1, this.clipY1);
+
+        if (sets.isEmpty()) {
+            ObsidianUiFont.centered(g, this.font,
+                    "Sincronizzazione Ruota Set in corso...", padX + availW / 2, listTop + 34, 0xFF94A3B8);
+        } else {
+            for (int i = 0; i < sets.size(); i++) {
+                ObsidianCcgManager.SetProgress s = sets.get(i);
+                int colIdx = i % cols;
+                int rowIdx = i / cols;
+                int cx = padX + colIdx * (cardW + gapX);
+                int cy = listTop + rowIdx * (cardH + gapY) - Math.round(this.scrollY);
+                if (cy + cardH < listTop - 6 || cy > listTop + listH + 6) continue;
+
+                int bgTint = s.freeSpinAvailable ? 0xDE241908 : (s.completed ? 0xD81B1230 : 0xC8140E24);
+                ObsidianThemeRenderer.drawSmoothGlassPanel(g, cx, cy, cardW, cardH, bgTint);
+                g.fill(cx + 8, cy, cx + cardW - 8, cy + 2, 0xEE000000 | s.accentRgb);
+
+                // Title & progress counter
+                ObsidianUiFont.textBold(g, this.font, s.name, cx + 8, cy + 7, 0xFFFFFFFF, true);
+                String cntTxt = s.ownedCount + "/" + s.totalCount;
+                int cntW = ObsidianUiFont.width(this.font, cntTxt) + 8;
+                ObsidianThemeRenderer.drawSmoothPill(g, cx + cardW - cntW - 7, cy + 5, cntW, 13, false,
+                        s.completed ? 0xCC065F46 : 0xAA22183A);
+                ObsidianUiFont.centered(g, this.font, cntTxt, cx + cardW - cntW / 2 - 7, cy + 8,
+                        s.completed ? 0xFF6EE7B7 : (0xFF000000 | s.accentRgb));
+
+                // Progress bar
+                int barX = cx + 8;
+                int barY = cy + 20;
+                int barW = cardW - 16;
+                g.fill(barX, barY, barX + barW, barY + 4, 0x66090612);
+                int fillW = Math.round(barW * Math.min(1f, s.ownedCount / (float) Math.max(1, s.totalCount)));
+                g.fill(barX, barY, barX + fillW, barY + 4, 0xFF000000 | (s.completed ? 0x10B981 : s.accentRgb));
+
+                // Top 3 prize previews
+                int py = cy + 28;
+                int maxPreviews = Math.min(3, s.prizePool.size());
+                for (int k = 0; k < maxPreviews; k++) {
+                    ObsidianCcgManager.WheelPrize pr = s.prizePool.get(k);
+                    String tag = pr.serverVisible ? "[SRV] " : "";
+                    String line = tag + pr.title;
+                    if (ObsidianUiFont.width(this.font, line) > cardW - 18) {
+                        while (line.length() > 8 && ObsidianUiFont.width(this.font, line + "..") > cardW - 18) {
+                            line = line.substring(0, line.length() - 1);
+                        }
+                        line = line + "..";
+                    }
+                    int prCol = 0xFF000000 | ObsidianCcgCatalog.rarityColor(pr.rarity);
+                    ObsidianUiFont.text(g, this.font, line, cx + 8, py, prCol, false);
+                    py += 11;
+                }
+                if (s.prizePool.size() > 3) {
+                    ObsidianUiFont.text(g, this.font, "+" + (s.prizePool.size() - 3) + " altri premi nella ruota",
+                            cx + 8, py, 0xFF94A3B8, false);
+                }
+
+                // Spin button
+                int btnX = cx + 8;
+                int btnY = cy + cardH - 22;
+                int btnW = cardW - 16;
+                int btnH = 16;
+                if (s.freeSpinAvailable) {
+                    boolean hov = inside(mx, my, btnX, btnY, btnX + btnW, btnY + btnH)
+                            && my >= this.clipY0 && my <= this.clipY1;
+                    ObsidianThemeRenderer.drawSmoothPill(g, btnX, btnY, btnW, btnH, true,
+                            hov ? 0xFFFACC15 : 0xEEF59E0B);
+                    ObsidianUiFont.centered(g, this.font, "GIRA RUOTA GRATIS!", btnX + btnW / 2, btnY + 4, 0xFF0B0D14);
+                    final String targetId = s.id;
+                    hits.add(new HitRect(btnX, btnY, btnX + btnW, btnY + btnH, true,
+                            () -> triggerWheelSpin(mc, targetId)));
+                } else if (s.completed) {
+                    boolean canAfford = snap.coins >= s.reSpinCost && !this.wheelRequestInFlight;
+                    boolean hov = canAfford && inside(mx, my, btnX, btnY, btnX + btnW, btnY + btnH)
+                            && my >= this.clipY0 && my <= this.clipY1;
+                    ObsidianThemeRenderer.drawSmoothPill(g, btnX, btnY, btnW, btnH, canAfford,
+                            canAfford ? (hov ? 0xF0A855F7 : 0xDD7C3AED) : 0x661A1426);
+                    ObsidianUiFont.centered(g, this.font, "RIGIRA RUOTA (" + s.reSpinCost + " C)",
+                            btnX + btnW / 2, btnY + 4, canAfford ? 0xFFFFFFFF : 0xFF64748B);
+                    if (canAfford) {
+                        final String targetId = s.id;
+                        hits.add(new HitRect(btnX, btnY, btnX + btnW, btnY + btnH, true,
+                                () -> triggerWheelSpin(mc, targetId)));
+                    }
+                } else {
+                    ObsidianThemeRenderer.drawSmoothPill(g, btnX, btnY, btnW, btnH, false, 0x55141022);
+                    int miss = Math.max(0, s.totalCount - s.ownedCount);
+                    ObsidianUiFont.centered(g, this.font, "MANCANO " + miss + " FIGURINE",
+                            btnX + btnW / 2, btnY + 4, 0xFF64748B);
+                }
+            }
+
+            // Recent Wheel Wins footer section
+            if (!snap.wheelHistory.isEmpty()) {
+                int hy = listTop + rows * (cardH + gapY) + 4 - Math.round(this.scrollY);
+                ObsidianUiFont.textBold(g, this.font, "ULTIME VINCITE RUOTA", padX + 4, hy, 0xFFFDE047, true);
+                hy += 14;
+                int showN = Math.min(4, snap.wheelHistory.size());
+                for (int i = 0; i < showN; i++) {
+                    ObsidianCcgManager.WheelHistoryItem h = snap.wheelHistory.get(i);
+                    g.fill(padX, hy, padX + availW - 8, hy + 14, 0x88120B22);
+                    g.fill(padX, hy, padX + 3, hy + 14, 0xFF000000 | h.accentRgb);
+                    ObsidianUiFont.text(g, this.font, h.prizeTitle, padX + 8, hy + 3, 0xFFFFFFFF, false);
+                    String rLbl = ObsidianCcgCatalog.rarityLabel(h.rarity).toUpperCase();
+                    int rw = ObsidianUiFont.width(this.font, rLbl);
+                    ObsidianUiFont.text(g, this.font, rLbl, padX + availW - rw - 14, hy + 3,
+                            0xFF000000 | ObsidianCcgCatalog.rarityColor(h.rarity), false);
+                    hy += 16;
+                }
+            }
+        }
+        g.disableScissor();
+
+        if (this.maxScrollPx > 1f) {
+            int sbX = padX + availW - 4;
+            g.fill(sbX, listTop, sbX + 4, listTop + listH, 0x55221A36);
+            float ratio = Math.min(1f, listH / (float) Math.max(1, contentH));
+            int thumbH = Math.max(18, Math.round(listH * ratio));
+            int thumbY = listTop + Math.round((this.scrollY / this.maxScrollPx) * (listH - thumbH));
+            g.fill(sbX, thumbY, sbX + 4, thumbY + thumbH, 0xDDFBBF24);
+        }
+    }
+
+    private void updateAndRenderWheelCinema(GuiGraphicsExtractor g, Minecraft mc, ObsidianCcgManager.Snapshot snap,
+                                            int topY, int botY, int mx, int my, float dt) {
+        ObsidianCcgManager.WheelSpinResult spin = this.activeWheelSpin;
+        if (spin == null || spin.reel == null || spin.reel.isEmpty()) {
+            this.wheelPhase = WheelAnimPhase.NONE;
+            this.activeWheelSpin = null;
+            return;
+        }
+        this.wheelTime += dt;
+        this.burstFlashAlpha = Math.max(0f, this.burstFlashAlpha - dt * 2.1f);
+        float centerX = winX + winW * 0.5f;
+        float centerY = (topY + botY) * 0.5f;
+
+        List<ObsidianCcgManager.WheelPrize> reel = spin.reel;
+        int winIdx = Math.max(0, Math.min(reel.size() - 1, spin.winnerIndex));
+        ObsidianCcgManager.WheelPrize prize = spin.prize != null ? spin.prize : reel.get(winIdx);
+        int prizeCol = prize != null ? prize.accentRgb : 0xFBBF24;
+
+        // Ambient glow tint
+        g.fillGradient(winX + 6, topY, winX + winW - 6, botY,
+                (0x30 << 24) | prizeCol, 0x00100720);
+
+        int reelX0 = winX + 16;
+        int reelX1 = winX + winW - 16;
+        int reelW = reelX1 - reelX0;
+        int reelH = 74;
+        int reelY = this.wheelPhase == WheelAnimPhase.SPINNING ? (topY + 42) : (topY + 14);
+        int tileW = 86;
+        int gap = 6;
+        int stride = tileW + gap;
+        float startOffset = 2f * stride + tileW * 0.5f;
+        float targetOffset = winIdx * stride + tileW * 0.5f - this.wheelJitterPx;
+
+        float curOffset;
+        int activeSlot;
+        if (this.wheelPhase == WheelAnimPhase.SPINNING) {
+            float u = Math.min(1f, this.wheelTime / 5.2f);
+            float eased = 1f - (float) Math.pow(1f - u, 4.2);
+            curOffset = startOffset + (targetOffset - startOffset) * eased;
+            activeSlot = Math.max(0, Math.min(reel.size() - 1, (int) Math.floor(curOffset / stride)));
+            if (activeSlot != this.wheelLastSlot) {
+                this.wheelLastSlot = activeSlot;
+                float pitch = 1.55f - u * 0.70f;
+                playUiSound(mc, SoundEvents.UI_BUTTON_CLICK, pitch, 0.72f);
+            }
+            if (u >= 1f) {
+                finishWheelSpin(mc, centerX, centerY + 26f);
+            }
+        } else {
+            curOffset = targetOffset;
+            activeSlot = winIdx;
+        }
+
+        // Title header
+        if (this.wheelPhase == WheelAnimPhase.SPINNING) {
+            ObsidianUiFont.centered(g, this.font, "RUOTA DELLA FORTUNA - " + spin.setName.toUpperCase(),
+                    Math.round(centerX), topY + 10, 0xFFFDE047);
+            ObsidianUiFont.centered(g, this.font, "Estrazione Supply Drop in corso...",
+                    Math.round(centerX), topY + 23, 0xFFCBD5E1);
+        }
+
+        // Reel container
+        ObsidianThemeRenderer.drawSmoothGlassPanel(g, reelX0 - 2, reelY - 4, reelW + 4, reelH + 8, 0xEE0A0816);
+        g.enableScissor(reelX0, reelY, reelX1, reelY + reelH);
+
+        for (int i = 0; i < reel.size(); i++) {
+            float tx = centerX - curOffset + i * stride;
+            int ix = Math.round(tx);
+            if (ix + tileW < reelX0 - 4 || ix > reelX1 + 4) continue;
+            ObsidianCcgManager.WheelPrize tile = reel.get(i);
+            int rmCol = ObsidianCcgCatalog.rarityColor(tile.rarity);
+            boolean isCenter = (i == activeSlot);
+            boolean isWin = (this.wheelPhase == WheelAnimPhase.REWARD_REVEAL && i == winIdx);
+
+            int tileBg = isWin ? 0xEE261B3E : (isCenter ? 0xDD1C1530 : 0xCC120E20);
+            g.fill(ix, reelY + 3, ix + tileW, reelY + reelH - 3, tileBg);
+            g.fill(ix, reelY + 3, ix + tileW, reelY + 6, 0xFF000000 | rmCol);
+            int borderCol = isWin ? 0xFFFFFFFF : (isCenter ? (0xEE000000 | tile.accentRgb) : (0x66000000 | rmCol));
+            drawHollowRect(g, ix, reelY + 3, tileW, reelH - 6, borderCol);
+
+            // Category & [SRV] badge
+            ObsidianUiFont.text(g, this.font, tile.category, ix + 4, reelY + 9, 0xFF000000 | rmCol, false);
+            if (tile.serverVisible) {
+                ObsidianUiFont.text(g, this.font, "SRV", ix + tileW - 21, reelY + 9, 0xFF34D399, false);
+            }
+
+            // Wrapped/truncated title
+            String t1 = tile.title;
+            String t2 = "";
+            if (ObsidianUiFont.width(this.font, t1) > tileW - 8) {
+                int sp = t1.indexOf(' ', Math.min(t1.length() - 1, 8));
+                if (sp > 0 && sp < t1.length() - 2) {
+                    t2 = t1.substring(sp + 1);
+                    t1 = t1.substring(0, sp);
+                }
+            }
+            t1 = trimToWidth(t1, tileW - 8);
+            t2 = trimToWidth(t2, tileW - 8);
+            ObsidianUiFont.centered(g, this.font, t1, ix + tileW / 2, reelY + (t2.isEmpty() ? 31 : 26), 0xFFFFFFFF);
+            if (!t2.isEmpty()) {
+                ObsidianUiFont.centered(g, this.font, t2, ix + tileW / 2, reelY + 37, 0xFFE2E8F0);
+            }
+            ObsidianUiFont.centered(g, this.font, ObsidianCcgCatalog.rarityLabel(tile.rarity).toUpperCase(),
+                    ix + tileW / 2, reelY + reelH - 14, 0xFF000000 | rmCol);
+        }
+
+        // Edge vignette masks
+        g.fill(reelX0, reelY, reelX0 + 36, reelY + reelH, 0x88090612);
+        g.fill(reelX1 - 36, reelY, reelX1, reelY + reelH, 0x88090612);
+
+        // Glowing neon center laser needle
+        int laserX = Math.round(centerX);
+        g.fill(laserX - 2, reelY, laserX + 3, reelY + reelH, 0x44FBBF24);
+        g.fill(laserX - 1, reelY, laserX + 2, reelY + reelH, 0xFFFBBF24);
+        g.fill(laserX, reelY, laserX + 1, reelY + reelH, 0xFFFFFFFF);
+        g.disableScissor();
+
+        // Top & bottom chevron pointers outside scissor
+        for (int k = 0; k < 5; k++) {
+            g.fill(laserX - (5 - k), reelY - 5 + k, laserX + (6 - k), reelY - 4 + k, 0xFFFBBF24);
+            g.fill(laserX - (5 - k), reelY + reelH + 4 - k, laserX + (6 - k), reelY + reelH + 5 - k, 0xFFFBBF24);
+        }
+
+        if (this.wheelPhase == WheelAnimPhase.SPINNING) {
+            ObsidianCcgManager.WheelPrize cur = reel.get(activeSlot);
+            ObsidianUiFont.centered(g, this.font, "Sotto il mirino: " + cur.title,
+                    laserX, reelY + reelH + 16, 0xFF000000 | cur.accentRgb);
+            drawPillBtn(g, laserX - 58, botY - 26, 116, 18, "SALTA ANIMAZIONE", false, mx, my,
+                    () -> finishWheelSpin(mc, centerX, centerY + 26f));
+        } else {
+            // REWARD_REVEAL burst & reward showcase card
+            int boxW = Math.min(440, winW - 36);
+            int boxH = Math.max(122, botY - (reelY + reelH + 16) - 6);
+            int boxX = laserX - boxW / 2;
+            int boxY = reelY + reelH + 14;
+            float boxCy = boxY + boxH * 0.5f;
+
+            g.enableScissor(winX + 6, topY, winX + winW - 6, botY);
+            drawRotatingSunburst(g, laserX, boxCy, 12, 145f, 12f, this.wheelTime * 0.45f, prizeCol, 0x2E);
+            updateAndDrawParticles(g, dt);
+            g.disableScissor();
+
+            ObsidianThemeRenderer.drawSmoothGlassPanel(g, boxX, boxY, boxW, boxH, 0xEC130C24);
+            drawHollowRect(g, boxX, boxY, boxW, boxH, 0xEE000000 | prizeCol);
+
+            String topTag = ObsidianCcgCatalog.rarityLabel(prize.rarity).toUpperCase() + " - " + prize.category;
+            if (prize.serverVisible) {
+                topTag = topTag + "  |  ATTIVO SUI SERVER MULTIPLAYER";
+            }
+            ObsidianUiFont.centered(g, this.font, topTag, laserX, boxY + 8,
+                    prize.serverVisible ? 0xFF34D399 : (0xFF000000 | prizeCol));
+            ObsidianUiFont.centered(g, this.font, prize.title, laserX, boxY + 21, 0xFFFFFFFF);
+            ObsidianUiFont.centered(g, this.font, trimToWidth(prize.subtitle, boxW - 24), laserX, boxY + 34, 0xFFCBD5E1);
+            if (spin.summaryText != null && !spin.summaryText.isBlank()) {
+                ObsidianUiFont.centered(g, this.font, trimToWidth(spin.summaryText, boxW - 24), laserX, boxY + 46, 0xFFFDE047);
+            }
+
+            // Clickable bonus cards preview if reward granted packs or figurine
+            if (spin.grantedCards != null && !spin.grantedCards.isEmpty()) {
+                int showC = Math.min(6, spin.grantedCards.size());
+                int cw = 32;
+                int ch = 40;
+                int cg = 6;
+                int totalCw = showC * cw + (showC - 1) * cg;
+                int sx = laserX - totalCw / 2;
+                int sy = boxY + 58;
+                for (int i = 0; i < showC; i++) {
+                    ObsidianCcgManager.PulledCard pc = spin.grantedCards.get(i);
+                    ObsidianCcgCatalog.CardDef def = ObsidianCcgCatalog.CARDS_BY_ID.get(pc.cardId);
+                    if (def == null) continue;
+                    int x0 = sx + i * (cw + cg);
+                    g.blit(GuiPipeline.TEXTURED, def.texture, x0, sy, 0f, 0f, cw, ch, 128, 160, 128, 160, 0xFFFFFFFF);
+                    drawHollowRect(g, x0, sy, cw, ch, 0xCC000000 | ObsidianCcgCatalog.rarityColor(def.rarity));
+                    final String cid = def.id;
+                    hits.add(new HitRect(x0, sy, x0 + cw, sy + ch, false, () -> openShowcase(mc, cid, true)));
+                }
+            }
+
+            // Action buttons (Respin + Continue)
+            int respinCost = 999999;
+            for (ObsidianCcgManager.SetProgress sp : snap.sets) {
+                if (sp.id.equals(spin.setId)) {
+                    respinCost = sp.reSpinCost;
+                    break;
+                }
+            }
+            boolean canRespin = respinCost < 999999 && snap.coins >= respinCost && !this.wheelRequestInFlight;
+            int btnY = boxY + boxH - 22;
+            drawPillBtn(g, laserX - 118, btnY, 114, 17, "RIGIRA (" + respinCost + " C)",
+                    false, mx, my, canRespin ? () -> triggerWheelSpin(mc, spin.setId) : null);
+            drawPillBtn(g, laserX + 4, btnY, 114, 17, "CONTINUA", true, mx, my, () -> {
+                playUiClick(mc);
+                this.wheelPhase = WheelAnimPhase.NONE;
+                this.activeWheelSpin = null;
+                this.particles.clear();
+                this.rings.clear();
+            });
+        }
+
+        if (this.burstFlashAlpha > 0.01f) {
+            int fa = (int) (Math.min(1f, this.burstFlashAlpha) * 145);
+            g.fill(winX + 4, topY, winX + winW - 4, botY, (fa << 24) | 0xFFFFFF);
+        }
+    }
+
+    private String trimToWidth(String text, int maxPx) {
+        if (text == null || text.isEmpty()) return "";
+        if (ObsidianUiFont.width(this.font, text) <= maxPx) return text;
+        String t = text;
+        while (t.length() > 3 && ObsidianUiFont.width(this.font, t + "..") > maxPx) {
+            t = t.substring(0, t.length() - 1);
+        }
+        return t + "..";
+    }
+
+    private static void drawHollowRect(GuiGraphicsExtractor g, int x, int y, int w, int h, int argb) {
+        g.outline(x, y, w, h, argb);
+    }
+
+    private void updateAndDrawParticles(GuiGraphicsExtractor g, float dt) {
+        for (int i = this.rings.size() - 1; i >= 0; i--) {
+            RingWave rw = this.rings.get(i);
+            rw.life += dt;
+            if (rw.life >= rw.maxLife) {
+                this.rings.remove(i);
+                continue;
+            }
+            float p = rw.life / rw.maxLife;
+            int rad = Math.max(4, Math.round(rw.maxR * (1f - (1f - p) * (1f - p))));
+            int a = Math.max(0, Math.round((1f - p) * 185f));
+            g.outline(Math.round(rw.cx) - rad, Math.round(rw.cy) - Math.round(rad * 0.65f),
+                    rad * 2, Math.round(rad * 1.3f), (a << 24) | rw.rgb);
+        }
+        for (int i = this.particles.size() - 1; i >= 0; i--) {
+            SparkParticle sp = this.particles.get(i);
+            sp.life += dt;
+            if (sp.life >= sp.maxLife) {
+                this.particles.remove(i);
+                continue;
+            }
+            sp.x += sp.vx * dt;
+            sp.y += sp.vy * dt;
+            sp.vy += sp.gravity * dt;
+            sp.vx *= 0.96f;
+            float fade = 1f - (sp.life / sp.maxLife);
+            int a = Math.max(0, Math.min(255, Math.round(fade * 255f)));
+            int sz = Math.max(1, Math.round(sp.size * (0.4f + fade * 0.6f)));
+            g.fill(Math.round(sp.x), Math.round(sp.y), Math.round(sp.x) + sz, Math.round(sp.y) + sz, (a << 24) | sp.rgb);
         }
     }
 
@@ -1922,7 +2412,7 @@ public class ObsidianCcgScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
         if (this.showcaseCardId != null) return true;
-        if (this.packPhase == PackAnimPhase.NONE && this.maxScrollPx > 0f) {
+        if (this.packPhase == PackAnimPhase.NONE && this.wheelPhase == WheelAnimPhase.NONE && this.maxScrollPx > 0f) {
             this.targetScrollY = Math.max(0f, Math.min(this.maxScrollPx, this.targetScrollY - (float) scrollY * 36f));
             return true;
         }
@@ -1956,6 +2446,14 @@ public class ObsidianCcgScreen extends Screen {
             return true;
         }
         if (k == InputConstants.KEY_ESCAPE) {
+            if (this.wheelPhase != WheelAnimPhase.NONE) {
+                applyWheelRewardsNow();
+                this.wheelPhase = WheelAnimPhase.NONE;
+                this.activeWheelSpin = null;
+                this.particles.clear();
+                this.rings.clear();
+                return true;
+            }
             if (this.packPhase != PackAnimPhase.NONE) {
                 this.packPhase = PackAnimPhase.NONE;
                 this.revealCards = null;

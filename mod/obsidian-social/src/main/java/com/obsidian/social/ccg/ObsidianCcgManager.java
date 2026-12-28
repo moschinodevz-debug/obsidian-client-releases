@@ -113,6 +113,62 @@ public final class ObsidianCcgManager {
         }
     }
 
+    public static final class WheelPrize {
+        public final String id, title, subtitle, category, rarity, kind;
+        public final int accentRgb;
+        public final boolean serverVisible;
+        public WheelPrize(String id, String title, String subtitle, String category, String rarity,
+                          String kind, int accentRgb, boolean serverVisible) {
+            this.id = id; this.title = title; this.subtitle = subtitle; this.category = category;
+            this.rarity = rarity; this.kind = kind; this.accentRgb = accentRgb; this.serverVisible = serverVisible;
+        }
+    }
+
+    public static final class SetProgress {
+        public final String id, name, subtitle, rarity;
+        public final int accentRgb, ownedCount, totalCount, spinsCount, reSpinCost;
+        public final boolean completed, freeSpinAvailable;
+        public final List<WheelPrize> prizePool;
+        public SetProgress(String id, String name, String subtitle, String rarity, int accentRgb,
+                           int ownedCount, int totalCount, boolean completed, boolean freeSpinAvailable,
+                           int spinsCount, int reSpinCost, List<WheelPrize> prizePool) {
+            this.id = id; this.name = name; this.subtitle = subtitle; this.rarity = rarity;
+            this.accentRgb = accentRgb; this.ownedCount = ownedCount; this.totalCount = totalCount;
+            this.completed = completed; this.freeSpinAvailable = freeSpinAvailable;
+            this.spinsCount = spinsCount; this.reSpinCost = reSpinCost; this.prizePool = prizePool;
+        }
+    }
+
+    public static final class WheelHistoryItem {
+        public final String id, setId, prizeTitle, prizeSubtitle, rarity;
+        public final int accentRgb;
+        public WheelHistoryItem(String id, String setId, String prizeTitle, String prizeSubtitle,
+                                String rarity, int accentRgb) {
+            this.id = id; this.setId = setId; this.prizeTitle = prizeTitle;
+            this.prizeSubtitle = prizeSubtitle; this.rarity = rarity; this.accentRgb = accentRgb;
+        }
+    }
+
+    public static final class WheelSpinResult {
+        public final boolean ok, wasFree;
+        public final String error, setId, setName, summaryText;
+        public final int winnerIndex, costCoins, coins, grantedCoins;
+        public final List<WheelPrize> reel;
+        public final WheelPrize prize;
+        public final Map<String, String> appliedCosmetics;
+        public final List<PulledCard> grantedCards;
+        public WheelSpinResult(boolean ok, String error, String setId, String setName, boolean wasFree,
+                               int costCoins, int coins, int winnerIndex, List<WheelPrize> reel,
+                               WheelPrize prize, Map<String, String> appliedCosmetics,
+                               List<PulledCard> grantedCards, int grantedCoins, String summaryText) {
+            this.ok = ok; this.error = error; this.setId = setId; this.setName = setName;
+            this.wasFree = wasFree; this.costCoins = costCoins; this.coins = coins;
+            this.winnerIndex = winnerIndex; this.reel = reel; this.prize = prize;
+            this.appliedCosmetics = appliedCosmetics; this.grantedCards = grantedCards;
+            this.grantedCoins = grantedCoins; this.summaryText = summaryText;
+        }
+    }
+
     public static final class Snapshot {
         public final String username;
         public final int coins;
@@ -129,12 +185,16 @@ public final class ObsidianCcgManager {
         public final boolean inTradingSpot;
         public final String activeSpotId;
         public final String activeSpotName;
+        public final List<SetProgress> sets;
+        public final int availableFreeWheels;
+        public final List<WheelHistoryItem> wheelHistory;
 
         public Snapshot(String username, int coins, Map<String, Integer> owned, int uniqueCount, int totalCards,
                         boolean canClaimDailyPack, List<MissionItem> missions, List<TradingSpot> tradingSpots,
                         List<SpotPlayer> nearbySpotPlayers, List<TradeInvite> incomingInvites,
                         TradeSession activeTrade, List<NpcDeal> npcDailyDeals,
-                        boolean inTradingSpot, String activeSpotId, String activeSpotName) {
+                        boolean inTradingSpot, String activeSpotId, String activeSpotName,
+                        List<SetProgress> sets, int availableFreeWheels, List<WheelHistoryItem> wheelHistory) {
             this.username = username;
             this.coins = coins;
             this.owned = owned;
@@ -150,13 +210,17 @@ public final class ObsidianCcgManager {
             this.inTradingSpot = inTradingSpot;
             this.activeSpotId = activeSpotId;
             this.activeSpotName = activeSpotName;
+            this.sets = sets;
+            this.availableFreeWheels = availableFreeWheels;
+            this.wheelHistory = wheelHistory;
         }
     }
 
     private static volatile Snapshot snapshot = new Snapshot(
             "Player", 300, Collections.emptyMap(), 0, ObsidianCcgCatalog.CARDS.size(), true,
             Collections.emptyList(), Collections.emptyList(), Collections.emptyList(),
-            Collections.emptyList(), null, Collections.emptyList(), false, null, null
+            Collections.emptyList(), null, Collections.emptyList(), false, null, null,
+            Collections.emptyList(), 0, Collections.emptyList()
     );
     private static volatile String lastToastMessage = "";
     private static volatile long lastToastUntilMs = 0L;
@@ -473,6 +537,75 @@ public final class ObsidianCcgManager {
         });
     }
 
+    public static void spinSetWheelAsync(String setId, Consumer<WheelSpinResult> onResult) {
+        JsonObject body = new JsonObject();
+        body.addProperty("setId", setId == null ? "" : setId);
+        postJsonAsync("/obsidian/ccg/spin-wheel", body, resp -> {
+            WheelSpinResult parsed;
+            if (resp == null || !bool(resp, "ok", false)) {
+                String err = resp != null ? str(resp, "error", "Impossibile girare la Ruota") : "Connessione launcher assente";
+                showToast(err, 3200L);
+                parsed = new WheelSpinResult(false, err, setId, "", false, 0, 0, 0,
+                        Collections.emptyList(), null, Collections.emptyMap(), Collections.emptyList(), 0, "");
+            } else {
+                List<WheelPrize> reel = new ArrayList<>();
+                if (resp.has("reel") && resp.get("reel").isJsonArray()) {
+                    for (JsonElement el : resp.getAsJsonArray("reel")) {
+                        if (el.isJsonObject()) reel.add(parseWheelPrize(el.getAsJsonObject()));
+                    }
+                }
+                WheelPrize prize = (resp.has("prize") && resp.get("prize").isJsonObject())
+                        ? parseWheelPrize(resp.getAsJsonObject("prize"))
+                        : (!reel.isEmpty() ? reel.get(Math.min(reel.size() - 1, num(resp, "winnerIndex", 0))) : null);
+                Map<String, String> applied = new HashMap<>();
+                if (resp.has("appliedCosmetics") && resp.get("appliedCosmetics").isJsonObject()) {
+                    for (Map.Entry<String, JsonElement> e : resp.getAsJsonObject("appliedCosmetics").entrySet()) {
+                        if (e.getValue() != null && !e.getValue().isJsonNull()) {
+                            applied.put(e.getKey(), e.getValue().getAsString());
+                        }
+                    }
+                }
+                List<PulledCard> grantedCards = new ArrayList<>();
+                if (resp.has("grantedCards") && resp.get("grantedCards").isJsonArray()) {
+                    for (JsonElement el : resp.getAsJsonArray("grantedCards")) {
+                        if (!el.isJsonObject()) continue;
+                        JsonObject o = el.getAsJsonObject();
+                        grantedCards.add(new PulledCard(
+                                str(o, "cardId", "creeper"),
+                                bool(o, "isNew", false),
+                                str(o, "rarity", "common")
+                        ));
+                    }
+                }
+                parsed = new WheelSpinResult(
+                        true,
+                        null,
+                        str(resp, "setId", setId),
+                        str(resp, "setName", "Set"),
+                        bool(resp, "wasFree", false),
+                        num(resp, "costCoins", 0),
+                        num(resp, "coins", 0),
+                        num(resp, "winnerIndex", Math.max(0, reel.size() - 10)),
+                        Collections.unmodifiableList(reel),
+                        prize,
+                        Collections.unmodifiableMap(applied),
+                        Collections.unmodifiableList(grantedCards),
+                        num(resp, "grantedCoins", 0),
+                        str(resp, "summaryText", "")
+                );
+                requestRefreshNow();
+            }
+            if (onResult != null) {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc != null) {
+                    mc.execute(() -> onResult.accept(parsed));
+                } else {
+                    onResult.accept(parsed);
+                }
+            }
+        });
+    }
+
     private static void postJsonAsync(String path, JsonObject body, Consumer<JsonObject> cb) {
         String raw = GSON.toJson(body);
         ObsidianSocialClient.IO_POOL.execute(() -> {
@@ -572,6 +705,48 @@ public final class ObsidianCcgManager {
                 ));
             }
         }
+        List<SetProgress> sets = new ArrayList<>();
+        if (root.has("sets") && root.get("sets").isJsonArray()) {
+            for (JsonElement el : root.getAsJsonArray("sets")) {
+                if (!el.isJsonObject()) continue;
+                JsonObject s = el.getAsJsonObject();
+                List<WheelPrize> pool = new ArrayList<>();
+                if (s.has("prizePool") && s.get("prizePool").isJsonArray()) {
+                    for (JsonElement pel : s.getAsJsonArray("prizePool")) {
+                        if (pel.isJsonObject()) pool.add(parseWheelPrize(pel.getAsJsonObject()));
+                    }
+                }
+                sets.add(new SetProgress(
+                        str(s, "id", ""),
+                        str(s, "name", "Set"),
+                        str(s, "subtitle", ""),
+                        str(s, "rarity", "common"),
+                        parseHexRgb(str(s, "accentHex", "#A855F7"), 0xA855F7),
+                        num(s, "ownedCount", 0),
+                        num(s, "totalCount", 1),
+                        bool(s, "completed", false),
+                        bool(s, "freeSpinAvailable", false),
+                        num(s, "spinsCount", 0),
+                        num(s, "reSpinCost", 500),
+                        Collections.unmodifiableList(pool)
+                ));
+            }
+        }
+        List<WheelHistoryItem> wheelHistory = new ArrayList<>();
+        if (root.has("wheelHistory") && root.get("wheelHistory").isJsonArray()) {
+            for (JsonElement el : root.getAsJsonArray("wheelHistory")) {
+                if (!el.isJsonObject()) continue;
+                JsonObject h = el.getAsJsonObject();
+                wheelHistory.add(new WheelHistoryItem(
+                        str(h, "id", ""),
+                        str(h, "setId", ""),
+                        str(h, "prizeTitle", ""),
+                        str(h, "prizeSubtitle", ""),
+                        str(h, "rarity", "common"),
+                        parseHexRgb(str(h, "accentHex", "#A855F7"), 0xA855F7)
+                ));
+            }
+        }
         return new Snapshot(
                 str(root, "username", "Player"),
                 num(root, "coins", 0),
@@ -587,8 +762,35 @@ public final class ObsidianCcgManager {
                 Collections.unmodifiableList(deals),
                 bool(root, "inTradingSpot", false),
                 str(root, "activeSpotId", null),
-                str(root, "activeSpotName", null)
+                str(root, "activeSpotName", null),
+                Collections.unmodifiableList(sets),
+                num(root, "availableFreeWheels", 0),
+                Collections.unmodifiableList(wheelHistory)
         );
+    }
+
+    private static WheelPrize parseWheelPrize(JsonObject o) {
+        String rar = str(o, "rarity", "common");
+        return new WheelPrize(
+                str(o, "id", ""),
+                str(o, "title", "Premio"),
+                str(o, "subtitle", ""),
+                str(o, "category", "PREMIO"),
+                rar,
+                str(o, "kind", "coins"),
+                parseHexRgb(str(o, "accentHex", ""), ObsidianCcgCatalog.rarityColor(rar)),
+                bool(o, "serverVisible", false)
+        );
+    }
+
+    private static int parseHexRgb(String hex, int fallback) {
+        if (hex == null || hex.isBlank()) return fallback;
+        try {
+            String clean = hex.startsWith("#") ? hex.substring(1) : hex;
+            return Integer.parseInt(clean, 16) & 0xFFFFFF;
+        } catch (Throwable ignored) {
+            return fallback;
+        }
     }
 
     private static TradeOffer parseOffer(JsonObject o) {

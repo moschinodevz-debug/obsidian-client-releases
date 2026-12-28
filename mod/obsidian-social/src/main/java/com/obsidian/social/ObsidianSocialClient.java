@@ -117,6 +117,9 @@ public class ObsidianSocialClient implements ClientModInitializer {
                 case "trailId" -> trailId;
                 case "killEffectId" -> killEffectId;
                 case "skinModel" -> skinModel;
+                case "badgeId" -> badgeId;
+                case "logoColor" -> logoColor;
+                case "auraColor" -> auraColor;
                 default -> null;
             };
         }
@@ -137,6 +140,9 @@ public class ObsidianSocialClient implements ClientModInitializer {
                 case "trailId" -> trailId = clean;
                 case "killEffectId" -> killEffectId = clean;
                 case "skinModel" -> skinModel = "slim".equalsIgnoreCase(clean) ? "slim" : "classic";
+                case "badgeId" -> { if (clean != null) badgeId = clean; }
+                case "logoColor" -> { if (clean != null) logoColor = clean; }
+                case "auraColor" -> { if (clean != null) auraColor = clean; }
                 default -> {}
             }
         }
@@ -912,8 +918,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
                 username,
                 prev != null ? prev.badge : "OBSIDIAN",
                 prev != null ? prev.badgeColorInt : 0xA855F7,
-                prev != null ? prev.logoColor : (lc.logoColor != null ? lc.logoColor : "purple"),
-                prev != null ? prev.badgeId : lc.badgeId,
+                (lc.logoColor != null && !lc.logoColor.isBlank()) ? lc.logoColor : (prev != null ? prev.logoColor : "purple"),
+                (lc.badgeId != null && !lc.badgeId.isBlank()) ? lc.badgeId : (prev != null ? prev.badgeId : "obsidian_plus"),
                 prev != null ? prev.nametagStyle : lc.nametagStyle,
                 prev != null && prev.hasCustomSkin,
                 lc.capeId,
@@ -946,6 +952,23 @@ public class ObsidianSocialClient implements ClientModInitializer {
         rebuildSelfPeerImmediate(invalidateSkin);
         saveLocalCosmeticsToDisk();
         pushCosmeticsToElectronAsync(false, slotKey, itemId);
+    }
+
+    public static void applyCosmeticRewardBundle(Map<String, String> patches) {
+        if (patches == null || patches.isEmpty()) return;
+        boolean invalidateSkin = false;
+        for (Map.Entry<String, String> entry : patches.entrySet()) {
+            String k = entry.getKey();
+            String v = entry.getValue();
+            if (k == null || k.isBlank() || v == null || v.isBlank()) continue;
+            localCosmetics.set(k, v);
+            if ("capeId".equals(k) || "skinModel".equals(k)) {
+                invalidateSkin = true;
+            }
+        }
+        lastLocalCosmeticEditMs = System.currentTimeMillis();
+        rebuildSelfPeerImmediate(invalidateSkin);
+        saveLocalCosmeticsToDisk();
     }
 
     public static void clearAllLocalCosmetics() {

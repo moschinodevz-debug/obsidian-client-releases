@@ -995,6 +995,7 @@ export interface ClientAPI {
   ccgSalvage: (cardId: string) => Promise<{ ok: boolean; coins?: number; error?: string }>
   ccgNpcTrade: (dealId: string, atTradingSpot: boolean) => Promise<{ ok: boolean; cardId?: string; coins?: number; error?: string }>
   ccgDeleteSpot: (spotId: string) => Promise<{ ok: boolean; error?: string }>
+  ccgSpinWheel: (setId: CcgSetId) => Promise<CcgWheelSpinResult>
 
   // Real-time Event Listeners (Main -> Renderer)
   onLaunchProgress: (callback: (payload: LaunchProgressPayload) => void) => () => void
@@ -1012,6 +1013,67 @@ export interface ClientAPI {
 }
 
 export type CcgRarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic'
+export type CcgSetId = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic' | 'complete'
+export type CcgWheelPrizeKind = 'cosmetic' | 'coins' | 'pack' | 'card'
+
+export interface CcgWheelPrizePreview {
+  id: string
+  title: string
+  subtitle: string
+  category: string
+  rarity: CcgRarity
+  accentHex: string
+  kind: CcgWheelPrizeKind
+  serverVisible: boolean
+  cosmeticPatch?: Record<string, string>
+  coinsAmount?: number
+  packId?: string
+  packCount?: number
+  cardRarity?: CcgRarity
+}
+
+export interface CcgSetProgress {
+  id: CcgSetId
+  name: string
+  subtitle: string
+  rarity: CcgRarity
+  accentHex: string
+  ownedCount: number
+  totalCount: number
+  completed: boolean
+  freeSpinAvailable: boolean
+  spinsCount: number
+  reSpinCost: number
+  prizePool: CcgWheelPrizePreview[]
+}
+
+export interface CcgWheelHistoryEntry {
+  id: string
+  setId: CcgSetId
+  prizeId: string
+  prizeTitle: string
+  prizeSubtitle: string
+  rarity: CcgRarity
+  accentHex: string
+  timestamp: number
+}
+
+export interface CcgWheelSpinResult {
+  ok: boolean
+  error?: string
+  setId?: CcgSetId
+  setName?: string
+  wasFree?: boolean
+  costCoins?: number
+  coins?: number
+  winnerIndex?: number
+  reel?: CcgWheelPrizePreview[]
+  prize?: CcgWheelPrizePreview
+  appliedCosmetics?: Record<string, string>
+  grantedCards?: Array<{ cardId: string; isNew: boolean; rarity: CcgRarity }>
+  grantedCoins?: number
+  summaryText?: string
+}
 
 export interface CcgCardDef {
   id: string
@@ -1129,6 +1191,9 @@ export interface CcgProfileSnapshot {
   inTradingSpot: boolean
   activeSpotId: string | null
   activeSpotName: string | null
+  sets: CcgSetProgress[]
+  availableFreeWheels: number
+  wheelHistory: CcgWheelHistoryEntry[]
   updatedAt: number
 }
 

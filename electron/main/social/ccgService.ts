@@ -8,10 +8,15 @@ import type {
   CcgOpenPackResult,
   CcgProfileSnapshot,
   CcgRarity,
+  CcgSetId,
+  CcgSetProgress,
   CcgSpotPlayer,
   CcgTradeInvite,
   CcgTradeSession,
-  CcgTradingSpot
+  CcgTradingSpot,
+  CcgWheelHistoryEntry,
+  CcgWheelPrizePreview,
+  CcgWheelSpinResult
 } from '../../../src/types/client'
 import { obsidianPresenceService } from './obsidianPresenceService'
 
@@ -139,6 +144,587 @@ const MISSION_DEFS: MissionDef[] = [
   { id: 'm_survive_10m', title: 'Veterano Survival', description: 'Gioca 10 minuti attivi in Survival', metric: 'play_seconds', target: 600, rewardCoins: 350, daily: false }
 ]
 
+interface WheelPrizeDef extends CcgWheelPrizePreview {
+  weight: number
+}
+
+interface WheelSetDef {
+  id: CcgSetId
+  name: string
+  subtitle: string
+  rarity: CcgRarity
+  accentHex: string
+  accentInt: number
+  reSpinCost: number
+  cardIds: string[]
+  prizes: WheelPrizeDef[]
+}
+
+const WHEEL_SETS: WheelSetDef[] = [
+  {
+    id: 'common',
+    name: 'Set Comune',
+    subtitle: 'Completa tutte le 12 figurine Comuni',
+    rarity: 'common',
+    accentHex: '#94A3B8',
+    accentInt: 0x94a3b8,
+    reSpinCost: 400,
+    cardIds: CARDS_BY_RARITY.common,
+    prizes: [
+      {
+        id: 'w_com_coins_350',
+        title: '350 Obsidian Coins',
+        subtitle: 'Bonus monete per nuovi pacchetti',
+        category: 'MONETE',
+        rarity: 'common',
+        accentHex: '#FBBF24',
+        kind: 'coins',
+        serverVisible: false,
+        coinsAmount: 350,
+        weight: 30
+      },
+      {
+        id: 'w_com_pack_overworld',
+        title: '2x Pack Overworld',
+        subtitle: '8 figurine aggiunte subito all album',
+        category: 'PACCHETTI',
+        rarity: 'rare',
+        accentHex: '#38BDF8',
+        kind: 'pack',
+        serverVisible: false,
+        packId: 'overworld',
+        packCount: 2,
+        weight: 26
+      },
+      {
+        id: 'w_com_badge_star',
+        title: 'Badge Stella + Logo Smeraldo',
+        subtitle: 'Icona nametag visibile sui server',
+        category: 'NAMETAG',
+        rarity: 'rare',
+        accentHex: '#10B981',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: { badgeId: 'star', logoColor: 'emerald' },
+        weight: 18
+      },
+      {
+        id: 'w_com_trail_aurora',
+        title: 'Scia Aurora Ciano',
+        subtitle: 'Liquid Ribbon Trail attivo nei server',
+        category: 'SCIA 3D',
+        rarity: 'epic',
+        accentHex: '#22D3EE',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: { trailId: 'trail-aurora-cyan' },
+        weight: 14
+      },
+      {
+        id: 'w_com_pet_slime',
+        title: 'Pet Slime Smeraldo 3D',
+        subtitle: 'Compagno 3D fluttuante nei server',
+        category: 'PET 3D',
+        rarity: 'epic',
+        accentHex: '#34D399',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: { petId: 'pet-emerald-slime' },
+        weight: 12
+      }
+    ]
+  },
+  {
+    id: 'rare',
+    name: 'Set Raro',
+    subtitle: 'Completa tutte le 10 figurine Rare',
+    rarity: 'rare',
+    accentHex: '#38BDF8',
+    accentInt: 0x38bdf8,
+    reSpinCost: 750,
+    cardIds: CARDS_BY_RARITY.rare,
+    prizes: [
+      {
+        id: 'w_rar_coins_700',
+        title: '700 Obsidian Coins',
+        subtitle: 'Cassa Monete Rara',
+        category: 'MONETE',
+        rarity: 'rare',
+        accentHex: '#FBBF24',
+        kind: 'coins',
+        serverVisible: false,
+        coinsAmount: 700,
+        weight: 26
+      },
+      {
+        id: 'w_rar_pack_nether',
+        title: '2x Pack Nether & End',
+        subtitle: '10 figurine con Rare+ garantite',
+        category: 'PACCHETTI',
+        rarity: 'epic',
+        accentHex: '#C084FC',
+        kind: 'pack',
+        serverVisible: false,
+        packId: 'nether_end',
+        packCount: 2,
+        weight: 24
+      },
+      {
+        id: 'w_rar_cape_cyber',
+        title: 'Mantello Cyber Pulse + Cristallo',
+        subtitle: 'Mantello e badge visibili nei server',
+        category: 'MANTELLO',
+        rarity: 'epic',
+        accentHex: '#06B6D4',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: { capeId: 'cape-cyber-pulse', badgeId: 'crystal' },
+        weight: 18
+      },
+      {
+        id: 'w_rar_trail_lightning',
+        title: 'Combo Fulmine PvP (Scia + Kill)',
+        subtitle: 'Scia arco elettrico + Kill FX nei server',
+        category: 'COMBO FX',
+        rarity: 'epic',
+        accentHex: '#60A5FA',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: { trailId: 'trail-lightning-arc', killEffectId: 'kill-lightning-strike' },
+        weight: 17
+      },
+      {
+        id: 'w_rar_wings_frost',
+        title: 'Ali Ghiaccio Frost 3D',
+        subtitle: 'Ali 3D animate + scia aurora nei server',
+        category: 'ALI 3D',
+        rarity: 'legendary',
+        accentHex: '#7DD3FC',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: { wingsId: 'wings-ice-frost', trailId: 'trail-aurora-cyan' },
+        weight: 15
+      }
+    ]
+  },
+  {
+    id: 'epic',
+    name: 'Set Epico',
+    subtitle: 'Completa tutte le 7 figurine Epiche',
+    rarity: 'epic',
+    accentHex: '#C084FC',
+    accentInt: 0xc084fc,
+    reSpinCost: 1200,
+    cardIds: CARDS_BY_RARITY.epic,
+    prizes: [
+      {
+        id: 'w_epi_coins_1200',
+        title: '1200 Obsidian Coins',
+        subtitle: 'Tesoro Epico istantaneo',
+        category: 'MONETE',
+        rarity: 'epic',
+        accentHex: '#FBBF24',
+        kind: 'coins',
+        serverVisible: false,
+        coinsAmount: 1200,
+        weight: 22
+      },
+      {
+        id: 'w_epi_pack_mythic',
+        title: '2x Pack Mitico Obsidian',
+        subtitle: '10 figurine con Epica+ garantita',
+        category: 'PACCHETTI',
+        rarity: 'legendary',
+        accentHex: '#FBBF24',
+        kind: 'pack',
+        serverVisible: false,
+        packId: 'mythic_obsidian',
+        packCount: 2,
+        weight: 22
+      },
+      {
+        id: 'w_epi_kitsune_sakura',
+        title: 'Pet Kitsune 3D + Scia Sakura',
+        subtitle: 'Volpe 3D, petali e Kill Vortex nei server',
+        category: 'BUNDLE 3D',
+        rarity: 'epic',
+        accentHex: '#F472B6',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: {
+          petId: 'pet-kitsune-fox',
+          trailId: 'trail-sakura-petals',
+          killEffectId: 'kill-sakura-vortex'
+        },
+        weight: 18
+      },
+      {
+        id: 'w_epi_wings_obsidian',
+        title: 'Ali Liquid Obsidian + Halo Glitch',
+        subtitle: 'Ali vetro ossidiana e maschera 3D nei server',
+        category: 'ALI 3D',
+        rarity: 'legendary',
+        accentHex: '#A855F7',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: { wingsId: 'wings-liquid-obsidian-glass', haloId: 'halo-glitched-mask' },
+        weight: 16
+      },
+      {
+        id: 'w_epi_suit_plague',
+        title: 'Suit Plague Doctor + Gatto Nero',
+        subtitle: 'Suit 3D completa + companion nei server',
+        category: 'SUIT 3D',
+        rarity: 'legendary',
+        accentHex: '#C084FC',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: {
+          suitId: 'suit-plague-doctor',
+          companionId: 'comp-black-cat',
+          killEffectId: 'kill-soul-ascension'
+        },
+        weight: 12
+      },
+      {
+        id: 'w_epi_card_leg',
+        title: 'Figurina Leggendaria + 300C',
+        subtitle: '1 carta Leggendaria garantita + monete',
+        category: 'CARTA RARE',
+        rarity: 'legendary',
+        accentHex: '#FBBF24',
+        kind: 'card',
+        serverVisible: false,
+        cardRarity: 'legendary',
+        coinsAmount: 300,
+        weight: 10
+      }
+    ]
+  },
+  {
+    id: 'legendary',
+    name: 'Set Leggendario',
+    subtitle: 'Completa tutte le 5 figurine Leggendarie',
+    rarity: 'legendary',
+    accentHex: '#FBBF24',
+    accentInt: 0xfbbf24,
+    reSpinCost: 2000,
+    cardIds: CARDS_BY_RARITY.legendary,
+    prizes: [
+      {
+        id: 'w_leg_coins_2200',
+        title: '2200 Obsidian Coins',
+        subtitle: 'Forziere Leggendario',
+        category: 'MONETE',
+        rarity: 'legendary',
+        accentHex: '#FBBF24',
+        kind: 'coins',
+        serverVisible: false,
+        coinsAmount: 2200,
+        weight: 20
+      },
+      {
+        id: 'w_leg_pack_mythic3',
+        title: '3x Pack Mitico Obsidian',
+        subtitle: '15 figurine di fascia alta',
+        category: 'PACCHETTI',
+        rarity: 'legendary',
+        accentHex: '#F59E0B',
+        kind: 'pack',
+        serverVisible: false,
+        packId: 'mythic_obsidian',
+        packCount: 3,
+        weight: 20
+      },
+      {
+        id: 'w_leg_samurai_gold',
+        title: 'Loadout Samurai Oro 3D',
+        subtitle: 'Suit + Ali Valkyrie + Corona + Logo Oro nei server',
+        category: 'LOADOUT 3D',
+        rarity: 'legendary',
+        accentHex: '#FACC15',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: {
+          suitId: 'suit-samurai-gold',
+          wingsId: 'wings-valkyrie-gold',
+          haloId: 'halo-solar-crown',
+          capeId: 'cape-golden-imperium',
+          trailId: 'trail-golden-solar',
+          badgeId: 'crown',
+          logoColor: 'tester'
+        },
+        weight: 18
+      },
+      {
+        id: 'w_leg_paladin_set',
+        title: 'Set Paladino Celeste 3D',
+        subtitle: 'Ali Serafino + Excalibur + Aura Spade nei server',
+        category: 'LOADOUT 3D',
+        rarity: 'legendary',
+        accentHex: '#FDE047',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: {
+          wingsId: 'wings-celestial-seraph',
+          backId: 'back-excalibur-paladin',
+          auraId: 'aura-floating-swords',
+          bandanaId: 'bandana-obsidian-gold'
+        },
+        weight: 16
+      },
+      {
+        id: 'w_leg_fire_tiger',
+        title: 'Suit Elemental Fire + Tigre Lava',
+        subtitle: 'Set Infernale 3D + Kill Nova nei server',
+        category: 'JACKPOT 3D',
+        rarity: 'mythic',
+        accentHex: '#FB7185',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: {
+          suitId: 'suit-elemental-fire',
+          companionId: 'comp-lava-tiger',
+          killEffectId: 'kill-crimson-nova',
+          trailId: 'trail-crimson-silk'
+        },
+        weight: 14
+      },
+      {
+        id: 'w_leg_card_mythic',
+        title: 'Figurina Mitica + 500C',
+        subtitle: '1 carta Mitica garantita + 500 Coins',
+        category: 'JACKPOT',
+        rarity: 'mythic',
+        accentHex: '#F472B6',
+        kind: 'card',
+        serverVisible: false,
+        cardRarity: 'mythic',
+        coinsAmount: 500,
+        weight: 12
+      }
+    ]
+  },
+  {
+    id: 'mythic',
+    name: 'Set Mitico',
+    subtitle: 'Completa entrambe le 2 figurine Mitiche',
+    rarity: 'mythic',
+    accentHex: '#F472B6',
+    accentInt: 0xf472b6,
+    reSpinCost: 3000,
+    cardIds: CARDS_BY_RARITY.mythic,
+    prizes: [
+      {
+        id: 'w_myt_coins_3500',
+        title: '3500 Obsidian Coins',
+        subtitle: 'Cassaforte Mitica',
+        category: 'MONETE',
+        rarity: 'legendary',
+        accentHex: '#FBBF24',
+        kind: 'coins',
+        serverVisible: false,
+        coinsAmount: 3500,
+        weight: 18
+      },
+      {
+        id: 'w_myt_void_overlord',
+        title: 'Overlord del Vuoto 3D (Chroma)',
+        subtitle: 'Suit Void + Ali Drago + Buco Nero + Logo Chroma',
+        category: 'MITICO 3D',
+        rarity: 'mythic',
+        accentHex: '#F472B6',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: {
+          suitId: 'suit-void',
+          wingsId: 'wings-obsidian-dragon',
+          auraId: 'aura-void-blackhole',
+          petId: 'pet-black-hole',
+          trailId: 'trail-sculk-soul',
+          killEffectId: 'kill-obsidian-shatter',
+          badgeId: 'dragon',
+          logoColor: 'chroma'
+        },
+        weight: 20
+      },
+      {
+        id: 'w_myt_cyber_titan',
+        title: 'Cyber Titan 3D + Prisma Chroma',
+        subtitle: 'Exosuit + Ali Cyber + Diamond Cape + Chroma',
+        category: 'MITICO 3D',
+        rarity: 'mythic',
+        accentHex: '#38BDF8',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: {
+          suitId: 'suit-cyber-exosuit',
+          wingsId: 'wings-cyber-valkyrie',
+          capeId: 'cape-diamond-prestige',
+          trailId: 'trail-chroma-prism',
+          killEffectId: 'kill-lightning-strike',
+          logoColor: 'chroma'
+        },
+        weight: 18
+      },
+      {
+        id: 'w_myt_reaper_lord',
+        title: 'Reaper del Nether + Yeti + thasup',
+        subtitle: 'Reaper Cloak + Corna thasup + Kill Nova nei server',
+        category: 'MITICO 3D',
+        rarity: 'mythic',
+        accentHex: '#A855F7',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: {
+          suitId: 'suit-reaper-cloak',
+          haloId: 'halo-thasup',
+          companionId: 'comp-yeti',
+          killEffectId: 'kill-crimson-nova',
+          trailId: 'trail-crimson-silk',
+          badgeId: 'infinity'
+        },
+        weight: 16
+      },
+      {
+        id: 'w_myt_pack_mythic4',
+        title: '4x Pack Mitico Obsidian',
+        subtitle: '20 figurine d elite istantanee',
+        category: 'PACCHETTI',
+        rarity: 'mythic',
+        accentHex: '#E879F9',
+        kind: 'pack',
+        serverVisible: false,
+        packId: 'mythic_obsidian',
+        packCount: 4,
+        weight: 16
+      },
+      {
+        id: 'w_myt_card_mythic2',
+        title: 'Mitica + Leggendaria + 1000C',
+        subtitle: 'Doppio drop carte top + 1000 Coins',
+        category: 'JACKPOT',
+        rarity: 'mythic',
+        accentHex: '#22D3EE',
+        kind: 'card',
+        serverVisible: false,
+        cardRarity: 'mythic',
+        coinsAmount: 1000,
+        weight: 12
+      }
+    ]
+  },
+  {
+    id: 'complete',
+    name: 'Album Completo',
+    subtitle: 'Completa tutte le 36 figurine Obsidian',
+    rarity: 'mythic',
+    accentHex: '#38BDF8',
+    accentInt: 0x38bdf8,
+    reSpinCost: 4000,
+    cardIds: CARD_META_LIST.map((c) => c.id),
+    prizes: [
+      {
+        id: 'w_all_supreme_obsidian',
+        title: 'Bundle Supremo Obsidian (Chroma)',
+        subtitle: 'Suit Void + Ali Drago + Mini-Me + Infinity Chroma',
+        category: 'SUPREMO 3D',
+        rarity: 'mythic',
+        accentHex: '#F472B6',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: {
+          suitId: 'suit-void',
+          wingsId: 'wings-obsidian-dragon',
+          haloId: 'halo-thasup',
+          companionId: 'comp-mini-me',
+          auraId: 'aura-void-blackhole',
+          capeId: 'cape-obsidian-block',
+          trailId: 'trail-chroma-prism',
+          killEffectId: 'kill-obsidian-shatter',
+          badgeId: 'infinity',
+          logoColor: 'chroma'
+        },
+        weight: 24
+      },
+      {
+        id: 'w_all_golden_emperor',
+        title: 'Imperatore Dorato Supremo 3D',
+        subtitle: 'Samurai Oro + Serafino + Excalibur + Corona Chroma',
+        category: 'SUPREMO 3D',
+        rarity: 'mythic',
+        accentHex: '#FACC15',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: {
+          suitId: 'suit-samurai-gold',
+          wingsId: 'wings-celestial-seraph',
+          haloId: 'halo-solar-crown',
+          backId: 'back-excalibur-paladin',
+          auraId: 'aura-floating-swords',
+          capeId: 'cape-golden-imperium',
+          trailId: 'trail-golden-solar',
+          killEffectId: 'kill-crimson-nova',
+          badgeId: 'crown',
+          logoColor: 'chroma'
+        },
+        weight: 22
+      },
+      {
+        id: 'w_all_coins_6000',
+        title: '6000 Obsidian Coins',
+        subtitle: 'Jackpot Imperiale Monete',
+        category: 'JACKPOT',
+        rarity: 'mythic',
+        accentHex: '#FBBF24',
+        kind: 'coins',
+        serverVisible: false,
+        coinsAmount: 6000,
+        weight: 20
+      },
+      {
+        id: 'w_all_pack_mythic6',
+        title: '6x Pack Mitico Obsidian',
+        subtitle: '30 figurine ad altissima rarita',
+        category: 'PACCHETTI',
+        rarity: 'mythic',
+        accentHex: '#38BDF8',
+        kind: 'pack',
+        serverVisible: false,
+        packId: 'mythic_obsidian',
+        packCount: 6,
+        weight: 18
+      },
+      {
+        id: 'w_all_cyber_deity',
+        title: 'Cyber Overlord Supremo 3D',
+        subtitle: 'Exosuit + Ali Cyber + Tigre Lava + Buco Nero Chroma',
+        category: 'SUPREMO 3D',
+        rarity: 'mythic',
+        accentHex: '#22D3EE',
+        kind: 'cosmetic',
+        serverVisible: true,
+        cosmeticPatch: {
+          suitId: 'suit-cyber-exosuit',
+          wingsId: 'wings-cyber-valkyrie',
+          companionId: 'comp-lava-tiger',
+          petId: 'pet-black-hole',
+          capeId: 'cape-diamond-prestige',
+          trailId: 'trail-chroma-prism',
+          killEffectId: 'kill-lightning-strike',
+          badgeId: 'dragon',
+          logoColor: 'chroma'
+        },
+        weight: 16
+      }
+    ]
+  }
+]
+
+const WHEEL_SET_BY_ID: Record<string, WheelSetDef> = Object.fromEntries(
+  WHEEL_SETS.map((s) => [s.id, s])
+)
+
 interface StoredUserProfile {
   coins: number
   owned: Record<string, number>
@@ -147,6 +733,9 @@ interface StoredUserProfile {
   dailyCompletedDeals: string[]
   missionProgress: Record<string, number>
   missionClaimed: Record<string, boolean>
+  claimedSetWheels?: Record<string, number>
+  notifiedCompletedSets?: string[]
+  wheelHistory?: CcgWheelHistoryEntry[]
 }
 
 interface StoredDb {
@@ -213,13 +802,17 @@ function createEmptyProfile(): StoredUserProfile {
     dailyPackClaimedDate: '',
     dailyCompletedDeals: [],
     missionProgress: {},
-    missionClaimed: {}
+    missionClaimed: {},
+    claimedSetWheels: {},
+    notifiedCompletedSets: [],
+    wheelHistory: []
   }
 }
 
 class CcgService {
   private started = false
   private db: StoredDb = { profiles: {}, spots: {} }
+  private cosmeticApplier: ((patch: Record<string, string>) => boolean) | null = null
   private spotPresence = new Map<string, CcgSpotPlayer>()
   private incomingInvites = new Map<string, CcgTradeInvite>()
   private activeTrade: CcgTradeSession | null = null
@@ -228,6 +821,10 @@ class CcgService {
   private lastWorldKey = 'local'
   private lastDim = 'minecraft:overworld'
   private lastPlayerPos: { x: number; y: number; z: number } | null = null
+
+  public setCosmeticApplier(fn: (patch: Record<string, string>) => boolean): void {
+    this.cosmeticApplier = fn
+  }
 
   public start(): void {
     if (this.started) return
@@ -284,6 +881,9 @@ class CcgService {
       this.db.profiles[key] = createEmptyProfile()
     }
     const p = this.db.profiles[key]
+    if (!p.claimedSetWheels) p.claimedSetWheels = {}
+    if (!p.notifiedCompletedSets) p.notifiedCompletedSets = []
+    if (!p.wheelHistory) p.wheelHistory = []
     const tk = todayKey()
     if (p.dailyKey !== tk) {
       p.dailyKey = tk
@@ -343,6 +943,246 @@ class CcgService {
         completed: done.has('npc_deal_3')
       }
     ]
+  }
+
+  private toPublicPrize(prize: WheelPrizeDef): CcgWheelPrizePreview {
+    return {
+      id: prize.id,
+      title: prize.title,
+      subtitle: prize.subtitle,
+      category: prize.category,
+      rarity: prize.rarity,
+      accentHex: prize.accentHex,
+      kind: prize.kind,
+      serverVisible: prize.serverVisible,
+      cosmeticPatch: prize.cosmeticPatch ? { ...prize.cosmeticPatch } : undefined,
+      coinsAmount: prize.coinsAmount,
+      packId: prize.packId,
+      packCount: prize.packCount,
+      cardRarity: prize.cardRarity
+    }
+  }
+
+  private buildSetProgress(p: StoredUserProfile): CcgSetProgress[] {
+    const claimed = p.claimedSetWheels || {}
+    return WHEEL_SETS.map((def) => {
+      let ownedCount = 0
+      for (const cid of def.cardIds) {
+        if ((p.owned[cid] || 0) > 0) ownedCount++
+      }
+      const totalCount = def.cardIds.length
+      const completed = ownedCount >= totalCount
+      const spinsCount = claimed[def.id] || 0
+      return {
+        id: def.id,
+        name: def.name,
+        subtitle: def.subtitle,
+        rarity: def.rarity,
+        accentHex: def.accentHex,
+        ownedCount,
+        totalCount,
+        completed,
+        freeSpinAvailable: completed && spinsCount === 0,
+        spinsCount,
+        reSpinCost: def.reSpinCost,
+        prizePool: def.prizes.map((pr) => this.toPublicPrize(pr))
+      }
+    })
+  }
+
+  private checkNewlyCompletedSets(p: StoredUserProfile): void {
+    if (!p.notifiedCompletedSets) p.notifiedCompletedSets = []
+    const notified = new Set(p.notifiedCompletedSets)
+    for (const def of WHEEL_SETS) {
+      if (notified.has(def.id)) continue
+      let ownedCount = 0
+      for (const cid of def.cardIds) {
+        if ((p.owned[cid] || 0) > 0) ownedCount++
+      }
+      if (ownedCount >= def.cardIds.length) {
+        p.notifiedCompletedSets.push(def.id)
+        notified.add(def.id)
+        this.pushNotice(
+          'RUOTA FORTUNA SBLOCCATA!',
+          `${def.name} completo: Gira GRATIS in [Y] -> RUOTA!`,
+          def.accentInt
+        )
+      }
+    }
+  }
+
+  private pickWeightedPrize(prizes: WheelPrizeDef[]): WheelPrizeDef {
+    let total = 0
+    for (const pr of prizes) total += Math.max(1, pr.weight)
+    let r = Math.random() * total
+    for (const pr of prizes) {
+      r -= Math.max(1, pr.weight)
+      if (r <= 0) return pr
+    }
+    return prizes[prizes.length - 1]
+  }
+
+  public spinSetWheel(setId: CcgSetId): CcgWheelSpinResult {
+    const def = WHEEL_SET_BY_ID[setId]
+    if (!def) return { ok: false, error: 'Set Ruota non riconosciuto' }
+    const p = this.getProfile()
+
+    let ownedCount = 0
+    for (const cid of def.cardIds) {
+      if ((p.owned[cid] || 0) > 0) ownedCount++
+    }
+    if (ownedCount < def.cardIds.length) {
+      return {
+        ok: false,
+        error: `Completa prima il ${def.name} (${ownedCount}/${def.cardIds.length}) per sbloccare la Ruota!`
+      }
+    }
+
+    if (!p.claimedSetWheels) p.claimedSetWheels = {}
+    if (!p.wheelHistory) p.wheelHistory = []
+    const prevSpins = p.claimedSetWheels[def.id] || 0
+    const wasFree = prevSpins === 0
+    const costCoins = wasFree ? 0 : def.reSpinCost
+
+    if (!wasFree) {
+      if (p.coins < costCoins) {
+        return {
+          ok: false,
+          error: `Servono ${costCoins} Obsidian Coins per rigirare la ${def.name}`
+        }
+      }
+      p.coins -= costCoins
+    }
+    p.claimedSetWheels[def.id] = prevSpins + 1
+
+    // Pick winner using weighted odds
+    const winner = this.pickWeightedPrize(def.prizes)
+
+    // Build 48-tile CoD-style horizontal reel with winner at index 38 and high-tier near-misses at 37 & 39
+    const REEL_LEN = 48
+    const winnerIndex = 38
+    const rarityRank: Record<CcgRarity, number> = {
+      common: 0,
+      rare: 1,
+      epic: 2,
+      legendary: 3,
+      mythic: 4
+    }
+    const nearMissCandidates = [...def.prizes]
+      .filter((pr) => pr.id !== winner.id)
+      .sort((a, b) => {
+        const rd = rarityRank[b.rarity] - rarityRank[a.rarity]
+        if (rd !== 0) return rd
+        return (b.serverVisible ? 1 : 0) - (a.serverVisible ? 1 : 0)
+      })
+
+    const reel: CcgWheelPrizePreview[] = new Array(REEL_LEN)
+    for (let i = 0; i < REEL_LEN; i++) {
+      if (i === winnerIndex) {
+        reel[i] = this.toPublicPrize(winner)
+      } else if ((i === winnerIndex - 1 || i === winnerIndex + 1) && nearMissCandidates.length > 0) {
+        const pick = nearMissCandidates[(i === winnerIndex - 1 ? 0 : 1) % nearMissCandidates.length]
+        reel[i] = this.toPublicPrize(pick)
+      } else {
+        let candidate = this.pickWeightedPrize(def.prizes)
+        if (i >= 2 && reel[i - 1]?.id === candidate.id && reel[i - 2]?.id === candidate.id && def.prizes.length > 1) {
+          const alts = def.prizes.filter((pr) => pr.id !== candidate.id)
+          candidate = pickRandom(alts)
+        }
+        reel[i] = this.toPublicPrize(candidate)
+      }
+    }
+
+    // Grant prize atomically right now so skipping or closing never loses a reward
+    let grantedCoins = 0
+    const grantedCards: Array<{ cardId: string; isNew: boolean; rarity: CcgRarity }> = []
+    let appliedCosmetics: Record<string, string> | undefined
+
+    if (winner.coinsAmount && winner.coinsAmount > 0) {
+      p.coins += winner.coinsAmount
+      grantedCoins += winner.coinsAmount
+    }
+
+    if (winner.kind === 'pack' && winner.packId) {
+      const spec = PACK_SPECS[winner.packId]
+      const countPacks = Math.max(1, winner.packCount || 1)
+      if (spec) {
+        for (let k = 0; k < countPacks; k++) {
+          for (let i = 0; i < spec.count; i++) {
+            const guaranteed = i === spec.count - 1 ? spec.guaranteedMinRarity : undefined
+            const rarity = rollRarity(spec.weights, guaranteed)
+            const pool = CARDS_BY_RARITY[rarity]
+            const cardId = pickRandom(pool)
+            const prev = p.owned[cardId] || 0
+            p.owned[cardId] = prev + 1
+            grantedCards.push({ cardId, isNew: prev === 0, rarity })
+          }
+        }
+      }
+    }
+
+    if (winner.kind === 'card' && winner.cardRarity) {
+      const grantOne = (rar: CcgRarity) => {
+        const pool = CARDS_BY_RARITY[rar]
+        const unowned = pool.filter((cid) => (p.owned[cid] || 0) === 0)
+        const cardId = pickRandom(unowned.length > 0 ? unowned : pool)
+        const prev = p.owned[cardId] || 0
+        p.owned[cardId] = prev + 1
+        grantedCards.push({ cardId, isNew: prev === 0, rarity: rar })
+      }
+      grantOne(winner.cardRarity)
+      if (winner.id === 'w_myt_card_mythic2') {
+        grantOne('legendary')
+      }
+    }
+
+    if (winner.cosmeticPatch && Object.keys(winner.cosmeticPatch).length > 0) {
+      appliedCosmetics = { ...winner.cosmeticPatch }
+      try {
+        this.cosmeticApplier?.(appliedCosmetics)
+      } catch {
+        // non-fatal
+      }
+    }
+
+    const histEntry: CcgWheelHistoryEntry = {
+      id: crypto.randomBytes(4).toString('hex'),
+      setId: def.id,
+      prizeId: winner.id,
+      prizeTitle: winner.title,
+      prizeSubtitle: winner.subtitle,
+      rarity: winner.rarity,
+      accentHex: winner.accentHex,
+      timestamp: Date.now()
+    }
+    p.wheelHistory.unshift(histEntry)
+    if (p.wheelHistory.length > 24) p.wheelHistory.length = 24
+
+    this.checkNewlyCompletedSets(p)
+    this.saveDb()
+    this.pushNotice('RUOTA FORTUNA', `Vinto: ${winner.title}!`, def.accentInt)
+    this.emitToRenderers()
+
+    const parts: string[] = []
+    if (appliedCosmetics) parts.push('Cosmetici 3D equipaggiati e sincronizzati sui server')
+    if (grantedCoins > 0) parts.push(`+${grantedCoins} Obsidian Coins`)
+    if (grantedCards.length > 0) parts.push(`+${grantedCards.length} Figurine nell album`)
+
+    return {
+      ok: true,
+      setId: def.id,
+      setName: def.name,
+      wasFree,
+      costCoins,
+      coins: p.coins,
+      winnerIndex,
+      reel,
+      prize: this.toPublicPrize(winner),
+      appliedCosmetics,
+      grantedCards: grantedCards.length > 0 ? grantedCards : undefined,
+      grantedCoins: grantedCoins > 0 ? grantedCoins : undefined,
+      summaryText: parts.join(' - ') || winner.subtitle
+    }
   }
 
   private buildMissions(p: StoredUserProfile): CcgMissionState[] {
@@ -448,6 +1288,8 @@ class CcgService {
     })
 
     const uniqueCount = Object.values(p.owned).filter((cnt) => cnt > 0).length
+    const sets = this.buildSetProgress(p)
+    const availableFreeWheels = sets.filter((s) => s.freeSpinAvailable).length
     return {
       username,
       coins: p.coins,
@@ -464,6 +1306,9 @@ class CcgService {
       inTradingSpot: Boolean(nearestInRange),
       activeSpotId: nearestInRange?.id ?? null,
       activeSpotName: nearestInRange?.name ?? null,
+      sets,
+      availableFreeWheels,
+      wheelHistory: [...(p.wheelHistory || [])],
       updatedAt: now
     }
   }
@@ -497,6 +1342,7 @@ class CcgService {
     }
 
     this.recordProgressInternal(p, { open_pack: 1 })
+    this.checkNewlyCompletedSets(p)
     this.saveDb()
     this.emitToRenderers()
     return { ok: true, coins: p.coins, cards: rolled }
@@ -653,6 +1499,7 @@ class CcgService {
     p.owned[deal.giveCardId] = (p.owned[deal.giveCardId] || 0) + 1
     if (!p.dailyCompletedDeals.includes(dealId)) p.dailyCompletedDeals.push(dealId)
     this.recordProgressInternal(p, { complete_trade: 1 })
+    this.checkNewlyCompletedSets(p)
     this.saveDb()
     this.pushNotice('SCAMBIO COMPLETATO', `Hai ricevuto una nuova figurina!`, 0x10b981)
     this.emitToRenderers()
@@ -823,6 +1670,7 @@ class CcgService {
     }
     p.coins = p.coins - tr.mine.coins + tr.theirs.coins
     this.recordProgressInternal(p, { complete_trade: 1 })
+    this.checkNewlyCompletedSets(p)
     this.saveDb()
 
     this.sendTradePacket(tr.partner, { action: 'COMMIT', tradeId: tr.tradeId, from: this.getSelfUsername() })

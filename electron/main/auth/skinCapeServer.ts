@@ -810,7 +810,91 @@ class SkinCapeServer {
     return negative
   }
 
+  public applyCosmeticsPatch(patch: Record<string, string>): boolean {
+    try {
+      const accounts = configManager.get<Account[]>('accounts', [])
+      const activeId = configManager.get<string>('activeAccountId', '')
+      const baseAcc =
+        this.activeLocalAccount ||
+        accounts.find((a) => a.id === activeId) ||
+        accounts[0] ||
+        null
+      if (!baseAcc) return false
+
+      const allowedSlots = [
+        'capeId',
+        'wingsId',
+        'haloId',
+        'bandanaId',
+        'petId',
+        'auraId',
+        'backId',
+        'suitId',
+        'companionId',
+        'trailId',
+        'killEffectId',
+        'badgeId',
+        'logoColor',
+        'auraColor'
+      ] as const
+
+      const nextCosmetics = { ...baseAcc.cosmetics }
+      for (const k of allowedSlots) {
+        if (k in patch && typeof patch[k] === 'string' && patch[k].trim().length > 0) {
+          const val = patch[k].trim()
+          if (k === 'auraColor') {
+            nextCosmetics.auraColor = val
+          } else if (k === 'logoColor') {
+            nextCosmetics.logoColor = val
+          } else {
+            nextCosmetics[k] = val
+          }
+        }
+      }
+
+      const updatedAcc: Account = {
+        ...baseAcc,
+        cosmetics: nextCosmetics
+      }
+      this.activeLocalAccount = updatedAcc
+      const nextAccounts = accounts.map((a) =>
+        a.id === updatedAcc.id || a.username.toLowerCase() === updatedAcc.username.toLowerCase()
+          ? updatedAcc
+          : a
+      )
+      if (nextAccounts.length > 0) {
+        configManager.set('accounts', nextAccounts)
+      }
+      const prof = configManager.get<{
+        gameDirectory?: string
+        version?: string
+        isolatedDir?: boolean
+        id?: string
+      }>('profile', {})
+      const gameDir = configManager.resolveGameDirectory(prof?.gameDirectory)
+      const mcVer = prof?.version || '26.4'
+      const profileDir =
+        prof?.isolatedDir && prof?.id
+          ? path.join(gameDir, 'profiles', prof.id)
+          : gameDir
+      this.syncAccountTextures(updatedAcc, profileDir)
+      obsidianPresenceService.announceLocalAccount(updatedAcc, mcVer)
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) {
+          win.webContents.send('locker:ingame-sync', {
+            cosmetics: nextCosmetics,
+            skinModel: updatedAcc.skinModel
+          })
+        }
+      }
+      return true
+    } catch {
+      return false
+    }
+  }
+
   public async start(preferredPort = 25586): Promise<number> {
+    ccgService.setCosmeticApplier((patch) => this.applyCosmeticsPatch(patch))
     if (this.server) return this.port
 
     const { skinsDir, capesDir, texturesDir, profilesDir } = this.ensureDirs()
@@ -1640,6 +1724,10 @@ class SkinCapeServer {
                     out = { ok: true }
                   } else if (urlPath === '/obsidian/ccg/npc-trade') {
                     out = ccgService.npcTrade(String(body.dealId || ''), Boolean(body.atTradingSpot))
+                  } else if (urlPath === '/obsidian/ccg/spin-wheel') {
+                    out = ccgService.spinSetWheel(
+                      String(body.setId || '') as import('../../../src/types/client').CcgSetId
+                    )
                   } else if (urlPath === '/obsidian/ccg/trade-action') {
                     out = ccgService.handleTradeAction({
                       action: String(body.action || 'cancel') as 'invite' | 'accept' | 'decline' | 'update' | 'ready' | 'cancel',

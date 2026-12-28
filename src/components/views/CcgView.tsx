@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Sparkles,
@@ -20,7 +20,13 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
-  Zap
+  Zap,
+  Disc3,
+  Crown,
+  Globe,
+  Gift,
+  FastForward,
+  Award
 } from 'lucide-react'
 import {
   CCG_CARDS,
@@ -32,10 +38,10 @@ import {
 } from '@/data/ccgCatalog'
 import { useCcgStore } from '@/store/useCcgStore'
 import { useClientStore } from '@/store/useClientStore'
-import type { CcgCardDef, CcgRarity } from '@/types/client'
+import type { CcgCardDef, CcgRarity, CcgSetId, CcgWheelPrizePreview, CcgWheelSpinResult } from '@/types/client'
 import { cn } from '@/utils/cn'
 
-type CcgTab = 'album' | 'packs' | 'missions' | 'spots'
+type CcgTab = 'album' | 'packs' | 'wheel' | 'missions' | 'spots'
 const RARITY_FILTERS: Array<CcgRarity | 'all'> = ['all', 'common', 'rare', 'epic', 'legendary', 'mythic']
 
 interface HoloCardProps {
@@ -669,18 +675,442 @@ const CardShowcaseModal: React.FC<CardShowcaseModalProps> = ({
   )
 }
 
+function playWheelTickSound(ctxRef: React.MutableRefObject<AudioContext | null>, progress: number): void {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!AudioCtx) return
+    if (!ctxRef.current) ctxRef.current = new AudioCtx()
+    const ctx = ctxRef.current
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+    const now = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'triangle'
+    const baseFreq = 920 - progress * 420
+    osc.frequency.setValueAtTime(baseFreq, now)
+    osc.frequency.exponentialRampToValueAtTime(Math.max(180, baseFreq * 0.45), now + 0.032)
+    gain.gain.setValueAtTime(0.085, now)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.038)
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.start(now)
+    osc.stop(now + 0.042)
+  } catch {
+    // ignore audio block
+  }
+}
+
+function playWheelWinSound(ctxRef: React.MutableRefObject<AudioContext | null>, rarity: CcgRarity): void {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!AudioCtx) return
+    if (!ctxRef.current) ctxRef.current = new AudioCtx()
+    const ctx = ctxRef.current
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+    const now = ctx.currentTime
+    const notes =
+      rarity === 'mythic'
+        ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+        : rarity === 'legendary'
+          ? [440, 554.37, 659.25, 880]
+          : [392, 493.88, 587.33, 783.99]
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = idx === notes.length - 1 ? 'sine' : 'triangle'
+      const t0 = now + idx * 0.065
+      osc.frequency.setValueAtTime(freq, t0)
+      gain.gain.setValueAtTime(0.001, t0)
+      gain.gain.linearRampToValueAtTime(0.1, t0 + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.48)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(t0)
+      osc.stop(t0 + 0.5)
+    })
+  } catch {
+    // ignore
+  }
+}
+
+interface CodWheelModalProps {
+  spin: CcgWheelSpinResult
+  canRespin: boolean
+  respinCost: number
+  onRespin: () => void
+  onClose: () => void
+  onInspectCard: (cardId: string) => void
+}
+
+const WHEEL_TILE_W = 156
+const WHEEL_TILE_GAP = 10
+const WHEEL_STRIDE = WHEEL_TILE_W + WHEEL_TILE_GAP
+const WHEEL_DURATION_MS = 5200
+
+const CodWheelModal: React.FC<CodWheelModalProps> = ({
+  spin,
+  canRespin,
+  respinCost,
+  onRespin,
+  onClose,
+  onInspectCard
+}) => {
+  const reel = spin.reel ?? []
+  const winnerIdx = spin.winnerIndex ?? 38
+  const prize = spin.prize ?? reel[winnerIdx]
+  const [stage, setStage] = useState<'spinning' | 'revealed'>('spinning')
+  const [translateX, setTranslateX] = useState<number>(0)
+  const [centerIdx, setCenterIdx] = useState<number>(2)
+  const audioCtxRef = useRef<AudioContext | null>(null)
+  const rafRef = useRef<number | null>(null)
+
+  const jitter = useMemo(() => ((Math.random() - 0.5) * 34), [spin])
+  const startX = -(2 * WHEEL_STRIDE + WHEEL_TILE_W / 2)
+  const targetX = -(winnerIdx * WHEEL_STRIDE + WHEEL_TILE_W / 2) + jitter
+
+  useEffect(() => {
+    setStage('spinning')
+    setTranslateX(startX)
+    setCenterIdx(2)
+    let lastTickSlot = 2
+    const t0 = performance.now()
+
+    const step = (now: number) => {
+      const u = Math.min(1, (now - t0) / WHEEL_DURATION_MS)
+      // CoD-style fast launch + long near-miss deceleration tail
+      const eased = 1 - Math.pow(1 - u, 4.2)
+      const curX = startX + (targetX - startX) * eased
+      setTranslateX(curX)
+      const slot = Math.max(0, Math.min(reel.length - 1, Math.floor((-curX) / WHEEL_STRIDE)))
+      if (slot !== lastTickSlot) {
+        lastTickSlot = slot
+        setCenterIdx(slot)
+        playWheelTickSound(audioCtxRef, u)
+      }
+      if (u < 1) {
+        rafRef.current = requestAnimationFrame(step)
+      } else {
+        setCenterIdx(winnerIdx)
+        setStage('revealed')
+        if (prize) playWheelWinSound(audioCtxRef, prize.rarity)
+      }
+    }
+
+    rafRef.current = requestAnimationFrame(step)
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+    }
+  }, [spin, startX, targetX, winnerIdx, reel.length, prize])
+
+  const handleSkip = () => {
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+    setTranslateX(targetX)
+    setCenterIdx(winnerIdx)
+    setStage('revealed')
+    if (prize) playWheelWinSound(audioCtxRef, prize.rarity)
+  }
+
+  const prizeMeta = prize ? CCG_RARITY_META[prize.rarity] : CCG_RARITY_META.epic
+  const activeTile = reel[centerIdx] ?? prize
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-[65] bg-[#04030A]/92 backdrop-blur-2xl flex flex-col items-center justify-center p-4 sm:p-6 overflow-hidden"
+    >
+      {/* Dynamic rarity glow backdrop */}
+      <motion.div
+        animate={
+          stage === 'revealed'
+            ? { scale: [0.9, 1.35, 1.1], opacity: [0.25, 0.72, 0.38] }
+            : { scale: [1, 1.06, 1], opacity: [0.18, 0.28, 0.18] }
+        }
+        transition={{ duration: stage === 'revealed' ? 0.7 : 2.2, repeat: stage === 'revealed' ? 0 : Infinity }}
+        className="pointer-events-none absolute w-[600px] h-[600px] rounded-full blur-[120px]"
+        style={{ background: stage === 'revealed' ? prizeMeta.color : (activeTile?.accentHex ?? '#A855F7') }}
+      />
+
+      <div className="relative z-10 w-full max-w-[1040px] flex flex-col items-center gap-5">
+        {/* Top title bar */}
+        <div className="text-center space-y-1">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.12] text-[10px] font-mono uppercase tracking-[0.2em] text-amber-300">
+            <Disc3 className={cn('w-3.5 h-3.5', stage === 'spinning' && 'animate-spin')} />
+            RUOTA DELLA FORTUNA • {spin.setName ?? 'SET'}
+          </div>
+          <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+            {stage === 'spinning' ? 'Estrazione Supply Drop in corso...' : 'PREMIO SBLOCCATO!'}
+          </h2>
+        </div>
+
+        {/* CoD Horizontal Roulette Reel */}
+        <div className="relative w-full rounded-2xl bg-[#0B0D16]/95 border border-white/[0.14] shadow-2xl overflow-hidden py-5">
+          {/* Top & Bottom Neon Laser Markers */}
+          <div className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center">
+            <div className="w-0 h-0 border-l-[9px] border-r-[9px] border-t-[11px] border-l-transparent border-r-transparent border-t-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.95)]" />
+          </div>
+          <div className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center">
+            <div className="w-0 h-0 border-l-[9px] border-r-[9px] border-b-[11px] border-l-transparent border-r-transparent border-b-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.95)]" />
+          </div>
+          {/* Vertical Center Laser Line */}
+          <div
+            className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-[3px] z-20"
+            style={{
+              background: 'linear-gradient(180deg, #FBBF24 0%, #FFFFFF 50%, #FBBF24 100%)',
+              boxShadow: '0 0 18px rgba(251,191,36,0.95), 0 0 6px #FFFFFF'
+            }}
+          />
+
+          {/* Edge vignette masks */}
+          <div className="pointer-events-none absolute inset-y-0 left-0 w-28 z-20 bg-gradient-to-r from-[#0B0D16] via-[#0B0D16]/80 to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-28 z-20 bg-gradient-to-l from-[#0B0D16] via-[#0B0D16]/80 to-transparent" />
+
+          {/* Moving strip anchored at 50% */}
+          <div className="relative h-[142px] overflow-hidden">
+            <div
+              className="absolute top-0 left-1/2 flex items-center will-change-transform"
+              style={{
+                gap: `${WHEEL_TILE_GAP}px`,
+                transform: `translate3d(${translateX}px, 0, 0)`
+              }}
+            >
+              {reel.map((tile, idx) => {
+                const rm = CCG_RARITY_META[tile.rarity]
+                const isWinnerSlot = stage === 'revealed' && idx === winnerIdx
+                const isCenter = idx === centerIdx
+                return (
+                  <div
+                    key={`${tile.id}-${idx}`}
+                    style={{
+                      width: `${WHEEL_TILE_W}px`,
+                      height: '136px',
+                      borderColor: isWinnerSlot ? '#FFFFFF' : isCenter ? tile.accentHex : `${rm.color}55`,
+                      boxShadow: isWinnerSlot
+                        ? `0 0 28px ${rm.color}, inset 0 0 18px ${rm.color}44`
+                        : isCenter
+                          ? `0 0 16px ${rm.color}66`
+                          : undefined
+                    }}
+                    className={cn(
+                      'shrink-0 rounded-xl border-2 bg-[#121524] p-2.5 flex flex-col justify-between relative overflow-hidden transition-transform duration-100',
+                      isWinnerSlot && 'scale-[1.04]'
+                    )}
+                  >
+                    <div
+                      className="absolute inset-x-0 top-0 h-1"
+                      style={{ backgroundColor: rm.color }}
+                    />
+                    <div
+                      className="pointer-events-none absolute inset-0 opacity-20"
+                      style={{
+                        background: `radial-gradient(circle at 50% 25%, ${tile.accentHex} 0%, transparent 72%)`
+                      }}
+                    />
+                    <div className="relative z-10 flex items-center justify-between gap-1">
+                      <span
+                        className="text-[8px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-black/50 border"
+                        style={{ color: rm.color, borderColor: `${rm.color}55` }}
+                      >
+                        {tile.category}
+                      </span>
+                      {tile.serverVisible && (
+                        <Globe className="w-3 h-3 text-emerald-400 shrink-0" />
+                      )}
+                    </div>
+                    <div className="relative z-10 my-auto text-center px-0.5">
+                      <div className="text-[11px] font-bold text-white leading-tight line-clamp-2">
+                        {tile.title}
+                      </div>
+                    </div>
+                    <div
+                      className="relative z-10 text-[9px] font-bold uppercase tracking-widest text-center truncate"
+                      style={{ color: rm.color }}
+                    >
+                      {rm.label}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Spinning ticker / Skip OR Explosive Reward Reveal Card */}
+        {stage === 'spinning' ? (
+          <div className="flex flex-col items-center gap-3">
+            <div className="text-xs font-mono text-zinc-300">
+              Sotto il mirino:{' '}
+              <span className="font-bold" style={{ color: activeTile?.accentHex ?? '#FFFFFF' }}>
+                {activeTile?.title ?? '...'}
+              </span>
+            </div>
+            <button
+              onClick={handleSkip}
+              className="px-4 py-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/[0.12] text-zinc-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+            >
+              <FastForward className="w-3.5 h-3.5" />
+              Salta Animazione
+            </button>
+          </div>
+        ) : (
+          prize && (
+            <motion.div
+              initial={{ scale: 0.85, y: 20, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+              className="relative w-full max-w-[680px] rounded-2xl bg-[#110E1F]/95 border-2 p-5 shadow-2xl overflow-hidden flex flex-col items-center gap-4 text-center"
+              style={{
+                borderColor: prizeMeta.color,
+                boxShadow: `0 20px 60px -12px ${prizeMeta.glow}`
+              }}
+            >
+              {/* Rotating sunburst behind prize */}
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden opacity-30">
+                <div
+                  className="w-[460px] h-[460px] rounded-full ccg-ray-spin"
+                  style={{
+                    background: `repeating-conic-gradient(from 0deg, ${prizeMeta.color}66 0deg 12deg, transparent 12deg 30deg)`,
+                    maskImage: 'radial-gradient(circle, black 10%, transparent 68%)',
+                    WebkitMaskImage: 'radial-gradient(circle, black 10%, transparent 68%)'
+                  }}
+                />
+              </div>
+
+              {/* Confetti burst */}
+              {Array.from({ length: 24 }).map((_, i) => {
+                const ang = (i / 24) * Math.PI * 2
+                const dist = 120 + (i % 4) * 35
+                return (
+                  <motion.span
+                    key={i}
+                    initial={{ x: 0, y: 0, scale: 0, opacity: 1 }}
+                    animate={{
+                      x: Math.cos(ang) * dist,
+                      y: Math.sin(ang) * dist,
+                      scale: [0, 1.3, 0],
+                      opacity: [1, 1, 0]
+                    }}
+                    transition={{ duration: 0.75, ease: 'easeOut' }}
+                    className="pointer-events-none absolute top-1/2 left-1/2 w-2 h-2 rounded-sm"
+                    style={{ backgroundColor: i % 2 === 0 ? prizeMeta.color : '#FFFFFF' }}
+                  />
+                )
+              })}
+
+              <div className="relative z-10 space-y-1.5">
+                <div className="flex items-center justify-center gap-2 flex-wrap">
+                  <span
+                    className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-widest border"
+                    style={{
+                      color: prizeMeta.color,
+                      backgroundColor: `${prizeMeta.color}20`,
+                      borderColor: `${prizeMeta.color}66`
+                    }}
+                  >
+                    {prizeMeta.label} • {prize.category}
+                  </span>
+                  {prize.serverVisible && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/18 border border-emerald-400/45 text-emerald-300">
+                      <Globe className="w-3 h-3" />
+                      Attivo subito in-game e visibile sui server multiplayer!
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-xl sm:text-2xl font-black text-white">{prize.title}</h3>
+                <p className="text-xs text-zinc-300">{prize.subtitle}</p>
+                {spin.summaryText && (
+                  <p className="text-[11px] font-mono text-amber-300 pt-0.5">{spin.summaryText}</p>
+                )}
+              </div>
+
+              {/* Bonus Cards preview if reward granted packs or figurine */}
+              {spin.grantedCards && spin.grantedCards.length > 0 && (
+                <div className="relative z-10 w-full space-y-2">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
+                    Figurine trovate ({spin.grantedCards.length}) — clicca per ispezionare in 3D
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2 max-h-[175px] overflow-y-auto px-1 py-1">
+                    {spin.grantedCards.slice(0, 10).map((gc, idx) => {
+                      const cdef = CCG_CARDS_BY_ID[gc.cardId]
+                      if (!cdef) return null
+                      const cm = CCG_RARITY_META[cdef.rarity]
+                      return (
+                        <button
+                          key={`${gc.cardId}-${idx}`}
+                          onClick={() => onInspectCard(cdef.id)}
+                          className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-black/45 hover:bg-black/70 border transition-colors text-left"
+                          style={{ borderColor: `${cm.color}66` }}
+                        >
+                          <img
+                            src={getCcgArtUrl(`${cdef.id}.png`)}
+                            alt={cdef.name}
+                            className="w-7 h-9 rounded object-cover"
+                            style={{ imageRendering: 'pixelated' }}
+                          />
+                          <div>
+                            <div className="text-[11px] font-bold text-white leading-tight">{cdef.name}</div>
+                            <div className="text-[9px] font-mono uppercase" style={{ color: cm.color }}>
+                              {cm.label}{gc.isNew ? ' • NUOVA' : ''}
+                            </div>
+                          </div>
+                        </button>
+                      )
+                    })}
+                    {spin.grantedCards.length > 10 && (
+                      <div className="text-[10px] font-mono text-zinc-400 px-2">
+                        +{spin.grantedCards.length - 10} altre nell album
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="relative z-10 flex items-center justify-center gap-3 pt-1">
+                <button
+                  disabled={!canRespin}
+                  onClick={onRespin}
+                  className={cn(
+                    'px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors',
+                    canRespin
+                      ? 'bg-amber-500 hover:bg-amber-400 text-[#0B0D14]'
+                      : 'bg-white/[0.05] text-zinc-500 cursor-not-allowed'
+                  )}
+                >
+                  <Disc3 className="w-3.5 h-3.5" />
+                  Rigira Ruota ({respinCost} C)
+                </button>
+                <button
+                  onClick={onClose}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors"
+                >
+                  Continua
+                </button>
+              </div>
+            </motion.div>
+          )
+        )}
+      </div>
+    </motion.div>
+  )
+}
+
 export const CcgView: React.FC = () => {
   const snapshot = useCcgStore((s) => s.snapshot)
   const loading = useCcgStore((s) => s.loading)
   const lastOpenedPack = useCcgStore((s) => s.lastOpenedPack)
   const lastOpenedPackId = useCcgStore((s) => s.lastOpenedPackId)
+  const activeWheelSpin = useCcgStore((s) => s.activeWheelSpin)
   const refresh = useCcgStore((s) => s.refresh)
   const openPack = useCcgStore((s) => s.openPack)
   const clearLastOpenedPack = useCcgStore((s) => s.clearLastOpenedPack)
+  const spinWheel = useCcgStore((s) => s.spinWheel)
+  const clearWheelSpin = useCcgStore((s) => s.clearWheelSpin)
   const claimMission = useCcgStore((s) => s.claimMission)
   const salvageCard = useCcgStore((s) => s.salvageCard)
   const deleteSpot = useCcgStore((s) => s.deleteSpot)
   const pushToast = useClientStore((s) => s.pushToast)
+  const [spinningSetId, setSpinningSetId] = useState<CcgSetId | null>(null)
 
   const [tab, setTab] = useState<CcgTab>('album')
   const [rarityFilter, setRarityFilter] = useState<CcgRarity | 'all'>('all')
@@ -828,6 +1258,16 @@ export const CcgView: React.FC = () => {
     }
   }
 
+  const handleSpinWheel = async (setId: CcgSetId) => {
+    if (spinningSetId) return
+    setSpinningSetId(setId)
+    const res = await spinWheel(setId)
+    setSpinningSetId(null)
+    if (!res.ok) {
+      pushToast({ type: 'error', title: 'Ruota bloccata', description: res.error })
+    }
+  }
+
   return (
     <div className="p-5 lg:p-6 max-w-[1400px] mx-auto space-y-5">
       {/* Header */}
@@ -868,6 +1308,7 @@ export const CcgView: React.FC = () => {
         {([
           { id: 'album', label: 'Album Figurine', icon: Layers },
           { id: 'packs', label: 'Apri Packs', icon: Package },
+          { id: 'wheel', label: 'Ruota Set', icon: Disc3 },
           { id: 'missions', label: 'Missioni Coins', icon: Trophy },
           { id: 'spots', label: 'Posti Scambio Survival', icon: MapPin }
         ] as const).map((t) => {
@@ -888,6 +1329,11 @@ export const CcgView: React.FC = () => {
               {t.label}
               {t.id === 'packs' && snapshot?.canClaimDailyPack && (
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              )}
+              {t.id === 'wheel' && (snapshot?.availableFreeWheels ?? 0) > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-[#0B0D14] text-[9px] font-black animate-pulse">
+                  {snapshot?.availableFreeWheels} GRATIS
+                </span>
               )}
             </button>
           )
@@ -1050,6 +1496,197 @@ export const CcgView: React.FC = () => {
               )
             })}
           </div>
+        </div>
+      )}
+
+      {tab === 'wheel' && (
+        <div className="space-y-5">
+          {/* Hero banner */}
+          <div className="rounded-2xl p-4 bg-gradient-to-r from-[#1A102E] via-[#121324] to-[#0E1826] border border-amber-400/30 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center shrink-0">
+                <Disc3 className="w-6 h-6 text-amber-300" />
+              </div>
+              <div className="space-y-0.5">
+                <div className="text-sm font-black text-white flex items-center gap-2">
+                  Ruota della Fortuna per Set Completati (Stile CoD)
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 border border-emerald-400/35 text-emerald-300">
+                    <Globe className="w-2.5 h-2.5" /> Premi attivi sui Server Multiplayer
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-300 max-w-2xl">
+                  Completa un intero set di rarita (Comune, Raro, Epico, Leggendario, Mitico o l Album Completo) per sbloccare la sua Ruota dedicata. Il primo giro e sempre GRATIS, poi puoi rigirare con i Coins: i premi scalano in base al set e i cosmetici 3D (Suit, Ali, Companion, Scie, Kill FX, Badge e Logo Chroma) vengono equipaggiati e mostrati subito anche nei server!
+                </p>
+              </div>
+            </div>
+            {(snapshot?.availableFreeWheels ?? 0) > 0 && (
+              <div className="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs font-bold flex items-center gap-1.5">
+                <Gift className="w-4 h-4" />
+                {snapshot?.availableFreeWheels} Giro GRATIS pronto!
+              </div>
+            )}
+          </div>
+
+          {/* 6 Set Progress Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {(snapshot?.sets ?? []).map((s) => {
+              const rm = CCG_RARITY_META[s.rarity]
+              const pct = Math.min(100, Math.round((s.ownedCount / Math.max(1, s.totalCount)) * 100))
+              const missing = Math.max(0, s.totalCount - s.ownedCount)
+              const canRespin = s.completed && !s.freeSpinAvailable && coins >= s.reSpinCost
+              const isSpinningThis = spinningSetId === s.id
+              return (
+                <div
+                  key={s.id}
+                  className={cn(
+                    'rounded-2xl p-4 bg-[#11131D] border flex flex-col gap-3 relative overflow-hidden transition-colors',
+                    s.freeSpinAvailable
+                      ? 'border-amber-400/70 shadow-[0_0_24px_-8px_rgba(251,191,36,0.55)]'
+                      : s.completed
+                        ? 'border-violet-400/45'
+                        : 'border-white/[0.08]'
+                  )}
+                >
+                  <div
+                    className="absolute inset-x-0 top-0 h-[3px]"
+                    style={{ backgroundColor: s.accentHex }}
+                  />
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <Crown className="w-4 h-4 shrink-0" style={{ color: s.accentHex }} />
+                        <span className="text-sm font-black text-white">{s.name}</span>
+                      </div>
+                      <p className="text-[11px] text-zinc-400 mt-0.5">{s.subtitle}</p>
+                    </div>
+                    <span
+                      className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border shrink-0"
+                      style={{
+                        color: s.completed ? '#34D399' : rm.color,
+                        borderColor: s.completed ? 'rgba(52,211,153,0.45)' : `${rm.color}45`,
+                        backgroundColor: s.completed ? 'rgba(16,185,129,0.12)' : `${rm.color}14`
+                      }}
+                    >
+                      {s.ownedCount}/{s.totalCount}
+                    </span>
+                  </div>
+
+                  {/* Progress Bar */}
+                  <div className="space-y-1">
+                    <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${pct}%`,
+                          backgroundColor: s.completed ? '#10B981' : s.accentHex
+                        }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400">
+                      <span>{s.completed ? 'SET COMPLETATO' : `Mancano ${missing} figurine`}</span>
+                      <span>{pct}%</span>
+                    </div>
+                  </div>
+
+                  {/* Prize Pool Preview */}
+                  <div className="space-y-1.5 flex-1">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                      Premi nella Ruota ({s.prizePool.length})
+                    </div>
+                    <div className="space-y-1">
+                      {s.prizePool.map((pr: CcgWheelPrizePreview) => {
+                        const pm = CCG_RARITY_META[pr.rarity]
+                        return (
+                          <div
+                            key={pr.id}
+                            className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg bg-black/30 border border-white/[0.05] text-[11px]"
+                          >
+                            <span className="font-semibold text-zinc-100 truncate">{pr.title}</span>
+                            <div className="flex items-center gap-1 shrink-0">
+                              {pr.serverVisible && (
+                                <span title="Visibile sui server multiplayer" className="inline-flex">
+                                  <Globe className="w-3 h-3 text-emerald-400" />
+                                </span>
+                              )}
+                              <span
+                                className="text-[9px] font-mono font-bold uppercase"
+                                style={{ color: pm.color }}
+                              >
+                                {pr.category}
+                              </span>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Spin CTA */}
+                  {s.freeSpinAvailable ? (
+                    <button
+                      disabled={isSpinningThis}
+                      onClick={() => handleSpinWheel(s.id)}
+                      className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-[#0B0D14] text-xs font-black flex items-center justify-center gap-1.5 shadow-lg transition-all"
+                    >
+                      <Disc3 className={cn('w-4 h-4', isSpinningThis && 'animate-spin')} />
+                      GIRA RUOTA GRATIS!
+                    </button>
+                  ) : s.completed ? (
+                    <button
+                      disabled={!canRespin || isSpinningThis}
+                      onClick={() => handleSpinWheel(s.id)}
+                      className={cn(
+                        'w-full py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors',
+                        canRespin
+                          ? 'bg-violet-600 hover:bg-violet-500 text-white'
+                          : 'bg-white/[0.05] text-zinc-500 cursor-not-allowed'
+                      )}
+                    >
+                      <Disc3 className={cn('w-4 h-4', isSpinningThis && 'animate-spin')} />
+                      Rigira Ruota ({s.reSpinCost} Coins)
+                    </button>
+                  ) : (
+                    <div className="w-full py-2.5 px-3 rounded-xl bg-white/[0.04] border border-white/[0.06] text-zinc-500 text-xs font-semibold flex items-center justify-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5" />
+                      Completa il set ({s.ownedCount}/{s.totalCount})
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          {/* Recent Wheel Wins */}
+          {(snapshot?.wheelHistory ?? []).length > 0 && (
+            <div className="rounded-2xl p-4 bg-[#11131D] border border-white/[0.08] space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-white">
+                <Award className="w-4 h-4 text-amber-300" />
+                Ultime Vincite della Ruota
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {(snapshot?.wheelHistory ?? []).slice(0, 6).map((h) => {
+                  const rm = CCG_RARITY_META[h.rarity]
+                  return (
+                    <div
+                      key={h.id}
+                      className="rounded-xl px-3 py-2 bg-black/30 border border-white/[0.06] flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-white truncate">{h.prizeTitle}</div>
+                        <div className="text-[10px] text-zinc-400 truncate">{h.prizeSubtitle}</div>
+                      </div>
+                      <span
+                        className="text-[9px] font-mono font-bold uppercase shrink-0"
+                        style={{ color: rm.color }}
+                      >
+                        {rm.label}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1413,6 +2050,33 @@ export const CcgView: React.FC = () => {
               </div>
             )}
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* CoD-Style Horizontal Roulette Wheel Modal */}
+      <AnimatePresence>
+        {activeWheelSpin && activeWheelSpin.ok && (
+          <CodWheelModal
+            spin={activeWheelSpin}
+            canRespin={
+              Boolean(
+                activeWheelSpin.setId &&
+                  coins >=
+                    ((snapshot?.sets ?? []).find((s) => s.id === activeWheelSpin.setId)?.reSpinCost ?? 999999)
+              )
+            }
+            respinCost={
+              (snapshot?.sets ?? []).find((s) => s.id === activeWheelSpin.setId)?.reSpinCost ?? 1000
+            }
+            onRespin={() => {
+              if (activeWheelSpin.setId) handleSpinWheel(activeWheelSpin.setId)
+            }}
+            onClose={clearWheelSpin}
+            onInspectCard={(cid) => {
+              clearWheelSpin()
+              openCardShowcase(cid)
+            }}
+          />
         )}
       </AnimatePresence>
 
