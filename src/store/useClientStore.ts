@@ -415,7 +415,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v6.9.0 inizializzato — Ispezione 3D cliccabile su tutte le Figurine CCG (in-game [Y] e Launcher) con flip 180 gradi, barre ATK/DEF ed effetti speciali dedicati per Rare, Epiche, Leggendarie e Mitiche.'
+            'Obsidian Client v6.9.1 inizializzato — Fix scambi CCG live: ora mostra tutte le figurine possedute in una griglia scorrevole con filtri rarita (Mitiche -> Comuni) e conteggio copie residue.'
         }
       ],
       crashReport: null,

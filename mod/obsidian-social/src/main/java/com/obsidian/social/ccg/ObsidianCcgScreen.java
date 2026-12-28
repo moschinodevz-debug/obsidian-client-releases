@@ -22,7 +22,9 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
@@ -73,6 +75,7 @@ public class ObsidianCcgScreen extends Screen {
     private final Random rng = new Random();
     private String activeTab = "ALBUM";
     private String rarityFilter = "all";
+    private String tradeRarityFilter = "all";
     private String selectedCardId = "obsidian_void_dragon";
     private String spotNameInput = "Banco Scambi";
     private boolean spotNameFocused = false;
@@ -1552,6 +1555,7 @@ public class ObsidianCcgScreen extends Screen {
             renderActiveTradePane(g, mc, snap, snap.activeTrade, x, bodyY, w, botY - bodyY - 4, mx, my);
             return;
         }
+        this.maxScrollPx = 0f;
 
         int halfW = (w - 10) / 2;
         int rx = x + halfW + 10;
@@ -1676,24 +1680,24 @@ public class ObsidianCcgScreen extends Screen {
     private void renderActiveTradePane(GuiGraphicsExtractor g, Minecraft mc, ObsidianCcgManager.Snapshot snap,
                                        ObsidianCcgManager.TradeSession tr, int x, int y, int w, int h, int mx, int my) {
         ObsidianThemeRenderer.drawSmoothGlassPanel(g, x, y, w, h, 0xDD1A1130);
-        ObsidianUiFont.textBold(g, this.font, "SCAMBIO LIVE CON " + tr.partner + " @ " + tr.spotName, x + 12, y + 8, 0xFFE9D5FF, false);
+        ObsidianUiFont.textBold(g, this.font, "SCAMBIO LIVE CON " + tr.partner + " @ " + tr.spotName, x + 12, y + 6, 0xFFE9D5FF, false);
 
         int halfW = (w - 30) / 2;
-        int paneY = y + 26;
-        int paneH = 74;
+        int paneY = y + 20;
+        int paneH = 66;
 
         ObsidianThemeRenderer.drawSmoothGlassPanel(g, x + 10, paneY, halfW, paneH, tr.mine.ready ? 0xDD133126 : 0xCC0D0A18);
         ObsidianUiFont.text(g, this.font, "TU: " + tr.mine.coins + "C" + (tr.mine.ready ? "  [PRONTO]" : ""),
-                x + 18, paneY + 6, tr.mine.ready ? 0xFF34D399 : 0xFFFFFFFF, false);
-        drawOfferCards(g, mc, snap, tr.mine.cards, x + 18, paneY + 18, true, tr);
+                x + 18, paneY + 5, tr.mine.ready ? 0xFF34D399 : 0xFFFFFFFF, false);
+        drawOfferCards(g, mc, snap, tr.mine.cards, x + 18, paneY + 17, true, tr);
 
         int px2 = x + 20 + halfW;
         ObsidianThemeRenderer.drawSmoothGlassPanel(g, px2, paneY, halfW, paneH, tr.theirs.ready ? 0xDD133126 : 0xCC0D0A18);
         ObsidianUiFont.text(g, this.font, tr.partner + ": " + tr.theirs.coins + "C" + (tr.theirs.ready ? "  [PRONTO]" : ""),
-                px2 + 8, paneY + 6, tr.theirs.ready ? 0xFF34D399 : 0xFFFFFFFF, false);
-        drawOfferCards(g, mc, snap, tr.theirs.cards, px2 + 8, paneY + 18, false, tr);
+                px2 + 8, paneY + 5, tr.theirs.ready ? 0xFF34D399 : 0xFFFFFFFF, false);
+        drawOfferCards(g, mc, snap, tr.theirs.cards, px2 + 8, paneY + 17, false, tr);
 
-        int cy = paneY + paneH + 8;
+        int cy = paneY + paneH + 5;
         drawPillBtn(g, x + 10, cy, 52, 18, "-50C", false, mx, my,
                 () -> sendTradeOffer(tr, tr.mine.cards, Math.max(0, tr.mine.coins - 50)));
         drawPillBtn(g, x + 66, cy, 52, 18, "+50C", false, mx, my,
@@ -1712,24 +1716,142 @@ public class ObsidianCcgScreen extends Screen {
             ObsidianCcgManager.tradeActionAsync(o);
         });
 
-        int pickY = cy + 26;
-        ObsidianUiFont.text(g, this.font, "Clicca una tua figurina per aggiungerla (max 4):", x + 10, pickY, 0xFFCBD5E1, false);
-        pickY += 12;
-        int ix = x + 10;
-        int count = 0;
+        // Build complete owned cards list (no 12-card cutoff!), sorted Mythic -> Legendary -> Epic -> Rare -> Common
+        Map<String, Integer> offeredCounts = new HashMap<>();
+        for (String oc : tr.mine.cards) {
+            offeredCounts.put(oc, offeredCounts.getOrDefault(oc, 0) + 1);
+        }
+        List<ObsidianCcgCatalog.CardDef> ownedList = new ArrayList<>();
         for (ObsidianCcgCatalog.CardDef c : ObsidianCcgCatalog.CARDS) {
             if (snap.owned.getOrDefault(c.id, 0) <= 0) continue;
-            if (ix + 38 > x + w - 10 || count++ >= 12) break;
-            g.blit(GuiPipeline.TEXTURED, c.texture, ix, pickY, 0f, 0f, 36, 45, 128, 160, 128, 160, 0xFFFFFFFF);
-            final String cid = c.id;
-            hits.add(new HitRect(ix, pickY, ix + 36, pickY + 45, false, () -> {
-                if (tr.mine.cards.size() < 4) {
-                    List<String> next = new ArrayList<>(tr.mine.cards);
-                    next.add(cid);
-                    sendTradeOffer(tr, next, tr.mine.coins);
-                }
+            if (!"all".equals(this.tradeRarityFilter) && !c.rarity.equals(this.tradeRarityFilter)) continue;
+            ownedList.add(c);
+        }
+        ownedList.sort((a, b) -> {
+            int cmp = Integer.compare(rarityRank(b.rarity), rarityRank(a.rarity));
+            return cmp != 0 ? cmp : Integer.compare(a.number, b.number);
+        });
+
+        int pickHdrY = cy + 23;
+        ObsidianUiFont.text(g, this.font,
+                "Le tue figurine (" + ownedList.size() + ") - scorri e clicca (max 4):",
+                x + 10, pickHdrY + 3, 0xFFCBD5E1, false);
+
+        // Compact rarity filter pills on right side of picker header
+        String[][] tradeFilters = {
+                {"all", "TUTTE"}, {"mythic", "MIT"}, {"legendary", "LEG"},
+                {"epic", "EPI"}, {"rare", "RAR"}, {"common", "COM"}
+        };
+        int fxRight = x + w - 10;
+        for (int fi = tradeFilters.length - 1; fi >= 0; fi--) {
+            String fKey = tradeFilters[fi][0];
+            String fLbl = tradeFilters[fi][1];
+            int fw = ObsidianUiFont.width(this.font, fLbl) + 10;
+            int fx0 = fxRight - fw;
+            boolean act = fKey.equals(this.tradeRarityFilter);
+            int rCol = "all".equals(fKey) ? 0xC084FC : ObsidianCcgCatalog.rarityColor(fKey);
+            ObsidianThemeRenderer.drawSmoothPill(g, fx0, pickHdrY, fw, 14, act,
+                    act ? (0xEE000000 | rCol) : 0x991A132C);
+            ObsidianUiFont.centered(g, this.font, fLbl, fx0 + fw / 2, pickHdrY + 3, act ? 0xFFFFFFFF : 0xFFCBD5E1);
+            final String targetFilter = fKey;
+            hits.add(new HitRect(fx0, pickHdrY, fx0 + fw, pickHdrY + 14, false, () -> {
+                this.tradeRarityFilter = targetFilter;
+                this.scrollY = 0f;
+                this.targetScrollY = 0f;
+                playUiClick(mc);
             }));
-            ix += 40;
+            fxRight = fx0 - 3;
+        }
+
+        // Full scissored scrollable multi-row grid showing ALL owned cards
+        int gridX = x + 10;
+        int gridY = pickHdrY + 17;
+        int gridW = Math.max(120, w - 28);
+        int gridH = Math.max(54, (y + h) - gridY - 6);
+        int cardW = 44;
+        int cardH = 56;
+        int gap = 6;
+        int cols = Math.max(3, (gridW + gap) / (cardW + gap));
+        int rows = (ownedList.size() + cols - 1) / cols;
+        int contentH = rows * (cardH + gap) + 4;
+
+        this.maxScrollPx = Math.max(0f, contentH - gridH);
+        this.scrollY = Math.max(0f, Math.min(this.scrollY, this.maxScrollPx));
+        this.targetScrollY = Math.max(0f, Math.min(this.targetScrollY, this.maxScrollPx));
+        this.clipX0 = gridX;
+        this.clipY0 = gridY;
+        this.clipX1 = gridX + gridW;
+        this.clipY1 = gridY + gridH;
+
+        g.enableScissor(clipX0, clipY0, clipX1, clipY1);
+        if (ownedList.isEmpty()) {
+            ObsidianUiFont.centered(g, this.font, "Nessuna figurina in questo filtro",
+                    gridX + gridW / 2, gridY + gridH / 2 - 4, 0xFF94A3B8);
+        } else {
+            int off = Math.round(this.scrollY);
+            for (int i = 0; i < ownedList.size(); i++) {
+                ObsidianCcgCatalog.CardDef c = ownedList.get(i);
+                int row = i / cols;
+                int col = i % cols;
+                int cx = gridX + col * (cardW + gap);
+                int cY = gridY + 2 + row * (cardH + gap) - off;
+                if (cY + cardH < gridY || cY > gridY + gridH) continue;
+
+                int totalOwned = snap.owned.getOrDefault(c.id, 0);
+                int avail = Math.max(0, totalOwned - offeredCounts.getOrDefault(c.id, 0));
+                boolean hov = inside(mx, my, cx, cY, cx + cardW, cY + cardH)
+                        && my >= gridY && my <= gridY + gridH;
+                int rRank = rarityRank(c.rarity);
+                int rCol = ObsidianCcgCatalog.rarityColor(c.rarity);
+
+                if (avail > 0) {
+                    if (rRank >= 5) {
+                        int prism = hsvToRgb(((System.currentTimeMillis() % 3200L) / 3200f + i * 0.08f) % 1f, 0.82f, 1.0f);
+                        g.fill(cx - 1, cY - 1, cx + cardW + 1, cY + cardH + 1, 0xCC000000 | prism);
+                    } else if (rRank == 4) {
+                        g.fill(cx - 1, cY - 1, cx + cardW + 1, cY + cardH + 1, 0xBBFBBF24);
+                    } else if (hov) {
+                        g.fill(cx - 1, cY - 1, cx + cardW + 1, cY + cardH + 1, 0x99000000 | rCol);
+                    }
+                }
+
+                g.blit(GuiPipeline.TEXTURED, c.texture, cx, cY, 0f, 0f, cardW, 55, 128, 160, 128, 160,
+                        avail > 0 ? 0xFFFFFFFF : 0xFF64748B);
+
+                // Remaining available count badge
+                String cntStr = "x" + avail;
+                int bw = ObsidianUiFont.width(this.font, cntStr) + 5;
+                ObsidianThemeRenderer.drawSmoothPill(g, cx + cardW - bw - 2, cY + 2, bw, 11, false, 0xEE140E22);
+                ObsidianUiFont.centered(g, this.font, cntStr, cx + cardW - 2 - bw / 2, cY + 4,
+                        avail > 0 ? 0xFFFDE047 : 0xFF94A3B8);
+
+                // Compact name at bottom
+                ObsidianUiFont.centered(g, this.font,
+                        ObsidianUiFont.truncate(this.font, c.name, cardW - 4),
+                        cx + cardW / 2, cY + 44, avail > 0 ? 0xFFFFFFFF : 0xFF94A3B8);
+
+                final String cid = c.id;
+                final boolean canAdd = avail > 0 && tr.mine.cards.size() < 4;
+                hits.add(new HitRect(cx, cY, cx + cardW, cY + cardH, true, () -> {
+                    if (canAdd) {
+                        List<String> next = new ArrayList<>(tr.mine.cards);
+                        next.add(cid);
+                        sendTradeOffer(tr, next, tr.mine.coins);
+                        playUiClick(mc);
+                    }
+                }));
+            }
+        }
+        g.disableScissor();
+
+        // Vertical scrollbar when content exceeds viewport
+        if (this.maxScrollPx > 1f) {
+            int sbX = gridX + gridW + 3;
+            g.fill(sbX, gridY, sbX + 4, gridY + gridH, 0x55221A36);
+            float ratio = Math.min(1f, gridH / (float) Math.max(1, contentH));
+            int thumbH = Math.max(16, Math.round(gridH * ratio));
+            int thumbY = gridY + Math.round((this.scrollY / this.maxScrollPx) * (gridH - thumbH));
+            g.fill(sbX, thumbY, sbX + 4, thumbY + thumbH, 0xDDA855F7);
         }
     }
 
@@ -1739,18 +1861,18 @@ public class ObsidianCcgScreen extends Screen {
         for (int i = 0; i < cards.size(); i++) {
             ObsidianCcgCatalog.CardDef def = ObsidianCcgCatalog.CARDS_BY_ID.get(cards.get(i));
             if (def == null) continue;
-            int cx = x + i * 44;
-            g.blit(GuiPipeline.TEXTURED, def.texture, cx, y, 0f, 0f, 38, 48, 128, 160, 128, 160, 0xFFFFFFFF);
+            int cx = x + i * 40;
+            g.blit(GuiPipeline.TEXTURED, def.texture, cx, y, 0f, 0f, 36, 44, 128, 160, 128, 160, 0xFFFFFFFF);
             if (clickableRemove) {
                 final int idx = i;
-                hits.add(new HitRect(cx, y, cx + 38, y + 48, false, () -> {
+                hits.add(new HitRect(cx, y, cx + 36, y + 44, false, () -> {
                     List<String> next = new ArrayList<>(tr.mine.cards);
                     if (idx < next.size()) next.remove(idx);
                     sendTradeOffer(tr, next, tr.mine.coins);
                 }));
             } else {
                 final String cid = def.id;
-                hits.add(new HitRect(cx, y, cx + 38, y + 48, false, () -> openShowcase(mc, cid, true)));
+                hits.add(new HitRect(cx, y, cx + 36, y + 44, false, () -> openShowcase(mc, cid, true)));
             }
         }
     }

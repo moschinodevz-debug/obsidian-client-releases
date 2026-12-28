@@ -1,3 +1,14 @@
+# Obsidian Client v6.9.1
+
+Risolto il taglio delle figurine negli **scambi live P2P (`[Y]` -> `SCAMBI`)**: ora vengono mostrate tutte le figurine possedute senza limiti.
+
+## Novita principali
+- **Griglia scambi completa e scorrevole (`ObsidianCcgScreen`)**:
+  - Rimosso il vecchio limite di 12 carte su una sola riga che tagliava fuori Rare, Epiche, Leggendarie e Mitiche durante gli scambi live.
+  - Nuova griglia multi-riga con scorrimento fluido a rotellina, barra di scorrimento dedicata e ordinamento automatico per rarita (**Mitiche -> Leggendarie -> Epiche -> Rare -> Comuni**).
+  - Aggiunti filtri rapidi per rarita direttamente nello scambio (`TUTTE`, `MIT`, `LEG`, `EPI`, `RAR`, `COM`).
+  - Indicatore live delle copie rimanenti (`xN`) al netto di quelle gia inserite nell'offerta, cornici luminose su Leggendarie/Mitiche e blocco automatico dei click quando le copie disponibili di una carta sono esaurite.
+
 # Obsidian Client v6.9.0
 
 Nuova **Ispezione 3D cliccabile su tutte le Figurine Obsidian CCG** (sia in-game `[Y]` che nel Launcher) con **effetti visivi e sonori dedicati per ogni rarita e per tutte le Leggendarie e Mitiche**.
