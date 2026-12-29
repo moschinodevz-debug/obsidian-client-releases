@@ -739,7 +739,13 @@ interface CodWheelModalProps {
   respinCost: number
   onRespin: () => void
   onClose: () => void
-  onInspectCard: (cardId: string) => void
+}
+
+function formatMcItemBadge(item: { itemId: string; count: number; label?: string; enchantments?: Record<string, number>; potionId?: string }): string {
+  const name = item.label || item.itemId.replace(/_/g, ' ')
+  const enchCount = item.enchantments ? Object.keys(item.enchantments).length : 0
+  if (enchCount > 0) return `${item.count}x ${name} (${enchCount} ench)`
+  return `${item.count}x ${name}`
 }
 
 const WHEEL_TILE_W = 156
@@ -752,8 +758,7 @@ const CodWheelModal: React.FC<CodWheelModalProps> = ({
   canRespin,
   respinCost,
   onRespin,
-  onClose,
-  onInspectCard
+  onClose
 }) => {
   const reel = spin.reel ?? []
   const winnerIdx = spin.winnerIndex ?? 38
@@ -914,9 +919,9 @@ const CodWheelModal: React.FC<CodWheelModalProps> = ({
                       >
                         {tile.category}
                       </span>
-                      {tile.serverVisible && (
-                        <Globe className="w-3 h-3 text-emerald-400 shrink-0" />
-                      )}
+                      <span className="text-[9px] font-mono font-bold text-zinc-300">
+                        {tile.items.length > 1 ? `${tile.items.length} item` : `${tile.displayCount ?? 1}x`}
+                      </span>
                     </div>
                     <div className="relative z-10 my-auto text-center px-0.5">
                       <div className="text-[11px] font-bold text-white leading-tight line-clamp-2">
@@ -1010,12 +1015,10 @@ const CodWheelModal: React.FC<CodWheelModalProps> = ({
                   >
                     {prizeMeta.label} • {prize.category}
                   </span>
-                  {prize.serverVisible && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/18 border border-emerald-400/45 text-emerald-300">
-                      <Globe className="w-3 h-3" />
-                      Attivo subito in-game e visibile sui server multiplayer!
-                    </span>
-                  )}
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/18 border border-emerald-400/45 text-emerald-300">
+                    <Package className="w-3 h-3" />
+                    Salvato nel Deposito Premi — Riscatta in-game con [Y]
+                  </span>
                 </div>
                 <h3 className="text-xl sm:text-2xl font-black text-white">{prize.title}</h3>
                 <p className="text-xs text-zinc-300">{prize.subtitle}</p>
@@ -1024,44 +1027,33 @@ const CodWheelModal: React.FC<CodWheelModalProps> = ({
                 )}
               </div>
 
-              {/* Bonus Cards preview if reward granted packs or figurine */}
-              {spin.grantedCards && spin.grantedCards.length > 0 && (
+              {/* Dropped Minecraft Items inside the prize */}
+              {spin.items && spin.items.length > 0 && (
                 <div className="relative z-10 w-full space-y-2">
                   <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
-                    Figurine trovate ({spin.grantedCards.length}) — clicca per ispezionare in 3D
+                    Item Minecraft nel Kit ({spin.items.length}) — entra in Singleplayer, Host World o Server OP con [Y] -&gt; RUOTA per riceverli
                   </div>
                   <div className="flex flex-wrap items-center justify-center gap-2 max-h-[175px] overflow-y-auto px-1 py-1">
-                    {spin.grantedCards.slice(0, 10).map((gc, idx) => {
-                      const cdef = CCG_CARDS_BY_ID[gc.cardId]
-                      if (!cdef) return null
-                      const cm = CCG_RARITY_META[cdef.rarity]
-                      return (
-                        <button
-                          key={`${gc.cardId}-${idx}`}
-                          onClick={() => onInspectCard(cdef.id)}
-                          className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-black/45 hover:bg-black/70 border transition-colors text-left"
-                          style={{ borderColor: `${cm.color}66` }}
-                        >
-                          <img
-                            src={getCcgArtUrl(`${cdef.id}.png`)}
-                            alt={cdef.name}
-                            className="w-7 h-9 rounded object-cover"
-                            style={{ imageRendering: 'pixelated' }}
-                          />
-                          <div>
-                            <div className="text-[11px] font-bold text-white leading-tight">{cdef.name}</div>
-                            <div className="text-[9px] font-mono uppercase" style={{ color: cm.color }}>
-                              {cm.label}{gc.isNew ? ' • NUOVA' : ''}
-                            </div>
+                    {spin.items.map((it, idx) => (
+                      <div
+                        key={`${it.itemId}-${idx}`}
+                        className="px-3 py-1.5 rounded-xl bg-black/45 border border-white/[0.1] text-left"
+                      >
+                        <div className="text-[11px] font-bold text-white leading-tight">
+                          {formatMcItemBadge(it)}
+                        </div>
+                        {it.enchantments && Object.keys(it.enchantments).length > 0 && (
+                          <div className="text-[9px] font-mono text-violet-300 mt-0.5">
+                            {Object.entries(it.enchantments).map(([k, v]) => `${k.replace(/_/g, ' ')} ${v}`).join(' • ')}
                           </div>
-                        </button>
-                      )
-                    })}
-                    {spin.grantedCards.length > 10 && (
-                      <div className="text-[10px] font-mono text-zinc-400 px-2">
-                        +{spin.grantedCards.length - 10} altre nell album
+                        )}
+                        {it.potionId && (
+                          <div className="text-[9px] font-mono text-cyan-300 mt-0.5">
+                            Pozione: {it.potionId.replace(/_/g, ' ')}
+                          </div>
+                        )}
                       </div>
-                    )}
+                    ))}
                   </div>
                 </div>
               )}
@@ -1508,24 +1500,68 @@ export const CcgView: React.FC = () => {
                 <Disc3 className="w-6 h-6 text-amber-300" />
               </div>
               <div className="space-y-0.5">
-                <div className="text-sm font-black text-white flex items-center gap-2">
-                  Ruota della Fortuna per Set Completati (Stile CoD)
+                <div className="text-sm font-black text-white flex items-center gap-2 flex-wrap">
+                  Ruota della Fortuna Item Minecraft (Stile CoD)
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 border border-emerald-400/35 text-emerald-300">
-                    <Globe className="w-2.5 h-2.5" /> Premi attivi sui Server Multiplayer
+                    <Globe className="w-2.5 h-2.5" /> Item reali usabili in-game
                   </span>
                 </div>
                 <p className="text-xs text-zinc-300 max-w-2xl">
-                  Completa un intero set di rarita (Comune, Raro, Epico, Leggendario, Mitico o l Album Completo) per sbloccare la sua Ruota dedicata. Il primo giro e sempre GRATIS, poi puoi rigirare con i Coins: i premi scalano in base al set e i cosmetici 3D (Suit, Ali, Companion, Scie, Kill FX, Badge e Logo Chroma) vengono equipaggiati e mostrati subito anche nei server!
+                  Completa un set (Comune, Raro, Epico, Leggendario, Mitico o l Album 36/36) per ottenere 1 Giro GRATIS! La ruota assegna esclusivamente veri oggetti Minecraft usabili (spade e armature incantate, Elytra, Mazza, Totem, Mele d Oro Incantate, Pozioni PvP, Shulker, Beacon) consegnati in Singleplayer, Obsidian Host World (Host e Guest) e Server OP/Aternos via <span className="font-mono text-emerald-300">/give</span>. Sui server pubblici senza OP restano al sicuro nel Deposito Premi!
                 </p>
               </div>
             </div>
-            {(snapshot?.availableFreeWheels ?? 0) > 0 && (
-              <div className="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs font-bold flex items-center gap-1.5">
-                <Gift className="w-4 h-4" />
-                {snapshot?.availableFreeWheels} Giro GRATIS pronto!
-              </div>
-            )}
+            <div className="flex items-center gap-2 flex-wrap">
+              {(snapshot?.pendingItemRewards ?? []).length > 0 && (
+                <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/45 text-emerald-200 text-xs font-bold flex items-center gap-1.5">
+                  <Package className="w-4 h-4" />
+                  {snapshot?.pendingItemRewards.length} Kit da riscattare in-game ([Y])
+                </div>
+              )}
+              {(snapshot?.availableFreeWheels ?? 0) > 0 && (
+                <div className="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs font-bold flex items-center gap-1.5">
+                  <Gift className="w-4 h-4" />
+                  {snapshot?.availableFreeWheels} Giro GRATIS pronto!
+                </div>
+              )}
+            </div>
           </div>
+
+          {/* Pending Rewards Deposit Box */}
+          {(snapshot?.pendingItemRewards ?? []).length > 0 && (
+            <div className="rounded-2xl p-4 bg-[#0D1A18]/90 border border-emerald-400/40 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
+                  <Package className="w-4 h-4" />
+                  Deposito Premi ({snapshot?.pendingItemRewards.length} kit pronti)
+                </div>
+                <span className="text-[11px] text-zinc-300">
+                  Premi <span className="font-mono text-emerald-300">[Y] -&gt; RUOTA</span> dentro Singleplayer, Host World o Server OP per ritirarli nell inventario!
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {(snapshot?.pendingItemRewards ?? []).map((pr) => {
+                  const rm = CCG_RARITY_META[pr.rarity]
+                  return (
+                    <div
+                      key={pr.rewardId}
+                      className="rounded-xl px-3 py-2 bg-black/35 border border-white/[0.08] space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-white truncate">{pr.prizeTitle}</span>
+                        <span className="text-[9px] font-mono font-bold uppercase shrink-0" style={{ color: rm.color }}>
+                          {rm.label}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-zinc-400 truncate">
+                        {pr.items.map((it) => formatMcItemBadge(it)).join(' • ')}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
 
           {/* 6 Set Progress Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -1602,12 +1638,10 @@ export const CcgView: React.FC = () => {
                             className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg bg-black/30 border border-white/[0.05] text-[11px]"
                           >
                             <span className="font-semibold text-zinc-100 truncate">{pr.title}</span>
-                            <div className="flex items-center gap-1 shrink-0">
-                              {pr.serverVisible && (
-                                <span title="Visibile sui server multiplayer" className="inline-flex">
-                                  <Globe className="w-3 h-3 text-emerald-400" />
-                                </span>
-                              )}
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="text-[9px] font-mono text-zinc-400">
+                                {pr.items.length > 1 ? `${pr.items.length} item` : `${pr.displayCount ?? 1}x`}
+                              </span>
                               <span
                                 className="text-[9px] font-mono font-bold uppercase"
                                 style={{ color: pm.color }}
@@ -2072,10 +2106,6 @@ export const CcgView: React.FC = () => {
               if (activeWheelSpin.setId) handleSpinWheel(activeWheelSpin.setId)
             }}
             onClose={clearWheelSpin}
-            onInspectCard={(cid) => {
-              clearWheelSpin()
-              openCardShowcase(cid)
-            }}
           />
         )}
       </AnimatePresence>

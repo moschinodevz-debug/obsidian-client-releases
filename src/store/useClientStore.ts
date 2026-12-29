@@ -415,7 +415,7 @@ export const useClientStore = create<ClientStoreState>()(
           level: 'SYSTEM',
           source: 'ObsidianCore',
           message:
-            'Obsidian Client v7.0.0 inizializzato — Nuova Ruota della Fortuna per Set Completati (stile apertura CoD) nelle Figurine CCG con premi scalati per rarita e cosmetici 3D visibili anche sui server multiplayer.'
+            'Obsidian Client v7.1.0 inizializzato — Ruota della Fortuna CCG completamente rinnovata con veri item Minecraft usabili (niente piu cosmetici del Locker), consegna in Singleplayer, Host World e Server OP (/give) + Deposito Premi.'
         }
       ],
       crashReport: null,

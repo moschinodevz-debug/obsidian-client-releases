@@ -343,7 +343,7 @@ public class ObsidianOptionsScreen extends Screen {
         String ver = "Obsidian v" + FabricLoader.getInstance()
                 .getModContainer("obsidian_social")
                 .map(c -> c.getMetadata().getVersion().getFriendlyString())
-                .orElse("7.0.0");
+                .orElse("7.1.0");
         ObsidianUiFont.text(g, this.font, ver, winX + 14, footY + 12, 0xFF94A3B8, false);
 
         int bx = winX + winW - 12;

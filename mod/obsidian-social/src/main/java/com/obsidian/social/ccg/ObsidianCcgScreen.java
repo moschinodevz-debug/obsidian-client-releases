@@ -3,8 +3,8 @@ package com.obsidian.social.ccg;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
-import com.obsidian.social.ObsidianSocialClient;
 import com.obsidian.social.hud.ObsidianWaypointManager;
+import net.minecraft.world.item.ItemStack;
 import com.obsidian.social.ui.ObsidianBlurController;
 import com.obsidian.social.ui.ObsidianThemeRenderer;
 import com.obsidian.social.ui.ObsidianUiFont;
@@ -109,7 +109,7 @@ public class ObsidianCcgScreen extends Screen {
     private float wheelTime = 0f;
     private float wheelJitterPx = 0f;
     private int wheelLastSlot = -1;
-    private boolean wheelCosmeticsApplied = false;
+    private boolean wheelDeliveryTriggered = false;
     private boolean wheelRequestInFlight = false;
 
     // Interactive 3D Card Inspection Showcase Modal state
@@ -333,26 +333,36 @@ public class ObsidianCcgScreen extends Screen {
         this.wheelTime = 0f;
         this.wheelJitterPx = (rng.nextFloat() - 0.5f) * 28f;
         this.wheelLastSlot = 2;
-        this.wheelCosmeticsApplied = false;
+        this.wheelDeliveryTriggered = false;
         this.particles.clear();
         this.rings.clear();
         this.burstFlashAlpha = 0f;
         playUiSound(mc, SoundEvents.UI_BUTTON_CLICK, 1.45f, 0.8f);
     }
 
-    private void applyWheelRewardsNow() {
-        if (this.wheelCosmeticsApplied || this.activeWheelSpin == null) return;
-        this.wheelCosmeticsApplied = true;
-        if (this.activeWheelSpin.appliedCosmetics != null && !this.activeWheelSpin.appliedCosmetics.isEmpty()) {
-            ObsidianSocialClient.applyCosmeticRewardBundle(this.activeWheelSpin.appliedCosmetics);
-        }
+    private void deliverCurrentWheelRewardNow(Minecraft mc, ObsidianCcgManager.Snapshot snap) {
+        if (this.wheelDeliveryTriggered || this.activeWheelSpin == null) return;
+        this.wheelDeliveryTriggered = true;
+        ObsidianCcgManager.WheelSpinResult spin = this.activeWheelSpin;
+        if (spin.items == null || spin.items.isEmpty() || spin.rewardId == null) return;
+        ObsidianCcgManager.WheelPrize pr = spin.prize;
+        ObsidianCcgManager.PendingItemReward one = new ObsidianCcgManager.PendingItemReward(
+                spin.rewardId,
+                spin.setId,
+                pr != null ? pr.id : "",
+                pr != null ? pr.title : "Premio",
+                pr != null ? pr.rarity : "common",
+                pr != null ? pr.accentRgb : 0xFBBF24,
+                spin.items
+        );
+        ObsidianCcgItemGrant.deliverRewards(mc, snap, java.util.List.of(one));
     }
 
-    private void finishWheelSpin(Minecraft mc, float cx, float cy) {
+    private void finishWheelSpin(Minecraft mc, ObsidianCcgManager.Snapshot snap, float cx, float cy) {
         if (this.wheelPhase == WheelAnimPhase.REWARD_REVEAL || this.activeWheelSpin == null) return;
         this.wheelPhase = WheelAnimPhase.REWARD_REVEAL;
         this.wheelTime = 0f;
-        applyWheelRewardsNow();
+        deliverCurrentWheelRewardNow(mc, snap);
         ObsidianCcgManager.WheelPrize prize = this.activeWheelSpin.prize;
         int col = prize != null ? prize.accentRgb : 0xFBBF24;
         int rCol = prize != null ? ObsidianCcgCatalog.rarityColor(prize.rarity) : 0xFBBF24;
@@ -375,18 +385,38 @@ public class ObsidianCcgScreen extends Screen {
                                 int topY, int botY, int mx, int my) {
         int padX = winX + 12;
         int availW = winW - 24;
+        ObsidianCcgItemGrant.DeliveryMode dMode = ObsidianCcgItemGrant.detectDeliveryMode(mc, snap);
+        String dHeadline = ObsidianCcgItemGrant.deliveryModeHeadline(dMode);
+        int dColor = 0xFF000000 | ObsidianCcgItemGrant.deliveryModeColor(dMode);
 
-        // Top info banner
+        // Top info banner + live delivery status
         ObsidianThemeRenderer.drawSmoothGlassPanel(g, padX, topY, availW, 30, 0xCC1B1130);
-        g.fill(padX + 10, topY, padX + availW - 10, topY + 2, 0xDDFBBF24);
-        ObsidianUiFont.textBold(g, this.font, "RUOTA FORTUNA PER SET (STILE COD)", padX + 10, topY + 6, 0xFFFDE047, true);
-        String subTxt = snap.availableFreeWheels > 0
-                ? snap.availableFreeWheels + " Giro GRATIS pronto! Cosmetici 3D attivi anche sui server!"
-                : "Completa un set (Comune/Raro/Epico/Leggendario/Mitico/36) -> 1 Giro GRATIS!";
-        ObsidianUiFont.text(g, this.font, subTxt, padX + 10, topY + 17,
-                snap.availableFreeWheels > 0 ? 0xFF34D399 : 0xFFCBD5E1, false);
+        g.fill(padX + 10, topY, padX + availW - 10, topY + 2, dColor);
+        ObsidianUiFont.textBold(g, this.font, "RUOTA ITEM MINECRAFT PER SET (STILE COD)", padX + 10, topY + 6, 0xFFFDE047, true);
+        ObsidianUiFont.text(g, this.font, trimToWidth(dHeadline, availW - 20), padX + 10, topY + 17, dColor, false);
 
-        int listTop = topY + 36;
+        int nextY = topY + 34;
+
+        // Pending Item Rewards Stash bar if any rewards wait to be claimed
+        if (!snap.pendingItemRewards.isEmpty()) {
+            boolean canDeliver = dMode != ObsidianCcgItemGrant.DeliveryMode.DEPOSIT_ONLY;
+            ObsidianThemeRenderer.drawSmoothGlassPanel(g, padX, nextY, availW, 24, 0xD80E221D);
+            g.fill(padX + 8, nextY, padX + availW - 8, nextY + 1, 0xCC34D399);
+            String depTxt = "DEPOSITO PREMI: " + snap.pendingItemRewards.size() + " kit di item pronti";
+            ObsidianUiFont.textBold(g, this.font, depTxt, padX + 10, nextY + 8, 0xFF6EE7B7, false);
+            int btnW = canDeliver ? 124 : 138;
+            String btnLbl = canDeliver ? "RISCATTA TUTTO ORA" : "SOLO SP / HOST / OP";
+            drawPillBtn(g, padX + availW - btnW - 6, nextY + 4, btnW, 16, btnLbl,
+                    canDeliver, mx, my,
+                    canDeliver ? () -> {
+                        playUiClick(mc);
+                        ObsidianCcgItemGrant.deliverRewards(mc, snap, snap.pendingItemRewards);
+                    } : () -> ObsidianCcgManager.showToast(
+                            "Entra in Singleplayer, Host World o Server OP per riscattare!", 3400L));
+            nextY += 28;
+        }
+
+        int listTop = nextY;
         int listH = Math.max(60, botY - listTop - 4);
         this.clipX0 = padX;
         this.clipY0 = listTop;
@@ -439,25 +469,18 @@ public class ObsidianCcgScreen extends Screen {
                 int fillW = Math.round(barW * Math.min(1f, s.ownedCount / (float) Math.max(1, s.totalCount)));
                 g.fill(barX, barY, barX + fillW, barY + 4, 0xFF000000 | (s.completed ? 0x10B981 : s.accentRgb));
 
-                // Top 3 prize previews
+                // Top 3 item prize previews
                 int py = cy + 28;
                 int maxPreviews = Math.min(3, s.prizePool.size());
                 for (int k = 0; k < maxPreviews; k++) {
                     ObsidianCcgManager.WheelPrize pr = s.prizePool.get(k);
-                    String tag = pr.serverVisible ? "[SRV] " : "";
-                    String line = tag + pr.title;
-                    if (ObsidianUiFont.width(this.font, line) > cardW - 18) {
-                        while (line.length() > 8 && ObsidianUiFont.width(this.font, line + "..") > cardW - 18) {
-                            line = line.substring(0, line.length() - 1);
-                        }
-                        line = line + "..";
-                    }
+                    String line = trimToWidth(pr.title, cardW - 18);
                     int prCol = 0xFF000000 | ObsidianCcgCatalog.rarityColor(pr.rarity);
                     ObsidianUiFont.text(g, this.font, line, cx + 8, py, prCol, false);
                     py += 11;
                 }
                 if (s.prizePool.size() > 3) {
-                    ObsidianUiFont.text(g, this.font, "+" + (s.prizePool.size() - 3) + " altri premi nella ruota",
+                    ObsidianUiFont.text(g, this.font, "+" + (s.prizePool.size() - 3) + " altri premi Minecraft nella ruota",
                             cx + 8, py, 0xFF94A3B8, false);
                 }
 
@@ -544,6 +567,7 @@ public class ObsidianCcgScreen extends Screen {
         int winIdx = Math.max(0, Math.min(reel.size() - 1, spin.winnerIndex));
         ObsidianCcgManager.WheelPrize prize = spin.prize != null ? spin.prize : reel.get(winIdx);
         int prizeCol = prize != null ? prize.accentRgb : 0xFBBF24;
+        net.minecraft.core.RegistryAccess ra = (mc != null && mc.level != null) ? mc.level.registryAccess() : null;
 
         // Ambient glow tint
         g.fillGradient(winX + 6, topY, winX + winW - 6, botY,
@@ -573,7 +597,7 @@ public class ObsidianCcgScreen extends Screen {
                 playUiSound(mc, SoundEvents.UI_BUTTON_CLICK, pitch, 0.72f);
             }
             if (u >= 1f) {
-                finishWheelSpin(mc, centerX, centerY + 26f);
+                finishWheelSpin(mc, snap, centerX, centerY + 26f);
             }
         } else {
             curOffset = targetOffset;
@@ -607,30 +631,21 @@ public class ObsidianCcgScreen extends Screen {
             int borderCol = isWin ? 0xFFFFFFFF : (isCenter ? (0xEE000000 | tile.accentRgb) : (0x66000000 | rmCol));
             drawHollowRect(g, ix, reelY + 3, tileW, reelH - 6, borderCol);
 
-            // Category & [SRV] badge
-            ObsidianUiFont.text(g, this.font, tile.category, ix + 4, reelY + 9, 0xFF000000 | rmCol, false);
-            if (tile.serverVisible) {
-                ObsidianUiFont.text(g, this.font, "SRV", ix + tileW - 21, reelY + 9, 0xFF34D399, false);
+            ObsidianUiFont.text(g, this.font, tile.category, ix + 4, reelY + 8, 0xFF000000 | rmCol, false);
+
+            // Real native Minecraft item icon + enchant glint + stack count!
+            ItemStack previewStack = ObsidianCcgItemGrant.buildItemStack(tile.primaryDrop(), ra);
+            int iconX = ix + tileW / 2 - 8;
+            int iconY = reelY + 19;
+            g.item(previewStack, iconX, iconY);
+            if (previewStack.getCount() > 1) {
+                g.itemDecorations(this.font, previewStack, iconX, iconY);
             }
 
-            // Wrapped/truncated title
-            String t1 = tile.title;
-            String t2 = "";
-            if (ObsidianUiFont.width(this.font, t1) > tileW - 8) {
-                int sp = t1.indexOf(' ', Math.min(t1.length() - 1, 8));
-                if (sp > 0 && sp < t1.length() - 2) {
-                    t2 = t1.substring(sp + 1);
-                    t1 = t1.substring(0, sp);
-                }
-            }
-            t1 = trimToWidth(t1, tileW - 8);
-            t2 = trimToWidth(t2, tileW - 8);
-            ObsidianUiFont.centered(g, this.font, t1, ix + tileW / 2, reelY + (t2.isEmpty() ? 31 : 26), 0xFFFFFFFF);
-            if (!t2.isEmpty()) {
-                ObsidianUiFont.centered(g, this.font, t2, ix + tileW / 2, reelY + 37, 0xFFE2E8F0);
-            }
+            String shortTitle = trimToWidth(tile.title, tileW - 8);
+            ObsidianUiFont.centered(g, this.font, shortTitle, ix + tileW / 2, reelY + 40, 0xFFFFFFFF);
             ObsidianUiFont.centered(g, this.font, ObsidianCcgCatalog.rarityLabel(tile.rarity).toUpperCase(),
-                    ix + tileW / 2, reelY + reelH - 14, 0xFF000000 | rmCol);
+                    ix + tileW / 2, reelY + reelH - 13, 0xFF000000 | rmCol);
         }
 
         // Edge vignette masks
@@ -655,7 +670,7 @@ public class ObsidianCcgScreen extends Screen {
             ObsidianUiFont.centered(g, this.font, "Sotto il mirino: " + cur.title,
                     laserX, reelY + reelH + 16, 0xFF000000 | cur.accentRgb);
             drawPillBtn(g, laserX - 58, botY - 26, 116, 18, "SALTA ANIMAZIONE", false, mx, my,
-                    () -> finishWheelSpin(mc, centerX, centerY + 26f));
+                    () -> finishWheelSpin(mc, snap, centerX, centerY + 26f));
         } else {
             // REWARD_REVEAL burst & reward showcase card
             int boxW = Math.min(440, winW - 36);
@@ -672,36 +687,35 @@ public class ObsidianCcgScreen extends Screen {
             ObsidianThemeRenderer.drawSmoothGlassPanel(g, boxX, boxY, boxW, boxH, 0xEC130C24);
             drawHollowRect(g, boxX, boxY, boxW, boxH, 0xEE000000 | prizeCol);
 
-            String topTag = ObsidianCcgCatalog.rarityLabel(prize.rarity).toUpperCase() + " - " + prize.category;
-            if (prize.serverVisible) {
-                topTag = topTag + "  |  ATTIVO SUI SERVER MULTIPLAYER";
-            }
-            ObsidianUiFont.centered(g, this.font, topTag, laserX, boxY + 8,
-                    prize.serverVisible ? 0xFF34D399 : (0xFF000000 | prizeCol));
+            ObsidianCcgItemGrant.DeliveryMode dMode = ObsidianCcgItemGrant.detectDeliveryMode(mc, snap);
+            String delivTag = dMode == ObsidianCcgItemGrant.DeliveryMode.DEPOSIT_ONLY
+                    ? "SALVATO NEL DEPOSITO PREMI (PER SP / HOST / OP)"
+                    : "CONSEGNATO NEL TUO INVENTARIO";
+            String topTag = ObsidianCcgCatalog.rarityLabel(prize.rarity).toUpperCase() + " - " + prize.category + "  |  " + delivTag;
+            ObsidianUiFont.centered(g, this.font, trimToWidth(topTag, boxW - 18), laserX, boxY + 8,
+                    dMode == ObsidianCcgItemGrant.DeliveryMode.DEPOSIT_ONLY ? 0xFFFDE047 : 0xFF34D399);
             ObsidianUiFont.centered(g, this.font, prize.title, laserX, boxY + 21, 0xFFFFFFFF);
             ObsidianUiFont.centered(g, this.font, trimToWidth(prize.subtitle, boxW - 24), laserX, boxY + 34, 0xFFCBD5E1);
-            if (spin.summaryText != null && !spin.summaryText.isBlank()) {
-                ObsidianUiFont.centered(g, this.font, trimToWidth(spin.summaryText, boxW - 24), laserX, boxY + 46, 0xFFFDE047);
-            }
 
-            // Clickable bonus cards preview if reward granted packs or figurine
-            if (spin.grantedCards != null && !spin.grantedCards.isEmpty()) {
-                int showC = Math.min(6, spin.grantedCards.size());
-                int cw = 32;
-                int ch = 40;
-                int cg = 6;
-                int totalCw = showC * cw + (showC - 1) * cg;
-                int sx = laserX - totalCw / 2;
-                int sy = boxY + 58;
-                for (int i = 0; i < showC; i++) {
-                    ObsidianCcgManager.PulledCard pc = spin.grantedCards.get(i);
-                    ObsidianCcgCatalog.CardDef def = ObsidianCcgCatalog.CARDS_BY_ID.get(pc.cardId);
-                    if (def == null) continue;
-                    int x0 = sx + i * (cw + cg);
-                    g.blit(GuiPipeline.TEXTURED, def.texture, x0, sy, 0f, 0f, cw, ch, 128, 160, 128, 160, 0xFFFFFFFF);
-                    drawHollowRect(g, x0, sy, cw, ch, 0xCC000000 | ObsidianCcgCatalog.rarityColor(def.rarity));
-                    final String cid = def.id;
-                    hits.add(new HitRect(x0, sy, x0 + cw, sy + ch, false, () -> openShowcase(mc, cid, true)));
+            // Real Minecraft ItemStack grid with live vanilla tooltips!
+            if (spin.items != null && !spin.items.isEmpty()) {
+                int showN = Math.min(8, spin.items.size());
+                int slotSize = 24;
+                int sg = 6;
+                int totalW = showN * slotSize + (showN - 1) * sg;
+                int sx = laserX - totalW / 2;
+                int sy = boxY + 50;
+                for (int i = 0; i < showN; i++) {
+                    ObsidianCcgManager.WheelItemDrop drop = spin.items.get(i);
+                    ItemStack st = ObsidianCcgItemGrant.buildItemStack(drop, ra);
+                    int x0 = sx + i * (slotSize + sg);
+                    g.fill(x0, sy, x0 + slotSize, sy + slotSize, 0xAA17102B);
+                    drawHollowRect(g, x0, sy, slotSize, slotSize, 0xBB000000 | prizeCol);
+                    g.item(st, x0 + 4, sy + 4);
+                    g.itemDecorations(this.font, st, x0 + 4, sy + 4);
+                    if (inside(mx, my, x0, sy, x0 + slotSize, sy + slotSize)) {
+                        g.setTooltipForNextFrame(this.font, st, mx, my);
+                    }
                 }
             }
 
@@ -2447,7 +2461,7 @@ public class ObsidianCcgScreen extends Screen {
         }
         if (k == InputConstants.KEY_ESCAPE) {
             if (this.wheelPhase != WheelAnimPhase.NONE) {
-                applyWheelRewardsNow();
+                deliverCurrentWheelRewardNow(Minecraft.getInstance(), ObsidianCcgManager.getSnapshot());
                 this.wheelPhase = WheelAnimPhase.NONE;
                 this.activeWheelSpin = null;
                 this.particles.clear();

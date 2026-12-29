@@ -113,14 +113,59 @@ public final class ObsidianCcgManager {
         }
     }
 
+    public static final class WheelItemDrop {
+        public final String itemId, label, potionId;
+        public final int count;
+        public final Map<String, Integer> enchantments;
+        public WheelItemDrop(String itemId, int count, String label,
+                             Map<String, Integer> enchantments, String potionId) {
+            this.itemId = itemId;
+            this.count = Math.max(1, count);
+            this.label = label;
+            this.enchantments = enchantments != null ? Collections.unmodifiableMap(enchantments) : Collections.emptyMap();
+            this.potionId = potionId;
+        }
+    }
+
     public static final class WheelPrize {
-        public final String id, title, subtitle, category, rarity, kind;
-        public final int accentRgb;
-        public final boolean serverVisible;
+        public final String id, title, subtitle, category, rarity, kind, displayItemId;
+        public final int accentRgb, displayCount;
+        public final List<WheelItemDrop> items;
         public WheelPrize(String id, String title, String subtitle, String category, String rarity,
-                          String kind, int accentRgb, boolean serverVisible) {
+                          String kind, int accentRgb, String displayItemId, int displayCount,
+                          List<WheelItemDrop> items) {
             this.id = id; this.title = title; this.subtitle = subtitle; this.category = category;
-            this.rarity = rarity; this.kind = kind; this.accentRgb = accentRgb; this.serverVisible = serverVisible;
+            this.rarity = rarity; this.kind = kind; this.accentRgb = accentRgb;
+            this.displayItemId = displayItemId; this.displayCount = Math.max(1, displayCount);
+            this.items = items != null ? Collections.unmodifiableList(items) : Collections.emptyList();
+        }
+
+        public WheelItemDrop primaryDrop() {
+            if (!items.isEmpty()) return items.get(0);
+            return new WheelItemDrop(displayItemId, displayCount, title, null, null);
+        }
+    }
+
+    public static final class PendingItemReward {
+        public final String rewardId, setId, prizeId, prizeTitle, rarity;
+        public final int accentRgb;
+        public final List<WheelItemDrop> items;
+        public PendingItemReward(String rewardId, String setId, String prizeId, String prizeTitle,
+                                 String rarity, int accentRgb, List<WheelItemDrop> items) {
+            this.rewardId = rewardId; this.setId = setId; this.prizeId = prizeId;
+            this.prizeTitle = prizeTitle; this.rarity = rarity; this.accentRgb = accentRgb;
+            this.items = items != null ? Collections.unmodifiableList(items) : Collections.emptyList();
+        }
+    }
+
+    public static final class HostGrantRequest {
+        public final String reqId, fromGuest, roomCode;
+        public final List<String> rewardIds;
+        public final List<WheelItemDrop> items;
+        public HostGrantRequest(String reqId, String fromGuest, String roomCode,
+                                List<String> rewardIds, List<WheelItemDrop> items) {
+            this.reqId = reqId; this.fromGuest = fromGuest; this.roomCode = roomCode;
+            this.rewardIds = rewardIds; this.items = items;
         }
     }
 
@@ -151,21 +196,20 @@ public final class ObsidianCcgManager {
 
     public static final class WheelSpinResult {
         public final boolean ok, wasFree;
-        public final String error, setId, setName, summaryText;
-        public final int winnerIndex, costCoins, coins, grantedCoins;
+        public final String error, setId, setName, summaryText, rewardId;
+        public final int winnerIndex, costCoins, coins;
         public final List<WheelPrize> reel;
         public final WheelPrize prize;
-        public final Map<String, String> appliedCosmetics;
-        public final List<PulledCard> grantedCards;
+        public final List<WheelItemDrop> items;
         public WheelSpinResult(boolean ok, String error, String setId, String setName, boolean wasFree,
                                int costCoins, int coins, int winnerIndex, List<WheelPrize> reel,
-                               WheelPrize prize, Map<String, String> appliedCosmetics,
-                               List<PulledCard> grantedCards, int grantedCoins, String summaryText) {
+                               WheelPrize prize, String rewardId, List<WheelItemDrop> items, String summaryText) {
             this.ok = ok; this.error = error; this.setId = setId; this.setName = setName;
             this.wasFree = wasFree; this.costCoins = costCoins; this.coins = coins;
             this.winnerIndex = winnerIndex; this.reel = reel; this.prize = prize;
-            this.appliedCosmetics = appliedCosmetics; this.grantedCards = grantedCards;
-            this.grantedCoins = grantedCoins; this.summaryText = summaryText;
+            this.rewardId = rewardId;
+            this.items = items != null ? Collections.unmodifiableList(items) : Collections.emptyList();
+            this.summaryText = summaryText;
         }
     }
 
@@ -185,6 +229,10 @@ public final class ObsidianCcgManager {
         public final boolean inTradingSpot;
         public final String activeSpotId;
         public final String activeSpotName;
+        public final List<PendingItemReward> pendingItemRewards;
+        public final boolean isHostingWorld;
+        public final String hostingRoomCode;
+        public final String joinedHostRoomCode;
         public final List<SetProgress> sets;
         public final int availableFreeWheels;
         public final List<WheelHistoryItem> wheelHistory;
@@ -194,6 +242,8 @@ public final class ObsidianCcgManager {
                         List<SpotPlayer> nearbySpotPlayers, List<TradeInvite> incomingInvites,
                         TradeSession activeTrade, List<NpcDeal> npcDailyDeals,
                         boolean inTradingSpot, String activeSpotId, String activeSpotName,
+                        List<PendingItemReward> pendingItemRewards, boolean isHostingWorld,
+                        String hostingRoomCode, String joinedHostRoomCode,
                         List<SetProgress> sets, int availableFreeWheels, List<WheelHistoryItem> wheelHistory) {
             this.username = username;
             this.coins = coins;
@@ -210,6 +260,10 @@ public final class ObsidianCcgManager {
             this.inTradingSpot = inTradingSpot;
             this.activeSpotId = activeSpotId;
             this.activeSpotName = activeSpotName;
+            this.pendingItemRewards = pendingItemRewards;
+            this.isHostingWorld = isHostingWorld;
+            this.hostingRoomCode = hostingRoomCode;
+            this.joinedHostRoomCode = joinedHostRoomCode;
             this.sets = sets;
             this.availableFreeWheels = availableFreeWheels;
             this.wheelHistory = wheelHistory;
@@ -220,6 +274,7 @@ public final class ObsidianCcgManager {
             "Player", 300, Collections.emptyMap(), 0, ObsidianCcgCatalog.CARDS.size(), true,
             Collections.emptyList(), Collections.emptyList(), Collections.emptyList(),
             Collections.emptyList(), null, Collections.emptyList(), false, null, null,
+            Collections.emptyList(), false, null, null,
             Collections.emptyList(), 0, Collections.emptyList()
     );
     private static volatile String lastToastMessage = "";
@@ -282,6 +337,7 @@ public final class ObsidianCcgManager {
             lastEnteredSpotId = null;
             return;
         }
+        ObsidianCcgItemGrant.tick(mc);
         tickCounter++;
         if (tickCounter % 20 != 0) return; // 1 Hz lightweight tick
 
@@ -380,6 +436,28 @@ public final class ObsidianCcgManager {
                                             n.has("color") ? n.get("color").getAsInt() : 0x10B981,
                                             3800L
                                     );
+                                }
+                            }
+                        }
+                        if (root.has("hostGrants") && root.get("hostGrants").isJsonArray()) {
+                            for (JsonElement el : root.getAsJsonArray("hostGrants")) {
+                                if (!el.isJsonObject()) continue;
+                                JsonObject hgObj = el.getAsJsonObject();
+                                List<String> rIds = new ArrayList<>();
+                                if (hgObj.has("rewardIds") && hgObj.get("rewardIds").isJsonArray()) {
+                                    for (JsonElement re : hgObj.getAsJsonArray("rewardIds")) {
+                                        if (re != null && !re.isJsonNull()) rIds.add(re.getAsString());
+                                    }
+                                }
+                                List<WheelItemDrop> drops = parseItemDrops(hgObj.has("items") ? hgObj.get("items") : null);
+                                if (!drops.isEmpty()) {
+                                    ObsidianCcgItemGrant.grantFromHostWorldRequest(mc, new HostGrantRequest(
+                                            str(hgObj, "reqId", ""),
+                                            str(hgObj, "fromGuest", ""),
+                                            str(hgObj, "roomCode", ""),
+                                            rIds,
+                                            drops
+                                    ));
                                 }
                             }
                         }
@@ -546,7 +624,7 @@ public final class ObsidianCcgManager {
                 String err = resp != null ? str(resp, "error", "Impossibile girare la Ruota") : "Connessione launcher assente";
                 showToast(err, 3200L);
                 parsed = new WheelSpinResult(false, err, setId, "", false, 0, 0, 0,
-                        Collections.emptyList(), null, Collections.emptyMap(), Collections.emptyList(), 0, "");
+                        Collections.emptyList(), null, null, Collections.emptyList(), "");
             } else {
                 List<WheelPrize> reel = new ArrayList<>();
                 if (resp.has("reel") && resp.get("reel").isJsonArray()) {
@@ -557,26 +635,7 @@ public final class ObsidianCcgManager {
                 WheelPrize prize = (resp.has("prize") && resp.get("prize").isJsonObject())
                         ? parseWheelPrize(resp.getAsJsonObject("prize"))
                         : (!reel.isEmpty() ? reel.get(Math.min(reel.size() - 1, num(resp, "winnerIndex", 0))) : null);
-                Map<String, String> applied = new HashMap<>();
-                if (resp.has("appliedCosmetics") && resp.get("appliedCosmetics").isJsonObject()) {
-                    for (Map.Entry<String, JsonElement> e : resp.getAsJsonObject("appliedCosmetics").entrySet()) {
-                        if (e.getValue() != null && !e.getValue().isJsonNull()) {
-                            applied.put(e.getKey(), e.getValue().getAsString());
-                        }
-                    }
-                }
-                List<PulledCard> grantedCards = new ArrayList<>();
-                if (resp.has("grantedCards") && resp.get("grantedCards").isJsonArray()) {
-                    for (JsonElement el : resp.getAsJsonArray("grantedCards")) {
-                        if (!el.isJsonObject()) continue;
-                        JsonObject o = el.getAsJsonObject();
-                        grantedCards.add(new PulledCard(
-                                str(o, "cardId", "creeper"),
-                                bool(o, "isNew", false),
-                                str(o, "rarity", "common")
-                        ));
-                    }
-                }
+                List<WheelItemDrop> items = parseItemDrops(resp.has("items") ? resp.get("items") : null);
                 parsed = new WheelSpinResult(
                         true,
                         null,
@@ -588,9 +647,8 @@ public final class ObsidianCcgManager {
                         num(resp, "winnerIndex", Math.max(0, reel.size() - 10)),
                         Collections.unmodifiableList(reel),
                         prize,
-                        Collections.unmodifiableMap(applied),
-                        Collections.unmodifiableList(grantedCards),
-                        num(resp, "grantedCoins", 0),
+                        str(resp, "rewardId", null),
+                        items,
                         str(resp, "summaryText", "")
                 );
                 requestRefreshNow();
@@ -604,6 +662,45 @@ public final class ObsidianCcgManager {
                 }
             }
         });
+    }
+
+    public static void ackRewardsAsync(List<String> rewardIds) {
+        if (rewardIds == null || rewardIds.isEmpty()) return;
+        JsonObject body = new JsonObject();
+        JsonArray arr = new JsonArray();
+        for (String id : rewardIds) {
+            if (id != null && !id.isBlank()) arr.add(id);
+        }
+        body.add("rewardIds", arr);
+        postJsonAsync("/obsidian/ccg/ack-rewards", body, resp -> requestRefreshNow());
+    }
+
+    public static void requestHostGrantAsync(List<String> rewardIds) {
+        JsonObject body = new JsonObject();
+        JsonArray arr = new JsonArray();
+        if (rewardIds != null) {
+            for (String id : rewardIds) {
+                if (id != null && !id.isBlank()) arr.add(id);
+            }
+        }
+        body.add("rewardIds", arr);
+        postJsonAsync("/obsidian/ccg/request-host-grant", body, resp -> {
+            if (resp != null && !bool(resp, "ok", false)) {
+                showToast(str(resp, "error", "Errore consegna Host World"), 3200L);
+            }
+        });
+    }
+
+    public static void confirmHostGrantDoneAsync(String reqId, String guest, List<String> rewardIds) {
+        JsonObject body = new JsonObject();
+        body.addProperty("reqId", reqId == null ? "" : reqId);
+        body.addProperty("guest", guest == null ? "" : guest);
+        JsonArray arr = new JsonArray();
+        if (rewardIds != null) {
+            for (String id : rewardIds) arr.add(id);
+        }
+        body.add("rewardIds", arr);
+        postJsonAsync("/obsidian/ccg/host-grant-done", body, null);
     }
 
     private static void postJsonAsync(String path, JsonObject body, Consumer<JsonObject> cb) {
@@ -747,6 +844,23 @@ public final class ObsidianCcgManager {
                 ));
             }
         }
+        List<PendingItemReward> pendingRewards = new ArrayList<>();
+        if (root.has("pendingItemRewards") && root.get("pendingItemRewards").isJsonArray()) {
+            for (JsonElement el : root.getAsJsonArray("pendingItemRewards")) {
+                if (!el.isJsonObject()) continue;
+                JsonObject pr = el.getAsJsonObject();
+                String rar = str(pr, "rarity", "common");
+                pendingRewards.add(new PendingItemReward(
+                        str(pr, "rewardId", ""),
+                        str(pr, "setId", ""),
+                        str(pr, "prizeId", ""),
+                        str(pr, "prizeTitle", "Premio"),
+                        rar,
+                        parseHexRgb(str(pr, "accentHex", ""), ObsidianCcgCatalog.rarityColor(rar)),
+                        parseItemDrops(pr.has("items") ? pr.get("items") : null)
+                ));
+            }
+        }
         return new Snapshot(
                 str(root, "username", "Player"),
                 num(root, "coins", 0),
@@ -763,10 +877,39 @@ public final class ObsidianCcgManager {
                 bool(root, "inTradingSpot", false),
                 str(root, "activeSpotId", null),
                 str(root, "activeSpotName", null),
+                Collections.unmodifiableList(pendingRewards),
+                bool(root, "isHostingWorld", false),
+                str(root, "hostingRoomCode", null),
+                str(root, "joinedHostRoomCode", null),
                 Collections.unmodifiableList(sets),
                 num(root, "availableFreeWheels", 0),
                 Collections.unmodifiableList(wheelHistory)
         );
+    }
+
+    private static List<WheelItemDrop> parseItemDrops(JsonElement arrEl) {
+        List<WheelItemDrop> drops = new ArrayList<>();
+        if (arrEl == null || !arrEl.isJsonArray()) return drops;
+        for (JsonElement el : arrEl.getAsJsonArray()) {
+            if (!el.isJsonObject()) continue;
+            JsonObject o = el.getAsJsonObject();
+            Map<String, Integer> ench = new HashMap<>();
+            if (o.has("enchantments") && o.get("enchantments").isJsonObject()) {
+                for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("enchantments").entrySet()) {
+                    try {
+                        ench.put(e.getKey(), e.getValue().getAsInt());
+                    } catch (Throwable ignored) {}
+                }
+            }
+            drops.add(new WheelItemDrop(
+                    str(o, "itemId", "diamond"),
+                    num(o, "count", 1),
+                    str(o, "label", null),
+                    ench,
+                    str(o, "potionId", null)
+            ));
+        }
+        return Collections.unmodifiableList(drops);
     }
 
     private static WheelPrize parseWheelPrize(JsonObject o) {
@@ -775,11 +918,13 @@ public final class ObsidianCcgManager {
                 str(o, "id", ""),
                 str(o, "title", "Premio"),
                 str(o, "subtitle", ""),
-                str(o, "category", "PREMIO"),
+                str(o, "category", "ITEM"),
                 rar,
-                str(o, "kind", "coins"),
+                str(o, "kind", "item"),
                 parseHexRgb(str(o, "accentHex", ""), ObsidianCcgCatalog.rarityColor(rar)),
-                bool(o, "serverVisible", false)
+                str(o, "displayItemId", "diamond"),
+                num(o, "displayCount", 1),
+                parseItemDrops(o.has("items") ? o.get("items") : null)
         );
     }
 

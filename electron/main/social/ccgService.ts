@@ -3,9 +3,11 @@ import path from 'path'
 import crypto from 'crypto'
 import { app, BrowserWindow } from 'electron'
 import type {
+  CcgMinecraftItemDrop,
   CcgMissionState,
   CcgNpcDeal,
   CcgOpenPackResult,
+  CcgPendingItemReward,
   CcgProfileSnapshot,
   CcgRarity,
   CcgSetId,
@@ -19,10 +21,13 @@ import type {
   CcgWheelSpinResult
 } from '../../../src/types/client'
 import { obsidianPresenceService } from './obsidianPresenceService'
+import { worldHostService } from './worldHostService'
 
 const CCG_SPOT_TOPIC_PREFIX = 'obsidian-mc-net/v1/ccg-spot/'
 const CCG_TRADE_TOPIC_PREFIX = 'obsidian-mc-net/v1/ccg-trade/'
 const CCG_SPOT_PRESENCE_PREFIX = 'obsidian-mc-net/v1/ccg-presence/'
+const CCG_HOST_GRANT_PREFIX = 'obsidian-mc-net/v1/ccg-host-grant/'
+const CCG_HOST_ACK_PREFIX = 'obsidian-mc-net/v1/ccg-host-ack/'
 
 interface CardMeta {
   id: string
@@ -168,69 +173,106 @@ const WHEEL_SETS: WheelSetDef[] = [
     rarity: 'common',
     accentHex: '#94A3B8',
     accentInt: 0x94a3b8,
-    reSpinCost: 400,
+    reSpinCost: 350,
     cardIds: CARDS_BY_RARITY.common,
     prizes: [
       {
-        id: 'w_com_coins_350',
-        title: '350 Obsidian Coins',
-        subtitle: 'Bonus monete per nuovi pacchetti',
-        category: 'MONETE',
+        id: 'w_com_rations',
+        title: 'Razione da Campo Survival',
+        subtitle: '8x Pane, 8x Bistecche cotte, 16x Torce',
+        category: 'CIBO & LUCE',
         rarity: 'common',
-        accentHex: '#FBBF24',
-        kind: 'coins',
-        serverVisible: false,
-        coinsAmount: 350,
-        weight: 30
-      },
-      {
-        id: 'w_com_pack_overworld',
-        title: '2x Pack Overworld',
-        subtitle: '8 figurine aggiunte subito all album',
-        category: 'PACCHETTI',
-        rarity: 'rare',
-        accentHex: '#38BDF8',
-        kind: 'pack',
-        serverVisible: false,
-        packId: 'overworld',
-        packCount: 2,
+        accentHex: '#94A3B8',
+        kind: 'kit',
+        displayItemId: 'cooked_beef',
+        displayCount: 8,
+        items: [
+          { itemId: 'cooked_beef', count: 8, label: 'Bistecca Cotta' },
+          { itemId: 'bread', count: 8, label: 'Pane' },
+          { itemId: 'torch', count: 16, label: 'Torce' }
+        ],
         weight: 26
       },
       {
-        id: 'w_com_badge_star',
-        title: 'Badge Stella + Logo Smeraldo',
-        subtitle: 'Icona nametag visibile sui server',
-        category: 'NAMETAG',
+        id: 'w_com_iron_kit',
+        title: 'Kit Difesa in Ferro',
+        subtitle: '24x Lingotti di Ferro + 1x Scudo',
+        category: 'RISORSE',
+        rarity: 'common',
+        accentHex: '#CBD5E1',
+        kind: 'kit',
+        displayItemId: 'iron_ingot',
+        displayCount: 24,
+        items: [
+          { itemId: 'iron_ingot', count: 24, label: 'Lingotto di Ferro' },
+          { itemId: 'shield', count: 1, label: 'Scudo' }
+        ],
+        weight: 24
+      },
+      {
+        id: 'w_com_xp_pack',
+        title: 'Scorta Esperienza & Lapislazzuli',
+        subtitle: '16x Bottiglie XP + 16x Lapislazzuli',
+        category: 'INCANTESIMI',
         rarity: 'rare',
-        accentHex: '#10B981',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: { badgeId: 'star', logoColor: 'emerald' },
+        accentHex: '#38BDF8',
+        kind: 'kit',
+        displayItemId: 'experience_bottle',
+        displayCount: 16,
+        items: [
+          { itemId: 'experience_bottle', count: 16, label: 'Ampolla Esperienza' },
+          { itemId: 'lapis_lazuli', count: 16, label: 'Lapislazzuli' }
+        ],
         weight: 18
       },
       {
-        id: 'w_com_trail_aurora',
-        title: 'Scia Aurora Ciano',
-        subtitle: 'Liquid Ribbon Trail attivo nei server',
-        category: 'SCIA 3D',
-        rarity: 'epic',
+        id: 'w_com_diamond_stash',
+        title: '8x Diamanti Puri',
+        subtitle: '8 Diamanti pronti per crafting e armature',
+        category: 'DIAMANTI',
+        rarity: 'rare',
         accentHex: '#22D3EE',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: { trailId: 'trail-aurora-cyan' },
+        kind: 'item',
+        displayItemId: 'diamond',
+        displayCount: 8,
+        items: [{ itemId: 'diamond', count: 8, label: 'Diamante' }],
         weight: 14
       },
       {
-        id: 'w_com_pet_slime',
-        title: 'Pet Slime Smeraldo 3D',
-        subtitle: 'Compagno 3D fluttuante nei server',
-        category: 'PET 3D',
+        id: 'w_com_miner_pick',
+        title: 'Piccone Diamante (Eff. III)',
+        subtitle: 'Efficienza III + Indistruttibilita II',
+        category: 'ATTREZZO',
         rarity: 'epic',
-        accentHex: '#34D399',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: { petId: 'pet-emerald-slime' },
-        weight: 12
+        accentHex: '#C084FC',
+        kind: 'item',
+        displayItemId: 'diamond_pickaxe',
+        displayCount: 1,
+        items: [
+          {
+            itemId: 'diamond_pickaxe',
+            count: 1,
+            label: 'Piccone di Diamante',
+            enchantments: { efficiency: 3, unbreaking: 2 }
+          }
+        ],
+        weight: 10
+      },
+      {
+        id: 'w_com_emergency',
+        title: 'Kit Emergenza (Gapples & Pearls)',
+        subtitle: '4x Mele d Oro + 8x Perle dell End',
+        category: 'SURVIVAL',
+        rarity: 'epic',
+        accentHex: '#FBBF24',
+        kind: 'kit',
+        displayItemId: 'golden_apple',
+        displayCount: 4,
+        items: [
+          { itemId: 'golden_apple', count: 4, label: 'Mela d Oro' },
+          { itemId: 'ender_pearl', count: 8, label: 'Perla dell End' }
+        ],
+        weight: 8
       }
     ]
   },
@@ -241,69 +283,116 @@ const WHEEL_SETS: WheelSetDef[] = [
     rarity: 'rare',
     accentHex: '#38BDF8',
     accentInt: 0x38bdf8,
-    reSpinCost: 750,
+    reSpinCost: 650,
     cardIds: CARDS_BY_RARITY.rare,
     prizes: [
       {
-        id: 'w_rar_coins_700',
-        title: '700 Obsidian Coins',
-        subtitle: 'Cassa Monete Rara',
-        category: 'MONETE',
+        id: 'w_rar_diamond_carrot',
+        title: '16x Diamanti + 16x Carote d Oro',
+        subtitle: 'Risorse preziose e cibo ad alta saturazione',
+        category: 'RISORSE',
         rarity: 'rare',
-        accentHex: '#FBBF24',
-        kind: 'coins',
-        serverVisible: false,
-        coinsAmount: 700,
-        weight: 26
-      },
-      {
-        id: 'w_rar_pack_nether',
-        title: '2x Pack Nether & End',
-        subtitle: '10 figurine con Rare+ garantite',
-        category: 'PACCHETTI',
-        rarity: 'epic',
-        accentHex: '#C084FC',
-        kind: 'pack',
-        serverVisible: false,
-        packId: 'nether_end',
-        packCount: 2,
+        accentHex: '#38BDF8',
+        kind: 'kit',
+        displayItemId: 'diamond',
+        displayCount: 16,
+        items: [
+          { itemId: 'diamond', count: 16, label: 'Diamante' },
+          { itemId: 'golden_carrot', count: 16, label: 'Carota d Oro' }
+        ],
         weight: 24
       },
       {
-        id: 'w_rar_cape_cyber',
-        title: 'Mantello Cyber Pulse + Cristallo',
-        subtitle: 'Mantello e badge visibili nei server',
-        category: 'MANTELLO',
+        id: 'w_rar_duelist_sword',
+        title: 'Spada Diamante (Affil. IV, Saccheggio II)',
+        subtitle: 'Affilatezza IV, Saccheggio II, Indistruttibilita III',
+        category: 'ARMA',
         rarity: 'epic',
-        accentHex: '#06B6D4',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: { capeId: 'cape-cyber-pulse', badgeId: 'crystal' },
+        accentHex: '#22D3EE',
+        kind: 'item',
+        displayItemId: 'diamond_sword',
+        displayCount: 1,
+        items: [
+          {
+            itemId: 'diamond_sword',
+            count: 1,
+            label: 'Spada di Diamante',
+            enchantments: { sharpness: 4, looting: 2, unbreaking: 3 }
+          }
+        ],
+        weight: 20
+      },
+      {
+        id: 'w_rar_sniper_bow',
+        title: 'Arco Infinito + Frecce Spettrali',
+        subtitle: 'Potenza IV, Fiamma, Infinita + 16x Frecce Spettrali',
+        category: 'ARMA',
+        rarity: 'epic',
+        accentHex: '#F97316',
+        kind: 'kit',
+        displayItemId: 'bow',
+        displayCount: 1,
+        items: [
+          {
+            itemId: 'bow',
+            count: 1,
+            label: 'Arco',
+            enchantments: { power: 4, flame: 1, infinity: 1, unbreaking: 3 }
+          },
+          { itemId: 'spectral_arrow', count: 16, label: 'Freccia Spettrale' }
+        ],
         weight: 18
       },
       {
-        id: 'w_rar_trail_lightning',
-        title: 'Combo Fulmine PvP (Scia + Kill)',
-        subtitle: 'Scia arco elettrico + Kill FX nei server',
-        category: 'COMBO FX',
-        rarity: 'epic',
-        accentHex: '#60A5FA',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: { trailId: 'trail-lightning-arc', killEffectId: 'kill-lightning-strike' },
-        weight: 17
+        id: 'w_rar_pvp_potions',
+        title: 'Set Pozioni PvP (Forza II / Vel. II)',
+        subtitle: 'Forza II, Velocita II, Res. Fuoco 8m, 2x Cura II',
+        category: 'POZIONI',
+        rarity: 'rare',
+        accentHex: '#A855F7',
+        kind: 'kit',
+        displayItemId: 'potion',
+        displayCount: 5,
+        items: [
+          { itemId: 'potion', count: 1, label: 'Pozione Forza II', potionId: 'strong_strength' },
+          { itemId: 'potion', count: 1, label: 'Pozione Velocita II', potionId: 'strong_swiftness' },
+          { itemId: 'potion', count: 1, label: 'Resistenza Fuoco', potionId: 'long_fire_resistance' },
+          { itemId: 'splash_potion', count: 2, label: 'Splash Cura II', potionId: 'strong_healing' }
+        ],
+        weight: 16
       },
       {
-        id: 'w_rar_wings_frost',
-        title: 'Ali Ghiaccio Frost 3D',
-        subtitle: 'Ali 3D animate + scia aurora nei server',
-        category: 'ALI 3D',
+        id: 'w_rar_pvp_kit',
+        title: 'Kit Sopravvivenza PvP',
+        subtitle: '6x Mele d Oro, 16x Perle dell End, 3x Splash Cura II',
+        category: 'KIT PVP',
+        rarity: 'epic',
+        accentHex: '#C084FC',
+        kind: 'kit',
+        displayItemId: 'ender_pearl',
+        displayCount: 16,
+        items: [
+          { itemId: 'golden_apple', count: 6, label: 'Mela d Oro' },
+          { itemId: 'ender_pearl', count: 16, label: 'Perla dell End' },
+          { itemId: 'splash_potion', count: 3, label: 'Splash Cura II', potionId: 'strong_healing' }
+        ],
+        weight: 12
+      },
+      {
+        id: 'w_rar_totem_obs',
+        title: 'Totem Immortalita + 32x Ossidiana',
+        subtitle: '1x Totem dell Immortalita + 32x Ossidiana',
+        category: 'RELIQUIA',
         rarity: 'legendary',
-        accentHex: '#7DD3FC',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: { wingsId: 'wings-ice-frost', trailId: 'trail-aurora-cyan' },
-        weight: 15
+        accentHex: '#FBBF24',
+        kind: 'kit',
+        displayItemId: 'totem_of_undying',
+        displayCount: 1,
+        items: [
+          { itemId: 'totem_of_undying', count: 1, label: 'Totem Immortalita' },
+          { itemId: 'obsidian', count: 32, label: 'Ossidiana' }
+        ],
+        weight: 10
       }
     ]
   },
@@ -314,90 +403,115 @@ const WHEEL_SETS: WheelSetDef[] = [
     rarity: 'epic',
     accentHex: '#C084FC',
     accentInt: 0xc084fc,
-    reSpinCost: 1200,
+    reSpinCost: 1100,
     cardIds: CARDS_BY_RARITY.epic,
     prizes: [
       {
-        id: 'w_epi_coins_1200',
-        title: '1200 Obsidian Coins',
-        subtitle: 'Tesoro Epico istantaneo',
-        category: 'MONETE',
+        id: 'w_epi_diamond_armor',
+        title: 'Armatura Diamante Prot. III Completa',
+        subtitle: 'Set completo 4 pezzi Protezione III + Indistruttibilita III',
+        category: 'ARMATURA',
         rarity: 'epic',
-        accentHex: '#FBBF24',
-        kind: 'coins',
-        serverVisible: false,
-        coinsAmount: 1200,
+        accentHex: '#38BDF8',
+        kind: 'kit',
+        displayItemId: 'diamond_chestplate',
+        displayCount: 1,
+        items: [
+          { itemId: 'diamond_helmet', count: 1, label: 'Elmo Diamante', enchantments: { protection: 3, unbreaking: 3 } },
+          { itemId: 'diamond_chestplate', count: 1, label: 'Corazza Diamante', enchantments: { protection: 3, unbreaking: 3 } },
+          { itemId: 'diamond_leggings', count: 1, label: 'Gambali Diamante', enchantments: { protection: 3, unbreaking: 3 } },
+          { itemId: 'diamond_boots', count: 1, label: 'Stivali Diamante', enchantments: { protection: 3, feather_falling: 4, unbreaking: 3 } }
+        ],
         weight: 22
       },
       {
-        id: 'w_epi_pack_mythic',
-        title: '2x Pack Mitico Obsidian',
-        subtitle: '10 figurine con Epica+ garantita',
-        category: 'PACCHETTI',
-        rarity: 'legendary',
-        accentHex: '#FBBF24',
-        kind: 'pack',
-        serverVisible: false,
-        packId: 'mythic_obsidian',
-        packCount: 2,
-        weight: 22
+        id: 'w_epi_trident',
+        title: 'Tridente degli Abissi (Lealta III)',
+        subtitle: 'Lealta III, Impalamento IV, Indistruttibilita III',
+        category: 'ARMA',
+        rarity: 'epic',
+        accentHex: '#22D3EE',
+        kind: 'item',
+        displayItemId: 'trident',
+        displayCount: 1,
+        items: [
+          {
+            itemId: 'trident',
+            count: 1,
+            label: 'Tridente',
+            enchantments: { loyalty: 3, impaling: 4, unbreaking: 3 }
+          }
+        ],
+        weight: 20
       },
       {
-        id: 'w_epi_kitsune_sakura',
-        title: 'Pet Kitsune 3D + Scia Sakura',
-        subtitle: 'Volpe 3D, petali e Kill Vortex nei server',
-        category: 'BUNDLE 3D',
+        id: 'w_epi_end_logistics',
+        title: '2x Shulker Box + 64x Razzi',
+        subtitle: '2 Shulker Box pronte + 64 Razzi Pirotecnici',
+        category: 'END & VOLO',
         rarity: 'epic',
-        accentHex: '#F472B6',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: {
-          petId: 'pet-kitsune-fox',
-          trailId: 'trail-sakura-petals',
-          killEffectId: 'kill-sakura-vortex'
-        },
+        accentHex: '#C084FC',
+        kind: 'kit',
+        displayItemId: 'shulker_box',
+        displayCount: 2,
+        items: [
+          { itemId: 'shulker_box', count: 2, label: 'Shulker Box' },
+          { itemId: 'firework_rocket', count: 64, label: 'Razzi Pirotecnici' }
+        ],
         weight: 18
       },
       {
-        id: 'w_epi_wings_obsidian',
-        title: 'Ali Liquid Obsidian + Halo Glitch',
-        subtitle: 'Ali vetro ossidiana e maschera 3D nei server',
-        category: 'ALI 3D',
+        id: 'w_epi_netherite_forge',
+        title: 'Forgia Netherite (2x Template + 4x Lingotti)',
+        subtitle: '2 Modelli Forgiatura Netherite + 4 Lingotti Netherite',
+        category: 'NETHERITE',
         rarity: 'legendary',
-        accentHex: '#A855F7',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: { wingsId: 'wings-liquid-obsidian-glass', haloId: 'halo-glitched-mask' },
+        accentHex: '#F97316',
+        kind: 'kit',
+        displayItemId: 'netherite_ingot',
+        displayCount: 4,
+        items: [
+          { itemId: 'netherite_upgrade_smithing_template', count: 2, label: 'Modello Netherite' },
+          { itemId: 'netherite_ingot', count: 4, label: 'Lingotto Netherite' }
+        ],
         weight: 16
       },
       {
-        id: 'w_epi_suit_plague',
-        title: 'Suit Plague Doctor + Gatto Nero',
-        subtitle: 'Suit 3D completa + companion nei server',
-        category: 'SUIT 3D',
+        id: 'w_epi_arcane_lib',
+        title: 'Ripristino + Fortuna III + Incudine',
+        subtitle: '2 Libri Incantati top + 1 Incudine pronta',
+        category: 'INCANTESIMI',
         rarity: 'legendary',
-        accentHex: '#C084FC',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: {
-          suitId: 'suit-plague-doctor',
-          companionId: 'comp-black-cat',
-          killEffectId: 'kill-soul-ascension'
-        },
-        weight: 12
+        accentHex: '#A855F7',
+        kind: 'kit',
+        displayItemId: 'enchanted_book',
+        displayCount: 2,
+        items: [
+          { itemId: 'enchanted_book', count: 1, label: 'Libro Ripristino', enchantments: { mending: 1 } },
+          { itemId: 'enchanted_book', count: 1, label: 'Libro Fortuna III', enchantments: { fortune: 3 } },
+          { itemId: 'anvil', count: 1, label: 'Incudine' }
+        ],
+        weight: 13
       },
       {
-        id: 'w_epi_card_leg',
-        title: 'Figurina Leggendaria + 300C',
-        subtitle: '1 carta Leggendaria garantita + monete',
-        category: 'CARTA RARE',
+        id: 'w_epi_elytra',
+        title: 'Elytra (Indistruttibilita III + Ripristino)',
+        subtitle: 'Ali Elytra subito pronte per volare',
+        category: 'RELIQUIA',
         rarity: 'legendary',
         accentHex: '#FBBF24',
-        kind: 'card',
-        serverVisible: false,
-        cardRarity: 'legendary',
-        coinsAmount: 300,
-        weight: 10
+        kind: 'item',
+        displayItemId: 'elytra',
+        displayCount: 1,
+        items: [
+          {
+            itemId: 'elytra',
+            count: 1,
+            label: 'Elytra',
+            enchantments: { unbreaking: 3, mending: 1 }
+          }
+        ],
+        weight: 11
       }
     ]
   },
@@ -408,100 +522,117 @@ const WHEEL_SETS: WheelSetDef[] = [
     rarity: 'legendary',
     accentHex: '#FBBF24',
     accentInt: 0xfbbf24,
-    reSpinCost: 2000,
+    reSpinCost: 1800,
     cardIds: CARDS_BY_RARITY.legendary,
     prizes: [
       {
-        id: 'w_leg_coins_2200',
-        title: '2200 Obsidian Coins',
-        subtitle: 'Forziere Leggendario',
-        category: 'MONETE',
+        id: 'w_leg_netherite_sword',
+        title: 'Spada Netherite God (Affil. V)',
+        subtitle: 'Affilatezza V, Aspetto Fuoco II, Saccheggio III, Ripristino',
+        category: 'ARMA GOD',
         rarity: 'legendary',
         accentHex: '#FBBF24',
-        kind: 'coins',
-        serverVisible: false,
-        coinsAmount: 2200,
-        weight: 20
+        kind: 'item',
+        displayItemId: 'netherite_sword',
+        displayCount: 1,
+        items: [
+          {
+            itemId: 'netherite_sword',
+            count: 1,
+            label: 'Spada di Netherite',
+            enchantments: { sharpness: 5, fire_aspect: 2, looting: 3, unbreaking: 3, mending: 1 }
+          }
+        ],
+        weight: 22
       },
       {
-        id: 'w_leg_pack_mythic3',
-        title: '3x Pack Mitico Obsidian',
-        subtitle: '15 figurine di fascia alta',
-        category: 'PACCHETTI',
+        id: 'w_leg_netherite_pick',
+        title: 'Piccone Netherite Maxed (Eff. V)',
+        subtitle: 'Efficienza V, Fortuna III, Indistruttibilita III, Ripristino',
+        category: 'ATTREZZO GOD',
         rarity: 'legendary',
         accentHex: '#F59E0B',
-        kind: 'pack',
-        serverVisible: false,
-        packId: 'mythic_obsidian',
-        packCount: 3,
+        kind: 'item',
+        displayItemId: 'netherite_pickaxe',
+        displayCount: 1,
+        items: [
+          {
+            itemId: 'netherite_pickaxe',
+            count: 1,
+            label: 'Piccone di Netherite',
+            enchantments: { efficiency: 5, fortune: 3, unbreaking: 3, mending: 1 }
+          }
+        ],
         weight: 20
       },
       {
-        id: 'w_leg_samurai_gold',
-        title: 'Loadout Samurai Oro 3D',
-        subtitle: 'Suit + Ali Valkyrie + Corona + Logo Oro nei server',
-        category: 'LOADOUT 3D',
+        id: 'w_leg_netherite_stash',
+        title: '8x Lingotti Netherite + 32x Ampolle XP',
+        subtitle: 'Potenzia un intero set in Netherite',
+        category: 'NETHERITE',
         rarity: 'legendary',
-        accentHex: '#FACC15',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: {
-          suitId: 'suit-samurai-gold',
-          wingsId: 'wings-valkyrie-gold',
-          haloId: 'halo-solar-crown',
-          capeId: 'cape-golden-imperium',
-          trailId: 'trail-golden-solar',
-          badgeId: 'crown',
-          logoColor: 'tester'
-        },
+        accentHex: '#FB923C',
+        kind: 'kit',
+        displayItemId: 'netherite_ingot',
+        displayCount: 8,
+        items: [
+          { itemId: 'netherite_ingot', count: 8, label: 'Lingotto Netherite' },
+          { itemId: 'experience_bottle', count: 32, label: 'Ampolla Esperienza' }
+        ],
         weight: 18
       },
       {
-        id: 'w_leg_paladin_set',
-        title: 'Set Paladino Celeste 3D',
-        subtitle: 'Ali Serafino + Excalibur + Aura Spade nei server',
-        category: 'LOADOUT 3D',
+        id: 'w_leg_beacon_pyramid',
+        title: 'Faro (Beacon) + 18x Blocchi Diamante',
+        subtitle: 'Faro attivo con base di diamanti pronta',
+        category: 'BASE',
         rarity: 'legendary',
-        accentHex: '#FDE047',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: {
-          wingsId: 'wings-celestial-seraph',
-          backId: 'back-excalibur-paladin',
-          auraId: 'aura-floating-swords',
-          bandanaId: 'bandana-obsidian-gold'
-        },
+        accentHex: '#22D3EE',
+        kind: 'kit',
+        displayItemId: 'beacon',
+        displayCount: 1,
+        items: [
+          { itemId: 'beacon', count: 1, label: 'Faro' },
+          { itemId: 'diamond_block', count: 18, label: 'Blocco di Diamante' }
+        ],
         weight: 16
       },
       {
-        id: 'w_leg_fire_tiger',
-        title: 'Suit Elemental Fire + Tigre Lava',
-        subtitle: 'Set Infernale 3D + Kill Nova nei server',
-        category: 'JACKPOT 3D',
-        rarity: 'mythic',
-        accentHex: '#FB7185',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: {
-          suitId: 'suit-elemental-fire',
-          companionId: 'comp-lava-tiger',
-          killEffectId: 'kill-crimson-nova',
-          trailId: 'trail-crimson-silk'
-        },
-        weight: 14
-      },
-      {
-        id: 'w_leg_card_mythic',
-        title: 'Figurina Mitica + 500C',
-        subtitle: '1 carta Mitica garantita + 500 Coins',
+        id: 'w_leg_immortal',
+        title: '3x Totem + 1x Mela d Oro Incantata',
+        subtitle: 'Sopravvivenza estrema PvP & Boss',
         category: 'JACKPOT',
         rarity: 'mythic',
-        accentHex: '#F472B6',
-        kind: 'card',
-        serverVisible: false,
-        cardRarity: 'mythic',
-        coinsAmount: 500,
-        weight: 12
+        accentHex: '#FACC15',
+        kind: 'kit',
+        displayItemId: 'enchanted_golden_apple',
+        displayCount: 1,
+        items: [
+          { itemId: 'totem_of_undying', count: 3, label: 'Totem Immortalita' },
+          { itemId: 'enchanted_golden_apple', count: 1, label: 'Mela d Oro Incantata' }
+        ],
+        weight: 13
+      },
+      {
+        id: 'w_leg_trial_mace',
+        title: 'Mazza Pesante + 32x Cariche Vento',
+        subtitle: 'Densita IV, Breccia II, Indistruttibilita III + 32 Cariche',
+        category: 'ARMA RARA',
+        rarity: 'mythic',
+        accentHex: '#67E8F9',
+        kind: 'kit',
+        displayItemId: 'mace',
+        displayCount: 1,
+        items: [
+          {
+            itemId: 'mace',
+            count: 1,
+            label: 'Mazza',
+            enchantments: { density: 4, breach: 2, unbreaking: 3 }
+          },
+          { itemId: 'wind_charge', count: 32, label: 'Carica di Vento' }
+        ],
+        weight: 11
       }
     ]
   },
@@ -512,105 +643,114 @@ const WHEEL_SETS: WheelSetDef[] = [
     rarity: 'mythic',
     accentHex: '#F472B6',
     accentInt: 0xf472b6,
-    reSpinCost: 3000,
+    reSpinCost: 2600,
     cardIds: CARDS_BY_RARITY.mythic,
     prizes: [
       {
-        id: 'w_myt_coins_3500',
-        title: '3500 Obsidian Coins',
-        subtitle: 'Cassaforte Mitica',
-        category: 'MONETE',
-        rarity: 'legendary',
-        accentHex: '#FBBF24',
-        kind: 'coins',
-        serverVisible: false,
-        coinsAmount: 3500,
-        weight: 18
-      },
-      {
-        id: 'w_myt_void_overlord',
-        title: 'Overlord del Vuoto 3D (Chroma)',
-        subtitle: 'Suit Void + Ali Drago + Buco Nero + Logo Chroma',
-        category: 'MITICO 3D',
+        id: 'w_myt_netherite_armor',
+        title: 'Armatura Netherite Prot. IV Completa',
+        subtitle: '4 pezzi Protezione IV, Indistruttibilita III, Ripristino, Spine II',
+        category: 'ARMATURA GOD',
         rarity: 'mythic',
         accentHex: '#F472B6',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: {
-          suitId: 'suit-void',
-          wingsId: 'wings-obsidian-dragon',
-          auraId: 'aura-void-blackhole',
-          petId: 'pet-black-hole',
-          trailId: 'trail-sculk-soul',
-          killEffectId: 'kill-obsidian-shatter',
-          badgeId: 'dragon',
-          logoColor: 'chroma'
-        },
+        kind: 'kit',
+        displayItemId: 'netherite_chestplate',
+        displayCount: 1,
+        items: [
+          { itemId: 'netherite_helmet', count: 1, label: 'Elmo Netherite', enchantments: { protection: 4, unbreaking: 3, mending: 1 } },
+          { itemId: 'netherite_chestplate', count: 1, label: 'Corazza Netherite', enchantments: { protection: 4, thorns: 2, unbreaking: 3, mending: 1 } },
+          { itemId: 'netherite_leggings', count: 1, label: 'Gambali Netherite', enchantments: { protection: 4, unbreaking: 3, mending: 1 } },
+          { itemId: 'netherite_boots', count: 1, label: 'Stivali Netherite', enchantments: { protection: 4, feather_falling: 4, depth_strider: 3, unbreaking: 3, mending: 1 } }
+        ],
+        weight: 22
+      },
+      {
+        id: 'w_myt_cataclysm_mace',
+        title: 'Mazza God (Densita V, Wind Burst II)',
+        subtitle: 'Densita V, Breccia IV, Raffica Vento II, Ripristino',
+        category: 'ARMA MITICA',
+        rarity: 'mythic',
+        accentHex: '#38BDF8',
+        kind: 'item',
+        displayItemId: 'mace',
+        displayCount: 1,
+        items: [
+          {
+            itemId: 'mace',
+            count: 1,
+            label: 'Mazza God',
+            enchantments: { density: 5, breach: 4, wind_burst: 2, unbreaking: 3, mending: 1 }
+          }
+        ],
         weight: 20
       },
       {
-        id: 'w_myt_cyber_titan',
-        title: 'Cyber Titan 3D + Prisma Chroma',
-        subtitle: 'Exosuit + Ali Cyber + Diamond Cape + Chroma',
-        category: 'MITICO 3D',
+        id: 'w_myt_notch_arsenal',
+        title: '4x Mele Incantate + 4x Totem',
+        subtitle: 'Scorta immortale per raid e combattimenti',
+        category: 'JACKPOT',
         rarity: 'mythic',
-        accentHex: '#38BDF8',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: {
-          suitId: 'suit-cyber-exosuit',
-          wingsId: 'wings-cyber-valkyrie',
-          capeId: 'cape-diamond-prestige',
-          trailId: 'trail-chroma-prism',
-          killEffectId: 'kill-lightning-strike',
-          logoColor: 'chroma'
-        },
+        accentHex: '#FACC15',
+        kind: 'kit',
+        displayItemId: 'enchanted_golden_apple',
+        displayCount: 4,
+        items: [
+          { itemId: 'enchanted_golden_apple', count: 4, label: 'Mela d Oro Incantata' },
+          { itemId: 'totem_of_undying', count: 4, label: 'Totem Immortalita' }
+        ],
         weight: 18
       },
       {
-        id: 'w_myt_reaper_lord',
-        title: 'Reaper del Nether + Yeti + thasup',
-        subtitle: 'Reaper Cloak + Corna thasup + Kill Nova nei server',
-        category: 'MITICO 3D',
-        rarity: 'mythic',
-        accentHex: '#A855F7',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: {
-          suitId: 'suit-reaper-cloak',
-          haloId: 'halo-thasup',
-          companionId: 'comp-yeti',
-          killEffectId: 'kill-crimson-nova',
-          trailId: 'trail-crimson-silk',
-          badgeId: 'infinity'
-        },
-        weight: 16
-      },
-      {
-        id: 'w_myt_pack_mythic4',
-        title: '4x Pack Mitico Obsidian',
-        subtitle: '20 figurine d elite istantanee',
-        category: 'PACCHETTI',
+        id: 'w_myt_boss_relics',
+        title: 'Heavy Core + Stella Nether + 2x Blocchi Netherite',
+        subtitle: 'I drop piu rari di tutto Minecraft insieme',
+        category: 'RELIQUIE BOSS',
         rarity: 'mythic',
         accentHex: '#E879F9',
-        kind: 'pack',
-        serverVisible: false,
-        packId: 'mythic_obsidian',
-        packCount: 4,
-        weight: 16
+        kind: 'kit',
+        displayItemId: 'nether_star',
+        displayCount: 1,
+        items: [
+          { itemId: 'heavy_core', count: 1, label: 'Nucleo Pesante' },
+          { itemId: 'nether_star', count: 1, label: 'Stella del Nether' },
+          { itemId: 'netherite_block', count: 2, label: 'Blocco Netherite' }
+        ],
+        weight: 15
       },
       {
-        id: 'w_myt_card_mythic2',
-        title: 'Mitica + Leggendaria + 1000C',
-        subtitle: 'Doppio drop carte top + 1000 Coins',
-        category: 'JACKPOT',
+        id: 'w_myt_sky_crystal',
+        title: 'Elytra Ripristino + 64x Razzi + 16x Cristalli',
+        subtitle: 'Elytra Mending + 64 Razzi + 16 Cristalli End + 16 Ossidiana',
+        category: 'SKY & PVP',
         rarity: 'mythic',
         accentHex: '#22D3EE',
-        kind: 'card',
-        serverVisible: false,
-        cardRarity: 'mythic',
-        coinsAmount: 1000,
-        weight: 12
+        kind: 'kit',
+        displayItemId: 'end_crystal',
+        displayCount: 16,
+        items: [
+          { itemId: 'elytra', count: 1, label: 'Elytra', enchantments: { unbreaking: 3, mending: 1 } },
+          { itemId: 'firework_rocket', count: 64, label: 'Razzi Pirotecnici' },
+          { itemId: 'end_crystal', count: 16, label: 'Cristallo dell End' },
+          { itemId: 'obsidian', count: 16, label: 'Ossidiana' }
+        ],
+        weight: 14
+      },
+      {
+        id: 'w_myt_anchor_pvp',
+        title: 'Arsenal Crystal & Anchor PvP',
+        subtitle: '16x Cristalli End, 16x Ancore Rinascita, 32x Pietraluce',
+        category: 'CRYSTAL PVP',
+        rarity: 'legendary',
+        accentHex: '#FB7185',
+        kind: 'kit',
+        displayItemId: 'respawn_anchor',
+        displayCount: 16,
+        items: [
+          { itemId: 'end_crystal', count: 16, label: 'Cristallo dell End' },
+          { itemId: 'respawn_anchor', count: 16, label: 'Ancora della Rinascita' },
+          { itemId: 'glowstone', count: 32, label: 'Pietraluce' }
+        ],
+        weight: 11
       }
     ]
   },
@@ -621,100 +761,97 @@ const WHEEL_SETS: WheelSetDef[] = [
     rarity: 'mythic',
     accentHex: '#38BDF8',
     accentInt: 0x38bdf8,
-    reSpinCost: 4000,
+    reSpinCost: 3500,
     cardIds: CARD_META_LIST.map((c) => c.id),
     prizes: [
       {
-        id: 'w_all_supreme_obsidian',
-        title: 'Bundle Supremo Obsidian (Chroma)',
-        subtitle: 'Suit Void + Ali Drago + Mini-Me + Infinity Chroma',
-        category: 'SUPREMO 3D',
+        id: 'w_all_divine_kit',
+        title: 'Kit Divino Netherite + Elytra Maxed',
+        subtitle: 'Spada & Armatura Netherite Maxed + Elytra Ripristino',
+        category: 'SUPREMO',
         rarity: 'mythic',
         accentHex: '#F472B6',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: {
-          suitId: 'suit-void',
-          wingsId: 'wings-obsidian-dragon',
-          haloId: 'halo-thasup',
-          companionId: 'comp-mini-me',
-          auraId: 'aura-void-blackhole',
-          capeId: 'cape-obsidian-block',
-          trailId: 'trail-chroma-prism',
-          killEffectId: 'kill-obsidian-shatter',
-          badgeId: 'infinity',
-          logoColor: 'chroma'
-        },
+        kind: 'kit',
+        displayItemId: 'netherite_sword',
+        displayCount: 1,
+        items: [
+          { itemId: 'netherite_sword', count: 1, label: 'Spada Netherite', enchantments: { sharpness: 5, fire_aspect: 2, looting: 3, unbreaking: 3, mending: 1 } },
+          { itemId: 'netherite_helmet', count: 1, label: 'Elmo Netherite', enchantments: { protection: 4, unbreaking: 3, mending: 1 } },
+          { itemId: 'netherite_chestplate', count: 1, label: 'Corazza Netherite', enchantments: { protection: 4, thorns: 2, unbreaking: 3, mending: 1 } },
+          { itemId: 'netherite_leggings', count: 1, label: 'Gambali Netherite', enchantments: { protection: 4, unbreaking: 3, mending: 1 } },
+          { itemId: 'netherite_boots', count: 1, label: 'Stivali Netherite', enchantments: { protection: 4, feather_falling: 4, depth_strider: 3, unbreaking: 3, mending: 1 } },
+          { itemId: 'elytra', count: 1, label: 'Elytra', enchantments: { unbreaking: 3, mending: 1 } }
+        ],
         weight: 24
       },
       {
-        id: 'w_all_golden_emperor',
-        title: 'Imperatore Dorato Supremo 3D',
-        subtitle: 'Samurai Oro + Serafino + Excalibur + Corona Chroma',
-        category: 'SUPREMO 3D',
+        id: 'w_all_immortal_vault',
+        title: '8x Mele Incantate + 6x Totem + 32x Carote',
+        subtitle: 'Scorta eterna per il giocatore invincibile',
+        category: 'SUPREMO',
         rarity: 'mythic',
         accentHex: '#FACC15',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: {
-          suitId: 'suit-samurai-gold',
-          wingsId: 'wings-celestial-seraph',
-          haloId: 'halo-solar-crown',
-          backId: 'back-excalibur-paladin',
-          auraId: 'aura-floating-swords',
-          capeId: 'cape-golden-imperium',
-          trailId: 'trail-golden-solar',
-          killEffectId: 'kill-crimson-nova',
-          badgeId: 'crown',
-          logoColor: 'chroma'
-        },
+        kind: 'kit',
+        displayItemId: 'enchanted_golden_apple',
+        displayCount: 8,
+        items: [
+          { itemId: 'enchanted_golden_apple', count: 8, label: 'Mela d Oro Incantata' },
+          { itemId: 'totem_of_undying', count: 6, label: 'Totem Immortalita' },
+          { itemId: 'golden_carrot', count: 32, label: 'Carota d Oro' }
+        ],
         weight: 22
       },
       {
-        id: 'w_all_coins_6000',
-        title: '6000 Obsidian Coins',
-        subtitle: 'Jackpot Imperiale Monete',
-        category: 'JACKPOT',
+        id: 'w_all_netherite_empire',
+        title: '4x Blocchi Netherite + 2x Stelle + 2x Beacon',
+        subtitle: 'Risorse imperiali per la base definitiva',
+        category: 'IMPERO',
         rarity: 'mythic',
-        accentHex: '#FBBF24',
-        kind: 'coins',
-        serverVisible: false,
-        coinsAmount: 6000,
+        accentHex: '#F97316',
+        kind: 'kit',
+        displayItemId: 'netherite_block',
+        displayCount: 4,
+        items: [
+          { itemId: 'netherite_block', count: 4, label: 'Blocco Netherite' },
+          { itemId: 'nether_star', count: 2, label: 'Stella del Nether' },
+          { itemId: 'beacon', count: 2, label: 'Faro' }
+        ],
         weight: 20
       },
       {
-        id: 'w_all_pack_mythic6',
-        title: '6x Pack Mitico Obsidian',
-        subtitle: '30 figurine ad altissima rarita',
-        category: 'PACCHETTI',
+        id: 'w_all_triple_arsenal',
+        title: 'Mazza + Tridente + Arco Maxed',
+        subtitle: 'Tutte le armi leggendarie di Minecraft al massimo livello',
+        category: 'ARSENALE',
         rarity: 'mythic',
         accentHex: '#38BDF8',
-        kind: 'pack',
-        serverVisible: false,
-        packId: 'mythic_obsidian',
-        packCount: 6,
+        kind: 'kit',
+        displayItemId: 'mace',
+        displayCount: 1,
+        items: [
+          { itemId: 'mace', count: 1, label: 'Mazza God', enchantments: { density: 5, breach: 4, wind_burst: 2, unbreaking: 3, mending: 1 } },
+          { itemId: 'trident', count: 1, label: 'Tridente God', enchantments: { loyalty: 3, impaling: 5, unbreaking: 3, mending: 1 } },
+          { itemId: 'bow', count: 1, label: 'Arco God', enchantments: { power: 5, flame: 1, infinity: 1, unbreaking: 3 } },
+          { itemId: 'spectral_arrow', count: 64, label: 'Freccia Spettrale' }
+        ],
         weight: 18
       },
       {
-        id: 'w_all_cyber_deity',
-        title: 'Cyber Overlord Supremo 3D',
-        subtitle: 'Exosuit + Ali Cyber + Tigre Lava + Buco Nero Chroma',
-        category: 'SUPREMO 3D',
+        id: 'w_all_conqueror_pack',
+        title: '3x Shulker Box + 64x XP + 64x Razzi + 16x Gapples',
+        subtitle: 'Logistica, esperienza e combattimento tutto in uno',
+        category: 'CONQUISTA',
         rarity: 'mythic',
         accentHex: '#22D3EE',
-        kind: 'cosmetic',
-        serverVisible: true,
-        cosmeticPatch: {
-          suitId: 'suit-cyber-exosuit',
-          wingsId: 'wings-cyber-valkyrie',
-          companionId: 'comp-lava-tiger',
-          petId: 'pet-black-hole',
-          capeId: 'cape-diamond-prestige',
-          trailId: 'trail-chroma-prism',
-          killEffectId: 'kill-lightning-strike',
-          badgeId: 'dragon',
-          logoColor: 'chroma'
-        },
+        kind: 'kit',
+        displayItemId: 'shulker_box',
+        displayCount: 3,
+        items: [
+          { itemId: 'shulker_box', count: 3, label: 'Shulker Box' },
+          { itemId: 'experience_bottle', count: 64, label: 'Ampolla Esperienza' },
+          { itemId: 'firework_rocket', count: 64, label: 'Razzi Pirotecnici' },
+          { itemId: 'golden_apple', count: 16, label: 'Mela d Oro' }
+        ],
         weight: 16
       }
     ]
@@ -736,6 +873,15 @@ interface StoredUserProfile {
   claimedSetWheels?: Record<string, number>
   notifiedCompletedSets?: string[]
   wheelHistory?: CcgWheelHistoryEntry[]
+  pendingItemRewards?: CcgPendingItemReward[]
+}
+
+interface HostGrantRequest {
+  reqId: string
+  fromGuest: string
+  roomCode: string
+  rewardIds: string[]
+  items: CcgMinecraftItemDrop[]
 }
 
 interface StoredDb {
@@ -805,26 +951,24 @@ function createEmptyProfile(): StoredUserProfile {
     missionClaimed: {},
     claimedSetWheels: {},
     notifiedCompletedSets: [],
-    wheelHistory: []
+    wheelHistory: [],
+    pendingItemRewards: []
   }
 }
 
 class CcgService {
   private started = false
   private db: StoredDb = { profiles: {}, spots: {} }
-  private cosmeticApplier: ((patch: Record<string, string>) => boolean) | null = null
   private spotPresence = new Map<string, CcgSpotPlayer>()
   private incomingInvites = new Map<string, CcgTradeInvite>()
   private activeTrade: CcgTradeSession | null = null
   private lastTradeEvent: { id: string; title: string; subtitle: string; color: number } | null = null
   private pendingNotices: Array<{ id: string; title: string; subtitle: string; color: number }> = []
+  private pendingHostGrants: HostGrantRequest[] = []
+  private processedHostReqIds = new Set<string>()
   private lastWorldKey = 'local'
   private lastDim = 'minecraft:overworld'
   private lastPlayerPos: { x: number; y: number; z: number } | null = null
-
-  public setCosmeticApplier(fn: (patch: Record<string, string>) => boolean): void {
-    this.cosmeticApplier = fn
-  }
 
   public start(): void {
     if (this.started) return
@@ -832,6 +976,8 @@ class CcgService {
     this.loadDb()
     obsidianPresenceService.subscribeTopic(`${CCG_SPOT_TOPIC_PREFIX}#`)
     obsidianPresenceService.subscribeTopic(`${CCG_SPOT_PRESENCE_PREFIX}#`)
+    obsidianPresenceService.subscribeTopic(`${CCG_HOST_GRANT_PREFIX}#`)
+    obsidianPresenceService.subscribeTopic(`${CCG_HOST_ACK_PREFIX}#`)
     obsidianPresenceService.onSocialTopicMessage((topic, payload) => {
       this.handleMqttMessage(topic, payload)
     })
@@ -884,6 +1030,7 @@ class CcgService {
     if (!p.claimedSetWheels) p.claimedSetWheels = {}
     if (!p.notifiedCompletedSets) p.notifiedCompletedSets = []
     if (!p.wheelHistory) p.wheelHistory = []
+    if (!p.pendingItemRewards) p.pendingItemRewards = []
     const tk = todayKey()
     if (p.dailyKey !== tk) {
       p.dailyKey = tk
@@ -954,12 +1101,12 @@ class CcgService {
       rarity: prize.rarity,
       accentHex: prize.accentHex,
       kind: prize.kind,
-      serverVisible: prize.serverVisible,
-      cosmeticPatch: prize.cosmeticPatch ? { ...prize.cosmeticPatch } : undefined,
-      coinsAmount: prize.coinsAmount,
-      packId: prize.packId,
-      packCount: prize.packCount,
-      cardRarity: prize.cardRarity
+      displayItemId: prize.displayItemId,
+      displayCount: prize.displayCount,
+      items: prize.items.map((it) => ({
+        ...it,
+        enchantments: it.enchantments ? { ...it.enchantments } : undefined
+      }))
     }
   }
 
@@ -1040,6 +1187,7 @@ class CcgService {
 
     if (!p.claimedSetWheels) p.claimedSetWheels = {}
     if (!p.wheelHistory) p.wheelHistory = []
+    if (!p.pendingItemRewards) p.pendingItemRewards = []
     const prevSpins = p.claimedSetWheels[def.id] || 0
     const wasFree = prevSpins === 0
     const costCoins = wasFree ? 0 : def.reSpinCost
@@ -1055,7 +1203,6 @@ class CcgService {
     }
     p.claimedSetWheels[def.id] = prevSpins + 1
 
-    // Pick winner using weighted odds
     const winner = this.pickWeightedPrize(def.prizes)
 
     // Build 48-tile CoD-style horizontal reel with winner at index 38 and high-tier near-misses at 37 & 39
@@ -1070,11 +1217,7 @@ class CcgService {
     }
     const nearMissCandidates = [...def.prizes]
       .filter((pr) => pr.id !== winner.id)
-      .sort((a, b) => {
-        const rd = rarityRank[b.rarity] - rarityRank[a.rarity]
-        if (rd !== 0) return rd
-        return (b.serverVisible ? 1 : 0) - (a.serverVisible ? 1 : 0)
-      })
+      .sort((a, b) => rarityRank[b.rarity] - rarityRank[a.rarity])
 
     const reel: CcgWheelPrizePreview[] = new Array(REEL_LEN)
     for (let i = 0; i < REEL_LEN; i++) {
@@ -1093,56 +1236,23 @@ class CcgService {
       }
     }
 
-    // Grant prize atomically right now so skipping or closing never loses a reward
-    let grantedCoins = 0
-    const grantedCards: Array<{ cardId: string; isNew: boolean; rarity: CcgRarity }> = []
-    let appliedCosmetics: Record<string, string> | undefined
-
-    if (winner.coinsAmount && winner.coinsAmount > 0) {
-      p.coins += winner.coinsAmount
-      grantedCoins += winner.coinsAmount
-    }
-
-    if (winner.kind === 'pack' && winner.packId) {
-      const spec = PACK_SPECS[winner.packId]
-      const countPacks = Math.max(1, winner.packCount || 1)
-      if (spec) {
-        for (let k = 0; k < countPacks; k++) {
-          for (let i = 0; i < spec.count; i++) {
-            const guaranteed = i === spec.count - 1 ? spec.guaranteedMinRarity : undefined
-            const rarity = rollRarity(spec.weights, guaranteed)
-            const pool = CARDS_BY_RARITY[rarity]
-            const cardId = pickRandom(pool)
-            const prev = p.owned[cardId] || 0
-            p.owned[cardId] = prev + 1
-            grantedCards.push({ cardId, isNew: prev === 0, rarity })
-          }
-        }
-      }
-    }
-
-    if (winner.kind === 'card' && winner.cardRarity) {
-      const grantOne = (rar: CcgRarity) => {
-        const pool = CARDS_BY_RARITY[rar]
-        const unowned = pool.filter((cid) => (p.owned[cid] || 0) === 0)
-        const cardId = pickRandom(unowned.length > 0 ? unowned : pool)
-        const prev = p.owned[cardId] || 0
-        p.owned[cardId] = prev + 1
-        grantedCards.push({ cardId, isNew: prev === 0, rarity: rar })
-      }
-      grantOne(winner.cardRarity)
-      if (winner.id === 'w_myt_card_mythic2') {
-        grantOne('legendary')
-      }
-    }
-
-    if (winner.cosmeticPatch && Object.keys(winner.cosmeticPatch).length > 0) {
-      appliedCosmetics = { ...winner.cosmeticPatch }
-      try {
-        this.cosmeticApplier?.(appliedCosmetics)
-      } catch {
-        // non-fatal
-      }
+    const clonedItems: CcgMinecraftItemDrop[] = winner.items.map((it) => ({
+      ...it,
+      enchantments: it.enchantments ? { ...it.enchantments } : undefined
+    }))
+    const rewardId = `rew-${crypto.randomBytes(4).toString('hex')}`
+    p.pendingItemRewards.push({
+      rewardId,
+      setId: def.id,
+      prizeId: winner.id,
+      prizeTitle: winner.title,
+      rarity: winner.rarity,
+      accentHex: winner.accentHex,
+      items: clonedItems,
+      createdAt: Date.now()
+    })
+    if (p.pendingItemRewards.length > 64) {
+      p.pendingItemRewards.splice(0, p.pendingItemRewards.length - 64)
     }
 
     const histEntry: CcgWheelHistoryEntry = {
@@ -1160,13 +1270,8 @@ class CcgService {
 
     this.checkNewlyCompletedSets(p)
     this.saveDb()
-    this.pushNotice('RUOTA FORTUNA', `Vinto: ${winner.title}!`, def.accentInt)
+    this.pushNotice('RUOTA FORTUNA', `Vinto: ${winner.title}`, def.accentInt)
     this.emitToRenderers()
-
-    const parts: string[] = []
-    if (appliedCosmetics) parts.push('Cosmetici 3D equipaggiati e sincronizzati sui server')
-    if (grantedCoins > 0) parts.push(`+${grantedCoins} Obsidian Coins`)
-    if (grantedCards.length > 0) parts.push(`+${grantedCards.length} Figurine nell album`)
 
     return {
       ok: true,
@@ -1178,11 +1283,84 @@ class CcgService {
       winnerIndex,
       reel,
       prize: this.toPublicPrize(winner),
-      appliedCosmetics,
-      grantedCards: grantedCards.length > 0 ? grantedCards : undefined,
-      grantedCoins: grantedCoins > 0 ? grantedCoins : undefined,
-      summaryText: parts.join(' - ') || winner.subtitle
+      rewardId,
+      items: clonedItems,
+      summaryText: `${clonedItems.length} item Minecraft usabili pronti per la consegna`
     }
+  }
+
+  public ackItemRewards(rewardIds: string[]): { ok: boolean; remaining: number } {
+    const p = this.getProfile()
+    const set = new Set((rewardIds || []).map((id) => String(id).trim()).filter(Boolean))
+    if (set.size > 0 && p.pendingItemRewards && p.pendingItemRewards.length > 0) {
+      p.pendingItemRewards = p.pendingItemRewards.filter((r) => !set.has(r.rewardId))
+      this.saveDb()
+      this.emitToRenderers()
+    }
+    return { ok: true, remaining: (p.pendingItemRewards || []).length }
+  }
+
+  public requestHostGrant(rewardIds?: string[]): { ok: boolean; error?: string; host?: string } {
+    const roomCode =
+      worldHostService.getActiveClientProxy()?.roomCode ||
+      worldHostService.getLastJoinedDirect()?.roomCode ||
+      ''
+    if (!roomCode) {
+      return { ok: false, error: 'Non sei connesso a un Mondo Hostato Obsidian' }
+    }
+    const hostPeer = obsidianPresenceService
+      .getOnlinePeers()
+      .find((peer) => peer.hostingWorld?.roomCode?.toUpperCase() === roomCode.toUpperCase())
+    if (!hostPeer) {
+      return { ok: false, error: 'Host del Mondo Hostato non raggiungibile su rete Obsidian' }
+    }
+    const p = this.getProfile()
+    const pending = p.pendingItemRewards || []
+    const filterSet =
+      Array.isArray(rewardIds) && rewardIds.length > 0
+        ? new Set(rewardIds.map((id) => String(id).trim()).filter(Boolean))
+        : null
+    const selected = filterSet ? pending.filter((r) => filterSet.has(r.rewardId)) : pending
+    if (selected.length === 0) {
+      return { ok: false, error: 'Nessun premio in attesa da consegnare' }
+    }
+
+    const combinedItems: CcgMinecraftItemDrop[] = []
+    for (const r of selected) {
+      for (const it of r.items) combinedItems.push(it)
+    }
+    const req: HostGrantRequest = {
+      reqId: `hg-${crypto.randomBytes(4).toString('hex')}`,
+      fromGuest: this.getSelfUsername(),
+      roomCode,
+      rewardIds: selected.map((r) => r.rewardId),
+      items: combinedItems
+    }
+    obsidianPresenceService.publishRaw(
+      `${CCG_HOST_GRANT_PREFIX}${hostPeer.username.toLowerCase()}`,
+      JSON.stringify(req),
+      false
+    )
+    return { ok: true, host: hostPeer.username }
+  }
+
+  public drainHostGrants(): HostGrantRequest[] {
+    if (this.pendingHostGrants.length === 0) return []
+    const out = [...this.pendingHostGrants]
+    this.pendingHostGrants.length = 0
+    return out
+  }
+
+  public confirmHostGrantDone(reqId: string, guestUsername: string, rewardIds: string[]): { ok: boolean } {
+    if (!guestUsername || !Array.isArray(rewardIds) || rewardIds.length === 0) {
+      return { ok: false }
+    }
+    obsidianPresenceService.publishRaw(
+      `${CCG_HOST_ACK_PREFIX}${guestUsername.toLowerCase()}`,
+      JSON.stringify({ reqId, rewardIds }),
+      false
+    )
+    return { ok: true }
   }
 
   private buildMissions(p: StoredUserProfile): CcgMissionState[] {
@@ -1290,6 +1468,11 @@ class CcgService {
     const uniqueCount = Object.values(p.owned).filter((cnt) => cnt > 0).length
     const sets = this.buildSetProgress(p)
     const availableFreeWheels = sets.filter((s) => s.freeSpinAvailable).length
+    const activeHost = worldHostService.getActiveHost()
+    const joinedHostRoomCode =
+      worldHostService.getActiveClientProxy()?.roomCode ??
+      worldHostService.getLastJoinedDirect()?.roomCode ??
+      null
     return {
       username,
       coins: p.coins,
@@ -1306,6 +1489,10 @@ class CcgService {
       inTradingSpot: Boolean(nearestInRange),
       activeSpotId: nearestInRange?.id ?? null,
       activeSpotName: nearestInRange?.name ?? null,
+      pendingItemRewards: [...(p.pendingItemRewards || [])],
+      isHostingWorld: Boolean(activeHost),
+      hostingRoomCode: activeHost?.roomCode ?? null,
+      joinedHostRoomCode,
       sets,
       availableFreeWheels,
       wheelHistory: [...(p.wheelHistory || [])],
@@ -1687,6 +1874,49 @@ class CcgService {
   }
 
   private handleMqttMessage(topic: string, payload: string): void {
+    if (topic.startsWith(CCG_HOST_GRANT_PREFIX)) {
+      if (!payload) return
+      const targetUser = topic.slice(CCG_HOST_GRANT_PREFIX.length).trim().toLowerCase()
+      if (targetUser !== this.getSelfUsername().toLowerCase()) return
+      try {
+        const req = JSON.parse(payload) as HostGrantRequest
+        const activeHost = worldHostService.getActiveHost()
+        if (
+          !req?.reqId ||
+          !req?.fromGuest ||
+          !Array.isArray(req.items) ||
+          req.items.length === 0 ||
+          !activeHost ||
+          activeHost.roomCode.toUpperCase() !== String(req.roomCode || '').toUpperCase()
+        ) {
+          return
+        }
+        if (this.processedHostReqIds.has(req.reqId)) return
+        this.processedHostReqIds.add(req.reqId)
+        if (this.processedHostReqIds.size > 128) this.processedHostReqIds.clear()
+        this.pendingHostGrants.push(req)
+      } catch {
+        // ignore malformed
+      }
+      return
+    }
+
+    if (topic.startsWith(CCG_HOST_ACK_PREFIX)) {
+      if (!payload) return
+      const targetUser = topic.slice(CCG_HOST_ACK_PREFIX.length).trim().toLowerCase()
+      if (targetUser !== this.getSelfUsername().toLowerCase()) return
+      try {
+        const ack = JSON.parse(payload) as { reqId?: string; rewardIds?: string[] }
+        if (Array.isArray(ack.rewardIds) && ack.rewardIds.length > 0) {
+          this.ackItemRewards(ack.rewardIds)
+          this.pushNotice('PREMI CONSEGNATI!', 'Item aggiunti nel Mondo Hostato!', 0x10b981)
+        }
+      } catch {
+        // ignore
+      }
+      return
+    }
+
     if (topic.startsWith(CCG_SPOT_TOPIC_PREFIX)) {
       const parts = topic.slice(CCG_SPOT_TOPIC_PREFIX.length).split('/')
       const spotId = parts[1]

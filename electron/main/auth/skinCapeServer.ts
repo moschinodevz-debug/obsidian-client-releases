@@ -894,7 +894,6 @@ class SkinCapeServer {
   }
 
   public async start(preferredPort = 25586): Promise<number> {
-    ccgService.setCosmeticApplier((patch) => this.applyCosmeticsPatch(patch))
     if (this.server) return this.port
 
     const { skinsDir, capesDir, texturesDir, profilesDir } = this.ensureDirs()
@@ -1677,8 +1676,9 @@ class SkinCapeServer {
                 pz !== null ? Number(pz) : undefined
               )
               const notices = ccgService.drainNotices()
+              const hostGrants = ccgService.drainHostGrants()
               res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-              res.end(JSON.stringify({ ...snap, notices }))
+              res.end(JSON.stringify({ ...snap, notices, hostGrants }))
               return
             }
 
@@ -1727,6 +1727,19 @@ class SkinCapeServer {
                   } else if (urlPath === '/obsidian/ccg/spin-wheel') {
                     out = ccgService.spinSetWheel(
                       String(body.setId || '') as import('../../../src/types/client').CcgSetId
+                    )
+                  } else if (urlPath === '/obsidian/ccg/ack-rewards') {
+                    const rewardIds = Array.isArray(body.rewardIds) ? (body.rewardIds as string[]) : []
+                    out = ccgService.ackItemRewards(rewardIds)
+                  } else if (urlPath === '/obsidian/ccg/request-host-grant') {
+                    const rewardIds = Array.isArray(body.rewardIds) ? (body.rewardIds as string[]) : undefined
+                    out = ccgService.requestHostGrant(rewardIds)
+                  } else if (urlPath === '/obsidian/ccg/host-grant-done') {
+                    const rewardIds = Array.isArray(body.rewardIds) ? (body.rewardIds as string[]) : []
+                    out = ccgService.confirmHostGrantDone(
+                      String(body.reqId || ''),
+                      String(body.guest || ''),
+                      rewardIds
                     )
                   } else if (urlPath === '/obsidian/ccg/trade-action') {
                     out = ccgService.handleTradeAction({

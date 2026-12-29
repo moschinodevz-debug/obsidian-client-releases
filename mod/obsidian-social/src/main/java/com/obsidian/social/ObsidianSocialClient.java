@@ -1074,6 +1074,16 @@ public class ObsidianSocialClient implements ClientModInitializer {
         String key = activeServerKey;
         String targetHash = selfSkinHash;
 
+        if (lower.contains("unknown or incomplete command")
+                || lower.contains("incorrect argument for command")
+                || lower.contains("unknown item")
+                || lower.contains("you do not have permission")
+                || lower.contains("i'm sorry, but you do not have permission")
+                || lower.contains("non hai il permesso")
+                || lower.contains("nessun permesso")) {
+            com.obsidian.social.ccg.ObsidianCcgItemGrant.onPotentialCommandError(msg);
+        }
+
         if (lower.contains("[skinsrestorer]") || lower.contains("skinsrestorer")) {
             if (lower.contains("changed") || lower.contains("has been set")
                     || lower.contains("impostata") || lower.contains("aggiornata")
@@ -1313,12 +1323,8 @@ public class ObsidianSocialClient implements ClientModInitializer {
      * of JsonObjects and is far too expensive to run from a 20 Hz tick).
      * Result is cached per SuggestionBox instance so a single tree is inspected at most once.
      */
-    private static boolean hasServerSkinCommand(SuggestionBox suggestions) {
-        if (suggestions == null) return false;
-        if (cachedCommandTreeOwner == suggestions) return cachedHasSkinCommand;
-
-        boolean found = false;
-        boolean fastPathOk = false;
+    private static boolean hasServerCommand(SuggestionBox suggestions, String... names) {
+        if (suggestions == null || names == null || names.length == 0) return false;
         try {
             Field field = suggestionDispatcherField;
             if (!suggestionDispatcherChecked) {
@@ -1330,29 +1336,40 @@ public class ObsidianSocialClient implements ClientModInitializer {
             if (field != null) {
                 Object dispatcher = field.get(suggestions);
                 if (dispatcher instanceof CommandDispatcher<?> cd) {
-                    found = cd.getRoot().getChild("skin") != null
-                            || cd.getRoot().getChild("skins") != null;
-                    fastPathOk = true;
+                    for (String name : names) {
+                        if (cd.getRoot().getChild(name) != null) return true;
+                    }
+                    return false;
                 }
             }
         } catch (Throwable ignored) {
         }
-
-        if (!fastPathOk) {
-            // Rare fallback if the internal dispatcher field is unavailable on this version.
-            try {
-                JsonElement reportEl = suggestions.dumpReport();
-                if (reportEl != null && reportEl.isJsonObject()) {
-                    JsonObject reportObj = reportEl.getAsJsonObject();
-                    if (reportObj.has("children") && reportObj.get("children").isJsonObject()) {
-                        JsonObject children = reportObj.getAsJsonObject("children");
-                        found = children.has("skin") || children.has("skins");
+        try {
+            JsonElement reportEl = suggestions.dumpReport();
+            if (reportEl != null && reportEl.isJsonObject()) {
+                JsonObject reportObj = reportEl.getAsJsonObject();
+                if (reportObj.has("children") && reportObj.get("children").isJsonObject()) {
+                    JsonObject children = reportObj.getAsJsonObject("children");
+                    for (String name : names) {
+                        if (children.has(name)) return true;
                     }
                 }
-            } catch (Throwable ignored) {
             }
+        } catch (Throwable ignored) {
         }
+        return false;
+    }
 
+    public static boolean hasServerCommand(String... names) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.getConnection() == null) return false;
+        return hasServerCommand(mc.getConnection().commandSuggestions(), names);
+    }
+
+    private static boolean hasServerSkinCommand(SuggestionBox suggestions) {
+        if (suggestions == null) return false;
+        if (cachedCommandTreeOwner == suggestions) return cachedHasSkinCommand;
+        boolean found = hasServerCommand(suggestions, "skin", "skins");
         cachedCommandTreeOwner = suggestions;
         cachedHasSkinCommand = found;
         return found;

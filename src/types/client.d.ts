@@ -1014,7 +1014,15 @@ export interface ClientAPI {
 
 export type CcgRarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic'
 export type CcgSetId = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic' | 'complete'
-export type CcgWheelPrizeKind = 'cosmetic' | 'coins' | 'pack' | 'card'
+export type CcgWheelPrizeKind = 'item' | 'kit'
+
+export interface CcgMinecraftItemDrop {
+  itemId: string
+  count: number
+  label?: string
+  enchantments?: Record<string, number>
+  potionId?: string
+}
 
 export interface CcgWheelPrizePreview {
   id: string
@@ -1024,12 +1032,20 @@ export interface CcgWheelPrizePreview {
   rarity: CcgRarity
   accentHex: string
   kind: CcgWheelPrizeKind
-  serverVisible: boolean
-  cosmeticPatch?: Record<string, string>
-  coinsAmount?: number
-  packId?: string
-  packCount?: number
-  cardRarity?: CcgRarity
+  displayItemId: string
+  displayCount?: number
+  items: CcgMinecraftItemDrop[]
+}
+
+export interface CcgPendingItemReward {
+  rewardId: string
+  setId: CcgSetId
+  prizeId: string
+  prizeTitle: string
+  rarity: CcgRarity
+  accentHex: string
+  items: CcgMinecraftItemDrop[]
+  createdAt: number
 }
 
 export interface CcgSetProgress {
@@ -1069,9 +1085,8 @@ export interface CcgWheelSpinResult {
   winnerIndex?: number
   reel?: CcgWheelPrizePreview[]
   prize?: CcgWheelPrizePreview
-  appliedCosmetics?: Record<string, string>
-  grantedCards?: Array<{ cardId: string; isNew: boolean; rarity: CcgRarity }>
-  grantedCoins?: number
+  rewardId?: string
+  items?: CcgMinecraftItemDrop[]
   summaryText?: string
 }
 
@@ -1191,6 +1206,10 @@ export interface CcgProfileSnapshot {
   inTradingSpot: boolean
   activeSpotId: string | null
   activeSpotName: string | null
+  pendingItemRewards: CcgPendingItemReward[]
+  isHostingWorld: boolean
+  hostingRoomCode: string | null
+  joinedHostRoomCode: string | null
   sets: CcgSetProgress[]
   availableFreeWheels: number
   wheelHistory: CcgWheelHistoryEntry[]

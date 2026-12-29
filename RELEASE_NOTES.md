@@ -1,3 +1,19 @@
+# Obsidian Client v7.1.0
+
+La **Ruota della Fortuna per Set Completati** ora assegna **esclusivamente veri oggetti Minecraft usabili in gioco** (zero cosmetici del Locker), con icone reali degli item nella roulette in-game e consegna automatica nell'inventario.
+
+## Novita principali
+- **Solo Item Minecraft Usabili (Zero Locker) in tutte le 6 Ruote**:
+  - **Set Comune (12/12)**: Razione Survival, Ferro + Scudo, XP + Lapislazzuli, 8x Diamanti, Piccone Diamante (Eff. III), Mele d'Oro + Perle dell'End.
+  - **Set Raro (10/10)**: 16x Diamanti + Carote d'Oro, Spada Diamante (Affil. IV, Saccheggio II), Arco Infinito + Frecce Spettrali, Set Pozioni PvP (Forza II, Velocita II, Res. Fuoco, Splash Cura II), Kit Sopravvivenza PvP e Totem + Ossidiana.
+  - **Set Epico (7/7)**: Armatura Diamante Prot. III completa, Tridente (Lealta III, Impalamento IV), 2x Shulker Box + 64 Razzi, Forgia Netherite (2 Template + 4 Lingotti), Libri Ripristino + Fortuna III + Incudine ed Elytra incantata.
+  - **Set Leggendario (5/5)**: Spada & Piccone Netherite God Maxed, 8x Lingotti Netherite + 32x XP, Faro (Beacon) + 18x Blocchi Diamante, 3x Totem + Mela d'Oro Incantata e Mazza Pesante + 32 Cariche di Vento.
+  - **Set Mitico (2/2) & Album Completo (36/36)**: Armatura Netherite Prot. IV completa, Mazza God (Densita V, Breccia IV, Wind Burst II, Ripristino), Arsenale Crystal/Anchor PvP, Reliquie dei Boss (Heavy Core + Stella Nether + Blocchi Netherite), Kit Divino Maxed e 8x Mele d'Oro Incantate + 6x Totem.
+- **Consegna in Singleplayer, Mondi Hostati e Server**:
+  - **Singleplayer & Host World (Host e Guest)**: gli oggetti reali entrano subito nell'inventario (`IntegratedServer`), salvati su mondo anche con cheat disattivati, e anche gli amici connessi a un Mondo Hostato Obsidian li ricevono direttamente dall'Host.
+  - **Server OP / Aternos**: se hai il permesso `/give` sul server, i comandi vengono inviati in coda in sicurezza con sintassi Data Components 26.4.
+  - **Deposito Premi sempre al sicuro**: eventuali giri fatti dal Launcher o su server pubblici senza OP (dove i client non possono generare item server-side) salvano i kit nel **Deposito Premi** pronti per essere riscattati con 1 click in `[Y]` -> `RUOTA` non appena entri in Singleplayer, Host World o Server OP.
+
 # Obsidian Client v7.0.0
 
 Nuova **Ruota della Fortuna per Set Completati (stile apertura CoD)** nelle Figurine Obsidian CCG — disponibile sia **in-game (`[Y]` -> `RUOTA`)** che nel **Launcher (`Figurine CCG` -> `Ruota Set`)** — con premi crescenti per ogni rarita e **cosmetici 3D attivi e visibili anche sui server multiplayer**.
